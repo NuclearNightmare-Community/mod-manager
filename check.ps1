@@ -641,10 +641,16 @@ if ($Scenario -eq 'layout') {
     # ---- the screenshots (VM): sp-d-installed, sp-d-nodetails, sp-d-browse, sp-d-updates, sp-d-session2
     if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
     $shots = 'd-installed', 'd-nodetails', 'd-browse', 'd-updates', 'd-session2'
-    # A screenshot older than the log's first timestamp is an earlier run's: it fails like a missing one.
+    # A screenshot older than the log's first timestamp is an earlier run's: it fails like a missing one. UE4SS's
+    # timestamps are the VM's clock, in UTC or in local time (VM layout run 1: UTC): the earlier reading counts.
     $logStart = $null
     foreach ($ln in $lines) {
-        if ($ln -match '^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)') { $logStart = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture); break }
+        if ($ln -match '^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)') {
+            $t = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
+            $asUtc = [datetime]::SpecifyKind($t, [DateTimeKind]::Utc).ToLocalTime()
+            $logStart = if ($asUtc -lt $t) { $asUtc } else { $t }
+            break
+        }
     }
     if (Test-Path -LiteralPath $ShotDir) {
         foreach ($sh in $shots) {

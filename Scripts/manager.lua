@@ -56,6 +56,9 @@ Manager.LIST_MIN = { w = 400, h = 200 }
 Manager.MAX_ROWS = 250        -- core's list holds 256 children
 Manager.DESC_LINES, Manager.DESC_WIDTH = 5, 60
 Manager.DEP_LINES = 4
+-- The panel's text widths have no maximum (core sizes a text to its content), so its lines are cut in characters: a
+-- 64-character name in the heading font made the card wider than a 1280x720 viewport (VM layout run 1).
+Manager.PANEL_TITLE_CHARS, Manager.PANEL_LINE_CHARS = 30, 72
 Manager.STATUS_LINES = 3
 Manager.MAX_LOG_ROWS = 250
 Manager.GLYPHS = {            -- the prompt's glyphs and their colours (linear RGB)
@@ -435,6 +438,15 @@ end
 
 -- ---------------------------------------------------------------- the details panel
 -- What the panel shows for an item: { title, ver, desc = { line, ... }, cat, who, needs = { line, ... }, more, src, st }.
+local function fit(s, n)
+    s = s or ""
+    local okL, len = pcall(utf8.len, s)
+    if not (okL and len) then len = #s end
+    if len <= n then return s end
+    return Catalog.cutChars(s, n - 3) .. "..."
+end
+Manager._fit = fit
+
 function Manager:panelLines(it)
     local l = { title = cut(it.name, 64), desc = Catalog.wrap(it.desc or "", Manager.DESC_WIDTH, Manager.DESC_LINES), needs = {}, st = {} }
     local parts = { self:fmt("dpVersion", cut(it.cat and Catalog.clean(it.cat.version, Catalog.MAX_FIELD) or self:versionOf(it), 64)) }
@@ -472,6 +484,12 @@ function Manager:panelLines(it)
         if i > Manager.STATUS_LINES then break end
         l.st[i] = s
     end
+    local W = Manager.PANEL_LINE_CHARS
+    l.title = fit(l.title, Manager.PANEL_TITLE_CHARS)
+    -- (WHO NEEDS IT is a fixed vocabulary, at most 86 characters: kept whole, as Configure repeats it)
+    l.ver, l.cat, l.more, l.src = fit(l.ver, W), fit(l.cat, W), l.more and fit(l.more, W), l.src and fit(l.src, W)
+    for i, x in ipairs(l.needs) do l.needs[i] = fit(x, W) end
+    for i, x in ipairs(l.st) do l.st[i] = fit(x, W) end
     return l
 end
 

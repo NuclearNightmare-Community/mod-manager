@@ -2308,7 +2308,9 @@ local function buildLayout()
             local s, why = applyStatus()
             check(s ~= nil and s.staged == "waiting", "LYWAIT core's helper waits for the game to exit (%s)", s and tostring(s.staged) or tostring(why))
         end)
-        -- 11. CONFIGURE on HUD Clock by a click, then BACK
+        -- 11. CONFIGURE on HUD Clock by a click, then BACK. Keys bring its row into view first: the list scrolled to
+        -- WhistleMute's row, and a row scrolled out of the list still has a rectangle (VM layout run 1 clicked the filters).
+        toRow(HC)
         clickOn("HUD Clock's CONFIGURE", function() local h = bwRowNamed(HC) return h and cell(h, "act") end)
         waitFor("Configure for HUD Clock", function() return screenOf("configure") ~= nil and cfgText("title") ~= nil end, 15)
         settle(1)
