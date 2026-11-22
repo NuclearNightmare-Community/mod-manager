@@ -3,6 +3,10 @@
 -- Story 6: checkbox, choice and slider (a real click: U.toggle / U.pick / U.slide, which change the state and call
 -- onChange as core does; set never calls back), image.set with false, screen.watch/top/close with reasons
 -- (U.back(id) is BACK or Escape), list.setVisible, and a fake core.settings (F.settings).
+-- v2 story 9 (Nucleus 0.28.0, UI-18): panel (a vertical one in a row holds only text and images, at most 8), list onFocus
+-- and side, screen.open's actions, core.ui.focus, a button's selected and setSelected, text style minWidth and align;
+-- U.key("x") (a window action key), U.hover(rowId) (the pointer into a row), and U.pad's lines (a list row's focusables
+-- left to right, Right from a row's last one into the list's side panel, Left from a panel line's first one back).
 -- Story 11: core calls onChange and onClick inside a Blueprint hook. U.toggle / U.pick / U.slide / U.click raise U.inHook
 -- around the callback, and every ui.* call made while it is up is also recorded in U.hookCalls (the dependent must do
 -- no ui work there: an asset load inside a hook stalls the engine).
@@ -33,6 +37,29 @@ function F.new()
         if U.failOn and U.failOn == id then error("nucleus.ui." .. kind .. ".create: boom", 0) end
         if opts.tooltip ~= nil then
             assert(type(opts.tooltip) == "string" and #opts.tooltip >= 1 and #opts.tooltip <= 512, kind .. ".create: bad tooltip")
+        end
+        -- UI-18: a vertical panel in a row holds only text and images, at most 8; a list's onFocus and side; selected
+        local pl = opts.place
+        if type(pl) == "table" and pl.panel then
+            local pe = U.els[pl.panel]
+            assert(pe and pe.kind == "panel", kind .. ".create: place.panel is not a panel")
+            if type(pe.place) == "table" and pe.place.row then
+                assert(kind == "text" or kind == "image", kind .. ".create: a panel in a row holds only text and images")
+                local n = 0
+                for _, e in pairs(U.byId) do if e ~= U.byId[id] and type(e.place) == "table" and e.place.panel == pl.panel then n = n + 1 end end
+                assert(U.byId[id] or n < 8, kind .. ".create: a panel in a row holds at most 8 children")
+            end
+        end
+        if kind == "panel" and type(pl) == "table" and pl.row then assert(opts.layout == "vertical", "panel.create: a panel in a row must be vertical") end
+        if kind == "list" then
+            assert(opts.onFocus == nil or type(opts.onFocus) == "function", "list.create: onFocus must be a function")
+            assert(opts.side == nil or (U.els[opts.side] and U.els[opts.side].kind == "panel"), "list.create: side must be a panel handle")
+        end
+        if kind == "button" then assert(opts.selected == nil or type(opts.selected) == "boolean", "button.create: selected must be a boolean") end
+        if kind == "text" and type(opts.style) == "table" then
+            local st = opts.style
+            assert(st.minWidth == nil or (math.type(st.minWidth) == "integer" and st.minWidth >= 0 and st.minWidth <= 1024), "text: style.minWidth 0..1024")
+            assert(st.align == nil or st.align == "left" or st.align == "center" or st.align == "right", "text: style.align")
         end
         local el = U.byId[id]
         if el then
@@ -81,6 +108,16 @@ function F.new()
         -- v2 story 5: INSTALL is disabled while a stage runs
         setEnabled = function(h, e) rec("button.setEnabled", h, e) assert(type(e) == "boolean") elOf(h).enabled = e end,
         remove = function(h) rec("button.remove", h) local el = elOf(h) el.removed, el.visible = true, false end,
+        -- v2 story 9 (UI-18): a tab's selected look
+        setSelected = function(h, b) rec("button.setSelected", h, b) assert(type(b) == "boolean", "button.setSelected: a boolean") elOf(h).selected = b end,
+    }
+    U.panel = {
+        create = function(o)
+            assert(o.layout == nil or o.layout == "vertical" or o.layout == "horizontal", "panel.create: layout")
+            return create("panel", o)
+        end,
+        setVisible = vis("panel"),
+        setStyle = function(h, st) rec("panel.setStyle", h, st) elOf(h).style = st end,
     }
     U.checkbox = {
         create = function(o) assert(type(o.onChange) == "function", "checkbox: onChange") return create("checkbox", o) end,
@@ -153,9 +190,19 @@ function F.new()
         for i = #U.order, idx + 1, -1 do closeOne(U.order[i], "parent") end
         closeOne(id, reason)
     end
+    U.actions = {}
     U.screen = {
         open = function(o)
             rec("screen.open", o)
+            -- UI-18: actions = { x, y, lb, rb } (any subset; each open sets or replaces them)
+            if o.actions ~= nil then
+                assert(type(o.actions) == "table", "screen.open: actions must be a table")
+                for k, v in pairs(o.actions) do
+                    assert(k == "x" or k == "y" or k == "lb" or k == "rb", "screen.open: unknown action " .. tostring(k))
+                    assert(type(v) == "function", "screen.open: action " .. tostring(k) .. " must be a function")
+                end
+            end
+            U.actions[o.id] = o.actions
             if U.noMenu then error("nucleus.ui.screen.open: the title-screen menu is not open (windows open only over it)", 0) end
             local w = U.windows[o.id]
             if not w then w = handle("window", o.id) U.windows[o.id] = w end
@@ -229,46 +276,186 @@ function F.new()
         inHook(el.onClick)
         return true
     end
-    -- v2 story 6: a gamepad (or the arrow keys and Enter) on window id, as core's focus moves on a screen: through the
-    -- window's buttons that are shown and enabled (their row and list shown too), in the order they were made, then
-    -- core's BACK. U.pad(id) -> { at() -> button id | "BACK", down(), up(), accept() }: accept clicks the focused
-    -- button (U.click) or, on BACK, closes the window (U.back). Focus starts on the first entry.
-    function U.pad(winId)
-        local P = { i = 1 }
-        local function shownUp(el)
-            for _ = 1, 8 do
-                if not el or el.removed or el.visible == false then return false end
-                local pl = el.place or {}
-                if pl.screen then return pl.screen.id == winId end
-                local up = pl.row or pl.list or pl.panel
-                if not up then return false end
-                el = U.els[up]
-            end
-            return false
+    -- ---------------------------------------------------------------- focus (core's focus model, simplified)
+    local FOCUSABLE = { button = true, textbox = true, choice = true, checkbox = true, slider = true }
+    -- The element's containers up to its window: row, list, panels; nil when hidden on the way or not on winId.
+    local function chain(el, winId)
+        local c = { panels = {} }
+        for _ = 1, 8 do
+            if not el or el.removed or el.visible == false then return nil end
+            local pl = el.place or {}
+            if pl.screen then return pl.screen.id == winId and c or nil end
+            local up = pl.row or pl.list or pl.panel
+            if not up then return nil end
+            local p = U.els[up]
+            if not p then return nil end
+            if pl.row and not c.row then c.row = p.id end
+            if pl.list and not c.list then c.list = p.id end
+            if pl.panel then c.panels[#c.panels + 1] = p.id end
+            el = p
         end
-        function P.items()
-            local l = {}
-            for _, c in ipairs(U.calls) do
-                if c.name == "button.create" then
-                    local el = U.byId[c.args[1].id]
-                    if el and el.enabled ~= false and shownUp(el) then
-                        local dup = false
-                        for _, x in ipairs(l) do if x == el.id then dup = true end end
-                        if not dup then l[#l + 1] = el.id end
+        return nil
+    end
+    U.chain = chain
+    -- The window's lines: each list's rows (their focusables left to right), then the window's own elements (a row's
+    -- focusables one line, a lone control its own line), then BACK. line = { ids..., row = id, list = id, panels }.
+    function U.lines(winId)
+        local listLines, other, byKey = {}, {}, {}
+        local seen = {}
+        for _, c in ipairs(U.calls) do
+            local kind = c.name:match("^(%a+)%.create$")
+            if kind and FOCUSABLE[kind] and type(c.args[1]) == "table" then
+                local el = U.byId[c.args[1].id]
+                if el and not seen[el.id] and el.enabled ~= false then
+                    local ch = chain(el, winId)
+                    if ch then
+                        seen[el.id] = true
+                        local key = ch.row or el.id
+                        local l = byKey[key]
+                        if not l then
+                            l = { row = ch.row, list = ch.list, panels = ch.panels }
+                            byKey[key] = l
+                            if ch.list then listLines[#listLines + 1] = l else other[#other + 1] = l end
+                        end
+                        l[#l + 1] = el.id
                     end
                 end
             end
-            l[#l + 1] = "BACK"
-            return l
         end
-        function P.at() local l = P.items() return l[math.min(P.i, #l)] end
-        function P.down() P.i = math.min(P.i + 1, #P.items()) return P.at() end
-        function P.up() P.i = math.max(P.i - 1, 1) return P.at() end
+        local out = {}
+        for _, l in ipairs(listLines) do out[#out + 1] = l end
+        for _, l in ipairs(other) do out[#out + 1] = l end
+        out[#out + 1] = { "BACK" }
+        return out
+    end
+    -- Focus moves to id on winId: a list's onFocus once when the focused row changes (as core does, inside its hook).
+    function U.setFocus(winId, id)
+        U.focused = id
+        local el = U.byId[id]
+        local ch = el and chain(el, winId)
+        local row = ch and ch.list and ch.row or nil
+        if row ~= U.focusRow then
+            U.focusRow = row
+            local list = row and U.byId[ch.list]
+            if list and list.onFocus then inHook(list.onFocus, list.handle, U.byId[row].handle) end
+        end
+    end
+    local function topId() return U.order[#U.order] end
+    -- core.ui.focus(h) -> true | nil, reason: a focusable (a row: its first focusable) on the mod's top open window.
+    function U.focus(h, ...)
+        rec("focus", h)
+        assert(select("#", ...) == 0, "focus: one argument")
+        local el = U.els[h]
+        assert(el and not el.removed, "nucleus.ui.focus: not an element handle")
+        local win = topId()
+        if not win then return nil, "not on top window" end
+        local target = el
+        if el.kind == "row" then
+            target = nil
+            for _, l in ipairs(U.lines(win)) do if l.row == el.id then target = U.byId[l[1]] break end end
+            if not target then
+                for id in pairs(U.open) do if id ~= win and chain(el, id) then return nil, "not on top window" end end
+                return nil, "not focusable"
+            end
+        elseif not FOCUSABLE[el.kind] then
+            return nil, "not focusable"
+        end
+        if not chain(target, win) then
+            for id in pairs(U.open) do if id ~= win and chain(target, id) then return nil, "not on top window" end end
+            return nil, "not focusable"
+        end
+        if target.enabled == false then return nil, "not focusable" end
+        U.setFocus(win, target.id)
+        return true
+    end
+    -- A window action key (X, Y, LB, RB and their keyboard twins): the top window's action, inside core's hook.
+    function U.key(k)
+        local win = topId()
+        local a = win and U.actions[win]
+        local fn = a and a[k]
+        if not fn then return false end
+        inHook(fn, U.windows[win])
+        return true
+    end
+    -- The pointer into list row rowId of the top window (or of winId): focus to its first focusable (story 36).
+    function U.hover(rowId, winId)
+        local win = winId or topId()
+        for _, l in ipairs(win and U.lines(win) or {}) do
+            if l.row == rowId then U.setFocus(win, l[1]) return true end
+        end
+        return false
+    end
+    -- A gamepad (or the arrow keys and Enter) on window id: U.pad(id) -> { at(), down(), up(), left(), right(), accept(),
+    -- items(), lines() }. Lines as U.lines; Up / Down to the next line (nearest column), Left / Right within a line;
+    -- Right on a list row's last focusable goes to the list's side panel's first line, Left on a panel line's first
+    -- element back to the row that held focus. accept clicks a button (U.click), on BACK closes the window (U.back).
+    -- Focus starts on the focused element when it is on the window, else the first line.
+    function U.pad(winId)
+        local P = { line = 1, col = 1 }
+        function P.lines() return U.lines(winId) end
+        function P.items()
+            local out = {}
+            for _, l in ipairs(P.lines()) do for _, id in ipairs(l) do out[#out + 1] = id end end
+            return out
+        end
+        local function clamp()
+            local ls = P.lines()
+            P.line = math.max(1, math.min(P.line, #ls))
+            P.col = math.max(1, math.min(P.col, #ls[P.line]))
+            return ls
+        end
+        function P.at() local ls = clamp() return ls[P.line][P.col] end
+        local function moved() local id = P.at() if id ~= "BACK" then U.setFocus(winId, id) else U.focused = "BACK" end return id end
+        do -- start on the focused element
+            for i, l in ipairs(P.lines()) do for j, id in ipairs(l) do if id == U.focused then P.line, P.col = i, j end end end
+            moved()
+        end
+        function P.down() clamp() P.line = P.line + 1 return moved() end
+        function P.up() clamp() P.line = P.line - 1 return moved() end
+        local function sideOf(l)
+            local list = l.list and U.byId[l.list]
+            return list and list.side and U.els[list.side] or nil
+        end
+        function P.right()
+            local ls = clamp()
+            local l = ls[P.line]
+            if P.col < #l then P.col = P.col + 1 return moved() end
+            local side = sideOf(l)
+            if side then
+                for i, x in ipairs(ls) do
+                    for _, pid in ipairs(x.panels or {}) do
+                        if pid == side.id then P.fromRow, P.line, P.col = l.row, i, 1 return moved() end
+                    end
+                end
+            end
+            return P.at()
+        end
+        function P.left()
+            local ls = clamp()
+            local l = ls[P.line]
+            if P.col > 1 then P.col = P.col - 1 return moved() end
+            local inSide = false
+            for _, x in ipairs(ls) do
+                local side = sideOf(x)
+                for _, pid in ipairs(l.panels or {}) do if side and pid == side.id then inSide = true end end
+            end
+            if inSide then
+                local first
+                for i, x in ipairs(ls) do
+                    if x.list then first = first or i end
+                    if x.row and x.row == P.fromRow then P.line, P.col = i, 1 return moved() end
+                end
+                if first then P.line, P.col = first, 1 return moved() end
+            end
+            return P.at()
+        end
         function P.accept()
             assert(U.open[winId], "pad: window " .. winId .. " is not open")
             local id = P.at()
             if id == "BACK" then U.back(winId) return true end
-            return U.click(id)
+            local el = U.byId[id]
+            if el.kind == "button" then return U.click(id) end
+            return true
         end
         return P
     end

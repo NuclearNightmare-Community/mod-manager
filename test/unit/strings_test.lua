@@ -11,8 +11,8 @@ end
 local function eq(got, want, name) ok(got == want, name, "got " .. tostring(got) .. ", want " .. tostring(want)) end
 
 -- English: every string the spec names, upper case.
-local want = { manage = "MANAGE MODS", title = "MOD MANAGER", name = "NAME", version = "VERSION", on = "ON", off = "OFF",
-    alwaysOn = "ALWAYS ON", configure = "CONFIGURE", nucleus = "NUCLEUS", gameBuild = "GAME BUILD", unmanaged = "UNMANAGED", unknown = "-",
+local want = { manage = "MANAGE MODS", title = "MOD MANAGER", version = "VERSION", on = "ON", off = "OFF",
+    configure = "CONFIGURE", nucleus = "NUCLEUS", gameBuild = "GAME BUILD", unmanaged = "UNMANAGED", unknown = "-",
     -- story 6
     pakFixed = "BLUEPRINT MODS CAN'T BE SWITCHED FROM THE GAME YET",
     madeFor = "MADE FOR GAME %s (BUILD %s). THIS GAME: %s (BUILD %s).",
@@ -37,20 +37,20 @@ local want = { manage = "MANAGE MODS", title = "MOD MANAGER", name = "NAME", ver
     scopeBoth = "HOST AND PLAYERS", scopeBothMeans = "THE HOST AND EVERY PLAYER NEED IT",
     scopeUnknown = "UNKNOWN", scopeUnknownMeans = "THIS MOD DOESN'T SAY WHERE IT RUNS",
     -- v2 story 4: Browse and Details
-    browse = "BROWSE", browseTitle = "BROWSE MODS", search = "SEARCH", searchHint = "TYPE TO SEARCH",
-    searchTip = "WORDS IN THE NAME OR DESCRIPTION", category = "CATEGORY", show = "SHOW", scopeFilter = "SCOPE", forFilter = "FOR",
-    all = "ALL", showAll = "ALL", showInstalled = "INSTALLED", showNotInstalled = "NOT INSTALLED", showUpdate = "UPDATE AVAILABLE",
-    forGame = "THIS GAME", forReady = "READY TO RUN", forAll = "ALL BUILDS", stateHeader = "STATE",
-    stInstalled = "INSTALLED", stUpdate = "UPDATE AVAILABLE", stConflict = "FOLDER IN USE", stAvailable = "NOT INSTALLED",
-    stOtherBuild = "OTHER GAME BUILD", needsCore = "NEEDS NUCLEUS %s", details = "DETAILS", refresh = "REFRESH",
+    searchHint = "TYPE TO SEARCH",
+    searchTip = "WORDS IN THE NAME OR DESCRIPTION", category = "CATEGORY", scopeFilter = "SCOPE", forFilter = "FOR",
+    all = "ALL", 
+    forGame = "THIS GAME", forReady = "READY TO RUN", forAll = "ALL BUILDS", 
+    stInstalled = "INSTALLED", stConflict = "CONFLICT", stAvailable = "NOT INSTALLED",
+    stOtherBuild = "OTHER BUILD", needsCore = "NEEDS NUCLEUS %s", details = "DETAILS", refresh = "REFRESH",
     catalogUpdated = "CATALOG UPDATED %s", revocationsChecked = "REVOCATIONS CHECKED %s",
     justNow = "JUST NOW", hoursAgo = "%d HOURS AGO", daysAgo = "%d DAYS AGO", offline = "OFFLINE: SAVED CATALOG",
     checking = "CHECKING CATALOG...", unavailable = "CATALOG UNAVAILABLE. CHECK YOUR CONNECTION AND PRESS REFRESH.",
     refused = "CATALOG REFUSED (%s)", tooNew = "CATALOG NEEDS A NEWER MOD MANAGER", catalogError = "CATALOG ERROR",
     busy = "CATALOG BUSY", buildUnknown = "GAME BUILD UNKNOWN", noMatch = "NO MODS MATCH", count = "%d OF %d MODS",
-    capped = "SHOWING THE FIRST %d", categoriesLine = "CATEGORIES: %s", forGameLine = "FOR GAME %s (%s)",
+    capped = "SHOWING THE FIRST %d", 
     needLine = "NEEDS %s %s: %s", needsNothing = "NEEDS NOTHING ELSE", andMoreNeeds = "AND %d MORE", met = "MET", notMet = "NOT MET",
-    installedLine = "INSTALLED %s", no = "NO", publisherLine = "PUBLISHER %s", licenseLine = "LICENSE %s",
+    
     ["cat.gameplay"] = "GAMEPLAY", ["cat.content"] = "CONTENT", ["cat.visuals"] = "VISUALS", ["cat.audio"] = "AUDIO",
     ["cat.ui"] = "USER INTERFACE", ["cat.qol"] = "QUALITY OF LIFE", ["cat.tools"] = "UTILITIES & TOOLS",
     ["cat.library"] = "LIBRARIES & FRAMEWORKS", ["cat.performance"] = "PERFORMANCE & OPTIMIZATION",
@@ -65,13 +65,19 @@ local want = { manage = "MANAGE MODS", title = "MOD MANAGER", name = "NAME", ver
     -- v2 story 6: UPDATE, revocations, UNINSTALL
     update = "UPDATE", updateTitle = "UPDATE %s %s → %s?", updatesOnRestart = "%s UPDATES WHEN THE GAME RESTARTS",
     updateRefused = "UPDATE REFUSED (%s)", updateFailed = "UPDATE FAILED", cantUpdateNeeds = "CAN'T UPDATE: %s NEEDS %s %s",
-    cantUpdate = "CAN'T UPDATE %s (%s)", versionArrow = "%s → %s", stRevoked = "REVOKED", revokedTip = "REVOKED: %s",
-    nRevoked = "%d REVOKED", nUpdates = "%d UPDATES AVAILABLE", review = "REVIEW", updates = "UPDATES",
+    cantUpdate = "CAN'T UPDATE %s (%s)", stRevoked = "REVOKED", revokedTip = "REVOKED: %s",
+    review = "REVIEW", 
     oneRevoked = "%s %s WAS REVOKED", manyRevoked = "%d INSTALLED MODS WERE REVOKED", revokedTitle = "REVOKED MODS",
     updateTo = "UPDATE TO %s", noReason = "NO REASON GIVEN", uninstall = "UNINSTALL", uninstallTitle = "UNINSTALL %s %s?",
     uninstallLine = "REMOVES ITS FILES AND ITS MODS.TXT LINE", cantUninstall = "CAN'T UNINSTALL %s: NEEDED BY %s",
     andMoreNames = "%s AND %d MORE", removedOnRestart = "%s IS REMOVED WHEN THE GAME RESTARTS",
-    uninstallRefused = "UNINSTALL REFUSED (%s)", uninstallFailed = "UNINSTALL FAILED", removing = "REMOVING %s..." }
+    uninstallRefused = "UNINSTALL REFUSED (%s)", uninstallFailed = "UNINSTALL FAILED", removing = "REMOVING %s...",
+    -- v2 story 9: the one window (layout D)
+    tabInstalled = "INSTALLED", tabBrowse = "BROWSE", tabUpdates = "UPDATES (%d)", stUpdateArrow = "UPDATE %s → %s", stOff = "OFF",
+    dpVersion = "VERSION %s", dpFor = "FOR %s", dpInstalled = "INSTALLED %s", categoryLine = "CATEGORY: %s", whoNeeds = "WHO NEEDS IT: %s",
+    source = "SOURCE: %s", noModSelected = "NO MOD SELECTED", modListChanged = "MOD LIST CHANGED", turnOn = "TURN ON",
+    hideDetails = "HIDE DETAILS", showDetails = "SHOW DETAILS", filters = "FILTERS", tabs = "TABS", back = "BACK",
+    padA = "A", padX = "X", padY = "Y", padLbRb = "LB/RB", padB = "B" }
 for k, v in pairs(want) do eq(S.TABLES.en[k], v, "en." .. k) end
 for k, v in pairs(S.TABLES.en) do
     ok(want[k] ~= nil, "en." .. k .. " is a string the spec names")

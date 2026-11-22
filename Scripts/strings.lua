@@ -10,11 +10,9 @@ S.TABLES = {
     en = {
         manage = "MANAGE MODS",       -- the title-screen menu entry
         title = "MOD MANAGER",        -- the main window's title
-        name = "NAME",                -- header
         version = "VERSION",          -- header, and the Configure window's version line
         on = "ON",                    -- the toggle box's tooltips
         off = "OFF",
-        alwaysOn = "ALWAYS ON",
         configure = "CONFIGURE",      -- the gear's tooltip
         nucleus = "NUCLEUS",          -- the Configure window's lines
         gameBuild = "GAME BUILD",
@@ -63,21 +61,15 @@ S.TABLES = {
         scopeUnknown = "UNKNOWN",
         scopeUnknownMeans = "THIS MOD DOESN'T SAY WHERE IT RUNS",
         -- v2 story 4: Browse (the catalog's mods for this game build) and its Details window
-        browse = "BROWSE",                           -- the main window's button
-        browseTitle = "BROWSE MODS",
-        search = "SEARCH",                           -- the filter rows' labels
         searchHint = "TYPE TO SEARCH",
         searchTip = "WORDS IN THE NAME OR DESCRIPTION",
         category = "CATEGORY",                       -- a filter's label and a header
-        show = "SHOW",
         scopeFilter = "SCOPE",
         forFilter = "FOR",
         all = "ALL",                                 -- CATEGORY and SCOPE: every one
-        showAll = "ALL", showInstalled = "INSTALLED", showNotInstalled = "NOT INSTALLED", showUpdate = "UPDATE AVAILABLE",
         forGame = "THIS GAME", forReady = "READY TO RUN", forAll = "ALL BUILDS",
-        stateHeader = "STATE",
-        stInstalled = "INSTALLED", stUpdate = "UPDATE AVAILABLE", stConflict = "FOLDER IN USE", stAvailable = "NOT INSTALLED",
-        stOtherBuild = "OTHER GAME BUILD",
+        stInstalled = "INSTALLED", stConflict = "CONFLICT", stAvailable = "NOT INSTALLED",
+        stOtherBuild = "OTHER BUILD",
         needsCore = "NEEDS NUCLEUS %s",              -- the warning icon's tooltip
         details = "DETAILS",
         refresh = "REFRESH",
@@ -95,15 +87,10 @@ S.TABLES = {
         noMatch = "NO MODS MATCH",
         count = "%d OF %d MODS",
         capped = "SHOWING THE FIRST %d",
-        categoriesLine = "CATEGORIES: %s",           -- the Details window
-        forGameLine = "FOR GAME %s (%s)",
         needLine = "NEEDS %s %s: %s",
         needsNothing = "NEEDS NOTHING ELSE",
         andMoreNeeds = "AND %d MORE",
         met = "MET", notMet = "NOT MET",
-        installedLine = "INSTALLED %s", no = "NO",
-        publisherLine = "PUBLISHER %s",
-        licenseLine = "LICENSE %s",
         -- v2 story 5: INSTALL (a Browse row's button and Details'), its confirm window and the results
         install = "INSTALL",                         -- the buttons
         pendingRestart = "PENDING RESTART",          -- a row staged this session
@@ -128,14 +115,10 @@ S.TABLES = {
         updateFailed = "UPDATE FAILED",
         cantUpdateNeeds = "CAN'T UPDATE: %s NEEDS %s %s",
         cantUpdate = "CAN'T UPDATE %s (%s)",
-        versionArrow = "%s → %s",                    -- the main window's version cell with an update
         -- revocations: the badge, the main window's notice line, the title-screen notice, the revoked window
         stRevoked = "REVOKED",                        -- a Browse row's state
         revokedTip = "REVOKED: %s",                   -- the red warning icon's tooltip (the reason)
-        nRevoked = "%d REVOKED",                      -- the main window's notice line
-        nUpdates = "%d UPDATES AVAILABLE",
         review = "REVIEW",
-        updates = "UPDATES",
         oneRevoked = "%s %s WAS REVOKED",             -- the title-screen notice
         manyRevoked = "%d INSTALLED MODS WERE REVOKED",
         revokedTitle = "REVOKED MODS",                -- the revoked window
@@ -151,6 +134,20 @@ S.TABLES = {
         uninstallRefused = "UNINSTALL REFUSED (%s)",
         uninstallFailed = "UNINSTALL FAILED",
         removing = "REMOVING %s...",                   -- the message line while the unstage job runs
+        -- v2 story 9: the one window (layout D): its tabs, a row's state, the details panel, the prompt row
+        tabInstalled = "INSTALLED", tabBrowse = "BROWSE", tabUpdates = "UPDATES (%d)",
+        stUpdateArrow = "UPDATE %s → %s",              -- a row's state: an update from the installed version
+        stOff = "OFF",
+        dpVersion = "VERSION %s", dpFor = "FOR %s", dpInstalled = "INSTALLED %s", -- the panel's version line, joined by " · "
+        categoryLine = "CATEGORY: %s",
+        whoNeeds = "WHO NEEDS IT: %s",                 -- story 12's scope words
+        source = "SOURCE: %s",                         -- the catalog's repo, text only
+        noModSelected = "NO MOD SELECTED",
+        modListChanged = "MOD LIST CHANGED",           -- a click on a mod the list no longer shows
+        turnOn = "TURN ON",
+        hideDetails = "HIDE DETAILS", showDetails = "SHOW DETAILS", -- X's caption
+        filters = "FILTERS", tabs = "TABS", back = "BACK",          -- Y's, LB/RB's and B's captions
+        padA = "A", padX = "X", padY = "Y", padLbRb = "LB/RB", padB = "B", -- the prompt's glyphs
         -- the 14 categories (spec-mod-manager-v2/categories.md), cat.<id>
         ["cat.gameplay"] = "GAMEPLAY", ["cat.content"] = "CONTENT", ["cat.visuals"] = "VISUALS", ["cat.audio"] = "AUDIO",
         ["cat.ui"] = "USER INTERFACE", ["cat.qol"] = "QUALITY OF LIFE", ["cat.tools"] = "UTILITIES & TOOLS",
