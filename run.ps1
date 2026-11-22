@@ -61,6 +61,12 @@
   and deletes the self-update's bin\<Core>Restart.<txn>.old; the run stops it before the game closes, so that removal
   is never applied) and ends at the driver's END line. The VM
   restore puts HudClock, WhistleMute, core and NucleusData back as they were.
+  The layout scenario (Mod Manager v2 story 9; VM only, the update scenario's fixture catalog and deploy, two game
+  sessions in one run): the one window by keys, clicks and hovers (X / Y / Q / E are the keyboard twins of the
+  gamepad's X / Y / LB / RB): Waypoints installed from BROWSE, HUD Clock updated from UPDATES by a click, core updated by
+  keys, WhistleMute turned off and uninstalled from the details panel, Configure opened and closed, RESTART NOW;
+  session 2 checks Waypoints, HUD Clock 0.3.1 and the new core run and WhistleMute is gone. Screenshots sp-d-installed,
+  sp-d-nodetails, sp-d-browse, sp-d-updates and sp-d-session2.
   The browse scenario (Mod Manager v2 story 4; VM only) runs against the live catalog: the Mod Manager's startup refresh
   and one REFRESH reach the catalog's endpoints through core's native part; it ends at the driver's END line.
   Keeps the log as <workspace>/dumps/<copy>/mod-manager/<scenario>[.vm].log (ignored by git) and runs check.ps1 on it.
@@ -73,15 +79,15 @@
 #>
 param(
     [Parameter(Mandatory)] [string] $Instance,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout')]
     [string] $Scenario = 'screen',
-    [int] $TimeoutSec = 0, # 0: screen 1200 s (about 90 requests and two map loads), restart 600 s (two launches), apply 1200 s (four launches and three helper runs), browse 600 s (two live refreshes), install 900 s (two launches, a download and an apply), update 900 s (two launches, three stages and an apply), others 420 s; x1.5 in the VM
+    [int] $TimeoutSec = 0, # 0: screen 1200 s (about 90 requests and two map loads), restart 600 s (two launches), apply 1200 s (four launches and three helper runs), browse 600 s (two live refreshes), install 900 s (two launches, a download and an apply), update 900 s (two launches, three stages and an apply), layout 1200 s (two launches, four stages, a toggle and an apply), others 420 s; x1.5 in the VM
     [ValidateSet('host', 'vm')] [string] $Target = 'vm',
     [switch] $AllowOtherDrivers # run even when another runner's test mod is enabled in the copy (tools/run-guard)
 )
 $ErrorActionPreference = 'Stop'
-$hostTimeout = switch ($Scenario) { 'screen' { 1200 } 'restart' { 600 } 'apply' { 1200 } 'browse' { 600 } 'install' { 900 } 'update' { 900 } default { 420 } }
-if ($Scenario -in 'restart', 'apply', 'install', 'update' -and $Target -ne 'vm') { throw "The $Scenario scenario runs only in the VM (-Target vm): the host runner does not follow a game that starts itself again." }
+$hostTimeout = switch ($Scenario) { 'screen' { 1200 } 'restart' { 600 } 'apply' { 1200 } 'browse' { 600 } 'install' { 900 } 'update' { 900 } 'layout' { 1200 } default { 420 } }
+if ($Scenario -in 'restart', 'apply', 'install', 'update', 'layout' -and $Target -ne 'vm') { throw "The $Scenario scenario runs only in the VM (-Target vm): the host runner does not follow a game that starts itself again." }
 if ($Scenario -eq 'browse' -and $Target -ne 'vm') { throw "The browse scenario runs only in the VM (-Target vm): its driver asks for 'key RIGHT', 'type <text>' and screenshots, which only the VM runner serves (the host runner serves key ENTER, UP and DOWN, clicks, moves and wheels)." }
 if ($TimeoutSec -le 0 -and $Target -eq 'host') { $TimeoutSec = $hostTimeout }
 $CoreName = 'Nucleus'
@@ -212,12 +218,15 @@ if ($Target -eq 'vm') {
         $runBasePaks += 'HudClock_P.pak'
         $relaunch = @{ RepeatUntilEnd = $true; DataDirs = "${CoreName}Data" }
     }
-    if ($Scenario -eq 'update') {
+    if ($Scenario -in 'update', 'layout') {
         # Story 6 (v2): HudClock and WhistleMute are the deploy's fixtures (their VM copies saved and put back by the
         # restore); two sessions; core's data folder saved and put back; the fixture catalog served inside the VM.
+        # v2 story 9 (layout): Waypoints is installed by core's helper during the run; listing it makes the restore
+        # remove it (and put back whatever the copy had).
         $runMods += 'HudClock', 'WhistleMute'
         $runPaks += 'HudClock.pak', 'WhistleMute.pak'
         $runBasePaks += 'HudClock_P.pak', 'WhistleMute_P.pak'
+        if ($Scenario -eq 'layout') { $runMods += 'Waypoints'; $runPaks += 'Waypoints.pak'; $runBasePaks += 'Waypoints_P.pak' }
         $ueRel = 'NuclearNightmare\Binaries\Win64\ue4ss'
         $relaunch = @{ RepeatUntilEnd = $true; DataDirs = "${CoreName}Data"; FixtureServer = @{
                 Map = "$ueRel\Mods\$driver\fixture\map.json"; Template = "$ueRel\Mods\$driver\fixture\catalog-test.template.json"

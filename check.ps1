@@ -16,12 +16,13 @@
       Dep both, Long host-plus, the fixture's retired 'all' and every row without a mod.json unknown), its tooltip
       (stip, that scope's words) and Configure's RUNS ON line (runs, 'RUNS ON: ' and the same words). No row for a
       UE4SS built-in, shared or NuclearNightmare-Windows.
-    - GEARLOOK: at least one "OK GEARLOOK ... looks dim (offers dim)" (a dimmed gear drawn as its Configure offers;
-      a gear holding keyboard focus is skipped; a FAIL GEARLOOK fails the run like any driver FAIL).
+    v2 story 9 (layout D): the toggle and box come from each row's details panel (TURN OFF / ON: lock when absent,
+      fixed when disabled), the scope and its words from the panel's WHO NEEDS IT line, the gear from CONFIGURE's
+      Configure window; a row has one warning image (status 0 or 1: the fixture's build problem).
     - STATUS (story 6): the Mod Manager's first STATUS line for Nucleus, ModManagerBase, ModManagerDep and ModManagerBare
       is "none"; the fixture's names both games and both dependency problems.
-    - MEASURE: the long name's desired width over its allotted width (cut), its right edge left of the version
-      column's left edge, the header's NAME within 1 unit of the row's name.
+    - MEASURE: the long name's desired width over its allotted width (cut), its right edge left of the row's warning
+      image.
     - TGFIRST (story 11): the first toggle of the session, before any Configure and with no restart icon shown
       (TGFIRSTCOLD: core's restart texture still cold): ENTER on Dep's focused checkbox
       (TGFIRSTFOCUS) turns it off within 10 s with the restart icon (TGFIRST); core story 42: core's CommonInput calls
@@ -86,8 +87,15 @@
   there (UPOLDBEFORE), then "UNINSTALL ask" HUD Clock, "UNINSTALL done outcome=ok ... kept=0" (its files from
   installed.txt) and "APPLY start ok" (a helper starts: only one in apply mode deletes the .old), the driver's UP*
   checks (UPOLD: the .old gone), END result=PASS.
+  layout (Mod Manager v2 story 9; VM, the update scenario's fixture catalog, two sessions split at "[run.ps1] SESSION
+  2"): the whole log as update. Session 1: the test main.dll's catalog, CATALOG done ok, TAB installed and browse with
+  at least 4 rows, Waypoints' MROW act=install state=available, TAB updates shown=2, PANEL lines with visible=0 and 1,
+  the Waypoints install, the HUD Clock and core updates, TOGGLE WhistleMute off, its uninstall, CONFIGURE HudClock, one
+  ACTION line per action, the driver's LY* checks, RESTART NOW; computed: every TAB line followed by one MROW line per
+  row. Session 2: core's READY, [HudClock] and [Waypoints] lines, the apply result, the LY* checks, END result=PASS. The
+  screenshots sp-d-installed, -nodetails, -browse, -updates and -session2 exist in -ShotDir (default <copy>\vm).
   Exit code 1 when any check fails; otherwise prints "All checks passed."
-  Scenarios: screen, no-core, old-core, restart, apply, browse, install, update (run.ps1 drives them); unit needs no log: it runs test.ps1.
+  Scenarios: screen, no-core, old-core, restart, apply, browse, install, update, layout (run.ps1 drives them); unit needs no log: it runs test.ps1.
   -Target vm: a log from run.ps1 -Target vm. The VM's game shares the CPU with the host, so core's "hud slow tick"
   WARN under the Mod Manager's tag is soft there.
 .EXAMPLE
@@ -96,11 +104,12 @@
 param(
     [string] $Instance,
     [string] $Log,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'unit')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout', 'unit')]
     [string] $Scenario = 'screen',
     [ValidateSet('host', 'vm')] [string] $Target = 'host',
     [string] $CoreManifest, # Nucleus's deployed mod.json; default: -Instance's, else the workspace's mods/Nucleus/build/package
-    [string] $CatalogIndex  # browse: the catalog's index.json to name packages by (default: the workspace's catalog/index.json)
+    [string] $CatalogIndex, # browse: the catalog's index.json to name packages by (default: the workspace's catalog/index.json)
+    [string] $ShotDir       # layout: the VM run's screenshots (default: <copy>\vm beside the log's mod-manager folder)
 )
 if ($Scenario -eq 'unit') { & pwsh -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'test.ps1'); exit $LASTEXITCODE }
 . (Join-Path $PSScriptRoot 'deploy-lib.ps1')
@@ -164,22 +173,20 @@ $expect = @{
         "\[$D\] ENTRY menu1 text=MANAGE MODS above=OPTIONS below=QUIT\s*$"
         "\[$D\] OK ENTRYPOS menu1 ", "\[$D\] OK ENTRYLOOK menu1 ", "\[$D\] OK ENTRYPOS menu2 ", "\[$D\] OK ENTRYLOOK menu2 "
         "\[$D\] OK OPEN first ", "\[$D\] OK TITLE first "
-        "\[$D\] OK MEASURECUT ", "\[$D\] OK MEASUREEDGE ", "\[$D\] OK MEASUREALIGN "
+        "\[$D\] OK MEASURECUT ", "\[$D\] OK MEASUREEDGE "
         "\[$D\] OK CARDFIT "
-        # story 10: ROW's gear is what Configure offers; the look is judged on gears without keyboard focus
-        "\[$D\] OK GEARLOOK .* looks dim \(offers dim\)"
         # story 6: on/off, the confirm, the icons, the banner and QUIT GAME, state.json, the fixed rows
         "\[$D\] OK TGROWS ", "\[$D\] OK TXT0 ", "\[$D\] OK TGLIVE ", "\[$D\] OK TGSTART ", "\[$D\] OK TGDEPOFF ", "\[$D\] OK TGNOCONFIRM "
         "\[$D\] OK TGDEPICON ", "\[$D\] OK PENDINGUI ", "\[$D\] OK STATEOFF ", "\[$D\] OK CARDFIT2 ", "\[$D\] OK TGDEPON ", "\[$D\] OK TGDEPON2 "
         "\[$D\] OK PENDINGOFF ", "\[$D\] OK STATEON ", "\[$D\] OK CONFIRMTEXT ", "\[$D\] OK CONFIRMWAIT ", "\[$D\] OK CONFIRMBACK "
         "\[$D\] OK CONFIRMCLOSED ", "\[$D\] OK CONFIRMOFF ", "\[$D\] OK TGBASEICON ", "\[$D\] OK DEPICON ", "\[$D\] OK PENDINGUI2 "
-        "\[$D\] OK STATEBASE ", "\[$D\] OK PAKFIXED ", "\[$D\] OK FIXEDINERT "
+        "\[$D\] OK STATEBASE ", "\[$D\] OK PAKFIXED ", "\[$D\] OK LOCKPANEL ", "\[$D\] OK FIXEDINERT "
         # story 11: the first toggle before any Configure (cold T_Restart): ENTER on Dep's focused checkbox, then a mouse click
         "\[$D\] OK TGFIRSTCOLD ", "\[$D\] OK TGFIRSTFOCUS ", "\[$D\] OK TGFIRST ", "\[$D\] OK TGFIRSTCLICK "
-        # core story 39 (0.15.4): no focus chip after the mouse open; the chip on Base's checkbox after LEFT, on its gear after RIGHT; no chip WARN
+        # core story 39 (0.15.4): no focus chip after the mouse open; the chip on Base's row button, then (RIGHT) on the details panel's CONFIGURE; no chip WARN
         "\[$D\] OK CHIP open ", "\[$D\] OK CHIP tg ", "\[$D\] OK CHIP cfg "
-        # core story 42 (0.17.1): the chip stays on Dep's focused checkbox after ENTER, box off then on
-        "\[$D\] OK CHIP enter1 ", "\[$D\] OK CHIP enter2 ", "\[$D\] OK CIPROBE ", "\[$D\] OK CHIP backoff "
+        # core story 42 (0.17.1): the chip stays on the panel's focused TURN OFF / ON after ENTER, Dep off then on
+        "\[$D\] OK CHIP enter1 ", "\[$D\] OK CHIP enter2 ", "\[$D\] OK CIPROBE "
         "!\[$M\] WARN .*(focus chip|list row)"
         "#3|\[$M\] TOGGLE ModManagerDep off\s*$", "#3|\[$M\] TOGGLE ModManagerDep on\s*$", "#1|\[$M\] TOGGLE ModManagerBase off\s*$"
         "#7|\[$M\] TOGGLE "
@@ -222,10 +229,11 @@ $expect = @{
         "\[$M\] BROWSE pkg nuclearnightmare-community\.nucleus v=\S+ cat=\S+ scope=\S+ state=installed core=ok\s*$"
         "\[$M\] BROWSE pkg nuclearnightmare-community\.mod-manager v=\S+ cat=\S+ scope=\S+ state=installed core=ok\s*$"
         "\[$M\] BROWSE filter cat=audio show=all "
-        "\[$M\] BROWSE filter cat=audio show=installed "
+        "\[$M\] BROWSE filter cat=audio show=all scope=client "
         "\[$M\] BROWSE filter cat=all show=all scope=all for=game q=clock shown=1 ids=nuclearnightmare-community\.hud-clock\s*$"
-        "#1|\[$M\] DETAILS nuclearnightmare-community\.hud-clock lines=[1-5]\s*$"
-        "\[$D\] OK BWDONE startup ", "\[$D\] OK BWROWS ", "\[$D\] OK BWOPEN ", "\[$D\] OK BWLIST ", "\[$D\] OK BWCAT ", "\[$D\] OK BWSHOW "
+        # v2 story 9: the details panel follows the pointer onto HUD Clock's row (no Details window)
+        "\[$M\] PANEL nuclearnightmare-community\.hud-clock visible=1\s*$"
+        "\[$D\] OK BWDONE startup ", "\[$D\] OK BWROWS ", "\[$D\] OK BWOPEN ", "\[$D\] OK BWLIST ", "\[$D\] OK BWCAT ", "\[$D\] OK BWSCOPE "
         "\[$D\] OK BWRESET ", "\[$D\] OK BWSEARCH ", "\[$D\] OK BWDETAILS ", "\[$D\] OK BWDONE after REFRESH "
         '^\[run\.ps1\] FILES unchanged$'
     )
@@ -242,6 +250,16 @@ $expect = @{
     )
     # Mod Manager v2 story 6: the patterns of the whole log (each session below is checked on its own part).
     'update' = @(
+        '^\[run\.ps1\] SESSION 2 \(relaunched by the game\)\s*$'
+        '#1|^\[run\.ps1\] SESSION '
+        '#1|^\[run\.ps1\] RELAUNCH old=\d+ new=\d+ cmdline=same userdir=yes\s*$'
+        '^\[run\.ps1\] RUN finished\s*$'
+        '^\[run\.ps1\] FIXTURE server pid=\d+ port=\d+ cert=[0-9a-f]{64} config=\S+/catalog-test\.json\s*$'
+        '!\[[A-Za-z]+\] ERROR '
+        "#1|\[$D\] END result="
+    )
+    # Mod Manager v2 story 9: the patterns of the whole log (each session below is checked on its own part).
+    'layout' = @(
         '^\[run\.ps1\] SESSION 2 \(relaunched by the game\)\s*$'
         '#1|^\[run\.ps1\] SESSION '
         '#1|^\[run\.ps1\] RELAUNCH old=\d+ new=\d+ cmdline=same userdir=yes\s*$'
@@ -548,6 +566,89 @@ if ($Scenario -eq 'update') {
     )) $s2 'session 2: '
 }
 
+if ($Scenario -eq 'layout') {
+    # Mod Manager v2 story 9: session 1 drives the one window (install, two updates, a toggle, an uninstall, Configure,
+    # RESTART NOW); session 2 is the relaunched game after core's helper applied it all.
+    $cut = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\[run\.ps1\] SESSION 2 ') { $cut = $i; break } }
+    $s1 = if ($cut -gt 0) { @($lines[0..($cut - 1)]) } elseif ($cut -lt 0) { $lines } else { @() }
+    $s2 = if ($cut -ge 0 -and $cut + 1 -lt $lines.Count) { @($lines[($cut + 1)..($lines.Count - 1)]) } else { @() }
+    $HC = 'nuclearnightmare-community\.hud-clock'; $WM = 'nuclearnightmare-community\.whistle-mute'; $WP = 'nuclearnightmare-community\.waypoints'
+    $CI = 'nuclearnightmare-community\.' + $K.ToLowerInvariant()
+    $marker = 'NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE: catalog-test\.json read'
+    $each = $running + @("\[$D\] SCENARIO layout\s*$")
+    Test-Patterns ($each + @(
+        "#1|\[$D\] LAYOUT session 1\s*$"
+        "\[$K\] native: catalog: $marker"
+        "\[$M\] CATALOG done outcome=ok source=network "
+        # one row per mod on each tab: INSTALLED at least 4, BROWSE at least 4 with Waypoints NOT INSTALLED, UPDATES 2
+        "\[$M\] TAB installed shown=([4-9]|\d\d+) total=\d+\s*$"
+        "\[$M\] TAB browse shown=([4-9]|\d\d+) total=\d+\s*$"
+        "\[$M\] MROW browse \d+ id=$WP act=install state=available\s*$"
+        "\[$M\] TAB updates shown=2 total=2\s*$"
+        "\[$M\] PANEL \S+ visible=0\s*$"
+        "\[$M\] PANEL \S+ visible=1\s*$"
+        "#1|\[$M\] INSTALL ask $WP set=$WP@\S+\s*$"
+        "#1|\[$M\] INSTALL done outcome=ok txn=[0-9a-f]{32} owners=1 ops=\d+\s*$"
+        "#1|\[$M\] UPDATE ask $HC set=$HC@0\.3\.1\s*$"
+        "#1|\[$M\] UPDATE ask $CI set=$CI@\S+\s*$"
+        "#2|\[$M\] UPDATE done outcome=ok txn=[0-9a-f]{32} owners=1 ops=\d+\s*$"
+        "#1|\[$M\] TOGGLE WhistleMute off\s*$"
+        "#1|\[$M\] UNINSTALL ask $WM\s*$"
+        "#1|\[$M\] UNINSTALL done outcome=ok txn=[0-9a-f]{32} files=\d+ kept=0\s*$"
+        "!\[$M\] (INSTALL|UPDATE|UNINSTALL) (refuse|cancel) "
+        "\[$M\] CONFIGURE \d+ HudClock\s*$"
+        "\[$M\] ACTION install $WP\s*$", "\[$M\] ACTION update $HC\s*$", "\[$M\] ACTION update $CI\s*$"
+        "\[$M\] ACTION toggle $WM\s*$", "\[$M\] ACTION uninstall $WM\s*$", "\[$M\] ACTION configure $HC\s*$"
+        "!\[$M\] ACTION stale "
+        "\[$M\] APPLY start (ok|already started)\s*$"
+        "\[$D\] OK LYINSTALLED ", "\[$D\] OK LYUPDCOUNT ", "\[$D\] OK LYPANEL ", "\[$D\] OK LYPANELDOWN ", "\[$D\] OK LYPANELHOVER "
+        "\[$D\] OK LYXHIDE ", "\[$D\] OK LYXSHOW ", "\[$D\] OK LYBROWSE ", "\[$D\] OK LYSEARCH ", "\[$D\] OK LYWPINSTALL ", "\[$D\] OK LYINTITLE "
+        "\[$D\] OK LYINDONE ", "\[$D\] OK LYUPDROWS ", "\[$D\] OK LYHCUPDATE ", "\[$D\] OK LYUPD1 ", "\[$D\] OK LYCOREFOCUS ", "\[$D\] OK LYCORETITLE "
+        "\[$D\] OK LYUPD2 ", "\[$D\] OK LYQQ ", "\[$D\] OK LYRIGHT ", "\[$D\] OK LYTOGFOCUS ", "\[$D\] OK LYTOGGLE ", "\[$D\] OK LYUNFOCUS "
+        "\[$D\] OK LYUNTITLE ", "\[$D\] OK LYUNDONE ", "\[$D\] OK LYWAIT ", "\[$D\] OK LYCFG ", "\[$D\] OK LYRESTART "
+        "\[$D\] CLICK RESTART NOW at "
+        "#1|\[$M\] RESTART mode=direct pending=[1-9]\d*\s*$"
+        "!\[$M\] WARN RESTART NOW"
+        "!\[$D\] END result="
+    )) $s1 'session 1: '
+    Test-Patterns ($each + @(
+        "#1|\[$D\] LAYOUT session 2\s*$"
+        "!\[$K\] native: catalog: $marker"
+        "\[$K\] READY version=\d+\.\d+\.\d+ "
+        "\[HudClock\] ", "\[Waypoints\] "
+        "#1|\[$M\] APPLY status staged=none result=applied "
+        "#1|\[$M\] APPLY result applied "
+        "#1|\[$M\] APPLY ack ok\s*$"
+        "!\[$M\] NOTICE shown "
+        "\[$D\] OK LYAPPLIED ", "\[$D\] OK LYCORE ", "\[$D\] OK LYHC ", "\[$D\] OK LYWP ", "\[$D\] OK LYWMGONE ", "\[$D\] OK LYMODSTXT "
+        "\[$D\] OK LYROW2 ", "\[$D\] OK LYROWS2 "
+        "\[$D\] END result=PASS"
+        "!\[$M\] RESTART mode="
+    )) $s2 'session 2: '
+    # ---- one MROW line per mod: every TAB line is followed by exactly min(shown, 250) MROW lines of that tab
+    $tabs = 0
+    for ($i = 0; $i -lt $s1.Count; $i++) {
+        if ($s1[$i] -notmatch "\[$M\] TAB (\S+) shown=(\d+) total=(\d+)\s*$") { continue }
+        $tabs++
+        $tab, $shown = $Matches[1], [int]$Matches[2]
+        $n = 0
+        for ($j = $i + 1; $j -lt $s1.Count -and $s1[$j] -match "\[$M\] MROW (\S+) (\d+) "; $j++) { if ($Matches[1] -eq $tab) { $n++ } }
+        $want = [math]::Min($shown, 250)
+        if ($n -ne $want) { Fail "TAB line $($i + 1) ($tab shown=$shown) is followed by $n MROW line(s), want $want" }
+    }
+    if ($tabs -ge 3) { Pass "every one of the $tabs TAB lines is followed by one MROW line per row" } else { Fail "TAB lines: $tabs (at least 3: INSTALLED, BROWSE, UPDATES)" }
+    # ---- the screenshots (VM): sp-d-installed, sp-d-nodetails, sp-d-browse, sp-d-updates, sp-d-session2
+    if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
+    $shots = 'd-installed', 'd-nodetails', 'd-browse', 'd-updates', 'd-session2'
+    if (Test-Path -LiteralPath $ShotDir) {
+        foreach ($sh in $shots) {
+            $f = Join-Path $ShotDir "sp-$sh.png"
+            if ((Test-Path -LiteralPath $f) -and (Get-Item -LiteralPath $f).Length -gt 0) { Pass "screenshot sp-$sh.png" } else { Fail "screenshot sp-$sh.png in $ShotDir" }
+        }
+    } else { Write-Host "warn: no screenshot folder at $ShotDir; the screenshots are not checked"; $warned++ }
+}
+
 function IndexOf([string] $p) { for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match $p) { return $i } } return -1 }
 
 if ($Scenario -eq 'screen') {
@@ -593,7 +694,7 @@ if ($Scenario -eq 'screen') {
         (W $depMj.displayName $depMj.version 'on' 'live' 'dim' '-' (BuildOf $depMj) 0 '-' 'both')
         (W "${name}Bare" '-' 'off' 'live' 'dim' '-' '-')
         (W "${name}Driver" '-' 'on' 'live' 'dim' '-' '-')
-        (W "${name}Fixture" $fixture.version 'off' 'live' 'lit' '>=0.1.0' 'V0.0.0 1' 2 'warning,warning' 'unknown')
+        (W "${name}Fixture" $fixture.version 'off' 'live' 'lit' '>=0.1.0' 'V0.0.0 1' 1 'warning' 'unknown')
         (W $long.displayName $long.version 'off' 'live' 'dim' '>=0.2.0' (BuildOf $long) 0 '-' 'host-plus')
         (W "${name}Pak" 'UNMANAGED' 'on' 'fixed' 'dim' '-' '-')
         (W "${name}PakOff" 'UNMANAGED' 'off' 'fixed' 'dim' '-' '-')
@@ -620,13 +721,12 @@ if ($Scenario -eq 'screen') {
     $present = @($rows | Where-Object { $_.Name -in $absent })
     if (-not $present) { Pass 'no row for a UE4SS built-in, shared or NuclearNightmare-Windows' } else { Fail "rows that must be absent: $(($present | ForEach-Object Name) -join ', ')" }
 
-    # ---- MEASURE: cut, edge, header alignment (layout units)
+    # ---- MEASURE: cut, edge (layout units; v2 story 9: the name in its row's text panel, left of the warning image)
     $measure = @($lines | Where-Object { $_ -match "\[$D\] MEASURE name width=" })[0]
-    if ($measure -and $measure -match 'width=(-?[\d.]+) desired=(-?[\d.]+) right=(-?[\d.]+) verLeft=(-?[\d.]+) headerLeft=(-?[\d.]+) rowLeft=(-?[\d.]+)') {
-        $width, $desired, $right, $verLeft, $hdrLeft, $rowLeft = [double]$Matches[1], [double]$Matches[2], [double]$Matches[3], [double]$Matches[4], [double]$Matches[5], [double]$Matches[6]
+    if ($measure -and $measure -match 'width=(-?[\d.]+) desired=(-?[\d.]+) right=(-?[\d.]+) nextLeft=(-?[\d.]+)') {
+        $width, $desired, $right, $nextLeft = [double]$Matches[1], [double]$Matches[2], [double]$Matches[3], [double]$Matches[4]
         if ($width -gt 0 -and $desired -gt $width) { Pass "MEASURE the long name is cut: desired $desired > allotted $width" } else { Fail "MEASURE the long name is cut: desired $desired > allotted $width" }
-        if ($right -gt 0 -and $right -le $verLeft + 0.5) { Pass "MEASURE its right edge $right is left of the version column $verLeft" } else { Fail "MEASURE its right edge $right is left of the version column $verLeft" }
-        if ($hdrLeft -gt 0 -and [math]::Abs($hdrLeft - $rowLeft) -le 1) { Pass "MEASURE the header's NAME starts within 1 unit of the row's name ($hdrLeft vs $rowLeft)" } else { Fail "MEASURE the header's NAME starts within 1 unit of the row's name ($hdrLeft vs $rowLeft)" }
+        if ($right -gt 0 -and $right -le $nextLeft + 0.5) { Pass "MEASURE its right edge $right is left of the row's warning image $nextLeft" } else { Fail "MEASURE its right edge $right is left of the row's warning image $nextLeft" }
     } else { Fail 'MEASURE line' }
 
     # ---- FIXED: nothing from the Mod Manager while the lock and a pak's disabled box are clicked
@@ -717,11 +817,11 @@ if ($Scenario -eq 'browse') {
     $clock = @($lines | Where-Object { $_ -match "\[$M\] BROWSE filter cat=all show=all scope=all for=game q=clock shown=" })
     if ($clock -and $clock[-1] -match 'shown=1 ids=nuclearnightmare-community\.hud-clock\s*$') { Pass "'clock' leaves only nuclearnightmare-community.hud-clock" }
     else { Fail "'clock' leaves only nuclearnightmare-community.hud-clock: $($clock | Select-Object -Last 1)" }
-    # ---- REFRESH reached a second done after the Details window
-    $idet, $idone2 = (IndexOf "\[$M\] DETAILS "), -1
+    # ---- REFRESH reached a second done after the details panel showed HUD Clock (v2 story 9)
+    $idet, $idone2 = (IndexOf "\[$M\] PANEL nuclearnightmare-community\.hud-clock visible=1"), -1
     $dones = @(for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match "\[$M\] CATALOG done ") { $i } })
     if ($dones.Count -ge 2) { $idone2 = $dones[1] }
-    if ($idet -ge 0 -and $idone2 -gt $idet) { Pass 'REFRESH: the second CATALOG done after DETAILS' } else { Fail "REFRESH: the second CATALOG done after DETAILS (DETAILS at line $idet, second done at line $idone2)" }
+    if ($idet -ge 0 -and $idone2 -gt $idet) { Pass 'REFRESH: the second CATALOG done after the panel showed HUD Clock' } else { Fail "REFRESH: the second CATALOG done after the panel showed HUD Clock (PANEL at line $idet, second done at line $idone2)" }
 }
 
 if ($failed) { Write-Host "$failed check(s) failed."; exit 1 }

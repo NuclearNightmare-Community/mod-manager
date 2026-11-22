@@ -35,7 +35,10 @@
   with keys made for this deploy, the fixture server's map and the catalog-test template) goes into the driver's
   fixture/ folder; HUD Clock 0.3.0 (with its old-only file) and WhistleMute are installed in the installer's layout
   (no installed.txt) with "HudClock : 1" and "WhistleMute : 1". The VM run (run.ps1 -Scenario update) serves the
-  catalog in the VM and writes NucleusData/catalog-test.json; its restore puts the VM copy back.
+  catalog in the VM and writes NucleusData/catalog-test.json; its restore puts the VM copy back. The fixture catalog also
+  offers Waypoints (mods/waypoints, not installed).
+  Mod Manager v2 story 9, -Scenario layout (VM only: -Staged): the same as update (the layout scenario installs
+  Waypoints, updates HUD Clock and core, and uninstalls WhistleMute through the one window).
   A deploy without -Test removes the driver and the fixtures. -Remove deletes all of it and their mods.txt lines;
   nothing else changes (mods.txt keeps its bytes when it had none of these lines). Both also delete the apply
   fixtures' folders (core's helper installs them) and a staged change of only those fixtures (NucleusData/staged/).
@@ -50,7 +53,7 @@
 param(
     [Parameter(Mandatory)] [string] $Instance,
     [switch] $Test,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout')]
     [string] $Scenario = 'screen',
     [switch] $Force,
     [switch] $Remove,
@@ -76,6 +79,7 @@ $paksDir  = Join-Path $inst 'NuclearNightmare\Content\Paks'
 $coreData = Join-Path $ue4ss "${CoreName}Data"   # core's data folder (staged changes: staged\)
 $installTarget = 'HudClock' # Mod Manager v2 story 5: the install scenario's mod (the live catalog's HUD Clock)
 $updateMods = @('HudClock', 'WhistleMute') # Mod Manager v2 story 6: the update scenario's installed fixtures
+$layoutTarget = 'Waypoints' # Mod Manager v2 story 9: the layout scenario installs it from the fixture catalog
 $testMarker = 'NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE' # core's test main.dll (build.ps1 -TestCatalog) carries it
 
 function Stop-Deploy([string] $why) { Write-Host "$name not deployed: $why"; exit 1 }
@@ -92,10 +96,13 @@ if ($Test -and $Scenario -eq 'install') {
     if (-not $Staged) { Stop-Deploy 'the install scenario runs only in the VM (run.ps1 -Scenario install), which deploys into its stage with -Staged.' }
     $mine += $installTarget
 }
-# Story 6 (v2): the update scenario installs its own HudClock and WhistleMute (VM stage only).
-if ($Test -and $Scenario -eq 'update') {
-    if (-not $Staged) { Stop-Deploy 'the update scenario runs only in the VM (run.ps1 -Scenario update), which deploys into its stage with -Staged.' }
+# Story 6 (v2): the update scenario installs its own HudClock and WhistleMute (VM stage only); v2 story 9's layout
+# scenario uses the same fixture.
+$usesUpdateFixture = $Test -and $Scenario -in 'update', 'layout'
+if ($usesUpdateFixture) {
+    if (-not $Staged) { Stop-Deploy "the $Scenario scenario runs only in the VM (run.ps1 -Scenario $Scenario), which deploys into its stage with -Staged." }
     $mine += $updateMods
+    if ($Scenario -eq 'layout') { $mine += $layoutTarget }
 }
 $clean = Edit-ModsTxt -Lines $file.Lines -Remove $mine
 
@@ -159,10 +166,10 @@ if ($Test -and $Scenario -eq 'apply') {
 # Story 6 (v2): the update scenario's test main.dll and fixture catalog, from the workspace holding the instance (the
 # stage is <workspace>\game-instances\_vmstage). Checked and built before anything is written.
 $updateFixture = $null
-if ($Test -and $Scenario -eq 'update') {
+if ($usesUpdateFixture) {
     $ws = Split-Path (Split-Path $inst)
     $testDll = Join-Path $ws "mods\$CoreName\native\build-test\main.dll"
-    if (-not (Test-Path -LiteralPath $testDll)) { Stop-Deploy "the update scenario needs core's test main.dll at $testDll ($CoreName's build.ps1 -TestCatalog)." }
+    if (-not (Test-Path -LiteralPath $testDll)) { Stop-Deploy "the $Scenario scenario needs core's test main.dll at $testDll ($CoreName's build.ps1 -TestCatalog)." }
     if (-not [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($testDll)).Contains($testMarker)) { Stop-Deploy "$testDll is not core's test flavour (no $testMarker)." }
     . (Join-Path $here 'test\update-fixture.ps1')
     $fixtureTmp = Join-Path ([IO.Path]::GetTempPath()) ("mm-update-fixture-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -190,7 +197,7 @@ $add = @($name)
 $off = @()
 if ($Test) {
     Copy-Item (Join-Path $here "test\$driver") (Join-Path $modsDir $driver) -Recurse -Force
-    foreach ($f in 'scenario.txt', 'request.txt', 'done.txt', 'restart-facts.txt', 'apply-session.txt', 'install-session.txt', 'update-session.txt') { Remove-Item (Join-Path $modsDir "$driver\Scripts\$f") -ErrorAction SilentlyContinue }
+    foreach ($f in 'scenario.txt', 'request.txt', 'done.txt', 'restart-facts.txt', 'apply-session.txt', 'install-session.txt', 'update-session.txt', 'layout-session.txt') { Remove-Item (Join-Path $modsDir "$driver\Scripts\$f") -ErrorAction SilentlyContinue }
     [IO.File]::WriteAllText((Join-Path $modsDir "$driver\Scripts\scenario.txt"), $Scenario)
     New-Item -ItemType Directory -Force (Join-Path $modsDir "${name}Fixture"), (Join-Path $modsDir "${name}Bare\Scripts"), (Join-Path $modsDir "${name}Long") | Out-Null
     Copy-Item (Join-Path $here "test\${name}Fixture\mod.json") (Join-Path $modsDir "${name}Fixture") -Force
@@ -215,7 +222,7 @@ if ($Test) {
         foreach ($p in (Join-Path $paksDir "LogicMods\$installTarget.pak"), (Join-Path $paksDir "${installTarget}_P.pak")) { Remove-Item $p -Force -ErrorAction SilentlyContinue }
         Write-Host "No $installTarget in the stage: the install scenario installs it through core."
     }
-    if ($Scenario -eq 'update') {
+    if ($Scenario -in 'update', 'layout') {
         # Story 6 (v2): core's test main.dll, the fixture catalog in the driver's folder, HudClock 0.3.0 and WhistleMute as
         # the installer lays them out (no installed.txt).
         Copy-Item -LiteralPath $testDll (Join-Path $modsDir "$CoreName\dlls\main.dll") -Force
@@ -230,7 +237,13 @@ if ($Test) {
             [IO.File]::WriteAllBytes($to, [byte[]]$updateFixture.Files[$rel])
         }
         $add += $updateMods
-        Write-Host "Update scenario: core's test main.dll, the fixture catalog (core $($updateFixture.Core) offered) in Mods/$driver/fixture, $($updateMods -join ' and ') installed."
+        if ($Scenario -eq 'layout') {
+            # v2 story 9: no Waypoints in the stage (its folder and paks; its mods.txt line went with $mine above): the
+            # scenario installs it through core, and the VM restore puts the copy's own back.
+            Remove-Item (Join-Path $modsDir $layoutTarget) -Recurse -Force -ErrorAction SilentlyContinue
+            foreach ($p in (Join-Path $paksDir "LogicMods\$layoutTarget.pak"), (Join-Path $paksDir "${layoutTarget}_P.pak")) { Remove-Item $p -Force -ErrorAction SilentlyContinue }
+        }
+        Write-Host "$Scenario scenario: core's test main.dll, the fixture catalog (core $($updateFixture.Core) offered) in Mods/$driver/fixture, $($updateMods -join ' and ') installed."
     }
     if ($Scenario -eq 'apply') {
         # Story 3 (v2): plan A staged for core's helper (the Mod Manager starts it at launch), and the driver's copy of A's
