@@ -39,8 +39,8 @@ local want = { manage = "MANAGE MODS", title = "MOD MANAGER", version = "VERSION
     -- v2 story 4: Browse and Details
     searchHint = "TYPE TO SEARCH",
     searchTip = "WORDS IN THE NAME OR DESCRIPTION", category = "CATEGORY", scopeFilter = "SCOPE", forFilter = "FOR",
-    all = "ALL", 
-    forGame = "THIS GAME", forReady = "READY TO RUN", forAll = "ALL BUILDS", 
+    all = "ALL",
+    forGame = "THIS GAME", forReady = "READY TO RUN", forAll = "ALL BUILDS",
     stInstalled = "INSTALLED", stConflict = "CONFLICT", stAvailable = "NOT INSTALLED",
     stOtherBuild = "OTHER BUILD", needsCore = "NEEDS NUCLEUS %s", details = "DETAILS", refresh = "REFRESH",
     catalogUpdated = "CATALOG UPDATED %s", revocationsChecked = "REVOCATIONS CHECKED %s",
@@ -48,9 +48,9 @@ local want = { manage = "MANAGE MODS", title = "MOD MANAGER", version = "VERSION
     checking = "CHECKING CATALOG...", unavailable = "CATALOG UNAVAILABLE. CHECK YOUR CONNECTION AND PRESS REFRESH.",
     refused = "CATALOG REFUSED (%s)", tooNew = "CATALOG NEEDS A NEWER MOD MANAGER", catalogError = "CATALOG ERROR",
     busy = "CATALOG BUSY", buildUnknown = "GAME BUILD UNKNOWN", noMatch = "NO MODS MATCH", count = "%d OF %d MODS",
-    capped = "SHOWING THE FIRST %d", 
+    capped = "SHOWING THE FIRST %d",
     needLine = "NEEDS %s %s: %s", needsNothing = "NEEDS NOTHING ELSE", andMoreNeeds = "AND %d MORE", met = "MET", notMet = "NOT MET",
-    
+
     ["cat.gameplay"] = "GAMEPLAY", ["cat.content"] = "CONTENT", ["cat.visuals"] = "VISUALS", ["cat.audio"] = "AUDIO",
     ["cat.ui"] = "USER INTERFACE", ["cat.qol"] = "QUALITY OF LIFE", ["cat.tools"] = "UTILITIES & TOOLS",
     ["cat.library"] = "LIBRARIES & FRAMEWORKS", ["cat.performance"] = "PERFORMANCE & OPTIMIZATION",
@@ -66,7 +66,7 @@ local want = { manage = "MANAGE MODS", title = "MOD MANAGER", version = "VERSION
     update = "UPDATE", updateTitle = "UPDATE %s %s → %s?", updatesOnRestart = "%s UPDATES WHEN THE GAME RESTARTS",
     updateRefused = "UPDATE REFUSED (%s)", updateFailed = "UPDATE FAILED", cantUpdateNeeds = "CAN'T UPDATE: %s NEEDS %s %s",
     cantUpdate = "CAN'T UPDATE %s (%s)", stRevoked = "REVOKED", revokedTip = "REVOKED: %s",
-    review = "REVIEW", 
+    review = "REVIEW",
     oneRevoked = "%s %s WAS REVOKED", manyRevoked = "%d INSTALLED MODS WERE REVOKED", revokedTitle = "REVOKED MODS",
     updateTo = "UPDATE TO %s", noReason = "NO REASON GIVEN", uninstall = "UNINSTALL", uninstallTitle = "UNINSTALL %s %s?",
     uninstallLine = "REMOVES ITS FILES AND ITS MODS.TXT LINE", cantUninstall = "CAN'T UNINSTALL %s: NEEDED BY %s",

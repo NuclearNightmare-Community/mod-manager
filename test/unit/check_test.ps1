@@ -567,20 +567,20 @@ function LayoutSession([int] $n) {
         $l += L 'Nucleus' 'native: catalog: NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE: catalog-test.json read (keys 3, proxy 127.0.0.1:5, pinned certificate yes)'
         $l += L $M 'CATALOG done outcome=ok source=network packages=5 index_issued=2026-11-21T00:59:08Z'
         $l += L $M 'TAB installed shown=4 total=4'
-        foreach ($m in "1 id=$NUID act=update state=update", "2 id=nuclearnightmare-community.mod-manager act=configure state=installed", "3 id=$HCID act=update state=revoked", "4 id=$WMID act=configure state=installed") { $l += L $M "MROW installed $m" }
+        foreach ($mr in "1 id=$NUID act=update state=update", "2 id=nuclearnightmare-community.mod-manager act=configure state=installed", "3 id=$HCID act=update state=revoked", "4 id=$WMID act=configure state=installed") { $l += L $M "MROW installed $mr" }
         $l += L $M "PANEL $NUID visible=1"
         $l += L $M "PANEL nuclearnightmare-community.mod-manager visible=1"
         $l += L $M "PANEL $HCID visible=1"
         $l += L $M "PANEL $HCID visible=0"
         $l += L $M 'BROWSE open shown=5 total=5 state=ok'
         $l += L $M 'TAB browse shown=5 total=5'
-        foreach ($m in "1 id=$HCID act=update state=revoked", "2 id=$WPID act=install state=available", "3 id=nuclearnightmare-community.mod-manager act=configure state=installed", "4 id=$NUID act=update state=update", "5 id=$WMID act=configure state=installed") { $l += L $M "MROW browse $m" }
+        foreach ($mr in "1 id=$HCID act=update state=revoked", "2 id=$WPID act=install state=available", "3 id=nuclearnightmare-community.mod-manager act=configure state=installed", "4 id=$NUID act=update state=update", "5 id=$WMID act=configure state=installed") { $l += L $M "MROW browse $mr" }
         $l += L $M "ACTION install $WPID"
         $l += L $M "INSTALL ask $WPID set=$WPID@0.3.1"
         $l += L $M "INSTALL done outcome=ok txn=$TX owners=1 ops=9"
         $l += L $M 'APPLY start ok'
         $l += L $M 'TAB updates shown=2 total=2'
-        foreach ($m in "1 id=$NUID act=update state=update", "2 id=$HCID act=update state=revoked") { $l += L $M "MROW updates $m" }
+        foreach ($mr in "1 id=$NUID act=update state=update", "2 id=$HCID act=update state=revoked") { $l += L $M "MROW updates $mr" }
         $l += L $M "ACTION update $HCID"
         $l += L $M "UPDATE ask $HCID set=$HCID@0.3.1"
         $l += L $M "UPDATE done outcome=ok txn=$TX owners=1 ops=5"
