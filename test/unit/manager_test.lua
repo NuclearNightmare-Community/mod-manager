@@ -225,6 +225,27 @@ do -- Focus already on row m1: a tab switch fires no onFocus (the same row), and
     ok(U.byId["dp.title"].text ~= before and m.panelKey == m.shown[1].key, "the panel moved with the tab", before)
 end
 
+do -- A refill puts another mod into the row that last held focus: core keeps that row (no onFocus on return), so the
+    -- panel and A's caption follow the row's new mod, not the old one (which is still shown, one row up).
+    local U, m = new{ queue = true }
+    m:open(standard(), "en", SIZE)
+    drain(m)
+    U.hover("m2")
+    drain(m)
+    eq(U.byId["dp.title"].text, "HUD Clock", "focus on m2: HUD Clock")
+    eq(m.focusRow, 2, "the focused row recorded")
+    U.typeText("q", "k") -- drops Nucleus: m1 HUD Clock, m2 ModManagerPak
+    drain(m)
+    eq(U.byId["m2.nm"].text:match("^(.-)  ") or U.byId["m2.nm"].text, "ModManagerPak", "m2 now holds the pak")
+    eq(U.byId["dp.title"].text, "ModManagerPak", "the panel follows row m2's new mod")
+    eq(U.byId["pr.a.t"].text, "CONFIGURE", "A's caption follows it")
+    eq(m.panelKey, m.shown[2].key, "panelKey is m2's item")
+    -- a fresh open forgets the row, as core does
+    U.back("main")
+    m:open(standard(), "en", SIZE)
+    eq(m.focusRow, nil, "a fresh open forgets the focused row")
+end
+
 do -- No core.catalog: BROWSE and UPDATES hidden; LB / RB stay on INSTALLED.
     local U, m = new()
     m:open(standard{ catalog = false }, "en", SIZE)

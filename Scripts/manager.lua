@@ -418,7 +418,10 @@ function Manager:fill()
     if matched > #shown then count = count .. " - " .. self:fmt("capped", #shown) end
     self:setText("count", self.count, count)
     self:applyFooter()
-    -- the panel: the focused item, else the first row
+    -- the panel: the focused item, else the first row. Core keeps the row that last held focus across a refill, so when
+    -- a refill puts another mod into that row, focus returning to it fires no onFocus: the panel follows the row here.
+    local fr = self.focusRow and shown[self.focusRow]
+    if fr then self.focusKey, self.panelKey = fr.key, fr.key end
     if not (self.panelKey and self:itemOf(self.panelKey)) then self.panelKey = shown[1] and shown[1].key or nil end
     self:fillPanel()
     self:applyPrompt()
@@ -552,6 +555,7 @@ function Manager:onRowFocus(row)
     local n = type(id) == "string" and tonumber(id:match("^m(%d+)$")) or nil
     local it = n and self.shown[n]
     if not it then return end
+    self.focusRow = n
     self.focusKey = it.key
     if self.panelKey == it.key then return end
     self.panelKey = it.key
@@ -648,6 +652,7 @@ function Manager:focusFirst()
     if c and c.visible and self.shown[1] then
         local key = self.shown[1].key
         self.focusKey = key
+        self.focusRow = 1
         -- already on row m1, core fires no onFocus (the same row): the panel follows here
         if self.panelKey ~= key then
             self.panelKey = key
@@ -725,9 +730,8 @@ function Manager:details(it)
     local l = self:fillPanel()
     if self.onDetails then self.onDetails(it, l and #l.desc or 0) end
     local p = self.p
-    for _, k in ipairs({ "dp.inst", "dp.cfg", "dp.tog", "dp.un" }) do
-        local h = ({ ["dp.inst"] = p.inst, ["dp.cfg"] = p.cfg, ["dp.tog"] = p.tog, ["dp.un"] = p.un })[k]
-        if self.vis[k] and self:focus(h) then break end
+    for _, kh in ipairs({ { "dp.inst", p.inst }, { "dp.cfg", p.cfg }, { "dp.tog", p.tog }, { "dp.un", p.un } }) do
+        if self.vis[kh[1]] and self:focus(kh[2]) then break end
     end
 end
 
@@ -801,7 +805,7 @@ function Manager:open(data, lang, size)
         self:relabel()
     end
     self:resetFilters()
-    self.panelKey, self.focusKey = nil, nil
+    self.panelKey, self.focusKey, self.focusRow = nil, nil, nil -- core forgets the list's row on a fresh open
     if self.tab ~= "installed" then self:switchTab("installed", false)
     else self:fill() end
     return self.win

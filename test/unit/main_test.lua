@@ -1640,6 +1640,7 @@ do -- A plain install: HUD Clock (the installed Nucleus 0.12.1 meets >=0.9.0): t
     U.click("m" .. n .. ".act")
     tick() -- the first poll: running
     eq(#lines("INSTALL ask"), 1, "plain: a disabled INSTALL asks nothing")
+    eq(U.byId.msg.text, "CATALOG BUSY", "plain: the row's INSTALL during the job says CATALOG BUSY")
     eq(#lines("INSTALL done"), 0, "plain: not done yet")
     tick() -- done
     eq(#lines("^%[ModManager%] INSTALL done outcome=ok txn=0123456789abcdef0123456789abcdef owners=1 ops=4$"), 1, "plain: INSTALL done")

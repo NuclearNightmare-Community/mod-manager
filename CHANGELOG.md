@@ -8,7 +8,6 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 - One screen, one row per mod (Mod Manager v2 story 9, layout D). MANAGE MODS opens one window, MOD MANAGER, with the tabs INSTALLED, BROWSE and UPDATES (<n>), one filter row (search, CATEGORY, SCOPE, and FOR on BROWSE), and one list row per mod: a letter tile, the name and version, a one-line description, `<state> · <primary category>`, a warning image, and exactly one button (INSTALL, UPDATE, CONFIGURE or DETAILS), so every mod is one focus stop. A details panel on the right follows the focused row (description, CATEGORY, WHO NEEDS IT, NEEDS, SOURCE, status lines) and holds every action: INSTALL or UPDATE, CONFIGURE, TURN OFF / TURN ON (it replaces the row's checkbox) and UNINSTALL. RIGHT from a row goes into the panel, LEFT comes back.
 - Gamepad: X hides or shows the details (the list grows), Y focuses the search box, LB / RB switch tabs; on a keyboard X, Y, Q and E. A prompt row at the bottom shows the glyphs and what A does on the focused row, and `<shown> OF <total> MODS`.
-- Removed: the separate BROWSE MODS and DETAILS windows, the main window's BROWSE button and its notice line (the UPDATES tab shows the count; the title-screen notice and the REVOKED MODS window stay). Configure, the confirm, alert, install, uninstall and revoked windows are unchanged.
 - Needs Nucleus 0.28.0 or newer (`>=0.28.0`, was `>=0.27.0`): a list's `onFocus` and `side`, window `actions`, `core.ui.focus`, a button's `selected`, a text's `minWidth` and `align`, a vertical panel inside a row.
 
 ### Added
@@ -16,6 +15,10 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 - `Scripts/rows.lua` (pure): each tab's rows, the filters, the row's action and state text, the tile's letter and colour. `Scripts/manager.lua`: the one window. `catalog.lua`'s model carries `repo` (display text, shown only when it is a plain `owner/repo` of at most 100 characters).
 - Log lines `TAB <tab> shown=<n> total=<n>`, `MROW <tab> <n> id=<id|folder> act=<act> state=<s>`, `PANEL <id|none> visible=<0|1>`, `ACTION <act> <id>`.
 - The `layout` test scenario (VM, the update fixture with Waypoints offered, two sessions; screenshots `sp-d-installed`, `sp-d-browse`, `sp-d-updates`, `sp-d-nodetails`, `sp-d-session2`). The other scenarios' driver finders moved to the new window's ids.
+
+### Removed
+
+- The separate BROWSE MODS and DETAILS windows, the main window's BROWSE button and its notice line (the UPDATES tab shows the count; the title-screen notice and the REVOKED MODS window stay). Configure, the confirm, alert, install, uninstall and revoked windows are unchanged.
 
 ## [0.8.0] - 2026-11-21
 
