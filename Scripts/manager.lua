@@ -140,9 +140,11 @@ function Manager:build(size)
     -- the filters, one row
     local flt = ui.row.create{ id = "flt", place = tl() }
     self.fltRow = flt
-    self.q = ui.textbox.create{ id = "q", text = "", hint = self:str("searchHint"), width = Manager.SEARCH_W, maxChars = Catalog.MAX_QUERY,
+    self.qSpec = { id = "q", text = "", hint = self:str("searchHint"), width = Manager.SEARCH_W, maxChars = Catalog.MAX_QUERY,
         place = { row = flt }, tooltip = self:str("searchTip"),
         onChange = function(_, text) self:onSearch(text, false) end, onCommit = function(_, text) self:onSearch(text, true) end }
+    self.q = ui.textbox.create(self.qSpec)
+    self.qLang = self.lang
     self.fl = {}
     local function choice(k, labelKey)
         self.fl[k] = ui.text.create{ id = "f." .. k .. ".l", text = self:str(labelKey), place = { row = flt }, style = { font = "body" } }
@@ -163,9 +165,9 @@ function Manager:build(size)
     -- the bottom-right stack, from the bottom up: the prompt, the footer buttons, the banner, the message line
     local function br() return { screen = win, corner = "bottom-right", gap = "normal" } end
     local pr = ui.row.create{ id = "prompt", place = br() }
-    self.glyph = {}
+    self.glyph, self.glyphTile = {}, {}
     for _, g in ipairs(Manager.GLYPHS) do
-        ui.text.create{ id = "pr." .. g.id, text = self:str(g.key), place = { row = pr },
+        self.glyphTile[g.id] = ui.text.create{ id = "pr." .. g.id, text = self:str(g.key), place = { row = pr },
             style = { font = "small", minWidth = Manager.GLYPH, align = "center", background = g.colour, padding = "tight" } }
         self.glyph[g.id] = ui.text.create{ id = "pr." .. g.id .. ".t", text = g.caption and self:str(g.caption) or "", place = { row = pr },
             style = { font = "small" } }
@@ -386,7 +388,7 @@ function Manager:catalogTabs() return self.d.catalog == true end
 function Manager:fill()
     local ui = self.ui
     local d = self.d
-    local shown, matched, total, all = Rows.tab(self.tab, d, self.filters, d.pending)
+    local shown, matched, total, all = Rows.tab(self.tab, d, self.filters)
     while #shown > Manager.MAX_ROWS do table.remove(shown) end
     self.shown, self.matched, self.total = shown, matched, total
     for n = self.made + 1, #shown do self:makeRow(n) end
@@ -626,7 +628,14 @@ end
 function Manager:focusFirst()
     local c = self.cells[1]
     if c and c.visible and self.shown[1] then
-        self.focusKey = self.shown[1].key
+        local key = self.shown[1].key
+        self.focusKey = key
+        -- already on row m1, core fires no onFocus (the same row): the panel follows here
+        if self.panelKey ~= key then
+            self.panelKey = key
+            self:fillPanel()
+            self:applyPrompt()
+        end
         return self:focus(c.row)
     end
     return false
@@ -720,6 +729,15 @@ function Manager:relabel()
     self:setText("f.scope.l", self.fl.scope, self:str("scopeFilter"))
     self:setText("f.for.l", self.fl["for"], self:str("forFilter"))
     self:setText("banner", self.banner, self:str("banner"))
+    -- the search box's hint and tooltip, the prompt's glyphs and captions
+    self.qSpec.hint, self.qSpec.tooltip = self:str("searchHint"), self:str("searchTip")
+    self.qSpec.text = self.filters.q or "" -- a re-create sets the text: keep the search
+    if self.qLang ~= self.lang then self.qLang = self.lang; self.ui.textbox.create(self.qSpec) end
+    for _, g in ipairs(Manager.GLYPHS) do
+        self:setText("pr." .. g.id, self.glyphTile[g.id], self:str(g.key))
+        if g.caption then self:setText("pr." .. g.id .. ".t", self.glyph[g.id], self:str(g.caption)) end
+    end
+    self:applyPrompt()
     for _, k in ipairs({ "refresh", "restart", "quit" }) do
         local spec = self[k .. "Spec"]
         if spec.label ~= self:str(k) then spec.label = self:str(k); ui.button.create(spec) end

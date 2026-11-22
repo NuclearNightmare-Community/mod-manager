@@ -4,9 +4,9 @@
 -- orphans), and this session's staged ids.
 --
 --   Rows.TABS = { "installed", "browse", "updates" }
---   Rows.tab(tab, d, f, pending) -> shown, matched, total
+--   Rows.tab(tab, d, f) -> shown, matched, total
 --       d = { inv = <inventory rows>, cat = <Catalog.model rows>, rev = <revoked rows: the model's and its orphans> };
---       f = { q, cat, scope, ["for"] } (FOR counts on BROWSE only); pending = { [id] = true }.
+--       f = { q, cat, scope, ["for"] } (FOR counts on BROWSE only).
 --       installed: every inventory row (pak-only too), in the inventory's order, each joined to its catalog row by id,
 --                  else by folder (Catalog.model's installedOf rule);
 --       browse:    Catalog.filter's offered rows (at most Catalog.MAX_SHOWN), each joined to its installed row;
@@ -138,7 +138,7 @@ local function isUpdate(it)
     return it.cat ~= nil and it.cat.state == "update"
 end
 
-function Rows.tab(tab, d, f, pending)
+function Rows.tab(tab, d, f)
     d, f = d or {}, f or {}
     local terms = Catalog.terms(f.q or "")
     if tab == "browse" then

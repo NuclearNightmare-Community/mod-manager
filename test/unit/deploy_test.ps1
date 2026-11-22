@@ -81,6 +81,14 @@ Ok ($null -eq $m.settings) 'mod.json: no settings (the gear is dimmed)'
 $mainLua = Get-Content (Join-Path $repo 'Scripts\main.lua') -Raw
 Ok ($mainLua -match 'local CORE, NEED, ME = "Nucleus", ">=0.28.0", "ModManager"') 'main.lua: NEED = dependsOn (>=0.28.0)'
 foreach ($f in $ModScripts) { Ok (Test-Path (Join-Path $repo "Scripts\$f")) "Scripts/$f exists" }
+# Every module a shipped script requires (core's nucleus.* aside) is shipped: rows.lua and manager.lua were once missed.
+foreach ($sf in Get-ChildItem (Join-Path $repo 'Scripts') -Filter '*.lua') {
+    foreach ($rm in [regex]::Matches((Get-Content $sf.FullName -Raw), 'require\(\s*["'']([^"'']+)["'']\s*\)')) {
+        $mod = $rm.Groups[1].Value
+        if ($mod -like 'nucleus.*') { continue }
+        Ok ($ModScripts -contains "$mod.lua") "Scripts/$($sf.Name) requires '$mod': $mod.lua is in `$ModScripts"
+    }
+}
 $long = Get-Content (Join-Path $repo 'test\ModManagerLong\mod.json') -Raw | ConvertFrom-Json
 Ok ($long.displayName.Length -eq 64 -and $long.displayName.StartsWith('ModManagerLong') -and $long.dependsOn[0].id -eq 'nuclearnightmare-community.nucleus' -and $long.dependsOn[0].version -eq '>=0.2.0') 'fixture Long: 64-character displayName, nuclearnightmare-community.nucleus >=0.2.0'
 $fx = Get-Content (Join-Path $repo 'test\ModManagerFixture\mod.json') -Raw | ConvertFrom-Json

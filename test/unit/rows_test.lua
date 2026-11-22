@@ -49,7 +49,7 @@ local rows = Catalog.model({ packages = pkgs }, nil, invRows, "1.0.0", B)
 local d = { inv = invRows, cat = rows, rev = rows }
 
 do -- INSTALLED: every inventory row in its order, joined by id, else by folder.
-    local items, matched, total = Rows.tab("installed", d, {}, {})
+    local items, matched, total = Rows.tab("installed", d, {})
     eq(ids(items), "x.alpha,x.beta,x.gamma,Lone,x.other", "INSTALLED: inventory order; logId = the catalog id, else the folder")
     eq(matched, 5, "matched"); eq(total, 5, "total")
     ok(items[2].cat and items[2].cat.id == "x.beta", "Beta (no id) joined by folder")
@@ -60,28 +60,28 @@ do -- INSTALLED: every inventory row in its order, joined by id, else by folder.
 end
 
 do -- Filters on INSTALLED: search, category (a row without categories matches only ALL), scope.
-    eq(ids(Rows.tab("installed", d, { q = "SOUND" }, {})), "x.alpha", "search on the description, without case")
-    eq(ids(Rows.tab("installed", d, { cat = "audio" }, {})), "x.alpha", "category")
-    eq(ids(Rows.tab("installed", d, { cat = "ui" }, {})), "x.gamma", "a row without categories (Lone) matches only ALL")
-    eq(ids(Rows.tab("installed", d, { scope = "host" }, {})), "x.beta", "scope: the catalog's when the installed is unknown")
-    eq(ids(Rows.tab("installed", d, { ["for"] = "all" }, {})), "x.alpha,x.beta,x.gamma,Lone,x.other", "FOR doesn't apply on INSTALLED")
+    eq(ids(Rows.tab("installed", d, { q = "SOUND" })), "x.alpha", "search on the description, without case")
+    eq(ids(Rows.tab("installed", d, { cat = "audio" })), "x.alpha", "category")
+    eq(ids(Rows.tab("installed", d, { cat = "ui" })), "x.gamma", "a row without categories (Lone) matches only ALL")
+    eq(ids(Rows.tab("installed", d, { scope = "host" })), "x.beta", "scope: the catalog's when the installed is unknown")
+    eq(ids(Rows.tab("installed", d, { ["for"] = "all" })), "x.alpha,x.beta,x.gamma,Lone,x.other", "FOR doesn't apply on INSTALLED")
 end
 
 do -- BROWSE: the offered rows (Catalog.filter), FOR, joined to the installed rows.
-    local items, matched, total, all = Rows.tab("browse", d, {}, {})
+    local items, matched, total, all = Rows.tab("browse", d, {})
     eq(ids(items), "x.alpha,x.beta,x.gamma,x.new,x.taken", "BROWSE: this game's rows, by name")
     eq(matched, 5, "matched"); eq(total, 6, "total: every package"); eq(#all, 5, "all")
     ok(items[1].inv and items[1].inv.folder == "Alpha", "joined to the installed row")
-    eq(ids(Rows.tab("browse", d, { ["for"] = "all" }, {})), "x.alpha,x.beta,x.far,x.gamma,x.new,x.taken", "ALL BUILDS")
-    eq(ids(Rows.tab("browse", d, { cat = "maps" }, {})), "x.new", "category on BROWSE")
+    eq(ids(Rows.tab("browse", d, { ["for"] = "all" })), "x.alpha,x.beta,x.far,x.gamma,x.new,x.taken", "ALL BUILDS")
+    eq(ids(Rows.tab("browse", d, { cat = "maps" })), "x.new", "category on BROWSE")
 end
 
 do -- UPDATES and its count; actions and states.
-    eq(ids(Rows.tab("updates", d, {}, {})), "x.beta", "UPDATES: Beta")
+    eq(ids(Rows.tab("updates", d, {})), "x.beta", "UPDATES: Beta")
     eq(Rows.updatesCount(d, {}), 1, "count 1")
     eq(Rows.updatesCount(d, { ["x.beta"] = true }), 0, "staged: not counted")
-    eq(ids(Rows.tab("updates", d, {}, { ["x.beta"] = true })), "x.beta", "staged: still listed")
-    local b = Rows.tab("browse", d, { ["for"] = "all" }, {})
+    eq(ids(Rows.tab("updates", d, {})), "x.beta", "staged: still listed")
+    local b = Rows.tab("browse", d, { ["for"] = "all" })
     local byId = {}
     for _, it in ipairs(b) do byId[it.id] = it end
     eq(Rows.action(byId["x.new"], {}), "install", "available: INSTALL")
@@ -98,7 +98,7 @@ do -- UPDATES and its count; actions and states.
     eq((Rows.state(byId["x.alpha"], {})), "installed", "INSTALLED")
     eq((Rows.state(byId["x.far"], {})), "other-build", "OTHER BUILD")
     eq((Rows.state(byId["x.taken"], {})), "conflict", "CONFLICT")
-    local inst = Rows.tab("installed", d, {}, {})
+    local inst = Rows.tab("installed", d, {})
     eq(Rows.action(inst[4], {}), "configure", "not in the catalog: CONFIGURE")
     eq((Rows.state(inst[4], {})), "installed", "not in the catalog: INSTALLED")
 end
@@ -110,10 +110,10 @@ do -- Revoked: REVOKED first; with a fix UPDATE (a revoked installed version wit
         { version = "0.9.0", game = { version = "V8.2.3", build = B }, sha256 = string.rep("c", 64) } } }) }
     local r2 = Catalog.model({ packages = p2 }, rv, { invRows[1] }, "1.0.0", B)
     local d2 = { inv = { invRows[1] }, cat = r2, rev = r2 }
-    local items = Rows.tab("installed", d2, {}, {})
+    local items = Rows.tab("installed", d2, {})
     eq((Rows.state(items[1], {})), "revoked", "REVOKED")
     eq(Rows.action(items[1], {}), "update", "revoked with a fix: UPDATE")
-    eq(ids(Rows.tab("updates", d2, {}, {})), "x.alpha", "UPDATES lists a revoked mod")
+    eq(ids(Rows.tab("updates", d2, {})), "x.alpha", "UPDATES lists a revoked mod")
     eq((Rows.state(items[1], { ["x.alpha"] = true })), "pending", "staged: PENDING RESTART first")
 end
 

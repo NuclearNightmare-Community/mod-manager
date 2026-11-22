@@ -641,12 +641,20 @@ if ($Scenario -eq 'layout') {
     # ---- the screenshots (VM): sp-d-installed, sp-d-nodetails, sp-d-browse, sp-d-updates, sp-d-session2
     if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
     $shots = 'd-installed', 'd-nodetails', 'd-browse', 'd-updates', 'd-session2'
+    # A screenshot older than the log's first timestamp is an earlier run's: it fails like a missing one.
+    $logStart = $null
+    foreach ($ln in $lines) {
+        if ($ln -match '^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)') { $logStart = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture); break }
+    }
     if (Test-Path -LiteralPath $ShotDir) {
         foreach ($sh in $shots) {
             $f = Join-Path $ShotDir "sp-$sh.png"
-            if ((Test-Path -LiteralPath $f) -and (Get-Item -LiteralPath $f).Length -gt 0) { Pass "screenshot sp-$sh.png" } else { Fail "screenshot sp-$sh.png in $ShotDir" }
+            $it = if (Test-Path -LiteralPath $f) { Get-Item -LiteralPath $f } else { $null }
+            if (-not $it -or $it.Length -le 0) { Fail "screenshot sp-$sh.png in $ShotDir" }
+            elseif ($logStart -and $it.LastWriteTime -lt $logStart) { Fail "screenshot sp-$sh.png is older than the log ($($it.LastWriteTime.ToString('s')) < $($logStart.ToString('s'))): an earlier run's" }
+            else { Pass "screenshot sp-$sh.png" }
         }
-    } else { Write-Host "warn: no screenshot folder at $ShotDir; the screenshots are not checked"; $warned++ }
+    } else { Fail "no screenshot folder at $ShotDir (sp-d-installed, sp-d-nodetails, sp-d-browse, sp-d-updates, sp-d-session2)" }
 }
 
 function IndexOf([string] $p) { for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match $p) { return $i } } return -1 }

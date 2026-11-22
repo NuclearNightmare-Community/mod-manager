@@ -640,6 +640,10 @@ ExpectLayout (LayoutLog -p2 ($l2 | Where-Object { $_ -notmatch 'OK LYWMGONE' }))
 ExpectLayout (LayoutLog -p2 ($l2 + (L 'Nucleus' 'ERROR boom'))) 1 'layout: an ERROR line fails' ''
 Remove-Item (Join-Path $shotDir 'sp-d-updates.png')
 ExpectLayout (LayoutLog) 1 'layout: a missing screenshot fails' 'sp-d-updates'
+ExpectLayout (LayoutLog) 1 'layout: a missing screenshot folder fails' 'no screenshot folder' (Join-Path $tmp 'no-shots-here')
+[IO.File]::WriteAllBytes((Join-Path $shotDir 'sp-d-updates.png'), [byte[]](137, 80, 78, 71))
+(Get-Item (Join-Path $shotDir 'sp-d-browse.png')).LastWriteTime = [datetime]'2026-11-01T00:00:00'
+ExpectLayout (LayoutLog) 1 'layout: a screenshot older than the log fails' 'sp-d-browse\.png is older than the log'
 
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host ("check_test: {0} passed, {1} failed" -f $script:passed, $script:failed)

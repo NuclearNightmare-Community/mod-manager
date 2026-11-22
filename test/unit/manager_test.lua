@@ -213,6 +213,18 @@ do -- Tabs: BROWSE (offered rows, FOR), UPDATES; LB / RB; the first row focused 
     eq(U.byId["f.cat"].index, 1, "CATEGORY back to ALL")
 end
 
+do -- Focus already on row m1: a tab switch fires no onFocus (the same row), and the panel still shows the new tab's first mod.
+    local U, m = new()
+    m:open(standard(), "en", SIZE)
+    U.hover("m1")
+    eq(U.focused, "m1.act", "focus on m1")
+    local before = U.byId["dp.title"].text
+    ok(U.key("rb"), "E (RB)")
+    eq(U.focused, "m1.act", "still on m1 (no onFocus)")
+    eq(U.byId["dp.title"].text, U.byId["m1.nm"].text:match("^(.-)  "), "the panel shows BROWSE's first mod")
+    ok(U.byId["dp.title"].text ~= before and m.panelKey == m.shown[1].key, "the panel moved with the tab", before)
+end
+
 do -- No core.catalog: BROWSE and UPDATES hidden; LB / RB stay on INSTALLED.
     local U, m = new()
     m:open(standard{ catalog = false }, "en", SIZE)
