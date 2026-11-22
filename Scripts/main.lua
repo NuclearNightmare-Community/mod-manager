@@ -1002,7 +1002,8 @@ local function start(core)
     -- INSTALL or UPDATE on a row, in Details or in the revoked window (after core's hook): the install set, then the
     -- confirm window (id install), or why not.
     local function onInstall(id)
-        if ins.job or not stageApi then return end
+        if not stageApi then return end
+        if ins.job then say(fmt("busy")) return end -- a stage job runs: the row's button stays enabled, so say why not
         local row = rowOfCat(id)
         local kind = Catalog.action(row, ins.staged) -- staged meanwhile, or the catalog changed: nothing
         if not kind then return end
