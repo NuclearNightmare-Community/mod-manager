@@ -2146,8 +2146,10 @@ local function buildLayout()
         tries = tries or 1
         step("focus " .. name .. " " .. tries, function()
             local want, at = bwRowNamed(name), focusRow()
-            if not want or want == at or tries > 12 then return end
-            local k = (not at or at < want) and "DOWN" or "UP"
+            if not want or want == at or tries > 30 then return end
+            -- No row focused (focus in the details panel after a dialog closed): UP leaves the panel through the filter
+            -- and tab rows into the list's last row (core's lines: the list's rows first, then the window's own).
+            local k = (at and at < want) and "DOWN" or "UP"
             say("KEY %s (row %s to %s's row %d)", k, tostring(at), name, want)
             local done = request("key " .. k)
             nested(function() settle(1) toRow(name, tries + 1) end)

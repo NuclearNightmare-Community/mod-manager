@@ -641,23 +641,16 @@ if ($Scenario -eq 'layout') {
     # ---- the screenshots (VM): sp-d-installed, sp-d-nodetails, sp-d-browse, sp-d-updates, sp-d-session2
     if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
     $shots = 'd-installed', 'd-nodetails', 'd-browse', 'd-updates', 'd-session2'
-    # A screenshot older than the log's first timestamp is an earlier run's: it fails like a missing one. UE4SS's
-    # timestamps are the VM's clock, in UTC or in local time (VM layout run 1: UTC): the earlier reading counts.
-    $logStart = $null
-    foreach ($ln in $lines) {
-        if ($ln -match '^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)') {
-            $t = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
-            $asUtc = [datetime]::SpecifyKind($t, [DateTimeKind]::Utc).ToLocalTime()
-            $logStart = if ($asUtc -lt $t) { $asUtc } else { $t }
-            break
-        }
-    }
+    # A screenshot from an earlier run fails like a missing one: older than two hours before the kept log was written
+    # (the end of the run; a layout run takes about 15 minutes). The log's own timestamps are the VM's wall clock in
+    # its time zone (VM layout run 2: Europe/Bucharest), so they can't be compared with the host's file times.
+    $logStart = (Get-Item -LiteralPath $Log).LastWriteTime.AddHours(-2)
     if (Test-Path -LiteralPath $ShotDir) {
         foreach ($sh in $shots) {
             $f = Join-Path $ShotDir "sp-$sh.png"
             $it = if (Test-Path -LiteralPath $f) { Get-Item -LiteralPath $f } else { $null }
             if (-not $it -or $it.Length -le 0) { Fail "screenshot sp-$sh.png in $ShotDir" }
-            elseif ($logStart -and $it.LastWriteTime -lt $logStart) { Fail "screenshot sp-$sh.png is older than the log ($($it.LastWriteTime.ToString('s')) < $($logStart.ToString('s'))): an earlier run's" }
+            elseif ($logStart -and $it.LastWriteTime -lt $logStart) { Fail "screenshot sp-$sh.png is older than the log ($($it.LastWriteTime.ToString('s')), more than 2 hours before the log was written): an earlier run's" }
             else { Pass "screenshot sp-$sh.png" }
         }
     } else { Fail "no screenshot folder at $ShotDir (sp-d-installed, sp-d-nodetails, sp-d-browse, sp-d-updates, sp-d-session2)" }
