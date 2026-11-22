@@ -509,7 +509,7 @@ do -- The panel's lines are cut in characters (a 64-character name clamped the c
     local long = string.rep("L", 64)
     eq(Manager._fit(long, Manager.PANEL_TITLE_CHARS), string.rep("L", 27) .. "...", "a 64-character title: 27 characters and ...")
     eq(Manager._fit("SHORT", 30), "SHORT", "a short line: whole")
-    eq(Manager._fit("959" .. string.rep("x", 40), 30), "959" .. string.rep("x", 26) .. "...", "cut in characters, not bytes")
+    eq(Manager._fit("é" .. string.rep("x", 40), 30), "é" .. string.rep("x", 26) .. "...", "cut in characters, not bytes")
 end
 
 io.stdout:write(("manager_test: %d passed, %d failed\n"):format(passed, failed))
