@@ -75,12 +75,20 @@ $m = Get-Content (Join-Path $repo 'mod.json') -Raw | ConvertFrom-Json
 Ok ($m.id -eq 'nuclearnightmare-community.mod-manager' -and $m.name -eq 'ModManager' -and $m.displayName -eq 'Mod Manager' -and $m.scope -eq 'client') 'mod.json: id, name, displayName, scope'
 Ok ($m.version -match '^\d+\.\d+\.\d+$') 'mod.json: semver version'
 Ok ($m.name -cmatch '^[A-Za-z0-9][A-Za-z0-9_-]*$') 'mod.json: name is a folder name (no space: UE4SS removes spaces from mods.txt lines)'
-Ok ($m.dependsOn.Count -eq 1 -and $m.dependsOn[0].id -eq 'nuclearnightmare-community.nucleus' -and $m.dependsOn[0].version -eq '>=0.27.0') 'mod.json: dependsOn nuclearnightmare-community.nucleus >=0.27.0'
+Ok ($m.dependsOn.Count -eq 1 -and $m.dependsOn[0].id -eq 'nuclearnightmare-community.nucleus' -and $m.dependsOn[0].version -eq '>=0.28.0') 'mod.json: dependsOn nuclearnightmare-community.nucleus >=0.28.0'
 Ok ($m.ue4ss -eq 'v3.0.1-1181-g83330635' -and $m.game.version -eq 'V8.2.3' -and $m.game.build -eq '26601774') 'mod.json: ue4ss and game build'
 Ok ($null -eq $m.settings) 'mod.json: no settings (the gear is dimmed)'
 $mainLua = Get-Content (Join-Path $repo 'Scripts\main.lua') -Raw
-Ok ($mainLua -match 'local CORE, NEED, ME = "Nucleus", ">=0.27.0", "ModManager"') 'main.lua: NEED = dependsOn (>=0.27.0)'
+Ok ($mainLua -match 'local CORE, NEED, ME = "Nucleus", ">=0.28.0", "ModManager"') 'main.lua: NEED = dependsOn (>=0.28.0)'
 foreach ($f in $ModScripts) { Ok (Test-Path (Join-Path $repo "Scripts\$f")) "Scripts/$f exists" }
+# Every module a shipped script requires (core's nucleus.* aside) is shipped: rows.lua and manager.lua were once missed.
+foreach ($sf in Get-ChildItem (Join-Path $repo 'Scripts') -Filter '*.lua') {
+    foreach ($rm in [regex]::Matches((Get-Content $sf.FullName -Raw), 'require\(\s*["'']([^"'']+)["'']\s*\)')) {
+        $mod = $rm.Groups[1].Value
+        if ($mod -like 'nucleus.*') { continue }
+        Ok ($ModScripts -contains "$mod.lua") "Scripts/$($sf.Name) requires '$mod': $mod.lua is in `$ModScripts"
+    }
+}
 $long = Get-Content (Join-Path $repo 'test\ModManagerLong\mod.json') -Raw | ConvertFrom-Json
 Ok ($long.displayName.Length -eq 64 -and $long.displayName.StartsWith('ModManagerLong') -and $long.dependsOn[0].id -eq 'nuclearnightmare-community.nucleus' -and $long.dependsOn[0].version -eq '>=0.2.0') 'fixture Long: 64-character displayName, nuclearnightmare-community.nucleus >=0.2.0'
 $fx = Get-Content (Join-Path $repo 'test\ModManagerFixture\mod.json') -Raw | ConvertFrom-Json
@@ -183,26 +191,26 @@ try {
     [IO.File]::WriteAllText($modsTxt, $coreTxt)
     Set-Core '0.20.0'
     $d = Deploy @()
-    Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus 0\.20\.0 is installed, but ModManager needs >=0.27.0; update Nucleus\.') 'deploy: core 0.20.0 -> refused, naming both versions' $d.Out
-    Set-Core '0.28.0' '0.28.0'
+    Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus 0\.20\.0 is installed, but ModManager needs >=0.28.0; update Nucleus\.') 'deploy: core 0.20.0 -> refused, naming both versions' $d.Out
+    Set-Core '0.29.0' '0.29.0'
     $d = Deploy @()
-    Ok ($d.Code -eq 1 -and $d.Out -match 'ModManager was made for Nucleus >=0.27.0, which this Nucleus 0.28.0 no longer supports') 'deploy: floor above the need -> refused' $d.Out
-    Set-Core '0.27.0' $null 'other.nucleus'
+    Ok ($d.Code -eq 1 -and $d.Out -match 'ModManager was made for Nucleus >=0.28.0, which this Nucleus 0.29.0 no longer supports') 'deploy: floor above the need -> refused' $d.Out
+    Set-Core '0.28.0' $null 'other.nucleus'
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match "is not Nucleus's manifest") 'deploy: a manifest with another id -> refused' $d.Out
-    Set-Core '0.27.0' $null 'nucleus'
+    Set-Core '0.28.0' $null 'nucleus'
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match "is not Nucleus's manifest") 'deploy: the old bare id nucleus -> refused (no legacy alias)' $d.Out
-    Set-Core '0.27.0' $null 'nuclearnightmare-community.nucleus'
+    Set-Core '0.28.0' $null 'nuclearnightmare-community.nucleus'
     [IO.File]::WriteAllText($modsTxt, "Nucleus : 0`r`n" + $stockTxt)
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus is installed but disabled in mods\.txt') 'deploy: core disabled -> refused' $d.Out
 
     # Good core: installed below Nucleus, above Keybinds.
-    Set-Core '0.27.0'
+    Set-Core '0.28.0'
     [IO.File]::WriteAllText($modsTxt, "ModManager : 1`r`n" + $coreTxt)
     $d = Deploy @()
-    Ok ($d.Code -eq 0) 'deploy: core 0.27.0 -> installed' $d.Out
+    Ok ($d.Code -eq 0) 'deploy: core 0.28.0 -> installed' $d.Out
     Eq (Txt) ("Nucleus : 1`r`nModManager : 1`r`n" + $stockTxt) 'deploy: ModManager below Nucleus, above Keybinds'
     $files = @(Get-ChildItem (Join-Path $mods 'ModManager') -Recurse -File | ForEach-Object { $_.FullName.Substring((Join-Path $mods 'ModManager').Length + 1) } | Sort-Object)
     Eq ($files -join ',') ((@('mod.json') + @($ModScripts | ForEach-Object { "Scripts\$_" }) | Sort-Object) -join ',') 'deploy: exactly the Mod Manager files'
@@ -286,8 +294,8 @@ try {
         Ok ($d.Code -eq 1 -and $d.Out -match "the update scenario needs core's test main\.dll") 'deploy -Scenario update: no test main.dll -> refused' $d.Out
         $wsMods = if ($common) { Join-Path (Split-Path (Split-Path $common)) '' }
         $minisign = Get-Command minisign -CommandType Application -ErrorAction SilentlyContinue
-        if ($env:NN_CI -ne '1' -and $wsMods -and (Test-Path (Join-Path $wsMods 'hud-clock\mod.json')) -and (Test-Path (Join-Path $wsMods 'whistle-mute\mod.json')) -and $minisign) {
-            foreach ($m in 'hud-clock', 'whistle-mute') {
+        if ($env:NN_CI -ne '1' -and $wsMods -and (Test-Path (Join-Path $wsMods 'hud-clock\mod.json')) -and (Test-Path (Join-Path $wsMods 'whistle-mute\mod.json')) -and (Test-Path (Join-Path $wsMods 'waypoints\mod.json')) -and $minisign) {
+            foreach ($m in 'hud-clock', 'whistle-mute', 'waypoints') {
                 $dst = Join-Path $tmp "mods\$m"
                 New-Item -ItemType Directory -Force (Join-Path $dst 'Scripts') | Out-Null
                 Copy-Item (Join-Path $wsMods "$m\mod.json"), (Join-Path $wsMods "$m\deploy-lib.ps1") $dst
@@ -295,7 +303,7 @@ try {
             }
             $fakePkg = Join-Path $tmp 'mods\Nucleus\build\package\Mods\Nucleus'
             New-Item -ItemType Directory -Force (Join-Path $fakePkg 'dlls') | Out-Null
-            Set-Content (Join-Path $fakePkg 'mod.json') '{ "id": "nuclearnightmare-community.nucleus", "name": "Nucleus", "version": "0.27.0", "description": "Core.", "categories": ["library"], "scope": "client", "game": { "version": "V8.2.3", "build": "26601774" }, "ue4ss": "v3.0.1-1181-g83330635", "dependsOn": [] }'
+            Set-Content (Join-Path $fakePkg 'mod.json') '{ "id": "nuclearnightmare-community.nucleus", "name": "Nucleus", "version": "0.28.0", "description": "Core.", "categories": ["library"], "scope": "client", "game": { "version": "V8.2.3", "build": "26601774" }, "ue4ss": "v3.0.1-1181-g83330635", "dependsOn": [] }'
             Set-Content (Join-Path $fakePkg 'dlls\main.dll') 'normal'
             $testDllDir = Join-Path $tmp 'mods\Nucleus\native\build-test'
             New-Item -ItemType Directory -Force $testDllDir | Out-Null
@@ -305,11 +313,13 @@ try {
             Set-Content (Join-Path $testDllDir 'main.dll') 'MZ NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE'
             New-Item -ItemType Directory -Force (Join-Path $mods 'Nucleus\dlls') | Out-Null
             $d = Deploy @('-Test', '-Scenario', 'update', '-Staged')
-            Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.27\.1 offered') 'deploy -Test -Scenario update -Staged: installed' $d.Out
+            Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.28\.1 offered') 'deploy -Test -Scenario update -Staged: installed' $d.Out
             Ok ([IO.File]::ReadAllText((Join-Path $mods 'Nucleus\dlls\main.dll')).Contains('NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE')) 'deploy -Scenario update: core''s test main.dll in place'
             $fx = Join-Path $mods 'ModManagerDriver\fixture'
             Eq (Names $fx) 'catalog-test.template.json,index.json,index.json.minisig,map.json,revoked.json,revoked.json.minisig' 'deploy -Scenario update: the fixture catalog''s files'
-            Eq (Names (Join-Path $fx 'site')) 'hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.27.1.zip,whistle-mute-0.2.1.zip' 'deploy -Scenario update: the release zips'
+            $wpv = (Get-Content (Join-Path $wsMods 'waypoints\mod.json') -Raw | ConvertFrom-Json).version
+            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.28.1.zip,waypoints-$wpv.zip,whistle-mute-0.2.1.zip") 'deploy -Scenario update: the release zips (v2 story 9: Waypoints too)'
+            Ok (-not (Test-Path (Join-Path $mods 'Waypoints'))) 'deploy -Scenario update: Waypoints only in the catalog, not installed'
             $ix = Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json
             $hc = @($ix.packages | Where-Object id -eq 'nuclearnightmare-community.hud-clock')[0]
             $rv = (Get-Content (Join-Path $fx 'revoked.json') -Raw | ConvertFrom-Json).revoked
@@ -322,11 +332,20 @@ try {
             Ok (@(Get-ChildItem $fx -Recurse -File | Where-Object { $_.Extension -eq '.key' }).Count -eq 0) 'deploy -Scenario update: no secret key left in the stage'
             Ok ((Test-Path (Join-Path $mods 'HudClock\Scripts\old-0.3.0.txt')) -and (Get-Content (Join-Path $mods 'HudClock\mod.json') -Raw) -match '"version": "0\.3\.0"' -and (Test-Path (Join-Path $mods 'WhistleMute\Scripts\main.lua'))) 'deploy -Scenario update: HudClock 0.3.0 (with its old-only file) and WhistleMute installed'
             Ok ((Txt) -match "HudClock : 1`r`nWhistleMute : 1`r`n" -and (Txt).IndexOf('WhistleMute : 1') -lt (Txt).IndexOf('Keybinds : 1') -and -not (Test-Path (Join-Path $win64 'ue4ss\NucleusData\installed.txt'))) 'deploy -Scenario update: their mods.txt lines above Keybinds, no installed.txt' (Txt)
+            # v2 story 9: -Scenario layout deploys the same (the update fixture), with its own scenario.txt
+            Remove-Item (Join-Path $mods 'HudClock'), (Join-Path $mods 'WhistleMute') -Recurse -Force
+            [IO.File]::WriteAllText($modsTxt, ((Txt) -replace "HudClock : 1`r`nWhistleMute : 1`r`n", ''))
+            $d = Deploy @('-Test', '-Scenario', 'layout')
+            Ok ($d.Code -eq 1 -and $d.Out -match 'the layout scenario runs only in the VM') 'deploy -Scenario layout without -Staged: refused' $d.Out
+            $d = Deploy @('-Test', '-Scenario', 'layout', '-Staged')
+            Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.28\.1 offered') 'deploy -Test -Scenario layout -Staged: installed' $d.Out
+            Eq ([IO.File]::ReadAllText((Join-Path $mods 'ModManagerDriver\Scripts\scenario.txt'))) 'layout' 'deploy -Scenario layout: scenario.txt'
+            Ok ((Test-Path (Join-Path $mods 'ModManagerDriver\fixture\index.json')) -and (Test-Path (Join-Path $mods 'HudClock\Scripts\old-0.3.0.txt')) -and (Test-Path (Join-Path $mods 'WhistleMute\Scripts\main.lua'))) 'deploy -Scenario layout: the update fixture'
             # A later deploy (another scenario) leaves the real mods' folders alone; the driver's fixture goes with the driver.
             Remove-Item (Join-Path $mods 'HudClock'), (Join-Path $mods 'WhistleMute') -Recurse -Force
             [IO.File]::WriteAllText($modsTxt, ((Txt) -replace "HudClock : 1`r`nWhistleMute : 1`r`n", ''))
-            Remove-Item (Join-Path $tmp 'mods\hud-clock'), (Join-Path $tmp 'mods\whistle-mute'), (Join-Path $tmp 'mods\Nucleus\build'), $testDllDir -Recurse -Force
-        } else { Write-Host 'NOTE the update deploy cases need the workspace''s mods/hud-clock and mods/whistle-mute and minisign: skipped' }
+            Remove-Item (Join-Path $tmp 'mods\hud-clock'), (Join-Path $tmp 'mods\whistle-mute'), (Join-Path $tmp 'mods\waypoints'), (Join-Path $tmp 'mods\Nucleus\build'), $testDllDir -Recurse -Force
+        } else { Write-Host 'NOTE the update deploy cases need the workspace''s mods/hud-clock, mods/whistle-mute and mods/waypoints and minisign: skipped' }
         # Redeploy without -Test: the driver and the fixtures go.
         $d = Deploy @()
         Ok ($d.Code -eq 0 -and -not (Test-Path (Join-Path $mods 'ModManagerDriver')) -and -not (Test-Path (Join-Path $mods 'ModManagerBare')) -and -not (Test-Path (Join-Path $mods 'ModManagerBase')) -and -not (Test-Path (Join-Path $mods 'ModManagerDep')) -and -not (Test-Path (Join-Path $mods 'ModManagerRestart'))) 'deploy without -Test removes the driver and fixtures' $d.Out

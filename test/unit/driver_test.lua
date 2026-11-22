@@ -1,6 +1,7 @@
 -- Load test for the test driver (test/ModManagerDriver/Scripts/main.lua) outside the game: for every scenario it loads,
 -- builds its steps, registers one game-thread loop and runs a few ticks against an empty fake world (no player
--- controller yet) without a step throwing. The scenarios themselves only run in game (run.ps1).
+-- controller yet) without a step throwing (v2 story 9: the layout scenario too). The scenarios themselves only run in
+-- game (run.ps1).
 -- Run from the repo root:  texlua test/unit/driver_test.lua
 local ROOT = (arg and arg[0] or ""):match("^(.*)[/\\]test[/\\]unit[/\\][^/\\]+$") or "."
 local DIR = ROOT .. "/test/ModManagerDriver/Scripts"
@@ -41,8 +42,10 @@ os.remove(sessionFile)
 -- Mod Manager v2 story 5: the install scenario counts its two sessions in install-session.txt.
 local installFile = DIR .. "/install-session.txt"
 os.remove(installFile)
+-- Mod Manager v2 stories 6 and 9: update and layout count their two sessions in update-session.txt / layout-session.txt.
+for _, f in ipairs({ "update", "layout" }) do os.remove(DIR .. "/" .. f .. "-session.txt") end
 for _, run in ipairs({ "screen", "browse", "no-core", "old-core", "restart", "restart session 2", "apply", "apply session 2", "apply session 3", "apply session 4",
-    "install", "install session 2" }) do
+    "install", "install session 2", "update", "update session 2", "layout", "layout session 2" }) do
     local sc = run:match("^(%S+)")
     printed, loops, notifies = {}, {}, {}
     local f = assert(io.open(scenarioFile, "w")); f:write(sc); f:close()
@@ -64,6 +67,13 @@ for _, run in ipairs({ "screen", "browse", "no-core", "old-core", "restart", "re
         for _, l in ipairs(printed) do if l == "[ModManagerDriver] INSTALL session " .. want then said = true end end
         ok(said, run .. ": INSTALL session " .. want)
         if want == 2 then os.remove(installFile) end
+    end
+    if sc == "update" or sc == "layout" then
+        local want = tonumber(run:match("session (%d)")) or 1
+        local said = false
+        for _, l in ipairs(printed) do if l == "[ModManagerDriver] " .. sc:upper() .. " session " .. want then said = true end end
+        ok(said, run .. ": " .. sc:upper() .. " session " .. want)
+        if want == 2 then os.remove(DIR .. "/" .. sc .. "-session.txt") end
     end
     if sc == "restart" then
         local want = run == "restart" and 1 or 2

@@ -25,7 +25,11 @@
 -- notice line, a notice on the title-screen menu with REVIEW, and the revoked window (UPDATE TO, UNINSTALL, LATER).
 -- UNINSTALL (Details, the revoked window) stages the removal through core.catalog.unstage (core lists the installed
 -- version's files; nothing from Lua becomes a path). Nothing is staged without its confirm.
-local CORE, NEED, ME = "Nucleus", ">=0.27.0", "ModManager"
+-- v2 story 9 (layout D): one window, id "main" (manager.lua): the tabs INSTALLED, BROWSE and UPDATES (<n>), one row per
+-- mod with one button (INSTALL, UPDATE, CONFIGURE or DETAILS), and a details panel that follows the focused row (TURN
+-- OFF / ON, CONFIGURE, INSTALL / UPDATE, UNINSTALL). The Browse and Details windows and the notice line are gone; the
+-- dialogs (Configure, the confirms, the alert, the revoked window) stay. Nucleus 0.28.0's UI-18 pieces build it.
+local CORE, NEED, ME = "Nucleus", ">=0.28.0", "ModManager"
 local ENTRY = "manage"
 local MAX_WARN_KEYS = 64     -- distinct warnings logged per session; then one line says the rest are dropped
 local MAX_LOGGED_ROWS = 512  -- distinct mods whose data is logged per session
@@ -55,7 +59,8 @@ local Mt = require("modstxt")
 local Files = require("files")
 local State = require("state")
 local Catalog = require("catalog")
-local Browse = require("browse")
+local Browse = require("browse") -- v2 story 9: the install and uninstall confirm windows
+local Manager = require("manager")
 
 -- The viewport's size in layout units (the game scales UI by the shortest side, 1080 -> 1.0, so the height is 1080
 -- and a wider screen only widens the columns). 1920x1080 when it can't be read.
@@ -143,7 +148,7 @@ end
 local function start(core)
     local log = core.log
     local ui = type(core.ui) == "table" and core.ui or nil
-    local need = { "menu", "screen", "list", "row", "image", "text", "button", "checkbox", "choice", "slider", "textbox" }
+    local need = { "menu", "screen", "list", "row", "image", "text", "button", "checkbox", "choice", "slider", "textbox", "panel" }
     local missing = {}
     for _, k in ipairs(need) do if not (ui and type(ui[k]) == "table") then missing[#missing + 1] = k end end
     if #missing > 0 then
@@ -156,7 +161,7 @@ local function start(core)
     -- v2 story 3: core.apply (Nucleus 0.24.0): a change staged for the next exit, applied by core's helper.
     local applyApi = type(core.apply) == "table" and type(core.apply.status) == "function" and type(core.apply.start) == "function"
         and type(core.apply.ack) == "function" and core.apply or nil
-    -- v2 story 4: core.catalog (Nucleus 0.23.0). Missing: no BROWSE button (one WARN).
+    -- v2 story 4: core.catalog (Nucleus 0.23.0). Missing: no BROWSE or UPDATES tab (one WARN).
     local catalogApi = type(core.catalog) == "table" and type(core.catalog.refresh) == "function" and type(core.catalog.poll) == "function"
         and core.catalog or nil
 
@@ -178,7 +183,9 @@ local function start(core)
         return okG
     end
 
-    local view = Screen.new(ui, S)
+    local view = Screen.new(ui, S) -- the dialogs: Configure, the confirm and alert windows, the revoked window
+    local mgr = Manager.new(ui, S) -- v2 story 9: the one window, id main
+    mgr.log = function(f, ...) log.info(f, ...) end
     local function fmt(key, ...) return S.fmt(key, view.lang, ...) end
     local session = { baseline = nil, state = State.empty(), settingsPending = {}, running = {}, status = {}, pending = 0,
         statusLogged = {}, nStatusLogged = 0, restartMode = nil, restartAsked = false,
@@ -360,14 +367,14 @@ local function start(core)
         return result, fs, paths
     end
 
-    -- v2 story 6: the main window's notice line: revoked installed versions and updates, neither staged this session.
-    local function noticeCounts()
-        if not cat then return 0, 0 end
-        local nUp = 0
-        for _, c in ipairs(cat.rows) do
-            if c.state == "update" and c.offered and not ins.staged[c.id] then nUp = nUp + 1 end
-        end
-        return #Catalog.revokedInstalled(cat.revRows or {}, ins.staged), nUp
+    -- v2 story 9: what the one window shows: the inventory rows, the verified catalog's rows and revocations, its state
+    -- and ages, this session's staged ids.
+    local function mgrData(inv)
+        local d = cat and cat.decoded
+        return { inv = inv or view.data or {}, cat = cat and cat.rows or {}, rev = cat and cat.revRows or {}, state = cat and cat.state or "none",
+            outcome = cat and cat.outcome, buildKnown = cat ~= nil and cat.build ~= nil, indexIssued = d and d.indexIssued,
+            revokedIssued = d and d.revokedIssued, now = os.time(), pending = ins and ins.staged or {}, catalog = catalogApi ~= nil,
+            canUninstall = catalogApi ~= nil and type(catalogApi.unstage) == "function" }
     end
 
     -- v2 story 6: the catalog model again (buildModel, below): the startup refresh may finish before the menu's footer
@@ -383,10 +390,9 @@ local function start(core)
         if rebuildModel then rebuildModel() end
         local result, fs, paths = loadRows(true, fs0, paths0)
         logRows(result.rows)
-        view.message = nil
-        view.notice = { revoked = 0, updates = 0 }
-        view.notice.revoked, view.notice.updates = noticeCounts()
-        view:openMain(result.rows, lang, layoutSize())
+        view.data = result.rows
+        view.size = layoutSize() -- the dialogs' list sizes (Configure, the revoked window)
+        mgr:open(mgrData(result.rows), lang, view.size)
         -- Story 8: whether this game can be started again the way it was launched (asked once per session: the exe and
         -- its folder don't change while it runs).
         if not session.restartAsked then
@@ -399,8 +405,8 @@ local function start(core)
                 log.info("RESTARTMODE none (%s has no core.restart)", CORE)
             end
         end
-        view:setRestartable(session.restartMode ~= nil)
-        view:setPending(session.pending)
+        mgr:setRestartable(session.restartMode ~= nil)
+        mgr:setPending(session.pending)
         log.info("OPEN rows=%d total=%d lang=%s game=%s build=%s%s", #result.rows, result.total, lang, session.running.version or "-",
             session.running.build or "-", t0 and string.format(" us=%d", micros() - t0) or "")
         -- v2 story 3: the last staged change's result, on the first open of the session: the message line, then acked
@@ -410,7 +416,7 @@ local function start(core)
             session.applyShown = true
             local path = Screen.clean(res.path ~= "" and res.path or (res.reason ~= "" and res.reason or "-"), 128)
             local text = res.result == "applied" and fmt("applied") or res.result == "failed" and fmt("applyFailed", path) or fmt("applyDropped")
-            view:setMessage(text)
+            mgr:setMessage(text)
             log.info("APPLY result %s reason=%s path=%s attempts=%s", res.result, Screen.clean(res.reason ~= "" and res.reason or "-", 64),
                 Screen.clean(res.path ~= "" and res.path or "-", 128), tostring(res.attempts))
             local okK, r, why = pcall(applyApi.ack, res.txn)
@@ -419,13 +425,18 @@ local function start(core)
         maybeAlert(result.rows, fs, paths)
     end
 
-    -- After a write or a setting: rescan, refresh the rows and statuses in place.
+    -- After a write, a setting, a stage or a finished refresh: rescan, then the rows, states and panel in place.
     local function refresh()
         local result = loadRows(false)
-        view:refresh(result.rows)
-        view:setPending(session.pending)
-        view:setNotice(noticeCounts())
+        view.data = result.rows
+        mgr:update(mgrData(result.rows))
+        mgr:setPending(session.pending)
         return result
+    end
+    -- An inventory row by its key in the rows shown now: n, row (nil when it is gone).
+    local function invOf(key)
+        for n, r in ipairs(view.data or {}) do if r.key == key then return n, r end end
+        return nil
     end
 
     -- ---------------------------------------------------------------- on/off
@@ -460,41 +471,40 @@ local function start(core)
         return true
     end
 
-    local function failToggle(n, row, on, why)
-        pcall(view.setToggle, view, n, not on)
+    local function failToggle(row, on, why)
         warnOnce("toggle:" .. tostring(row and row.folder) .. ":" .. tostring(why), "could not turn %s %s: %s", tostring(row and row.folder), on and "on" or "off", tostring(why))
-        view:setMessage(fmt("couldNotSave"))
+        mgr:setMessage(fmt("couldNotSave"))
     end
 
-    local function applyToggle(n, row, on)
+    local function applyToggle(row, on)
         local fs, paths = gameFs()
-        if not fs then failToggle(n, row, on, "the game folder could not be read") return end
+        if not fs then failToggle(row, on, "the game folder could not be read") return end
         local okW, err = writeToggle(fs, paths, row, on)
-        if not okW then failToggle(n, row, on, err) return end
+        if not okW then failToggle(row, on, err) return end
         State.setOff(session.state, row.folder, not on)
         saveState(fs, paths)
-        view:setMessage(nil)
+        mgr:setMessage(nil)
         log.info("TOGGLE %s %s", row.folder, on and "on" or "off")
         refresh()
     end
 
-    local function onToggle(n, checked)
-        local row = view.data[n]
-        if not row or Screen.toggleKind(row) ~= "box" then
-            if row then view:setToggle(n, row.state ~= "off") end
-            return
-        end
-        if checked == Status.isOn(row) then return end
-        if not checked then
+    -- TURN OFF / TURN ON in the details panel (after core's hook): the row's state flips; turning off a mod others need
+    -- asks first (the confirm window).
+    local function onToggle(key)
+        local _, row = invOf(key)
+        if not row then mgr:setMessage(fmt("modListChanged")) return end
+        if Screen.toggleKind(row) ~= "box" then return end -- the lock and a pak's fixed state: nothing
+        local on = not Status.isOn(row)
+        if not on then
             local deps = Status.dependents(view.data, row)
             if #deps > 0 then
-                confirm = { n = n, key = row.key }
+                confirm = { key = key }
                 view:openConfirm(fmt("confirm", Screen.clean(row.name, 64), Status.confirmNames(deps, fmt)))
                 log.info("CONFIRM %s needed by %d", row.folder, #deps)
                 return
             end
         end
-        applyToggle(n, row, checked)
+        applyToggle(row, on)
     end
     -- Work a core callback starts runs on the game thread about 10 ms later, after the hook that called it returned. The callbacks
     -- (a checkbox's or control's onChange, a button's onClick) arrive inside core's Blueprint hook, and any ui.* work
@@ -510,47 +520,33 @@ local function start(core)
         if type(ExecuteInGameThreadWithDelay) == "function" and pcall(ExecuteInGameThreadWithDelay, 10, run) then return end
         run()
     end
+    -- The window's clicks, choices, keys and focus moves all arrive inside core's hooks: manager.lua records them and
+    -- asks for its work through soon.
+    mgr.defer = function(what, fn) soon(what, fn) end
 
-    view.onToggle = function(n, checked)
-        local r0 = view.data[n]
-        local key = r0 and r0.key
-        soon("the toggle", function()
-            local row = view.data[n]
-            if not row or row.key ~= key then -- the list changed in between: nothing written, box n shows its own row
-                if row then pcall(view.setToggle, view, n, row.state ~= "off") end
-                return
-            end
-            onToggle(n, checked)
-        end, function()
-            pcall(view.setToggle, view, n, not checked)
-            pcall(view.setMessage, view, fmt("couldNotSave"))
-        end)
+    mgr.onToggle = function(key)
+        if not guard("the toggle", onToggle, key) then pcall(mgr.setMessage, mgr, fmt("couldNotSave")) end
     end
     view.onConfirm = function()
         local c0 = confirm
-        local c
         soon("TURN OFF", function()
             if confirm ~= c0 then return end -- cancelled (BACK) or another confirm since the click: nothing written
-            c = confirm
+            local c = confirm
             confirm = nil
             view:closeConfirm()
             if not c then return end
-            local row = view.data[c.n]
-            if row and row.key == c.key then applyToggle(c.n, row, false) end
+            local _, row = invOf(c.key)
+            if row then applyToggle(row, false) else mgr:setMessage(fmt("modListChanged")) end
         end, function()
-            if not c then return end
-            pcall(view.setToggle, view, c.n, true)
-            pcall(view.setMessage, view, fmt("couldNotSave"))
+            pcall(mgr.setMessage, mgr, fmt("couldNotSave"))
         end)
     end
-    -- Any other close of the confirm window (BACK, Escape, a parent closed, the menu lost): the box goes back, nothing
-    -- is written.
+    -- Any other close of the confirm window (BACK, Escape, a parent closed, the menu lost): nothing is written.
     local okW, errW = pcall(ui.screen.watch, function(_, info)
         if type(info) == "table" and info.id == "confirm" and info.event ~= "opened" and confirm then
             local c = confirm
             confirm = nil
-            local row = view.data[c.n]
-            pcall(view.setToggle, view, c.n, true)
+            local _, row = invOf(c.key)
             log.info("CONFIRM %s cancelled (%s)", row and row.folder or "?", tostring(info.reason or info.event))
         end
     end)
@@ -563,7 +559,7 @@ local function start(core)
         if not (ksl and ksl:IsValid() and pc and pc:IsValid()) then error("no KismetSystemLibrary or PlayerController") end
         ksl:QuitGame(pc:GetWorld(), pc, 0, false)
     end
-    view.onQuit = function()
+    mgr.onQuit = function()
         guard("QUIT GAME", function()
             quitGame()
             log.info("QUIT pending=%d", session.pending) -- only once QuitGame returned
@@ -572,8 +568,8 @@ local function start(core)
     -- Story 8: core starts its relaunch helper (it waits for this game to exit, then starts it again the way it was
     -- launched), then the same QuitGame as QUIT GAME. "already started": a helper is already waiting, so quitting still
     -- restarts. Any other answer: the game keeps running, the message line says so, one WARN per reason.
-    view.onRestart = function()
-        soon("RESTART NOW", function()
+    mgr.onRestart = function()
+        guard("RESTART NOW", function()
             if not (restartApi and session.restartMode) then return end -- (the button is hidden then)
             local okS, res, why = pcall(restartApi.start)
             if okS and (res == true or why == "already started") then
@@ -583,19 +579,17 @@ local function start(core)
             end
             local reason = Screen.clean(tostring(okS and why or res), 64)
             warnOnce("restart:" .. reason, "RESTART NOW could not restart the game (%s); the game keeps running", reason)
-            view:setMessage(fmt("cantRestart"))
+            mgr:setMessage(fmt("cantRestart"))
         end)
     end
 
     -- ---------------------------------------------------------------- Configure and settings
     local cfgFolder, cfgKey
-    -- The gear's click arrives inside the button's click hook: Configure is built through soon (above), after it returned.
-    view.onGearClick = function(n)
-        local r0 = view.data[n]
-        local key = r0 and r0.key
-        soon("Configure", function()
-            local r = view.data[n]
-            if not r or r.key ~= key then return end -- the list changed in between: nothing opens
+    -- CONFIGURE (a row's button or the panel's; after core's hook): the Configure window for the row with this key.
+    mgr.onConfigure = function(key)
+        guard("Configure", function()
+            local n, r = invOf(key)
+            if not r then mgr:setMessage(fmt("modListChanged")) return end
             local list = (r.folder and r.settings) and describe(r.folder) or {}
             cfgFolder, cfgKey = r.folder, r.key
             if view:openConfigure(n, list or {}) then log.info("CONFIGURE %d %s", n, r.folder or ("pak:" .. r.key)) end
@@ -641,8 +635,9 @@ local function start(core)
         end)
     end
 
-    -- ---------------------------------------------------------------- v2 story 4: the catalog and Browse
-    local browse = Browse.new(ui, S)
+    -- ---------------------------------------------------------------- v2 story 4: the catalog (BROWSE, UPDATES)
+    local browse = Browse.new(ui, S) -- the install and uninstall confirm windows
+    browse.defer = function(what, fn) soon(what, fn) end
     -- cat.state: "checking" (a job runs) | "ok" | "copy" | "unavailable" | "refused" | "error" | "none" (no core.catalog)
     cat = { job = nil, polls = 0, state = catalogApi and "checking" or "none", outcome = nil, decoded = nil, rows = {},
         build = nil, loggedBuild = nil }
@@ -702,11 +697,8 @@ local function start(core)
         end
         for id in pairs(revLogged) do if not seen[id] then revLogged[id] = nil end end
     end
-    local function browseData()
-        local d = cat.decoded
-        return { rows = cat.rows, total = #cat.rows, state = cat.state, outcome = cat.outcome, buildKnown = cat.build ~= nil,
-            indexIssued = d and d.indexIssued, revokedIssued = d and d.revokedIssued, now = os.time() }
-    end
+    -- The open window's data again without a rescan (a refresh started, or the notices changed).
+    local function updateMain() if mgr:isOpen() then mgr:update(mgrData(view.data)) end end
     local function stateLog()
         local st = cat.state
         if st == "none" then return "error" end
@@ -740,7 +732,7 @@ local function start(core)
         local d = cat.decoded
         log.info("CATALOG done outcome=%s source=%s packages=%d index_issued=%s", outcome, d and d.source or "-", #cat.rows,
             d and Catalog.token(d.indexIssued) or "-")
-        if browse:isOpen() then browse:update(browseData()) end
+        if mgr:isOpen() then refresh() end -- the installed rows and the catalog's, joined again
         if updateNotices then updateNotices() end -- v2 story 6: after every done
     end
 
@@ -774,59 +766,62 @@ local function start(core)
         if not catalogApi then return end
         if cat.job then
             log.info("CATALOG refresh busy")
-            browse:setMessage(fmt("busy"))
+            mgr:setMessage(fmt("busy"))
             return
         end
         local okR, job, why = pcall(catalogApi.refresh)
         if okR and math.type(job) == "integer" then
             cat.job, cat.polls, cat.state = job, 0, "checking"
             log.info("CATALOG refresh job=%d", job)
-            if browse:isOpen() then browse:update(browseData()) end
+            updateMain()
             pollLater()
         elseif okR and why == "busy" then
             log.info("CATALOG refresh busy")
             if cat.state == "checking" then cat.state = "error" end -- nothing of ours runs: no CHECKING forever
-            if browse:isOpen() then browse:update(browseData()) end
-            browse:setMessage(fmt("busy"))
+            updateMain()
+            mgr:setMessage(fmt("busy"))
         else
             local reason = Catalog.clean(tostring(okR and why or job), 64)
             log.info("CATALOG refresh error %s", reason)
             cat.state, cat.outcome, cat.decoded, cat.rows = "error", "error", nil, {}
-            if browse:isOpen() then browse:update(browseData()) end
+            updateMain()
         end
     end
 
     rebuildModel = buildModel
 
-    local function openBrowse(show)
-        buildModel() -- the installed mods and the build as they are now (the menu's footer is up)
-        browse:open(browseData(), view.lang, layoutSize(), show)
-        log.info("BROWSE open shown=%d total=%d state=%s", browse.matched, #cat.rows, stateLog())
+    -- v2 story 9: BROWSE and UPDATES are tabs of the one window. Before a catalog tab fills, the model again (the
+    -- installed mods and the build as they are now: the menu's footer is up), as story 4's BROWSE did.
+    mgr.onBeforeTab = function(tab)
+        if tab == "installed" then return nil end
+        buildModel()
+        return mgrData(view.data)
     end
-    browse.defer = function(what, fn) soon(what, fn) end
-    browse.onRefresh = function() startRefresh() end
-    browse.onFiltered = function(f, _, matched, all)
+    mgr.onTab = function(tab)
+        if tab == "browse" then log.info("BROWSE open shown=%d total=%d state=%s", mgr.matched, #cat.rows, stateLog()) end
+    end
+    mgr.onRefresh = function() startRefresh() end
+    -- story 4's filter line, on every BROWSE fill (SHOW is gone: always all)
+    mgr.onFilled = function(tab, _, matched, _, all)
+        if tab ~= "browse" then return end
+        local f = mgr.filters
         local ids, bytes = {}, 0
         for _, r in ipairs(all or {}) do
             if bytes + #r.id + 1 > MAX_IDS_LOG then ids[#ids + 1] = "..." break end
             ids[#ids + 1] = r.id
             bytes = bytes + #r.id + 1
         end
-        log.info("BROWSE filter cat=%s show=%s scope=%s for=%s q=%s shown=%d ids=%s", f.cat or "all", f.show or "all", f.scope or "all",
+        log.info("BROWSE filter cat=%s show=all scope=%s for=%s q=%s shown=%d ids=%s", f.cat or "all", f.scope or "all",
             f["for"] or "game", table.concat(Catalog.terms(f.q), " "), matched, #ids > 0 and table.concat(ids, ",") or "-")
     end
-    browse.onDetails = function(id)
-        local lines, r = browse:openDetailsFor(id)
-        if lines and r then log.info("DETAILS %s lines=%d", r.id, lines) end
-    end
+    mgr.onDetails = function(it, lines) log.info("DETAILS %s lines=%d", Catalog.token(it.logId), lines) end
 
     -- ---------------------------------------------------------------- v2 story 5: INSTALL; v2 story 6: UPDATE, UNINSTALL
     local stageApi = catalogApi and type(catalogApi.stage) == "function" and catalogApi.stage or nil
     local unstageApi = catalogApi and type(catalogApi.unstage) == "function" and catalogApi.unstage or nil
     local function upper(s) return (Catalog.clean(s or "", 64):upper()) end
     local function say(text)
-        browse:setMessage(text)
-        view:setMessage(text)
+        mgr:setMessage(text)
         view:setRevokedMessage(text) -- v2 story 6: the revoked window's message line (when it was made)
     end
     local function setLog(set)
@@ -892,7 +887,7 @@ local function start(core)
     end
     updateNotices = function()
         guard("the notices", function()
-            view:setNotice(noticeCounts())
+            updateMain() -- UPDATES (<n>), the rows' states
             titleNotice()
             if view:isRevokedOpen() then view:fillRevoked(Catalog.revokedInstalled(cat.revRows or {}, ins.staged)) end
         end)
@@ -909,11 +904,10 @@ local function start(core)
         else
             log.info("APPLY start none (%s has no core.apply)", CORE)
         end
-        if view.built then refresh() else
+        if mgr.built then refresh() else
             local st = applyStatus()
             if st then session.applyStaged = st.staged end
         end
-        browse:setPending(ins.staged)
     end
 
     -- A finished stage (install or update), or a poll chain that gave up: error.
@@ -921,6 +915,7 @@ local function start(core)
         local kind = ins.kind or "install"
         ins.job = nil
         browse:setInstalling(false)
+        mgr:setInstalling(false)
         local outcome = Catalog.token(type(res.outcome) == "string" and res.outcome or "error")
         local p = type(res.payload) == "table" and res.payload or {}
         local owners = type(p.owners) == "table" and p.owners or {}
@@ -948,6 +943,7 @@ local function start(core)
     local function uninstallDone(res)
         ins.job = nil
         browse:setInstalling(false)
+        mgr:setInstalling(false)
         local outcome = Catalog.token(type(res.outcome) == "string" and res.outcome or "error")
         local p = type(res.payload) == "table" and res.payload or {}
         local owners = type(p.owners) == "table" and p.owners or {}
@@ -1043,7 +1039,7 @@ local function start(core)
         browse:openInstall{ title = title, also = also, more = more, size = fmt("downloadSize", fmt(size.key, size.n)),
             okLabel = S.get(kind == "update" and "update" or "install", view.lang) }
     end
-    browse.onInstall = onInstall
+    mgr.onInstall = onInstall
     -- The confirm window's INSTALL or UPDATE (after core's hook): the stage job, polled from the game thread.
     browse.onInstallConfirm = function()
         local a = ins.ask
@@ -1059,6 +1055,7 @@ local function start(core)
             ins.job, ins.polls, ins.name, ins.kind = job, 0, a.name, a.kind
             log.info("%s stage job=%d", tag, job)
             browse:setInstalling(true)
+            mgr:setInstalling(true)
             say(fmt("downloading", a.name))
             jobLater()
             return
@@ -1105,7 +1102,7 @@ local function start(core)
         browse.lang = view.lang
         browse:openUninstall{ title = fmt("uninstallTitle", unAsk.name, Catalog.clean(row.installedVersion, 64)) }
     end
-    browse.onUninstall = onUninstall
+    mgr.onUninstall = onUninstall
     -- The confirm window's UNINSTALL (after core's hook): the unstage job, polled from the game thread.
     browse.onUninstallConfirm = function()
         local a = unAsk
@@ -1118,6 +1115,7 @@ local function start(core)
             ins.job, ins.polls, ins.name, ins.kind, ins.target = job, 0, a.name, "uninstall", a.id
             log.info("UNINSTALL stage job=%d", job)
             browse:setInstalling(true)
+            mgr:setInstalling(true)
             say(fmt("removing", a.name))
             jobLater()
             return
@@ -1130,8 +1128,7 @@ local function start(core)
     end
 
     -- The main window's notice line and the revoked window's buttons (core calls them inside its hook: after it).
-    view.onReview = function() soon("REVIEW", openRevokedWin) end
-    view.onUpdates = function() soon("UPDATES", function() openBrowse("update") end) end
+    mgr.onRevoked = function() openRevokedWin() end -- DETAILS on a revoked row (after core's hook)
     view.onRevokedUpdate = function(id) soon("UPDATE TO", function() onInstall(id) end) end
     view.onRevokedUninstall = function(id) soon("UNINSTALL", function() onUninstall(id) end) end
 
@@ -1151,13 +1148,12 @@ local function start(core)
         end
     end)
     if not okIW then warnOnce("watch-install", "the install window can't be watched: %s", tostring(errIW):match("^[^\n]*")) end
-    if catalogApi and not stageApi then warnOnce("no-stage", "%s has no core.catalog.stage: Browse has no INSTALL", CORE) end
-    if catalogApi and not unstageApi then warnOnce("no-unstage", "%s has no core.catalog.unstage: Browse has no UNINSTALL", CORE) end
+    if catalogApi and not stageApi then warnOnce("no-stage", "%s has no core.catalog.stage: the window has no INSTALL", CORE) end
+    if catalogApi and not unstageApi then warnOnce("no-unstage", "%s has no core.catalog.unstage: the window has no UNINSTALL", CORE) end
     if catalogApi then
-        view.onBrowse = function() soon("Browse", openBrowse) end
         startRefresh()
     else
-        warnOnce("no-catalog", "%s has no core.catalog: the main window has no BROWSE button", CORE)
+        warnOnce("no-catalog", "%s has no core.catalog: the main window has no BROWSE or UPDATES tab", CORE)
     end
 
     local okE, err = pcall(ui.menu.entry, { id = ENTRY, label = S.byLanguage("manage"), style = "options",

@@ -8,6 +8,8 @@
                                                          version patched into the zip's mod.json; 0.3.0 also has
                                                          Scripts/old-0.3.0.txt, a file only it has
     site/whistle-mute-0.2.1.zip                          from mods/whistle-mute, as it is
+    site/waypoints-<its version>.zip                     from mods/waypoints, as it is (v2 story 9's layout scenario
+                                                         installs it: in the catalog, not installed)
     site/nucleus-<core patch + 1>.zip                    <CoreName>'s build/package (a normal build) with the version patched
     index.json(.minisig)   schema 2, game_builds and every version for the build in the mods' mod.json, each url in
                            the real release form (https://github.com/NuclearNightmare-Community/<mod>/releases/...)
@@ -80,7 +82,7 @@ function New-UpdateFixture {
     }
     $corePkg = Join-Path $Workspace "mods\$CoreName\build\package"
     $coreJsonFile = Join-Path $corePkg "Mods\$CoreName\mod.json"
-    foreach ($p in (Join-Path $Workspace 'mods\hud-clock\mod.json'), (Join-Path $Workspace 'mods\whistle-mute\mod.json'), $coreJsonFile) {
+    foreach ($p in (Join-Path $Workspace 'mods\hud-clock\mod.json'), (Join-Path $Workspace 'mods\whistle-mute\mod.json'), (Join-Path $Workspace 'mods\waypoints\mod.json'), $coreJsonFile) {
         if (-not (Test-Path -LiteralPath $p)) { throw "the update scenario's fixtures need $p" }
     }
     if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
@@ -94,6 +96,8 @@ function New-UpdateFixture {
     $hc0.Files["Mods/$($hc0.Name)/Scripts/old-0.3.0.txt"] = $utf8.GetBytes("Only HUD Clock 0.3.0 (the update fixture) has this file.`r`n")
     $hc1 = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\hud-clock') '0.3.1'
     $wm = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\whistle-mute') ([string](Get-Content (Join-Path $Workspace 'mods\whistle-mute\mod.json') -Raw | ConvertFrom-Json).version)
+    # v2 story 9: Waypoints at its own version, in the catalog but not installed (the layout scenario installs it)
+    $wp = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\waypoints') ([string](Get-Content (Join-Path $Workspace 'mods\waypoints\mod.json') -Raw | ConvertFrom-Json).version)
     $coreManifest = Get-Content $coreJsonFile -Raw | ConvertFrom-Json
     $cv = [string]$coreManifest.version
     if ($cv -notmatch '^(\d+)\.(\d+)\.(\d+)$') { throw "core's build/package version '$cv' is not plain semver" }
@@ -107,6 +111,7 @@ function New-UpdateFixture {
         'hud-clock|0.3.0'                    = @{ Mod = $hc0; Bytes = (New-UpdateFixtureZip $hc0.Files) }
         'hud-clock|0.3.1'                    = @{ Mod = $hc1; Bytes = (New-UpdateFixtureZip $hc1.Files) }
         "whistle-mute|$($wm.Manifest.version)" = @{ Mod = $wm; Bytes = (New-UpdateFixtureZip $wm.Files) }
+        "waypoints|$($wp.Manifest.version)"   = @{ Mod = $wp; Bytes = (New-UpdateFixtureZip $wp.Files) }
         "$($CoreName.ToLowerInvariant())|$coreNew"                   = @{ Mod = @{ Manifest = $coreManifest; Name = $coreManifest.name }; Bytes = (New-UpdateFixtureZip $coreFiles) }
     }
 

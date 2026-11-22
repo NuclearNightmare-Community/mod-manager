@@ -44,6 +44,8 @@
 --   Catalog.revokedInstalled(rows, pending) -> { { id, name, version, reason, action, fix }, ... }   rows: the model's
 --       rows and its orphans
 --   Catalog.dependents(installedRows, staged, id) -> names, ids   who still needs id (installed rows, staged owners)
+--   v2 story 9: rows gain repo = Catalog.repoText(the package's repo): "<owner>/<name>" of [%w._-] (neither part starting with a dot),
+--   at most MAX_REPO characters, else nil. It is display text only (the details panel's SOURCE line), never a link or a path.
 local CORE = "Nucleus"
 local J = require(CORE:lower() .. ".json")
 local SV = require(CORE:lower() .. ".semver")
@@ -67,6 +69,7 @@ Catalog.CORE_ID = "nuclearnightmare-community.nucleus"
 Catalog.MAX_SET = 16           -- v2 story 5: core.catalog.stage takes at most 16 pairs
 Catalog.MAX_REASON = 256       -- v2 story 6: a revocation's reason kept (the revoked window shows 120 characters)
 Catalog.MM_ID = "nuclearnightmare-community.mod-manager"
+Catalog.MAX_REPO = 100         -- v2 story 9: a repo shown as text
 -- The fixed category list (spec-mod-manager-v2/categories.md), in its order; strings.lua has cat.<id> for each.
 Catalog.CATEGORIES = { "gameplay", "content", "visuals", "audio", "ui", "qol", "tools", "library", "performance",
     "multiplayer", "localization", "overhaul", "bug-fixes", "maps" }
@@ -105,6 +108,16 @@ local function token(v)
 end
 Catalog.token = token
 local function lowerAscii(s) return (s:gsub("[A-Z]", function(c) return string.char(c:byte() + 32) end)) end
+
+-- v2 story 9: a package's repo as display text, or nil.
+function Catalog.repoText(v)
+    if type(v) ~= "string" or #v > Catalog.MAX_REPO then return nil end
+    local owner, name = v:match("^([%w._-]+)/([%w._-]+)$")
+    if not owner then return nil end
+    -- no part that is or starts with a dot ("..", ".x"): text only, but nothing that reads like a path step
+    if owner:sub(1, 1) == "." or name:sub(1, 1) == "." then return nil end
+    return v
+end
 
 -- ---------------------------------------------------------------- decode
 local function isNull(v) return v == nil or v == J.null end
@@ -290,7 +303,7 @@ function Catalog.model(index, revoked, installedRows, coreVersion, build)
                 total = total + 1
                 local row = { id = id, name = name, folder = p.name, description = clean(str(p.description) or "", Catalog.MAX_DESCRIPTION_KEPT),
                     categories = cats, primary = cats[1], versions = versions, publisher = clean(str(p.publisher) or "", Catalog.MAX_FIELD),
-                    license = clean(str(p.license) or "", Catalog.MAX_FIELD) }
+                    license = clean(str(p.license) or "", Catalog.MAX_FIELD), repo = Catalog.repoText(p.repo) }
                 byId[id] = row
                 rows[#rows + 1] = row
             end

@@ -34,7 +34,7 @@ try {
         } else {
             $oldLuaPath = $env:LUA_PATH
             $env:LUA_PATH = ($pkg -replace '\\', '/') + '/?.lua;;'
-            foreach ($t in 'json_test', 'strings_test', 'inventory_test', 'modstxt_test', 'files_test', 'state_test', 'status_test', 'catalog_test', 'screen_test', 'browse_test', 'main_test', 'driver_test') {
+            foreach ($t in 'json_test', 'strings_test', 'inventory_test', 'modstxt_test', 'files_test', 'state_test', 'status_test', 'catalog_test', 'rows_test', 'screen_test', 'browse_test', 'manager_test', 'main_test', 'driver_test') {
                 # texlua prints a MiKTeX update reminder on stderr; only the test's own output matters.
                 $out = & $Lua "test/unit/$t.lua" 2>$null
                 $code = $LASTEXITCODE
