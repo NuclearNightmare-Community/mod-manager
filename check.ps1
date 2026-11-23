@@ -94,8 +94,17 @@
   ACTION line per action, the driver's LY* checks, RESTART NOW; computed: every TAB line followed by one MROW line per
   row. Session 2: core's READY, [HudClock] and [Waypoints] lines, the apply result, the LY* checks, END result=PASS. The
   screenshots sp-d-installed, -nodetails, -browse, -updates and -session2 exist in -ShotDir (default <copy>\vm).
+  icons (Mod Manager v2 story 12; VM, the layout deploy with the fixture catalog's icons, one session): the test
+  main.dll's catalog, CATALOG done ok, one ICON fetch each for HUD Clock 0.3.1, Waypoints, WhistleMute and IconMismatch
+  (none for core), ICON done ok (cached=0) for the first three and hash-mismatch for IconMismatch, ICON busy-wait install
+  between HUD Clock's ICON fetch and its ICON done and the INSTALL stage job after that done (never CATALOG refresh
+  busy), the Waypoints install ok, ICON failed for WhistleMute only, ICON show lines (rows: HUD Clock and Waypoints
+  as=icon, WhistleMute, IconMismatch and core as=letter; the panel: HUD Clock as=icon, core as=letter), the driver's
+  IC* checks, END result=PASS. Core's one WARN for WhistleMute's image (image '...': cache '...' can't be shown) is the
+  only WARN allowed. Every TAB line is followed by one MROW line per row; the screenshots sp-ic-installed, -browse,
+  -panel-icon and -panel-letter exist in -ShotDir and are not older than the log by more than two hours.
   Exit code 1 when any check fails; otherwise prints "All checks passed."
-  Scenarios: screen, no-core, old-core, restart, apply, browse, install, update, layout (run.ps1 drives them); unit needs no log: it runs test.ps1.
+  Scenarios: screen, no-core, old-core, restart, apply, browse, install, update, layout, icons (run.ps1 drives them); unit needs no log: it runs test.ps1.
   -Target vm: a log from run.ps1 -Target vm. The VM's game shares the CPU with the host, so core's "hud slow tick"
   WARN under the Mod Manager's tag is soft there.
 .EXAMPLE
@@ -104,12 +113,12 @@
 param(
     [string] $Instance,
     [string] $Log,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout', 'unit')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout', 'icons', 'unit')]
     [string] $Scenario = 'screen',
     [ValidateSet('host', 'vm')] [string] $Target = 'host',
     [string] $CoreManifest, # Nucleus's deployed mod.json; default: -Instance's, else the workspace's mods/Nucleus/build/package
     [string] $CatalogIndex, # browse: the catalog's index.json to name packages by (default: the workspace's catalog/index.json)
-    [string] $ShotDir       # layout: the VM run's screenshots (default: <copy>\vm beside the log's mod-manager folder)
+    [string] $ShotDir       # layout, icons: the VM run's screenshots (default: <copy>\vm beside the log's mod-manager folder)
 )
 if ($Scenario -eq 'unit') { & pwsh -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'test.ps1'); exit $LASTEXITCODE }
 . (Join-Path $PSScriptRoot 'deploy-lib.ps1')
@@ -117,7 +126,11 @@ $CoreName = 'Nucleus'
 $manifest = Get-Content (Join-Path $PSScriptRoot 'mod.json') -Raw | ConvertFrom-Json
 $name = $manifest.name
 $M = [regex]::Escape($name); $D = [regex]::Escape("${name}Driver"); $K = [regex]::Escape($CoreName)
-$needVer = (@($manifest.dependsOn | Where-Object { Test-CoreId $_.id })[0]).version
+# The runtime need main.lua passes to connect (READY need=..., old-core's refusal). v2 story 12: mod.json's dependsOn
+# (>=0.33.0, what an install brings) is newer than it on purpose: an older core still runs the window with letter tiles.
+$mainSrc = Get-Content (Join-Path $PSScriptRoot 'Scripts\main.lua') -Raw
+if ($mainSrc -match 'local CORE, NEED, ME = "[^"]+", "([^"]+)"') { $needVer = $Matches[1] }
+else { $needVer = (@($manifest.dependsOn | Where-Object { Test-CoreId $_.id })[0]).version }
 $NeedRx = [regex]::Escape($needVer)
 if (-not $Log) {
     if (-not $Instance) { Write-Host 'FAIL: pass -Log <file> or -Instance <copy>'; exit 1 }
@@ -263,6 +276,14 @@ $expect = @{
         '^\[run\.ps1\] SESSION 2 \(relaunched by the game\)\s*$'
         '#1|^\[run\.ps1\] SESSION '
         '#1|^\[run\.ps1\] RELAUNCH old=\d+ new=\d+ cmdline=same userdir=yes\s*$'
+        '^\[run\.ps1\] RUN finished\s*$'
+        '^\[run\.ps1\] FIXTURE server pid=\d+ port=\d+ cert=[0-9a-f]{64} config=\S+/catalog-test\.json\s*$'
+        '!\[[A-Za-z]+\] ERROR '
+        "#1|\[$D\] END result="
+    )
+    # Mod Manager v2 story 12: one session; the rest below.
+    'icons' = @(
+        '!^\[run\.ps1\] SESSION 2 '
         '^\[run\.ps1\] RUN finished\s*$'
         '^\[run\.ps1\] FIXTURE server pid=\d+ port=\d+ cert=[0-9a-f]{64} config=\S+/catalog-test\.json\s*$'
         '!\[[A-Za-z]+\] ERROR '
@@ -657,6 +678,75 @@ if ($Scenario -eq 'layout') {
 }
 
 function IndexOf([string] $p) { for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match $p) { return $i } } return -1 }
+
+# Mod Manager v2 story 12: the icons scenario (one session).
+if ($Scenario -eq 'icons') {
+    $NNx = 'nuclearnightmare-community\.'
+    $HC = "${NNx}hud-clock"; $WM = "${NNx}whistle-mute"; $WP = "${NNx}waypoints"; $IM = "${NNx}icon-mismatch"; $CI = $NNx + $K.ToLowerInvariant()
+    $marker = 'NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE: catalog-test\.json read'
+    # core's one WARN for the image it refuses (WhistleMute's 600x600 icon) is expected: no other WARN
+    $runIcons = @($running | Where-Object { $_ -notmatch [regex]::Escape('WARN (?!hud slow tick') }) + @("!\[$M\] WARN (?!hud slow tick |image '[^']+': cache '[0-9a-f]{64}' can't be shown )")
+    Test-Patterns ($runIcons + @(
+        "\[$D\] SCENARIO icons\s*$"
+        "\[$K\] native: catalog: $marker"
+        "\[$M\] CATALOG done outcome=ok source=network "
+        "#1|\[$M\] ICON fetch $HC v=0\.3\.1 job=\d+\s*$", "#1|\[$M\] ICON fetch $WP v=\S+ job=\d+\s*$"
+        "#1|\[$M\] ICON fetch $WM v=\S+ job=\d+\s*$", "#1|\[$M\] ICON fetch $IM v=0\.1\.0 job=\d+\s*$"
+        "#4|\[$M\] ICON fetch ", "!\[$M\] ICON fetch $CI "
+        "#1|\[$M\] ICON done $HC outcome=ok cached=0\s*$", "#1|\[$M\] ICON done $WP outcome=ok cached=0\s*$"
+        "#1|\[$M\] ICON done $WM outcome=ok cached=0\s*$", "#1|\[$M\] ICON done $IM outcome=hash-mismatch cached=0\s*$"
+        "#1|\[$M\] ICON busy-wait install\s*$"
+        "!\[$M\] CATALOG refresh busy"
+        "#1|\[$M\] INSTALL ask $WP set=$WP@\S+\s*$"
+        "#1|\[$M\] INSTALL stage job=\d+\s*$"
+        "#1|\[$M\] INSTALL done outcome=ok txn=[0-9a-f]{32} owners=1 ops=\d+\s*$"
+        "#1|\[$M\] ICON failed $WM \S+\s*$", "!\[$M\] ICON failed (?!$WM )"
+        "\[$M\] ICON show row $HC as=icon\s*$", "\[$M\] ICON show row $WP as=icon\s*$", "\[$M\] ICON show panel $HC as=icon\s*$"
+        "\[$M\] ICON show row $WM as=letter\s*$", "\[$M\] ICON show row $IM as=letter\s*$", "\[$M\] ICON show row $CI as=letter\s*$"
+        "\[$M\] ICON show panel $CI as=letter\s*$"
+        "!\[$M\] ICON show \S+ ($IM|$CI) as=icon"
+        "\[$D\] OK ICHELD ", "\[$D\] OK ICWPROW ", "\[$D\] OK ICBUSYWAIT ", "\[$D\] OK ICNOTBUSY ", "\[$D\] OK ICRELEASE ", "\[$D\] OK ICINSTALL "
+        "\[$D\] OK ICSLOT installed $([regex]::Escape('HUD Clock')) ", "\[$D\] OK ICSLOT browse Map Waypoints\+ ", "\[$D\] OK ICSLOT browse Whistle Emote Mute "
+        "\[$D\] OK ICSLOT browse Icon Mismatch ", "\[$D\] OK ICPANELICON ", "\[$D\] OK ICPANELLETTER ", "\[$D\] OK ICLOG ", "\[$D\] OK ICMISMATCH ", "\[$D\] OK ICNOCORE "
+        "\[$D\] END result=PASS"
+    )) $lines
+    # the order: HUD Clock's ICON fetch, then busy-wait, then its ICON done, then the INSTALL stage job
+    $iF, $iW = (IndexOf "\[$M\] ICON fetch $HC "), (IndexOf "\[$M\] ICON busy-wait install")
+    $iD, $iS = (IndexOf "\[$M\] ICON done $HC "), (IndexOf "\[$M\] INSTALL stage job=")
+    if ($iF -ge 0 -and $iW -gt $iF -and $iD -gt $iW -and $iS -gt $iD) { Pass 'the INSTALL waited: ICON fetch (HUD Clock), ICON busy-wait install, ICON done, INSTALL stage job, in that order' }
+    else { Fail "the INSTALL waited for the icon job: fetch $iF, busy-wait $iW, done $iD, stage $iS (want increasing)" }
+    # the last ICON show line of each (where, id) is the one that stands
+    $last = @{}
+    foreach ($l in $lines) { if ($l -match "\[$M\] ICON show (row|panel) (\S+) as=(icon|letter)\s*$") { $last["$($Matches[1]) $($Matches[2])"] = $Matches[3] } }
+    foreach ($w in @(@('row', 'hud-clock', 'icon'), @('row', 'waypoints', 'icon'), @('row', 'whistle-mute', 'letter'), @('row', 'icon-mismatch', 'letter'), @('row', $K.ToLowerInvariant(), 'letter'))) {
+        $k = "$($w[0]) nuclearnightmare-community.$($w[1])"
+        if ($last[$k] -eq $w[2]) { Pass "ICON show $k ends as=$($w[2])" } else { Fail "ICON show $k ends as=$($w[2]) (got $($last[$k]))" }
+    }
+    # one MROW line per row after every TAB line
+    $tabs = 0
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -notmatch "\[$M\] TAB (\S+) shown=(\d+) total=(\d+)\s*$") { continue }
+        $tabs++
+        $tab, $shown = $Matches[1], [int]$Matches[2]
+        $n = 0
+        for ($j = $i + 1; $j -lt $lines.Count -and $lines[$j] -match "\[$M\] MROW (\S+) (\d+) "; $j++) { if ($Matches[1] -eq $tab) { $n++ } }
+        $want = [math]::Min($shown, 250)
+        if ($n -ne $want) { Fail "TAB line $($i + 1) ($tab shown=$shown) is followed by $n MROW line(s), want $want" }
+    }
+    if ($tabs -ge 2) { Pass "every one of the $tabs TAB lines is followed by one MROW line per row" } else { Fail "TAB lines: $tabs (at least 2: INSTALLED, BROWSE)" }
+    if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
+    $shots = 'ic-installed', 'ic-browse', 'ic-panel-icon', 'ic-panel-letter'
+    $logStart = (Get-Item -LiteralPath $Log).LastWriteTime.AddHours(-2)
+    if (Test-Path -LiteralPath $ShotDir) {
+        foreach ($sh in $shots) {
+            $f = Join-Path $ShotDir "sp-$sh.png"
+            $it = if (Test-Path -LiteralPath $f) { Get-Item -LiteralPath $f } else { $null }
+            if (-not $it -or $it.Length -le 0) { Fail "screenshot sp-$sh.png in $ShotDir" }
+            elseif ($it.LastWriteTime -lt $logStart) { Fail "screenshot sp-$sh.png is older than the log ($($it.LastWriteTime.ToString('s')), more than 2 hours before the log was written): an earlier run's" }
+            else { Pass "screenshot sp-$sh.png" }
+        }
+    } else { Fail "no screenshot folder at $ShotDir (sp-ic-installed, sp-ic-browse, sp-ic-panel-icon, sp-ic-panel-letter)" }
+}
 
 if ($Scenario -eq 'screen') {
     $ic, $ir = (IndexOf "\[$M\] CONNECT ok "), (IndexOf "\[$M\] READY ")

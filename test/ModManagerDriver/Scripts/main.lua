@@ -2366,6 +2366,150 @@ local function buildLayout()
     end
 end
 
+-- ---------------------------------------------------------------- icons (Mod Manager v2 story 12)
+-- One session at the title screen with the layout scenario's fixture catalog and its icons. HUD Clock's icon is the
+-- first fetched and the fixture server holds it while fixture\hold-hud-clock.txt exists: INSTALL (Waypoints) meets a
+-- running icon job (ICON busy-wait), then the driver deletes the file and the stage starts. Then every icon is done:
+-- INSTALLED, BROWSE and the panel on an icon row and on a letter row (screenshots), and the ICON show lines.
+local function buildIcons()
+    local HC, NU, WM, WP, IM = "HUD Clock", "Nucleus (Mod Core)", "Whistle Emote Mute", "Map Waypoints+", "Icon Mismatch"
+    local NN = "nuclearnightmare-community."
+    local HOLD = MODS_DIR .. "\\" .. ME .. "\\fixture\\hold-hud-clock.txt"
+    local function L(t) return "[" .. MOD .. "] " .. t end
+    local function key(k)
+        step("key " .. k, function() say("KEY %s", k) return request("key " .. k), 30, "key " .. k end)
+        settle(1)
+    end
+    local function away() step("cursor away", function() return request("move 5 5"), 30, "cursor away" end) settle(1) end
+    local function waitLogN(plain, k0, label, sec)
+        step("wait " .. label, function() return function() local k = logCount(plain) return k ~= nil and k >= k0 end, sec, label end)
+    end
+    local function focusRow()
+        for k = 1, 256 do
+            if not rowW(k) then break end
+            if hasKeyFocus(cell(k, "act")) then return k end
+        end
+        return nil
+    end
+    local function toRow(name, tries)
+        tries = tries or 1
+        step("focus " .. name .. " " .. tries, function()
+            local want, at = bwRowNamed(name), focusRow()
+            if not want or want == at or tries > 30 then return end
+            local k = (at and at < want) and "DOWN" or "UP"
+            say("KEY %s (row %s to %s's row %d)", k, tostring(at), name, want)
+            local done = request("key " .. k)
+            nested(function() settle(1) toRow(name, tries + 1) end)
+            return done, 30, "key " .. k
+        end)
+    end
+    -- What row n's slot shows: "icon" (m<n>.im with a texture, the tile hidden), "letter" (the tile, no image),
+    -- else what it is ("both", "none", "icon-no-texture").
+    local function slotOf(n)
+        local im, ic = cell(n, "im"), cell(n, "ic")
+        local imOn, icOn = shownW(im), shownW(ic)
+        if imOn and icOn then return "both" end
+        if imOn then return texOf(prop(im, "Img")) ~= "none" and "icon" or "icon-no-texture" end
+        if icOn then return "letter" end
+        return "none"
+    end
+    local function panelSlot()
+        local hd = prop(dpEl("dp.hd"), "HBox")
+        local im, tile = childTagged(hd, "dp.im"), childTagged(hd, "dp.tile")
+        local imOn, tOn = shownW(im), shownW(tile)
+        if imOn and tOn then return "both" end
+        if imOn then return texOf(prop(im, "Img")) ~= "none" and "icon" or "icon-no-texture" end
+        if tOn then return "letter" end
+        return "none"
+    end
+    -- Each name's slot on the list shown now must read want ({ name = "icon" | "letter" }).
+    local function slotsAre(tag, want)
+        step("icons: " .. tag, function()
+            for _, r in ipairs(readRows()) do say("ICONROW %s | %s | %s", tag, r.name, slotOf(r.n)) end
+            for name, w in pairs(want) do
+                local n = bwRowNamed(name)
+                check(n ~= nil and slotOf(n) == w, "ICSLOT %s %s shows %s (%s)", tag, name, w, n and slotOf(n) or "no row")
+            end
+        end)
+    end
+
+    waitWorld("menu1", "NewMainMenu", 120)
+    pastStartup()
+    waitFor("the entry", function() return menu() ~= nil and entryOf(menu()) ~= nil end, 60)
+    step("wait CATALOG done", function() return function() local k = logCount(DONE_LINE) return k ~= nil and k >= 1 end, 150, "CATALOG done" end)
+    -- HUD Clock's icon job runs (held by the fixture server)
+    waitLogN(L("ICON fetch " .. NN .. "hud-clock "), 1, "ICON fetch HUD Clock", 60)
+    step("icons: held", function()
+        check((logCount(L("ICON done " .. NN .. "hud-clock ")) or 0) == 0, "ICHELD HUD Clock's icon job runs (held by the fixture server)")
+    end)
+    openMain("icons")
+    key("E")
+    settle(1)
+    toRow(WP)
+    step("icons: Waypoints", function()
+        local n = bwRowNamed(WP)
+        check(n ~= nil and focusRow() == n and (readRow(n) or {}).act == "INSTALL", "ICWPROW the keys reach %s's INSTALL (focus row %s)", WP, tostring(focusRow()))
+    end)
+    key("ENTER")
+    waitFor("the install confirm", function() return screenOf("install") ~= nil end, 15)
+    settle(2)
+    clickOn("the confirm's INSTALL", function() return winEl("install", "in.ok") end)
+    waitLogN(L("ICON busy-wait install"), 1, "ICON busy-wait install", 20)
+    step("icons: busy-wait", function()
+        check((logCount(L("INSTALL stage job")) or 0) == 0 and (logCount(L("ICON done " .. NN .. "hud-clock ")) or 0) == 0,
+            "ICBUSYWAIT INSTALL waits for the running icon job (no stage yet)")
+        check(textOf(mainEl("msg")) ~= "CATALOG BUSY", "ICNOTBUSY the message line doesn't read CATALOG BUSY (%s)", tostring(textOf(mainEl("msg"))))
+        local okR, why = os.remove(HOLD)
+        check(okR ~= nil, "ICRELEASE the held icon released (%s deleted: %s)", "hold-hud-clock.txt", tostring(why or "ok"))
+    end)
+    waitLogN(L("ICON done " .. NN .. "hud-clock "), 1, "ICON done HUD Clock", 60)
+    waitLogN(L("INSTALL done "), 1, "INSTALL done", 300)
+    step("icons: installed", function()
+        check((logCount(L("INSTALL done outcome=ok ")) or 0) == 1, "ICINSTALL the waiting INSTALL staged Waypoints ok")
+    end)
+    -- every icon done (four fetches), WhistleMute's 600x600 refused by core's image check
+    waitLogN(L("ICON done "), 4, "four ICON done lines", 240)
+    waitLogN(L("ICON failed " .. NN .. "whistle-mute "), 1, "ICON failed WhistleMute", 30)
+    settle(2)
+    -- INSTALLED (Q from BROWSE)
+    key("Q")
+    settle(2)
+    away()
+    slotsAre("installed", { [HC] = "icon", [WM] = "letter", [NU] = "letter" })
+    shot("ic-installed")
+    -- BROWSE (E)
+    key("E")
+    settle(2)
+    away()
+    slotsAre("browse", { [HC] = "icon", [WP] = "icon", [WM] = "letter", [IM] = "letter", [NU] = "letter" })
+    shot("ic-browse")
+    -- the panel on an icon row, then on a letter row
+    toRow(HC)
+    settle(2)
+    away()
+    step("icons: panel icon", function()
+        check(textOf(dpEl("dp.title")) == HC and panelSlot() == "icon", "ICPANELICON the panel shows %s with its icon (%s, %s)", HC, tostring(textOf(dpEl("dp.title"))), panelSlot())
+    end)
+    shot("ic-panel-icon")
+    toRow(NU)
+    settle(2)
+    away()
+    step("icons: panel letter", function()
+        check(textOf(dpEl("dp.title")) == NU and panelSlot() == "letter" and textOf(childTagged(prop(dpEl("dp.hd"), "HBox"), "dp.tile")) == "N", "ICPANELLETTER the panel shows %s with its letter tile (%s, %s)",
+            NU, tostring(textOf(dpEl("dp.title"))), panelSlot())
+    end)
+    shot("ic-panel-letter")
+    step("icons: the log", function()
+        for _, c in ipairs({ { "row", "hud-clock", "icon" }, { "row", "waypoints", "icon" }, { "panel", "hud-clock", "icon" }, { "row", "whistle-mute", "letter" },
+            { "row", "icon-mismatch", "letter" }, { "row", CORE:lower(), "letter" }, { "panel", CORE:lower(), "letter" } }) do
+            check((logCount(L("ICON show " .. c[1] .. " " .. NN .. c[2] .. " as=" .. c[3])) or 0) >= 1, "ICLOG ICON show %s %s as=%s", c[1], c[2], c[3])
+        end
+        check((logCount(L("ICON done " .. NN .. "icon-mismatch outcome=hash-mismatch")) or 0) == 1, "ICMISMATCH IconMismatch's icon: hash-mismatch")
+        check((logCount(L("ICON fetch " .. NN .. CORE:lower() .. " ")) or 0) == 0, "ICNOCORE no icon asked for %s (its version has none)", CORE)
+    end)
+    step("icons: end", function() finish() end)
+end
+
 -- ---------------------------------------------------------------- no-core and old-core: no entry
 local function buildNoEntry()
     waitWorld("menu1", "NewMainMenu", 120)
@@ -2413,7 +2557,7 @@ local function tick()
 end
 
 local build = ({ screen = buildScreen, restart = buildRestart, apply = buildApply, browse = buildBrowse, install = buildInstall, update = buildUpdate,
-    layout = buildLayout, ["no-core"] = buildNoEntry, ["old-core"] = buildNoEntry })[SCENARIO]
+    layout = buildLayout, icons = buildIcons, ["no-core"] = buildNoEntry, ["old-core"] = buildNoEntry })[SCENARIO]
 if not build then
     say("END result=FAIL checks=0 failures=1 reason=unknown-scenario %s", SCENARIO)
     return

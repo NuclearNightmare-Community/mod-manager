@@ -7,6 +7,7 @@
 -- and side, screen.open's actions, core.ui.focus, a button's selected and setSelected, text style minWidth and align;
 -- U.key("x") (a window action key), U.hover(rowId) (the pointer into a row), and U.pad's lines (a list row's focusables
 -- left to right, Right from a row's last one into the list's side panel, Left from a panel line's first one back).
+-- v2 story 12: image sources { cache = <sha256> } and image.status (U.iconPending, U.iconFail; see U.image).
 -- Story 11: core calls onChange and onClick inside a Blueprint hook. U.toggle / U.pick / U.slide / U.click raise U.inHook
 -- around the callback, and every ui.* call made while it is up is also recorded in U.hookCalls (the dependent must do
 -- no ui work there: an asset load inside a hook stalls the engine).
@@ -94,10 +95,36 @@ function F.new()
         setStyle = function(h, st) rec("text.setStyle", h, st) assert(type(st) == "table", "text.setStyle: a style table") elOf(h).style = st end,
         remove = function(h) rec("text.remove", h) local el = elOf(h) el.removed, el.visible = true, false end,
     }
+    -- v2 story 12 (Nucleus 0.33.0): { cache = <64 hex> } sources and image.status: "none" without a source; for a cache
+    -- source "pending" while U.iconPending[sha] > 0 (each read counts one down), then "failed", U.iconFail[sha] when set,
+    -- else "ok". An older core has no image.status: a test sets U.image.status = nil.
+    U.iconFail, U.iconPending = {}, {}
+    local function validImage(src)
+        if type(src) == "table" and src.cache ~= nil then
+            assert(type(src.cache) == "string" and #src.cache == 64 and not src.cache:find("[^0-9a-fA-F]"), "image: cache must be 64 hex digits")
+            local n = 0
+            for _ in pairs(src) do n = n + 1 end
+            assert(n == 1, "image: a cache source has one key")
+        end
+    end
     U.image = {
-        create = function(o) return create("image", o) end,
+        create = function(o) validImage(o.image) return create("image", o) end,
         set = function(h, c) rec("image.set", h, c) local el = elOf(h) assert(next(c) ~= nil, "image.set: empty")
+            if c.image then validImage(c.image) end
             for k, v in pairs(c) do if v == false then el[k] = nil else el[k] = v end end end,
+        status = function(h, ...)
+            assert(select("#", ...) == 0, "image.status: one argument")
+            rec("image.status", h)
+            local el = elOf(h)
+            local src = el.image
+            if type(src) ~= "table" then return "none" end
+            local sha = src.cache
+            if sha then
+                if (U.iconPending[sha] or 0) > 0 then U.iconPending[sha] = U.iconPending[sha] - 1 return "pending" end
+                if U.iconFail[sha] then return "failed", U.iconFail[sha] end
+            end
+            return "ok"
+        end,
         setTooltip = function(h, t) rec("image.setTooltip", h, t) elOf(h).tooltip = tip(t) end,
         setVisible = vis("image"),
     }

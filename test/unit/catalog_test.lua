@@ -464,5 +464,52 @@ do -- dependents: installed rows and staged owners whose dependsOn names the id 
     eq(#Catalog.dependents(rows, {}, "x.d"), 0, "dependents: nobody needs it")
 end
 
+-- ---------------------------------------------------------------- v2 story 12: icons
+do
+    local function ver(v, icon, build)
+        return { version = v, game = { version = "V8.2.3", build = build or B }, scope = "client", dependsOn = {}, sha256 = string.rep("c", 64), icon = icon }
+    end
+    local function pk(id, versions) return { id = id, name = id:gsub("^x%.", ""), kind = "mod", categories = { "ui" }, versions = versions } end
+    local good = { url = "https://github.com/x/y/releases/download/v1.0.0/icon.png", sha256 = string.rep("AB", 32), size = 4096 }
+    local other = { url = "u", sha256 = string.rep("cd", 32), size = 100 }
+    local pkgs = {
+        pk("x.good", { ver("1.0.0", good) }),
+        -- the shown version is the offered one (1.0.0, this build), not the newest (2.0.0, another build)
+        pk("x.offered", { ver("2.0.0", other, "1"), ver("1.0.0", good) }),
+        pk("x.none", { ver("1.0.0", nil) }),
+        pk("x.null", { ver("1.0.0", J.null) }),
+        -- malformed icons: the versions stay, without an icon; one WARN per package
+        pk("x.bad", { ver("1.1.0", { sha256 = "abc", size = 10 }), ver("1.0.0", { sha256 = string.rep("a", 64), size = 0 }) }),
+        pk("x.big", { ver("1.0.0", { sha256 = string.rep("a", 64), size = 262145 }) }),
+        pk("x.float", { ver("1.0.0", { sha256 = string.rep("a", 64), size = 1.5 }) }),
+        pk("x.str", { ver("1.0.0", "icon.png") }),
+        pk("x.arr", { ver("1.0.0", { 1, 2 }) }),
+        pk("x.hexbad", { ver("1.0.0", { sha256 = string.rep("g", 64), size = 10 }) }),
+        pk("x.max", { ver("1.0.0", { sha256 = string.rep("e", 64), size = 262144 }) }),
+    }
+    local rows, warns = Catalog.model({ packages = pkgs }, nil, {}, "1.0.0", B)
+    local g = byId(rows, "x.good")
+    ok(g.icon and g.icon.sha256 == string.rep("ab", 32) and g.icon.size == 4096 and g.icon.url == nil, "icon: kept as { sha256 (lower case), size }, no url")
+    local o = byId(rows, "x.offered")
+    ok(o.version == "1.0.0" and o.icon and o.icon.sha256 == string.rep("ab", 32), "icon: the shown (offered) version's icon, not the newest's", o.version)
+    eq(byId(rows, "x.none").icon, nil, "icon: none")
+    eq(byId(rows, "x.null").icon, nil, "icon: null is none, no WARN")
+    eq(byId(rows, "x.max").icon and byId(rows, "x.max").icon.size, 262144, "icon: 262144 bytes is fine")
+    for _, id in ipairs({ "x.bad", "x.big", "x.float", "x.str", "x.arr", "x.hexbad" }) do
+        local r = byId(rows, id)
+        ok(r ~= nil and r.icon == nil, "icon: malformed (" .. id .. "): the package stays, without an icon")
+    end
+    eq(byId(rows, "x.bad").version, "1.1.0", "icon: a malformed icon keeps its version")
+    local n, nBad = 0, 0
+    for _, w in ipairs(warns) do
+        if w.key:find("^catalog:icon:") then n = n + 1 end
+        if w.key == "catalog:icon:x.bad" then nBad = nBad + 1 end
+    end
+    eq(n, 6, "icon: one WARN per package with a malformed icon")
+    eq(nBad, 1, "icon: two malformed versions of one package: one WARN")
+    local _, why = Catalog.readIcon({ sha256 = string.rep("a", 64), size = 10 })
+    eq(why, false, "readIcon: a good icon is not bad")
+end
+
 io.stdout:write(("catalog_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

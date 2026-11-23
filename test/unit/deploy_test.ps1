@@ -75,11 +75,11 @@ $m = Get-Content (Join-Path $repo 'mod.json') -Raw | ConvertFrom-Json
 Ok ($m.id -eq 'nuclearnightmare-community.mod-manager' -and $m.name -eq 'ModManager' -and $m.displayName -eq 'Mod Manager' -and $m.scope -eq 'client') 'mod.json: id, name, displayName, scope'
 Ok ($m.version -match '^\d+\.\d+\.\d+$') 'mod.json: semver version'
 Ok ($m.name -cmatch '^[A-Za-z0-9][A-Za-z0-9_-]*$') 'mod.json: name is a folder name (no space: UE4SS removes spaces from mods.txt lines)'
-Ok ($m.dependsOn.Count -eq 1 -and $m.dependsOn[0].id -eq 'nuclearnightmare-community.nucleus' -and $m.dependsOn[0].version -eq '>=0.28.0') 'mod.json: dependsOn nuclearnightmare-community.nucleus >=0.28.0'
+Ok ($m.dependsOn.Count -eq 1 -and $m.dependsOn[0].id -eq 'nuclearnightmare-community.nucleus' -and $m.dependsOn[0].version -eq '>=0.33.0') 'mod.json: dependsOn nuclearnightmare-community.nucleus >=0.33.0 (v2 story 12)'
 Ok ($m.ue4ss -eq 'v3.0.1-1181-g83330635' -and $m.game.version -eq 'V8.2.3' -and $m.game.build -eq '26601774') 'mod.json: ue4ss and game build'
 Ok ($null -eq $m.settings) 'mod.json: no settings (the gear is dimmed)'
 $mainLua = Get-Content (Join-Path $repo 'Scripts\main.lua') -Raw
-Ok ($mainLua -match 'local CORE, NEED, ME = "Nucleus", ">=0.28.0", "ModManager"') 'main.lua: NEED = dependsOn (>=0.28.0)'
+Ok ($mainLua -match 'local CORE, NEED, ME = "Nucleus", ">=0.28.0", "ModManager"') 'main.lua: NEED >=0.28.0 (older cores run with letter tiles; v2 story 12)'
 foreach ($f in $ModScripts) { Ok (Test-Path (Join-Path $repo "Scripts\$f")) "Scripts/$f exists" }
 # Every module a shipped script requires (core's nucleus.* aside) is shipped: rows.lua and manager.lua were once missed.
 foreach ($sf in Get-ChildItem (Join-Path $repo 'Scripts') -Filter '*.lua') {
@@ -189,28 +189,28 @@ try {
     # Core too old, floor, not core's manifest, disabled.
     New-Item -ItemType Directory -Force (Join-Path $mods 'Nucleus\Scripts') | Out-Null
     [IO.File]::WriteAllText($modsTxt, $coreTxt)
-    Set-Core '0.20.0'
+    Set-Core '0.32.0'
     $d = Deploy @()
-    Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus 0\.20\.0 is installed, but ModManager needs >=0.28.0; update Nucleus\.') 'deploy: core 0.20.0 -> refused, naming both versions' $d.Out
-    Set-Core '0.29.0' '0.29.0'
+    Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus 0\.32\.0 is installed, but ModManager needs >=0.33.0; update Nucleus\.') 'deploy: core 0.32.0 -> refused, naming both versions' $d.Out
+    Set-Core '0.34.0' '0.34.0'
     $d = Deploy @()
-    Ok ($d.Code -eq 1 -and $d.Out -match 'ModManager was made for Nucleus >=0.28.0, which this Nucleus 0.29.0 no longer supports') 'deploy: floor above the need -> refused' $d.Out
-    Set-Core '0.28.0' $null 'other.nucleus'
+    Ok ($d.Code -eq 1 -and $d.Out -match 'ModManager was made for Nucleus >=0.33.0, which this Nucleus 0.34.0 no longer supports') 'deploy: floor above the need -> refused' $d.Out
+    Set-Core '0.33.0' $null 'other.nucleus'
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match "is not Nucleus's manifest") 'deploy: a manifest with another id -> refused' $d.Out
-    Set-Core '0.28.0' $null 'nucleus'
+    Set-Core '0.33.0' $null 'nucleus'
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match "is not Nucleus's manifest") 'deploy: the old bare id nucleus -> refused (no legacy alias)' $d.Out
-    Set-Core '0.28.0' $null 'nuclearnightmare-community.nucleus'
+    Set-Core '0.33.0' $null 'nuclearnightmare-community.nucleus'
     [IO.File]::WriteAllText($modsTxt, "Nucleus : 0`r`n" + $stockTxt)
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus is installed but disabled in mods\.txt') 'deploy: core disabled -> refused' $d.Out
 
     # Good core: installed below Nucleus, above Keybinds.
-    Set-Core '0.28.0'
+    Set-Core '0.33.0'
     [IO.File]::WriteAllText($modsTxt, "ModManager : 1`r`n" + $coreTxt)
     $d = Deploy @()
-    Ok ($d.Code -eq 0) 'deploy: core 0.28.0 -> installed' $d.Out
+    Ok ($d.Code -eq 0) 'deploy: core 0.33.0 -> installed' $d.Out
     Eq (Txt) ("Nucleus : 1`r`nModManager : 1`r`n" + $stockTxt) 'deploy: ModManager below Nucleus, above Keybinds'
     $files = @(Get-ChildItem (Join-Path $mods 'ModManager') -Recurse -File | ForEach-Object { $_.FullName.Substring((Join-Path $mods 'ModManager').Length + 1) } | Sort-Object)
     Eq ($files -join ',') ((@('mod.json') + @($ModScripts | ForEach-Object { "Scripts\$_" }) | Sort-Object) -join ',') 'deploy: exactly the Mod Manager files'
@@ -303,7 +303,7 @@ try {
             }
             $fakePkg = Join-Path $tmp 'mods\Nucleus\build\package\Mods\Nucleus'
             New-Item -ItemType Directory -Force (Join-Path $fakePkg 'dlls') | Out-Null
-            Set-Content (Join-Path $fakePkg 'mod.json') '{ "id": "nuclearnightmare-community.nucleus", "name": "Nucleus", "version": "0.28.0", "description": "Core.", "categories": ["library"], "scope": "client", "game": { "version": "V8.2.3", "build": "26601774" }, "ue4ss": "v3.0.1-1181-g83330635", "dependsOn": [] }'
+            Set-Content (Join-Path $fakePkg 'mod.json') '{ "id": "nuclearnightmare-community.nucleus", "name": "Nucleus", "version": "0.33.0", "description": "Core.", "categories": ["library"], "scope": "client", "game": { "version": "V8.2.3", "build": "26601774" }, "ue4ss": "v3.0.1-1181-g83330635", "dependsOn": [] }'
             Set-Content (Join-Path $fakePkg 'dlls\main.dll') 'normal'
             $testDllDir = Join-Path $tmp 'mods\Nucleus\native\build-test'
             New-Item -ItemType Directory -Force $testDllDir | Out-Null
@@ -313,12 +313,12 @@ try {
             Set-Content (Join-Path $testDllDir 'main.dll') 'MZ NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE'
             New-Item -ItemType Directory -Force (Join-Path $mods 'Nucleus\dlls') | Out-Null
             $d = Deploy @('-Test', '-Scenario', 'update', '-Staged')
-            Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.28\.1 offered') 'deploy -Test -Scenario update -Staged: installed' $d.Out
+            Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.33\.1 offered') 'deploy -Test -Scenario update -Staged: installed' $d.Out
             Ok ([IO.File]::ReadAllText((Join-Path $mods 'Nucleus\dlls\main.dll')).Contains('NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE')) 'deploy -Scenario update: core''s test main.dll in place'
             $fx = Join-Path $mods 'ModManagerDriver\fixture'
             Eq (Names $fx) 'catalog-test.template.json,index.json,index.json.minisig,map.json,revoked.json,revoked.json.minisig' 'deploy -Scenario update: the fixture catalog''s files'
             $wpv = (Get-Content (Join-Path $wsMods 'waypoints\mod.json') -Raw | ConvertFrom-Json).version
-            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.28.1.zip,waypoints-$wpv.zip,whistle-mute-0.2.1.zip") 'deploy -Scenario update: the release zips (v2 story 9: Waypoints too)'
+            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.33.1.zip,waypoints-$wpv.zip,whistle-mute-0.2.1.zip") 'deploy -Scenario update: the release zips (v2 story 9: Waypoints too)'
             Ok (-not (Test-Path (Join-Path $mods 'Waypoints'))) 'deploy -Scenario update: Waypoints only in the catalog, not installed'
             $ix = Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json
             $hc = @($ix.packages | Where-Object id -eq 'nuclearnightmare-community.hud-clock')[0]
@@ -338,9 +338,32 @@ try {
             $d = Deploy @('-Test', '-Scenario', 'layout')
             Ok ($d.Code -eq 1 -and $d.Out -match 'the layout scenario runs only in the VM') 'deploy -Scenario layout without -Staged: refused' $d.Out
             $d = Deploy @('-Test', '-Scenario', 'layout', '-Staged')
-            Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.28\.1 offered') 'deploy -Test -Scenario layout -Staged: installed' $d.Out
+            Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.33\.1 offered') 'deploy -Test -Scenario layout -Staged: installed' $d.Out
             Eq ([IO.File]::ReadAllText((Join-Path $mods 'ModManagerDriver\Scripts\scenario.txt'))) 'layout' 'deploy -Scenario layout: scenario.txt'
             Ok ((Test-Path (Join-Path $mods 'ModManagerDriver\fixture\index.json')) -and (Test-Path (Join-Path $mods 'HudClock\Scripts\old-0.3.0.txt')) -and (Test-Path (Join-Path $mods 'WhistleMute\Scripts\main.lua'))) 'deploy -Scenario layout: the update fixture'
+            Ok (-not (Test-Path (Join-Path $mods 'ModManagerDriver\fixture\site\icon-hud-clock.png'))) 'deploy -Scenario layout: no icons in its fixture'
+            # v2 story 12: -Scenario icons: the same fixture with icons drawn at deploy time, IconMismatch, the hold file
+            Remove-Item (Join-Path $mods 'HudClock'), (Join-Path $mods 'WhistleMute') -Recurse -Force
+            [IO.File]::WriteAllText($modsTxt, ((Txt) -replace "HudClock : 1`r`nWhistleMute : 1`r`n", ''))
+            $d = Deploy @('-Test', '-Scenario', 'icons')
+            Ok ($d.Code -eq 1 -and $d.Out -match 'the icons scenario runs only in the VM') 'deploy -Scenario icons without -Staged: refused' $d.Out
+            $d = Deploy @('-Test', '-Scenario', 'icons', '-Staged')
+            Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.33\.1 offered') 'deploy -Test -Scenario icons -Staged: installed' $d.Out
+            Eq ([IO.File]::ReadAllText((Join-Path $mods 'ModManagerDriver\Scripts\scenario.txt'))) 'icons' 'deploy -Scenario icons: scenario.txt'
+            $fx = Join-Path $mods 'ModManagerDriver\fixture'
+            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,icon-hud-clock.png,icon-mismatch-0.1.0.zip,icon-mismatch.png,icon-waypoints.png,icon-whistle-mute.png,nucleus-0.33.1.zip,waypoints-$wpv.zip,whistle-mute-0.2.1.zip") 'deploy -Scenario icons: the zips and the drawn icons'
+            Ok (Test-Path (Join-Path $fx 'hold-hud-clock.txt')) 'deploy -Scenario icons: the hold file for HUD Clock''s icon'
+            $ix = Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json
+            $map = Get-Content (Join-Path $fx 'map.json') -Raw | ConvertFrom-Json -AsHashtable
+            function IconOf($id) { $p = @($ix.packages | Where-Object id -eq $id)[0]; if ($p) { $p.versions[0].icon } }
+            $sha = { param($f) (Get-FileHash (Join-Path $fx "site\$f")).Hash.ToLowerInvariant() }
+            $hcI, $wpI, $wmI, $imI = (IconOf 'nuclearnightmare-community.hud-clock'), (IconOf 'nuclearnightmare-community.waypoints'), (IconOf 'nuclearnightmare-community.whistle-mute'), (IconOf 'nuclearnightmare-community.icon-mismatch')
+            Ok ($hcI.sha256 -eq (& $sha 'icon-hud-clock.png') -and $wpI.sha256 -eq (& $sha 'icon-waypoints.png') -and $wmI.sha256 -eq (& $sha 'icon-whistle-mute.png')) 'deploy -Scenario icons: HUD Clock 0.3.1, Waypoints and WhistleMute name their served PNGs'
+            Ok ($imI.sha256 -ne $wpI.sha256 -and $imI.sha256 -ne $hcI.sha256 -and $imI.size -eq (Get-Item (Join-Path $fx 'site\icon-mismatch.png')).Length -and (& $sha 'icon-mismatch.png') -ne $imI.sha256) 'deploy -Scenario icons: IconMismatch is served other bytes of the same size'
+            Ok ($null -eq (IconOf 'nuclearnightmare-community.nucleus') -and $null -eq @(@($ix.packages | Where-Object id -eq 'nuclearnightmare-community.hud-clock')[0].versions)[1].icon) 'deploy -Scenario icons: core and HUD Clock 0.3.0 have no icon'
+            Ok ($map[$hcI.url].holdFile -eq 'hold-hud-clock.txt' -and $map[$hcI.url].file -eq 'site/icon-hud-clock.png' -and $map[$imI.url].file -eq 'site/icon-mismatch.png') 'deploy -Scenario icons: the transport map holds HUD Clock''s icon'
+            $png = [IO.File]::ReadAllBytes((Join-Path $fx 'site\icon-hud-clock.png'))
+            Ok ($png[0] -eq 137 -and $png[1] -eq 80 -and [BitConverter]::ToInt32([byte[]]($png[19], $png[18], $png[17], $png[16]), 0) -eq 128) 'deploy -Scenario icons: a 128x128 PNG drawn for HUD Clock'
             # A later deploy (another scenario) leaves the real mods' folders alone; the driver's fixture goes with the driver.
             Remove-Item (Join-Path $mods 'HudClock'), (Join-Path $mods 'WhistleMute') -Recurse -Force
             [IO.File]::WriteAllText($modsTxt, ((Txt) -replace "HudClock : 1`r`nWhistleMute : 1`r`n", ''))

@@ -134,5 +134,23 @@ do -- Tile letter and colour.
     eq(#Rows.PALETTE, 6, "six colours")
 end
 
+do -- v2 story 12: an item's icon: a catalog row's, an installed row's through its join, none without a catalog row.
+    local ic = { sha256 = string.rep("ab", 32), size = 100 }
+    local p = pkg("x.alpha", { folder = "Alpha" })
+    p.versions[1].icon = { url = "u", sha256 = string.rep("AB", 32), size = 100 }
+    local rows = Catalog.model({ packages = { p, pkg("x.beta", { folder = "Beta" }) } }, nil, { inv("Alpha", { id = "x.alpha", version = "1.0.0" }), inv("Lone", { version = "1.0.0" }) }, "1.0.0", B)
+    local d = { inv = { inv("Alpha", { id = "x.alpha", version = "1.0.0" }), inv("Lone", { version = "1.0.0" }) }, cat = rows, rev = rows, pending = {}, state = "ok", catalog = true }
+    local shown = Rows.tab("installed", d, { q = "", ["for"] = "game" })
+    local a, lone
+    for _, it in ipairs(shown) do if it.logId == "x.alpha" then a = it elseif it.name == "Lone" then lone = it end end
+    ok(a and a.icon and a.icon.sha256 == ic.sha256 and a.icon.size == 100, "an installed row's icon: its catalog package's")
+    ok(lone and lone.icon == nil, "an installed row outside the catalog: no icon")
+    local b = Rows.tab("browse", d, { q = "", ["for"] = "game" })
+    local ba, bb
+    for _, it in ipairs(b) do if it.id == "x.alpha" then ba = it elseif it.id == "x.beta" then bb = it end end
+    ok(ba and ba.icon and ba.icon.sha256 == ic.sha256, "a BROWSE row's icon")
+    ok(bb and bb.icon == nil, "a package without an icon: none")
+end
+
 io.stdout:write(("rows_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

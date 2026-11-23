@@ -70,6 +70,7 @@ Catalog.MAX_SET = 16           -- v2 story 5: core.catalog.stage takes at most 1
 Catalog.MAX_REASON = 256       -- v2 story 6: a revocation's reason kept (the revoked window shows 120 characters)
 Catalog.MM_ID = "nuclearnightmare-community.mod-manager"
 Catalog.MAX_REPO = 100         -- v2 story 9: a repo shown as text
+Catalog.MAX_ICON_BYTES = 262144 -- v2 story 12: a version's icon (the catalog's bound, ci/modid.ps1 $ModIconMaxBytes)
 -- The fixed category list (spec-mod-manager-v2/categories.md), in its order; strings.lua has cat.<id> for each.
 Catalog.CATEGORIES = { "gameplay", "content", "visuals", "audio", "ui", "qol", "tools", "library", "performance",
     "multiplayer", "localization", "overhaul", "bug-fixes", "maps" }
@@ -193,7 +194,20 @@ end
 -- ---------------------------------------------------------------- the model
 local function str(v) return type(v) == "string" and v or nil end
 
--- One version entry -> { version, build, gameVersion, scope, deps, sha256 } | nil, why.
+-- v2 story 12: a version's icon -> { sha256 = <64 lower-case hex>, size = <1..262144> } | nil (none), bad (true when an
+-- icon is there but malformed: treated as none). Only the sha256 and size are kept; the url stays core's.
+local function readIcon(v)
+    if isNull(v) then return nil, false end
+    if type(v) ~= "table" or J.isArray(v) then return nil, true end
+    local sha, size = v.sha256, v.size
+    if type(sha) ~= "string" or #sha ~= 64 or sha:find("[^0-9A-Fa-f]") then return nil, true end
+    if math.type(size) ~= "integer" or size < 1 or size > Catalog.MAX_ICON_BYTES then return nil, true end
+    return { sha256 = sha:lower(), size = size }, false
+end
+Catalog.readIcon = readIcon
+
+-- One version entry -> { version, build, gameVersion, scope, deps, sha256, size, icon } | nil, why. A malformed icon
+-- is no icon (the version stays): the third value is then true.
 local function readVersion(v)
     if type(v) ~= "table" or J.isArray(v) then return nil, "not an object" end
     if not SV.parse(v.version) then return nil, "version is not X.Y.Z" end
@@ -212,8 +226,9 @@ local function readVersion(v)
             deps[#deps + 1] = { id = id, need = d.version }
         end
     end
+    local icon, iconBad = readIcon(v.icon)
     return { version = v.version, build = v.game.build, gameVersion = str(v.game.version), scope = scope, deps = deps,
-        sha256 = str(v.sha256), size = (math.type(v.size) == "integer" and v.size >= 0) and v.size or nil }
+        sha256 = str(v.sha256), size = (math.type(v.size) == "integer" and v.size >= 0) and v.size or nil, icon = icon }, nil, iconBad
 end
 
 -- Revocation: id (normalized), version and sha256 (without case), whatever the action. set: the offered-version rule
@@ -278,9 +293,15 @@ function Catalog.model(index, revoked, installedRows, coreVersion, build)
         elseif type(p.versions) ~= "table" or p.versions == J.null then warn("catalog:pkg:" .. id, "catalog %s skipped: no versions", where)
         else
             local versions = {}
+            local iconWarned = false
             for k, v in ipairs(p.versions) do
                 if k > Catalog.MAX_VERSIONS then break end
-                local e, why = readVersion(v)
+                local e, why, iconBad = readVersion(v)
+                if iconBad and not iconWarned then
+                    -- v2 story 12: one WARN per package; the version stays, without an icon
+                    iconWarned = true
+                    warn("catalog:icon:" .. id, "catalog %s version %d: the icon is not { sha256 = <64 hex>, size = 1..%d }; no icon shown", id, k, Catalog.MAX_ICON_BYTES)
+                end
                 if e then
                     e.revoked = e.sha256 ~= nil and rset[id .. "\0" .. e.version .. "\0" .. e.sha256:lower()] == true
                     versions[#versions + 1] = e
@@ -367,6 +388,7 @@ function Catalog.model(index, revoked, installedRows, coreVersion, build)
         row.shown = o or row.versions[1]
         local v = row.shown
         row.version = v.version
+        row.icon = v.icon -- v2 story 12: the shown version's icon (a package-level picture), or nil
         row.scope = v.scope or "unknown"
         row.gameVersion, row.gameBuild = v.gameVersion, v.build
         local inst = installedOf(row)

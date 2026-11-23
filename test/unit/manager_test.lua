@@ -533,5 +533,148 @@ do -- The panel's lines are cut in characters (a 64-character name clamped the c
     eq(Manager._fit("é" .. string.rep("x", 40), 30), "é" .. string.rep("x", 26) .. "...", "cut in characters, not bytes")
 end
 
+-- ---------------------------------------------------------------- v2 story 12: icons
+local SHA_HC, SHA_WP = string.rep("ab", 32), string.rep("cd", 32)
+-- The standard set with icons on HUD Clock and Waypoints; o.images, o.ready (sha -> true).
+local function iconData(o)
+    o = o or {}
+    local d = standard()
+    for _, r in ipairs(d.cat) do
+        if r.id == "x.hud-clock" then r.icon = { sha256 = SHA_HC, size = 100 } end
+        if r.id == "x.waypoints" then r.icon = { sha256 = SHA_WP, size = 100 } end
+    end
+    d.images = o.images ~= false
+    d.iconReady = o.ready or {}
+    return d
+end
+local function rowN(m, id) for n, it in ipairs(m.shown) do if it.id == id then return n end end end
+local function oneShows(U, n) return (U.byId["m" .. n .. ".ic"].visible and 1 or 0) + (U.byId["m" .. n .. ".im"].visible and 1 or 0) == 1 end
+
+do -- The elements: m<n>.im next to the tile (hidden), dp.tile and dp.im above dp.title.
+    local U, m = new()
+    m:open(iconData{ ready = {} }, "en", SIZE)
+    local im = U.byId["m1.im"]
+    ok(im and im.kind == "image" and im.size == Manager.ICON_PX and im.place.row == U.byId.m1.handle, "m1.im: a 56 image in the row")
+    ok(not im.visible and U.byId["m1.ic"].visible, "m1.im hidden, the tile shown (no icon ready)")
+    local order = {}
+    local seen = {}
+    for _, c in ipairs(U.calls) do
+        local id = c.args[1] and c.args[1].id
+        if c.name:find("%.create$") and c.args[1].place and c.args[1].place.row == U.byId.m1.handle and not seen[id] then seen[id] = true order[#order + 1] = id end
+    end
+    eq(table.concat(order, ","), "m1.ic,m1.im,m1.tx,m1.w,m1.act", "the row's children: the tile, then the icon")
+    local pOrder = {}
+    for _, c in ipairs(U.calls) do if c.name:find("%.create$") and c.args[1].place and c.args[1].place.panel == U.byId.dp.handle then pOrder[#pOrder + 1] = c.args[1].id end end
+    eq(table.concat(pOrder, ",", 1, 2), "dp.hd,dp.title", "the panel: a row dp.hd above dp.title")
+    ok(U.byId["dp.tile"].place.row == U.byId["dp.hd"].handle and U.byId["dp.im"].place.row == U.byId["dp.hd"].handle, "dp.tile and dp.im in dp.hd (they keep their size)")
+    eq(U.byId["dp.tile"].style.minWidth, Manager.TILE, "dp.tile: the row tile's style")
+    eq(U.byId["dp.tile"].text, "N", "dp.tile: the panel mod's letter")
+    eq(U.byId["dp.im"].size, Manager.ICON_PX, "dp.im: 56")
+    ok(U.byId["dp.tile"].visible and not U.byId["dp.im"].visible, "the panel: the tile while no icon is ready")
+    for n = 1, 3 do ok(oneShows(U, n), "row " .. n .. ": exactly one of tile and icon") end
+    eq(U.count("image.status"), 0, "no icon: no status read")
+end
+
+do -- A ready icon shows in the row and the panel; the letter tile elsewhere; ICON show lines on change only.
+    local U, m, L = new()
+    m:open(iconData{ ready = { [SHA_HC] = true } }, "en", SIZE)
+    local n = rowN(m, "x.hud-clock")
+    ok(U.byId["m" .. n .. ".im"].visible and not U.byId["m" .. n .. ".ic"].visible, "HUD Clock's row: the icon")
+    eq(U.byId["m" .. n .. ".im"].image and U.byId["m" .. n .. ".im"].image.cache, SHA_HC, "the icon: { cache = <sha256> }")
+    ok(U.byId["m1.ic"].visible and not U.byId["m1.im"].visible, "Nucleus (no icon): the tile")
+    for k = 1, 3 do ok(oneShows(U, k), "row " .. k .. ": exactly one") end
+    eq(count(L, "^ICON show row x%.hud%-clock as=icon$"), 1, "ICON show row ... as=icon")
+    eq(count(L, "^ICON show row nuclearnightmare%-community%.nucleus as=letter$"), 1, "ICON show row ... as=letter")
+    eq(count(L, "^ICON show panel nuclearnightmare%-community%.nucleus as=letter$"), 1, "ICON show panel ... as=letter")
+    -- the panel on HUD Clock: its icon
+    U.hover("m" .. n)
+    ok(U.byId["dp.im"].visible and not U.byId["dp.tile"].visible and U.byId["dp.im"].image.cache == SHA_HC, "the panel: HUD Clock's icon")
+    eq(count(L, "^ICON show panel x%.hud%-clock as=icon$"), 1, "ICON show panel ... as=icon")
+    -- unchanged cells: no UI calls (a refill of the same data)
+    local c0 = #U.calls
+    m:update(iconData{ ready = { [SHA_HC] = true } })
+    local n2 = 0
+    for k = c0 + 1, #U.calls do local c = U.calls[k] if c.name:find("^image%.") or (c.name == "text.setVisible") or c.name == "text.create" then n2 = n2 + 1 end end
+    eq(n2, 0, "a refill of the same data: no image or tile call")
+    eq(count(L, "^ICON show row x%.hud%-clock "), 1, "no second ICON show line")
+    -- the panel back on a mod without an icon: the tile
+    U.hover("m1")
+    ok(U.byId["dp.tile"].visible and not U.byId["dp.im"].visible and U.byId["dp.tile"].text == "N", "the panel: Nucleus's tile")
+end
+
+do -- Not shown: no ui.image.file / status (images false), the sha not ready; NO MOD SELECTED: neither.
+    local U, m = new()
+    m:open(iconData{ images = false, ready = { [SHA_HC] = true } }, "en", SIZE)
+    local n = rowN(m, "x.hud-clock")
+    ok(U.byId["m" .. n .. ".ic"].visible and not U.byId["m" .. n .. ".im"].visible, "images false: the tile")
+    eq(U.count("image.set"), 0, "images false: no image set")
+    m:update(iconData{ ready = {} })
+    ok(U.byId["m" .. n .. ".ic"].visible and not U.byId["m" .. n .. ".im"].visible, "not ready: the tile")
+    U.typeText("q", "nothing matches this")
+    ok(not U.byId["dp.tile"].visible and not U.byId["dp.im"].visible and not U.byId["dp.hd"].visible and U.byId["dp.none"].visible, "NO MOD SELECTED: neither tile nor icon")
+end
+
+do -- An icon becomes ready while the window is open: refreshIcons switches only the slots.
+    local U, m, L = new()
+    local d = iconData{ ready = {} }
+    m:open(d, "en", SIZE)
+    m:switchTab("browse")
+    local n = rowN(m, "x.waypoints")
+    ok(U.byId["m" .. n .. ".ic"].visible, "Waypoints: the tile before")
+    local t0 = count(L, "^TAB ")
+    d.iconReady[SHA_WP] = true
+    m:refreshIcons()
+    ok(U.byId["m" .. n .. ".im"].visible and not U.byId["m" .. n .. ".ic"].visible, "refreshIcons: Waypoints' icon")
+    eq(count(L, "^TAB "), t0, "refreshIcons logs no TAB / MROW lines")
+end
+
+do -- image.status failed at once: the sha bad for the session, the tile, ICON failed; every element showing it.
+    local U, m, L = new()
+    U.iconFail[SHA_HC] = "not a PNG of 64 to 512 pixels"
+    m:open(iconData{ ready = { [SHA_HC] = true } }, "en", SIZE)
+    local n = rowN(m, "x.hud-clock")
+    ok(U.byId["m" .. n .. ".ic"].visible and not U.byId["m" .. n .. ".im"].visible, "failed: the row shows the tile")
+    ok(m.iconBad[SHA_HC] == true, "failed: the sha marked bad")
+    eq(count(L, "^ICON failed x%.hud%-clock not%-a%-PNG%-of%-64%-to%-512%-pixels$"), 1, "ICON failed <id> <reason>")
+    eq(count(L, "^ICON show row x%.hud%-clock as=letter$"), 1, "ICON show ... as=letter")
+    eq(count(L, "^ICON show row x%.hud%-clock as=icon$"), 0, "never logged as an icon")
+    U.hover("m" .. n)
+    ok(U.byId["dp.tile"].visible and not U.byId["dp.im"].visible, "failed: the panel shows the tile too")
+    m:update(iconData{ ready = { [SHA_HC] = true } })
+    eq(count(L, "^ICON failed "), 1, "ICON failed once")
+end
+
+do -- pending, then failed ~600 ms later: read again once (m.after), then the tile.
+    local U, m, L = new()
+    local timers = {}
+    m.after = function(ms, _, fn) timers[#timers + 1] = { ms = ms, fn = fn } end
+    U.iconPending[SHA_HC] = 1
+    U.iconFail[SHA_HC] = "the engine could not decode it"
+    m:open(iconData{ ready = { [SHA_HC] = true } }, "en", SIZE)
+    local n = rowN(m, "x.hud-clock")
+    ok(U.byId["m" .. n .. ".im"].visible, "pending: the icon shows meanwhile")
+    eq(#timers, 1, "pending: one re-check")
+    eq(timers[1] and timers[1].ms, Manager.ICON_RECHECK_MS, "the re-check about 600 ms later")
+    timers[1].fn()
+    ok(U.byId["m" .. n .. ".ic"].visible and not U.byId["m" .. n .. ".im"].visible, "failed on the re-check: the tile")
+    eq(count(L, "^ICON failed x%.hud%-clock the%-engine%-could%-not%-decode%-it$"), 1, "ICON failed after the re-check")
+    -- pending, then ok: nothing changes; pending twice: read only twice in all
+    local U2, m2 = new()
+    local t2 = {}
+    m2.after = function(_, _, fn) t2[#t2 + 1] = fn end
+    U2.iconPending[SHA_HC] = 5
+    m2:open(iconData{ ready = { [SHA_HC] = true } }, "en", SIZE)
+    for _, f in ipairs(t2) do f() end
+    eq(U2.count("image.status"), 2, "still pending: read after the set and once again only")
+    ok(U2.byId["m" .. rowN(m2, "x.hud-clock") .. ".im"].visible and not m2.iconBad[SHA_HC], "still pending: the icon stays")
+end
+
+do -- An older core: no image.status: an icon may be set (images says true) but nothing raises; images false: letters.
+    local U, m = new()
+    U.image.status = nil
+    m:open(iconData{ images = false, ready = { [SHA_HC] = true } }, "en", SIZE)
+    for k = 1, 3 do ok(U.byId["m" .. k .. ".ic"].visible and not U.byId["m" .. k .. ".im"].visible, "old core: row " .. k .. " a letter tile") end
+end
+
 io.stdout:write(("manager_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

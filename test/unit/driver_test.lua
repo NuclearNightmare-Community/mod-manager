@@ -1,6 +1,6 @@
 -- Load test for the test driver (test/ModManagerDriver/Scripts/main.lua) outside the game: for every scenario it loads,
 -- builds its steps, registers one game-thread loop and runs a few ticks against an empty fake world (no player
--- controller yet) without a step throwing (v2 story 9: the layout scenario too). The scenarios themselves only run in
+-- controller yet) without a step throwing (v2 story 9: the layout scenario too; v2 story 12: icons). The scenarios themselves only run in
 -- game (run.ps1).
 -- Run from the repo root:  texlua test/unit/driver_test.lua
 local ROOT = (arg and arg[0] or ""):match("^(.*)[/\\]test[/\\]unit[/\\][^/\\]+$") or "."
@@ -45,7 +45,7 @@ os.remove(installFile)
 -- Mod Manager v2 stories 6 and 9: update and layout count their two sessions in update-session.txt / layout-session.txt.
 for _, f in ipairs({ "update", "layout" }) do os.remove(DIR .. "/" .. f .. "-session.txt") end
 for _, run in ipairs({ "screen", "browse", "no-core", "old-core", "restart", "restart session 2", "apply", "apply session 2", "apply session 3", "apply session 4",
-    "install", "install session 2", "update", "update session 2", "layout", "layout session 2" }) do
+    "install", "install session 2", "update", "update session 2", "layout", "layout session 2", "icons" }) do
     local sc = run:match("^(%S+)")
     printed, loops, notifies = {}, {}, {}
     local f = assert(io.open(scenarioFile, "w")); f:write(sc); f:close()

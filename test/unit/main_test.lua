@@ -281,12 +281,13 @@ do -- Nucleus present: connect{ mod = "ModManager", need = ">=0.28.0" }, nothing
     eq(#W.writes, 0, "onFail writes nothing")
     restore()
 end
-do -- mod.json and main.lua agree on the need; 0.9.0 (v2 story 9: layout D needs Nucleus 0.28.0's UI-18).
+do -- mod.json and main.lua: 0.10.0 (v2 story 12) installs with Nucleus 0.33.0 (dependsOn >=0.33.0: core.catalog.icon and
+    -- file images); main.lua still runs on 0.28.0 (layout D's UI-18) and shows letter tiles there (the icons are feature-gated).
     local mj = assert(realOpen(ROOT .. "/mod.json", "rb")):read("a")
-    ok(mj:find('"version": ">=0.28.0"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.28.0")
-    ok(mj:find('"version": "0.9.0"', 1, true), "mod.json version 0.9.0")
+    ok(mj:find('"version": ">=0.33.0"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.33.0")
+    ok(mj:find('"version": "0.10.0"', 1, true), "mod.json version 0.10.0")
     local src = assert(realOpen(MAIN, "rb")):read("a")
-    ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.28.0", "ModManager"', 1, true), "main.lua NEED = dependsOn")
+    ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.28.0", "ModManager"', 1, true), "main.lua NEED stays >=0.28.0 (older cores: letter tiles)")
 end
 
 -- ---------------------------------------------------------------- start
@@ -2358,6 +2359,240 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     eq(W.files[TXT], (TXT0:gsub("ModManagerBase : 1", "ModManagerBase : 0")), "keys: TURN OFF written")
     eq(#lines("^%[ModManager%] ACTION toggle nuclearnightmare%-community%.mod%-manager%-base$"), 2, "ACTION toggle logged per press")
     restore()
+end
+
+-- ---------------------------------------------------------------- v2 story 12: icons
+local SHA = { ["hud-clock"] = string.rep("1a", 32), waypoints = string.rep("2b", 32), ["whistle-mute"] = string.rep("3c", 32) }
+-- A session whose catalog gives HUD Clock, Waypoints and WhistleMute an icon (o.icons: short id -> sha, or the default
+-- three), core.has for ui.image.file and ui.image.status (o.has = false: none), core.catalog.icon (o.noIcon: none).
+-- I.calls: each icon(id, version) call; icon jobs are 301, 302, ...; o.iconPoll(c) answers their polls (by default
+-- done ok with the asked sha); o.iconStart(c) may answer the call instead (nil, reason).
+local function iconSession(o)
+    o = o or {}
+    boot()
+    W.queue = {}
+    os.time = function() return NOW end
+    local p = o.payload or fixture("catalog-ok.json")
+    local shas = o.icons or SHA
+    local byId = {}
+    for _, pk in ipairs(p.index.packages) do
+        local short = pk.id:gsub("^nuclearnightmare%-community%.", "")
+        if shas[short] then
+            pk.versions[1].icon = { url = "https://github.com/" .. pk.repo .. "/releases/download/v" .. pk.versions[1].version .. "/icon.png", sha256 = shas[short]:upper(), size = 100 }
+            byId[pk.id] = shas[short]
+        end
+    end
+    local I = { calls = {}, byJob = {}, byId = byId }
+    local F = fakeCatalog{
+        stage = o.stage,
+        poll = function(_, job)
+            if job < 100 then return done("ok", p)() end
+            if job > 300 then
+                local c = I.byJob[job]
+                if o.iconPoll then return o.iconPoll(c) end
+                return "done", { outcome = "ok", message = "icon downloaded", payload = { id = c.id, version = c.version, sha256 = byId[c.id], size = 100, file = "x.png", cached = false } }
+            end
+            if o.stagePoll then return o.stagePoll(job) end
+            return stageOk({ NNC .. "hud-clock" })()
+        end,
+    }
+    if not o.noIcon then
+        F.api.icon = function(id, version)
+            local c = { id = id, version = version, job = 301 + #I.calls }
+            I.calls[#I.calls + 1] = c
+            if o.iconStart then local a, b = o.iconStart(c) if a ~= true then return a, b end end
+            I.byJob[c.job] = c
+            return c.job
+        end
+    end
+    local core = newCore{ catalog = F.api }
+    if o.has ~= false then core.has = function(n) return n == "ui.image.file" or n == "ui.image.status" end end
+    fakeRestart(core)
+    fakeApply(core)
+    connect(core)
+    return core, core.ui, F, I
+end
+local function callIds(I) local t = {} for i, c in ipairs(I.calls) do t[i] = c.id:gsub("^nuclearnightmare%-community%.", "") .. "@" .. c.version end return table.concat(t, ",") end
+local function ticks(n) for _ = 1, n do tick() end end
+
+do -- After an ok refresh: one icon job at a time, in model order, each sha once per session; ready icons show.
+    local core, U, F, I = iconSession()
+    eq(#I.calls, 0, "order: no icon job before the refresh is done")
+    tick() -- the refresh's done: the queue starts
+    eq(callIds(I), "hud-clock@0.3.0", "order: the first package with an icon (model order), its shown version")
+    eq(#lines("^%[ModManager%] ICON fetch nuclearnightmare%-community%.hud%-clock v=0%.3%.0 job=301$"), 1, "ICON fetch <id> v=<v> job=<n>")
+    tick() -- its done: the next one
+    eq(#lines("^%[ModManager%] ICON done nuclearnightmare%-community%.hud%-clock outcome=ok cached=0$"), 1, "ICON done <id> outcome=ok cached=0")
+    eq(callIds(I), "hud-clock@0.3.0,waypoints@0.3.1", "order: one at a time")
+    ticks(3)
+    eq(callIds(I), "hud-clock@0.3.0,waypoints@0.3.1,whistle-mute@0.2.1", "order: all three, once each")
+    eq(#lines("ICON done"), 3, "three done lines")
+    -- the window: HUD Clock's row shows its icon, Nucleus's a letter tile
+    U = openBrowse(core)
+    local n = rowOf(U, "HUD Clock")
+    ok(n and U.byId["m" .. n .. ".im"].visible and not U.byId["m" .. n .. ".ic"].visible and U.byId["m" .. n .. ".im"].image.cache == SHA["hud-clock"], "a ready icon: HUD Clock's row shows it")
+    local nu = rowOf(U, "Nucleus (Mod Core)") or rowOf(U, "Nucleus")
+    ok(nu and U.byId["m" .. nu .. ".ic"].visible and not U.byId["m" .. nu .. ".im"].visible, "no icon: Nucleus's letter tile")
+    eq(#lines("^%[ModManager%] ICON show row nuclearnightmare%-community%.hud%-clock as=icon$"), 1, "ICON show row ... as=icon")
+    -- REFRESH: an ok refresh again asks for nothing already tried
+    U.click("refresh")
+    ticks(4)
+    eq(F.refreshes, 2, "REFRESH ran")
+    eq(#I.calls, 3, "each sha once per session: nothing asked again after another ok refresh")
+    eq(W.async, 0, "never LoopAsync or ExecuteInGameThread")
+    eq(#lines("WARN"), 0, "no WARN")
+    endSession()
+end
+
+do -- Two packages with one sha: one fetch. A failure is remembered (never retried); a refusal before the job; cached=1.
+    local same = string.rep("4d", 32)
+    local core, U, F, I = iconSession{ icons = { ["hud-clock"] = same, waypoints = same, ["whistle-mute"] = SHA["whistle-mute"], nucleus = SHA.waypoints },
+        iconStart = function(c) if c.id:find("nucleus") then return nil, "no icon" end return true end,
+        iconPoll = function(c)
+            if c.id:find("whistle") then return "done", { outcome = "hash-mismatch", message = "icon of package x has SHA-256 y", payload = { id = c.id, version = c.version } } end
+            return "done", { outcome = "ok", message = "", payload = { id = c.id, version = c.version, sha256 = same, size = 100, file = "x.png", cached = true } }
+        end }
+    ticks(6)
+    eq(callIds(I), "nucleus@0.22.0,hud-clock@0.3.0,whistle-mute@0.2.1", "one sha shared by two packages: fetched once")
+    eq(#lines("^%[ModManager%] ICON done nuclearnightmare%-community%.nucleus outcome=no%-icon cached=0$"), 1, "a refusal: ICON done outcome=<reason>")
+    eq(#lines("^%[ModManager%] ICON done nuclearnightmare%-community%.hud%-clock outcome=ok cached=1$"), 1, "cached=1")
+    eq(#lines("^%[ModManager%] ICON done nuclearnightmare%-community%.whistle%-mute outcome=hash%-mismatch cached=0$"), 1, "hash-mismatch")
+    U = openBrowse(core)
+    local w = rowOf(U, "Whistle Emote Mute") or rowOf(U, "WhistleMute")
+    ok(w and U.byId["m" .. w .. ".ic"].visible and not U.byId["m" .. w .. ".im"].visible, "hash-mismatch: the letter tile")
+    local h, wp = rowOf(U, "HUD Clock"), rowOf(U, "Map Waypoints+") or rowOf(U, "Waypoints")
+    ok(h and wp and U.byId["m" .. h .. ".im"].visible and U.byId["m" .. wp .. ".im"].visible, "the shared sha shows on both rows")
+    U.click("refresh")
+    ticks(4)
+    eq(#I.calls, 3, "no retry inside the session (a failure, a refusal)")
+    endSession()
+end
+
+do -- The payload names another sha: never shown (error). A poll that fails: error, the queue goes on.
+    local core, U, F, I = iconSession{ iconPoll = function(c)
+        if c.id:find("hud") then return "done", { outcome = "ok", payload = { id = c.id, version = c.version, sha256 = string.rep("9", 64), size = 100, file = "x" } } end
+        if c.id:find("waypoints") then return nil, "unknown job" end
+        return "running"
+    end }
+    ticks(3)
+    eq(#lines("^%[ModManager%] ICON done nuclearnightmare%-community%.hud%-clock outcome=error cached=0$"), 1, "another sha in the payload: error")
+    eq(#lines("^%[ModManager%] ICON done nuclearnightmare%-community%.waypoints outcome=error cached=0$"), 1, "nil, unknown job: error")
+    eq(#I.calls, 3, "the queue went on")
+    U = openBrowse(core)
+    local h = rowOf(U, "HUD Clock")
+    ok(h and U.byId["m" .. h .. ".ic"].visible, "not the sha asked for: the letter tile")
+    endSession()
+end
+
+do -- A user action during an icon job waits for it (ICON busy-wait), never CATALOG BUSY; a stage always comes first.
+    local release = false
+    local core, U, F, I = iconSession{ iconPoll = function(c)
+        if c.id:find("hud") and not release then return "running" end
+        return "done", { outcome = "ok", payload = { id = c.id, version = c.version, sha256 = I.byId[c.id], size = 100, file = "x", cached = false } }
+    end, stagePoll = function() return stageOk({ NNC .. "waypoints" })() end }
+    tick()
+    eq(#I.calls, 1, "busy-wait: HUD Clock's icon job runs")
+    U = openBrowse(core)
+    local n = rowOf(U, "Map Waypoints+") or rowOf(U, "Waypoints")
+    eq(U.byId["m" .. n .. ".act"].label, "INSTALL", "busy-wait: Waypoints offers INSTALL")
+    U.click("m" .. n .. ".act")
+    tick()
+    ok(U.open.install, "busy-wait: the confirm opens")
+    U.click("in.ok")
+    tick()
+    eq(#lines("^%[ModManager%] ICON busy%-wait install$"), 1, "ICON busy-wait install")
+    eq(F.stages, nil, "busy-wait: the stage waits for the icon job")
+    ok(U.byId.msg.text ~= "CATALOG BUSY", "busy-wait: never CATALOG BUSY", U.byId.msg.text)
+    -- REFRESH meanwhile waits too
+    U.click("refresh")
+    tick()
+    eq(#lines("^%[ModManager%] ICON busy%-wait refresh$"), 1, "ICON busy-wait refresh")
+    eq(F.refreshes, 1, "the refresh waits too")
+    release = true
+    tick() -- the icon's done: the stage starts, then the refresh (busy behind the stage: as before)
+    eq(F.stages, 1, "busy-wait: the stage started once the icon job was done")
+    eq(#lines("^%[ModManager%] INSTALL stage job=101$"), 1, "INSTALL stage job")
+    eq(#I.calls, 1, "no icon job starts while the stage runs")
+    ticks(3)
+    eq(#lines("^%[ModManager%] INSTALL done outcome=ok "), 1, "the install staged")
+    ticks(6)
+    eq(#I.calls, 3, "after the stage: the icons go on")
+    endSession()
+end
+
+do -- While the install confirm asks: no icon job starts (the running one finishes); a cancel lets the queue go on.
+    local release = false
+    local core, U, F, I = iconSession{ iconPoll = function(c)
+        if c.id:find("hud") and not release then return "running" end
+        return "done", { outcome = "ok", payload = { id = c.id, version = c.version, sha256 = I.byId[c.id], size = 100, file = "x" } }
+    end }
+    tick()
+    eq(#I.calls, 1, "asked: HUD Clock's icon job runs")
+    U = openBrowse(core)
+    local n = rowOf(U, "Map Waypoints+") or rowOf(U, "Waypoints")
+    U.click("m" .. n .. ".act")
+    tick()
+    ok(U.open.install, "asked: the confirm is open")
+    release = true
+    ticks(3)
+    eq(#lines("ICON done"), 1, "asked: the running icon job finished")
+    eq(#I.calls, 1, "no icon job starts while the confirm asks")
+    U.back("install")
+    ticks(4)
+    ok(#I.calls == 3, "after the cancel: the icons go on", #I.calls)
+    endSession()
+end
+
+do -- image.status failed: the sha is bad for the session, ICON failed, the letter tile.
+    local core, U = iconSession()
+    U.iconFail[SHA["hud-clock"]] = "not a PNG"
+    ticks(6)
+    U = openBrowse(core)
+    local h = rowOf(U, "HUD Clock")
+    ok(h and U.byId["m" .. h .. ".ic"].visible and not U.byId["m" .. h .. ".im"].visible, "failed: the letter tile")
+    eq(#lines("^%[ModManager%] ICON failed nuclearnightmare%-community%.hud%-clock not%-a%-PNG$"), 1, "ICON failed <id> <reason>")
+    local w = rowOf(U, "Map Waypoints+") or rowOf(U, "Waypoints")
+    ok(w and U.byId["m" .. w .. ".im"].visible, "another sha still shows")
+    endSession()
+end
+
+do -- An older core (no ui.image.file / status, or no core.catalog.icon): letter tiles only, no icon job, no WARN.
+    for _, o in ipairs({ { has = false }, { noIcon = true } }) do
+        local core, U, F, I = iconSession(o)
+        ticks(6)
+        eq(#I.calls, 0, "old core: no icon job")
+        U = openBrowse(core)
+        for k = 1, 6 do
+            local im = U.byId["m" .. k .. ".im"]
+            if im and U.byId["m" .. k].visible then ok(not im.visible and U.byId["m" .. k .. ".ic"].visible, "old core: row " .. k .. " a letter tile") end
+        end
+        eq(#lines("WARN"), 0, "old core: no WARN")
+        eq(#lines("ICON "), 0, "old core: no ICON line")
+        endSession()
+    end
+end
+
+do -- At most 64 icon fetches per session.
+    local p = fixture("catalog-ok.json")
+    local base = p.index.packages[#p.index.packages]
+    local shas = {}
+    for i = 1, 70 do
+        local pk = {}
+        for k, v in pairs(base) do pk[k] = v end
+        pk.id = NNC .. "many-" .. i
+        pk.name = "Many" .. i
+        pk.displayName = "Many " .. i
+        local v = {}
+        for k, x in pairs(base.versions[1]) do v[k] = x end
+        pk.versions = { v }
+        p.index.packages[#p.index.packages + 1] = pk
+        shas["many-" .. i] = string.format("%064x", i)
+    end
+    local core, U, F, I = iconSession{ payload = p, icons = shas, iconStart = function(c) return nil, "no icon" end }
+    ticks(3)
+    eq(#I.calls, 64, "64 fetches, then no more")
+    eq(#lines("^%[ModManager%] ICON cap 64 "), 1, "one ICON cap line")
+    endSession()
 end
 
 io.stdout:write(("main_test: %d passed, %d failed\n"):format(passed, failed))

@@ -105,6 +105,8 @@ local function item(inv, cat)
         it.revoked = cat.revoked
     end
     it.desc = cat and str(cat.description) or ""
+    -- v2 story 12: the catalog package's icon ({ sha256, size } of its shown version); an installed row through its join
+    it.icon = cat and type(cat.icon) == "table" and cat.icon or nil
     it.categories = cat and cat.categories or {}
     it.primary = cat and cat.primary or nil
     return it
