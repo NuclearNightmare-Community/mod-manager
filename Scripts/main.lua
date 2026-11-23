@@ -35,7 +35,14 @@
 -- first (one pressed while an icon job runs waits for it: ICON busy-wait). The window shows a ready icon in place of
 -- the letter tile through core.ui.image's { cache = <sha256> } (features ui.image.file and ui.image.status). An older
 -- core: letter tiles only.
-local CORE, NEED, ME = "Nucleus", ">=0.28.0", "ModManager"
+-- v2 story 11: pausing mods (Nucleus 0.34.0's core.pause). DISABLE MODS (the footer) stages one change for core's apply
+-- helper that turns off every installed mod that is on, except Nucleus, the Mod Manager and UE4SS's own (and, in a test
+-- deploy only, the names in Mods/ModManager/pause-keep.txt); ENABLE MODS (the footer, the paused banner, the
+-- title-screen notice "MODS PAUSED (<n>) · ENABLE") stages the exact inverse from core's pause record. Both apply after
+-- the game exits (RESTART NOW). The Mod Manager names mods only; core works out every file. While a switch is staged,
+-- installs, updates, uninstalls, toggles and a second switch are refused; while another change waits for a restart, a
+-- switch is refused (RESTART FIRST).
+local CORE, NEED, ME = "Nucleus", ">=0.34.0", "ModManager"
 local ENTRY = "manage"
 local MAX_WARN_KEYS = 64     -- distinct warnings logged per session; then one line says the rest are dropped
 local MAX_LOGGED_ROWS = 512  -- distinct mods whose data is logged per session
@@ -172,6 +179,9 @@ local function start(core)
     -- v2 story 4: core.catalog (Nucleus 0.23.0). Missing: no BROWSE or UPDATES tab (one WARN).
     local catalogApi = type(core.catalog) == "table" and type(core.catalog.refresh) == "function" and type(core.catalog.poll) == "function"
         and core.catalog or nil
+    -- v2 story 11: core.pause (Nucleus 0.34.0) and this session's pause state; pz holds the pause code (below).
+    local pz = { api = type(core.pause) == "table" and type(core.pause.stage) == "function" and type(core.pause.enable) == "function"
+        and type(core.pause.status) == "function" and core.pause or nil, paused = false, mods = {}, set = {}, staged = "none", n = 0, keep = {} }
 
     -- Each warning once per session (by key), at most MAX_WARN_KEYS of them.
     local warned, nWarned = {}, 0
@@ -236,6 +246,16 @@ local function start(core)
             local st, why = State.load(fs, statePath(paths))
             session.state = st
             if why then warnOnce("state", "Mods/%s/state.json %s; starting from an empty state (rewritten on the next save)", Inv.SELF_FOLDER, why) end
+            -- v2 story 11 (a test deploy only: deploy.ps1 -Test): the names pause-keep.txt keeps running in a pause
+            local keep = paths.mods .. "\\" .. Inv.SELF_FOLDER .. "\\pause-keep.txt"
+            if pz.api and fs.exists(keep) then
+                local names = {}
+                for line in tostring(fs.readFile(keep, 4096) or ""):gmatch("[^\r\n]+") do
+                    local n = line:match("^%s*(.-)%s*$")
+                    if Inv.validName(n) and #names < 32 then names[#names + 1] = n; pz.keep[n:lower()] = true end
+                end
+                log.info("PAUSE keep=%s", #names > 0 and table.concat(names, ",") or "-")
+            end
         end
     end
     -- v2 story 3: the staged change's status (core.apply.status), or nil when it can't be read (one WARN per reason).
@@ -264,6 +284,27 @@ local function start(core)
             log.info("APPLY none (%s has no core.apply)", CORE)
         end
     end
+    -- v2 story 11: the pause's state (core.pause.status), read again with every scan; one PAUSE state line per change.
+    function pz.read()
+        if not pz.api then return end
+        local okS, st, why = pcall(pz.api.status)
+        if not (okS and type(st) == "table" and type(st.mods) == "table") then
+            local reason = Screen.clean(tostring(okS and why or st), 64)
+            warnOnce("pause-status:" .. reason, "the pause's status could not be read (%s)", reason)
+            return
+        end
+        local set = {}
+        for _, n in ipairs(st.mods) do if type(n) == "string" then set[n:lower()] = true end end
+        local sig = tostring(st.paused == true) .. " " .. tostring(st.count) .. " " .. tostring(st.staged)
+        pz.paused, pz.mods, pz.set, pz.staged, pz.n = st.paused == true, st.mods, set, tostring(st.staged), math.tointeger(st.count) or #st.mods
+        if pz.logged ~= sig then
+            pz.logged = sig
+            log.info("PAUSE state paused=%s n=%d staged=%s", tostring(pz.paused), pz.n, pz.staged)
+        end
+    end
+    -- A switch (a pause or an enable) waiting for the restart.
+    function pz.switchStaged() return pz.staged == "pause" or pz.staged == "enable" end
+    pz.read() -- v2 story 11: the pause's state at onReady
     local function saveState(fs, paths)
         local okS, err = State.save(fs, statePath(paths), session.state)
         if not okS then warnOnce("state-save:" .. tostring(err), "Mods/%s/state.json could not be saved: %s", Inv.SELF_FOLDER, tostring(err)) end
@@ -355,6 +396,7 @@ local function start(core)
             if st.staged ~= session.applyStaged then log.info("APPLY staged %s", st.staged) end
             session.applyStaged = st.staged
         end
+        pz.read() -- v2 story 11
         local result, fs, paths = scan(fs0, paths0)
         -- v2 story 6: each installed mod's update (the version cell) and revocation (the red badge) from the verified
         -- catalog; a mod staged this session shows neither
@@ -385,7 +427,8 @@ local function start(core)
         return { inv = inv or view.data or {}, cat = cat and cat.rows or {}, rev = cat and cat.revRows or {}, state = cat and cat.state or "none",
             outcome = cat and cat.outcome, buildKnown = cat ~= nil and cat.build ~= nil, indexIssued = d and d.indexIssued,
             revokedIssued = d and d.revokedIssued, now = os.time(), pending = ins and ins.staged or {}, catalog = catalogApi ~= nil,
-            canUninstall = catalogApi ~= nil and type(catalogApi.unstage) == "function", images = iconsOn, iconReady = icons and icons.ready or {} }
+            canUninstall = catalogApi ~= nil and type(catalogApi.unstage) == "function", images = iconsOn, iconReady = icons and icons.ready or {},
+            pauseOn = pz.api ~= nil, isPaused = pz.paused, paused = pz.set } -- v2 story 11
     end
 
     -- v2 story 6: the catalog model again (buildModel, below): the startup refresh may finish before the menu's footer
@@ -505,6 +548,10 @@ local function start(core)
         local _, row = invOf(key)
         if not row then mgr:setMessage(fmt("modListChanged")) return end
         if Screen.toggleKind(row) ~= "box" then return end -- the lock and a pak's fixed state: nothing
+        -- v2 story 11: no toggle while a switch is staged; a paused mod's comes back with ENABLE MODS
+        pz.read()
+        if pz.switchStaged() then log.info("TOGGLE refuse %s switch-staged", row.folder) mgr:setMessage(fmt("switchStaged")) return end
+        if pz.set[(row.folder or row.name or ""):lower()] then log.info("TOGGLE refuse %s paused", row.folder) mgr:setMessage(fmt("pausedTip")) return end
         local on = not Status.isOn(row)
         if not on then
             local deps = Status.dependents(view.data, row)
@@ -1047,6 +1094,112 @@ local function start(core)
         end
     end
 
+    -- ---------------------------------------------------------------- v2 story 11: DISABLE MODS / ENABLE MODS
+    -- A stage (INSTALL, UPDATE, UNINSTALL) while a switch is staged: refused, the message says why. true when refused.
+    function pz.refuseStage(tag, id)
+        pz.read()
+        if not pz.switchStaged() then return false end
+        log.info("%s refuse %s reason=switch-staged", tag, Catalog.token(id))
+        say(fmt("switchStaged"))
+        return true
+    end
+    -- The mods to pause: every installed row that is on (its mods.txt line or enabled.txt, or any pak not .disabled),
+    -- except Nucleus and the Mod Manager (locked), UE4SS's own (never rows) and pause-keep.txt's names. The name is the
+    -- folder (a pak-only row: its pak's name), [A-Za-z][A-Za-z0-9_-]{0,63} (the plan's rule; others are left out and
+    -- logged), each once without case, at most 256.
+    function pz.names(rows)
+        local list, seen, kept = {}, {}, {}
+        for _, r in ipairs(rows or {}) do
+            local name = r.folder or r.name
+            local on = r.state == "on"
+            for _, f in ipairs(r.paks or {}) do if type(f) == "string" and not f:lower():find("%.disabled$") then on = true end end
+            if r.state ~= "locked" and on and type(name) == "string" and not seen[name:lower()] then
+                seen[name:lower()] = true
+                if pz.keep[name:lower()] then kept[#kept + 1] = name
+                elseif not (#name <= 64 and name:match("^[A-Za-z][A-Za-z0-9_-]*$")) then log.info("PAUSE skip %s (not a plan name)", Screen.clean(name, 64))
+                elseif #list < 256 then list[#list + 1] = name end
+            end
+        end
+        return list, kept
+    end
+    -- The refusals of a switch: true when refused (the message line says why).
+    function pz.refused(tag)
+        pz.read()
+        if pz.switchStaged() then
+            log.info("%s refuse switch-staged", tag)
+            mgr:setMessage(fmt("switchStaged"))
+            return true
+        end
+        if session.pending > 0 or session.applyStaged ~= "none" or pz.staged == "other" or ins.job then
+            log.info("%s refuse restart-first pending=%d staged=%s", tag, session.pending, pz.staged)
+            mgr:setMessage(fmt("restartFirst"))
+            return true
+        end
+        return false
+    end
+    -- A switch's refusal reason from core: the message line and one log line.
+    function pz.failed(tag, why)
+        local reason = Screen.clean(tostring(why), 64)
+        log.info("%s stage refused %s", tag, reason)
+        if why == "changes staged" then mgr:setMessage(fmt("restartFirst"))
+        elseif why == "switch staged" then mgr:setMessage(fmt("switchStaged"))
+        elseif why == "nothing to pause" then mgr:setMessage(fmt("nothingToPause"))
+        else mgr:setMessage(fmt("pauseRefused", upper(reason))) end
+    end
+    -- DISABLE MODS (after core's hook): the pause, staged for the next exit; then core's helper waits (afterStaged).
+    function pz.disable()
+        if not pz.api or pz.refused("PAUSE") then return end
+        if pz.paused then pz.enable() return end
+        local result = scan()
+        local names, kept = pz.names(result.rows)
+        if #kept > 0 then log.info("PAUSE keep=%s", table.concat(kept, ",")) end
+        if #names == 0 then
+            log.info("PAUSE stage n=0 (nothing on)")
+            mgr:setMessage(fmt("nothingToPause"))
+            return
+        end
+        local okS, r, why = pcall(pz.api.stage, names)
+        if not (okS and type(r) == "table" and math.type(r.mods) == "integer") then pz.failed("PAUSE", okS and why or r) return end
+        log.info("PAUSE stage n=%d asked=%d", r.mods, #names)
+        afterStaged()
+        pz.read()
+        mgr:setMessage(fmt("pauseStaged", r.mods))
+        if mgr:isOpen() then refresh() end
+    end
+    -- ENABLE MODS (the footer, the paused banner, the title-screen notice; after core's hook): the inverse, from core's
+    -- record.
+    function pz.enable()
+        if not pz.api or pz.refused("ENABLE") then return end
+        if not pz.paused then return end
+        local okS, r, why = pcall(pz.api.enable)
+        if not (okS and type(r) == "table" and math.type(r.mods) == "integer") then pz.failed("ENABLE", okS and why or r) return end
+        log.info("ENABLE stage n=%d missing=%s", r.mods, tostring(math.tointeger(r.missing) or 0))
+        afterStaged()
+        pz.read()
+        mgr:setMessage(fmt("enableStaged", r.mods))
+        if mgr:isOpen() then refresh() end
+    end
+    mgr.onPause = function() guard("DISABLE MODS", pz.disable) end
+    mgr.onEnable = function() guard("ENABLE MODS", pz.enable) end
+    -- The title-screen notice while paused: one button, top right on core's menu host, "MODS PAUSED (<n>) · ENABLE"; a
+    -- click opens the window and stages ENABLE MODS there (RESTART NOW beside it). Removed once nothing is paused.
+    function pz.notice()
+        if not (pz.api and pz.paused) then
+            if pz.noticeEl then
+                if not pcall(ui.button.remove, pz.noticeEl) then pcall(ui.button.setVisible, pz.noticeEl, false) end
+                pz.noticeEl, pz.noticeLabel = nil, nil
+                log.info("NOTICE paused removed")
+            end
+            return
+        end
+        local label = Screen.cut(S.fmt("modsPaused", S.language(), pz.n), Screen.MAX_TEXT)
+        if pz.noticeLabel == label then return end
+        pz.noticeEl = ui.button.create{ id = "tn.paused", label = label, place = { host = "menu", corner = "top-right" },
+            onClick = function() soon("ENABLE MODS", function() openMain() pz.enable() end) end }
+        pz.noticeLabel = label
+        log.info("NOTICE paused shown n=%d", pz.n)
+    end
+
     -- A finished stage (install or update), or a poll chain that gave up: error.
     local function installDone(res)
         local kind = ins.kind or "install"
@@ -1142,6 +1295,7 @@ local function start(core)
     local function onInstall(id)
         if not stageApi then return end
         if ins.job then say(fmt("busy")) return end -- a stage job runs: the row's button stays enabled, so say why not
+        if pz.refuseStage("INSTALL", id) then return end -- v2 story 11: a switch is staged
         local row = rowOfCat(id)
         local kind = Catalog.action(row, ins.staged) -- staged meanwhile, or the catalog changed: nothing
         if not kind then return end
@@ -1224,6 +1378,7 @@ local function start(core)
     -- it (no confirm), else the confirm window (id uninstall).
     local function onUninstall(id)
         if ins.job or not unstageApi then return end
+        if pz.refuseStage("UNINSTALL", id) then return end -- v2 story 11: a switch is staged
         local row = rowOfCat(id)
         if not Catalog.canUninstall(row, ins.staged) then return end -- Nucleus, the Mod Manager, not installed, staged
         local fs, paths = gameFs()
@@ -1311,6 +1466,7 @@ local function start(core)
         return
     end
     log.info("READY entry=%s need=%s", ENTRY, NEED)
+    guard("the paused notice", pz.notice) -- v2 story 11
 end
 
 client.connect{

@@ -269,25 +269,24 @@ do -- Nucleus missing: exactly one [ModManager] line, the bootstrap's own.
     eq(#W.connects, 0, "no core: no connect")
     restore()
 end
-do -- Nucleus present: connect{ mod = "ModManager", need = ">=0.28.0" }, nothing logged before it answers.
+do -- Nucleus present: connect{ mod = "ModManager", need = ">=0.34.0" }, nothing logged before it answers.
     boot()
     eq(#W.connects, 1, "connect called once")
     local c = W.connects[1]
-    ok(c.mod == "ModManager" and c.need == ">=0.28.0", "connect{ mod = 'ModManager', need = '>=0.28.0' }", tostring(c.mod) .. " " .. tostring(c.need))
+    ok(c.mod == "ModManager" and c.need == ">=0.34.0", "connect{ mod = 'ModManager', need = '>=0.34.0' }", tostring(c.mod) .. " " .. tostring(c.need))
     eq(#W.printed, 0, "nothing printed during main.lua")
-    c.onFail("Nucleus 0.20.0 is older than ModManager needs (>=0.28.0). Update Nucleus.")
+    c.onFail("Nucleus 0.20.0 is older than ModManager needs (>=0.34.0). Update Nucleus.")
     eq(#W.printed, 0, "onFail adds no line (connect's is the only one)")
     eq(W.iterations, 0, "onFail scans nothing")
     eq(#W.writes, 0, "onFail writes nothing")
     restore()
 end
-do -- mod.json and main.lua: 0.10.0 (v2 story 12) installs with Nucleus 0.33.0 (dependsOn >=0.33.0: core.catalog.icon and
-    -- file images); main.lua still runs on 0.28.0 (layout D's UI-18) and shows letter tiles there (the icons are feature-gated).
+do -- mod.json and main.lua: 0.11.0 (v2 story 11) installs with and needs Nucleus 0.34.0 (core.pause).
     local mj = assert(realOpen(ROOT .. "/mod.json", "rb")):read("a")
-    ok(mj:find('"version": ">=0.33.0"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.33.0")
-    ok(mj:find('"version": "0.10.0"', 1, true), "mod.json version 0.10.0")
+    ok(mj:find('"version": ">=0.34.0"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.34.0")
+    ok(mj:find('"version": "0.11.0"', 1, true), "mod.json version 0.11.0")
     local src = assert(realOpen(MAIN, "rb")):read("a")
-    ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.28.0", "ModManager"', 1, true), "main.lua NEED stays >=0.28.0 (older cores: letter tiles)")
+    ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.34.0", "ModManager"', 1, true), "main.lua NEED >=0.34.0 (the new Nucleus: core.pause)")
 end
 
 -- ---------------------------------------------------------------- start
@@ -316,7 +315,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(#U.entries, 1, "one menu entry")
     local e = U.entries[1]
     ok(e.id == "manage" and e.style == "options" and e.label.en == "MANAGE MODS" and type(e.onClick) == "function", "entry{ id = 'manage', label = { en = 'MANAGE MODS' }, style = 'options' }")
-    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.28%.0$"), 1, "one READY line after onReady")
+    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.34%.0$"), 1, "one READY line after onReady")
     eq(W.iterations, 1, "onReady scans once (the session baseline)")
     eq(U.count("screen.open"), 0, "no window before a click")
     eq(#W.writes, 0, "onReady writes nothing")
@@ -2695,5 +2694,171 @@ do -- At most 64 icon fetches per session.
     endSession()
 end
 
+
+-- ---------------------------------------------------------------- v2 story 11: DISABLE MODS / ENABLE MODS
+-- core.pause: o.status (what status() answers; a stage turns staged into "pause", an enable into "enable");
+-- o.stage / o.enable: the answers ({ mods = n } | { nil, why } | "raise").
+local function fakePause(core, o)
+    o = o or {}
+    local P = { calls = { stage = 0, enable = 0, status = 0 }, names = nil, st = { paused = false, count = 0, mods = {}, staged = "none" } }
+    for k, v in pairs(o.status or {}) do P.st[k] = v end
+    core.pause = {
+        status = function()
+            P.calls.status = P.calls.status + 1
+            local c = {} for k, v in pairs(P.st) do c[k] = v end
+            return c
+        end,
+        stage = function(names)
+            P.calls.stage = P.calls.stage + 1
+            P.names = names
+            local a = o.stage or { mods = #names }
+            if a == "raise" then error("boom pause") end
+            if a.mods then P.st.staged = "pause" return { mods = a.mods } end
+            return nil, a[2]
+        end,
+        enable = function()
+            P.calls.enable = P.calls.enable + 1
+            local a = o.enable or { mods = P.st.count, missing = 0 }
+            if a.mods then P.st.staged = "enable" return { mods = a.mods, missing = a.missing } end
+            return nil, a[2]
+        end,
+    }
+    return P
+end
+local function pauseSession(o)
+    o = o or {}
+    boot{ files = o.files }
+    local core = newCore()
+    fakeRestart(core)
+    local A = fakeApply(core, { status = o.apply })
+    local P = fakePause(core, o)
+    connect(core)
+    return core, core.ui, P, A
+end
+local function sorted(t) local c = {} for i, v in ipairs(t or {}) do c[i] = v end table.sort(c) return table.concat(c, ",") end
+
+do -- DISABLE MODS: every mod that is on but core, the Mod Manager and UE4SS's own; staged, the helper started, RESTART NOW.
+    local core, U, P, A = pauseSession()
+    eq(#lines("^%[ModManager%] PAUSE state paused=false n=0 staged=none$"), 1, "onReady: PAUSE state")
+    ok(not U.byId["tn.paused"], "not paused: no title-screen notice")
+    core.ui.entries[1].onClick()
+    ok(U.byId.pause.visible and U.byId.pause.label == "DISABLE MODS" and not U.byId.pb.visible, "DISABLE MODS in the footer")
+    U.click("pause")
+    eq(P.calls.stage, 1, "DISABLE MODS: core.pause.stage once")
+    eq(sorted(P.names), "ModManagerBase,ModManagerDep,ModManagerPak", "the names: the mods that are on (a folder, a pak-only row), never Nucleus or the Mod Manager")
+    eq(#lines("^%[ModManager%] PAUSE stage n=3 asked=3$"), 1, "PAUSE stage n=3")
+    eq(A.calls.start, 1, "the apply helper started after the stage")
+    eq(U.byId.msg.text, "3 MODS TURN OFF WHEN THE GAME RESTARTS", "the message line")
+    ok(U.byId.restart.visible and U.byId.quit.visible, "RESTART NOW and QUIT GAME")
+    -- a second switch, and a toggle, while the pause is staged
+    U.click("pause")
+    eq(P.calls.stage, 1, "a second DISABLE MODS: refused")
+    eq(#lines("^%[ModManager%] PAUSE refuse switch%-staged$"), 1, "PAUSE refuse switch-staged")
+    eq(U.byId.msg.text, "THE MODS SWITCH AT THE NEXT RESTART. RESTART FIRST.", "switch staged: RESTART FIRST")
+    local before = W.files[TXT]
+    toggleN(U, rowOf(U, "Mod Manager Base"))
+    eq(W.files[TXT], before, "a toggle while a switch is staged: nothing written")
+    eq(#lines("^%[ModManager%] TOGGLE refuse ModManagerBase switch%-staged$"), 1, "TOGGLE refuse switch-staged")
+    eq(#badWrites(), 0, "nothing written outside the allowed paths")
+    restore()
+end
+
+do -- RESTART FIRST: a change already waits for a restart (a staged plan, or a toggle): no switch.
+    local core, U, P = pauseSession{ apply = { staged = "pending", txn = TXN, changes = 1 } }
+    core.ui.entries[1].onClick()
+    U.click("pause")
+    eq(P.calls.stage, 0, "a staged change: DISABLE MODS refused")
+    eq(U.byId.msg.text, "RESTART FIRST: OTHER CHANGES WAIT FOR A RESTART.", "RESTART FIRST")
+    eq(#lines("^%[ModManager%] PAUSE refuse restart%-first "), 1, "PAUSE refuse restart-first")
+    restore()
+    core, U, P = pauseSession()
+    core.ui.entries[1].onClick()
+    toggleN(U, rowOf(U, "Mod Manager Dep")) -- turned off for the next start: pending
+    U.click("pause")
+    eq(P.calls.stage, 0, "a toggle pending: DISABLE MODS refused")
+    eq(U.byId.msg.text, "RESTART FIRST: OTHER CHANGES WAIT FOR A RESTART.", "toggle pending: RESTART FIRST")
+    restore()
+    core, U, P = pauseSession{ status = { staged = "other" } }
+    core.ui.entries[1].onClick()
+    U.click("pause")
+    eq(P.calls.stage, 0, "core says another change is staged: refused")
+    restore()
+end
+
+do -- core's refusals: the message line, nothing staged.
+    for _, c in ipairs({ { "nothing to pause", "NO MODS ARE ON: NOTHING TO PAUSE" }, { "changes staged", "RESTART FIRST: OTHER CHANGES WAIT FOR A RESTART." },
+        { "file conflict", "COULD NOT SWITCH THE MODS (FILE CONFLICT)" } }) do
+        local core, U, _, A = pauseSession{ stage = { nil, c[1] } }
+        core.ui.entries[1].onClick()
+        U.click("pause")
+        eq(U.byId.msg.text, c[2], "stage refused (" .. c[1] .. "): the message")
+        eq(A.calls.start, 0, "stage refused (" .. c[1] .. "): no helper")
+        eq(#lines("^%[ModManager%] PAUSE stage refused " .. c[1] .. "$"), 1, "PAUSE stage refused " .. c[1])
+        restore()
+    end
+    local core, U = pauseSession{ stage = "raise" }
+    core.ui.entries[1].onClick()
+    U.click("pause")
+    ok(U.byId.msg.text:find("^COULD NOT SWITCH THE MODS %(") ~= nil, "a raising stage: the message, no fault", U.byId.msg.text)
+    restore()
+end
+
+do -- The test-only keep list (deploy.ps1 -Test's Mods/ModManager/pause-keep.txt): its names are left out and logged.
+    local core, U, P = pauseSession{ files = { [MODS .. "\\ModManager\\pause-keep.txt"] = "ModManagerDep\r\n../bad\r\n" } }
+    eq(#lines("^%[ModManager%] PAUSE keep=ModManagerDep$"), 1, "onReady: PAUSE keep=ModManagerDep (a bad line ignored)")
+    core.ui.entries[1].onClick()
+    U.click("pause")
+    eq(sorted(P.names), "ModManagerBase,ModManagerPak", "the keep name left out")
+    eq(#lines("^%[ModManager%] PAUSE keep=ModManagerDep$"), 2, "the stage logs PAUSE keep= too")
+    restore()
+end
+
+do -- Paused: the title-screen notice MODS PAUSED (3) · ENABLE, the banner, paused rows; the notice's click enables.
+    local mods = { "ModManagerBase", "ModManagerDep", "ModManagerPak" }
+    local core, U, P, A = pauseSession{ status = { paused = true, count = 3, mods = mods } }
+    eq(#lines("^%[ModManager%] PAUSE state paused=true n=3 staged=none$"), 1, "PAUSE state paused=true n=3")
+    local tn = U.byId["tn.paused"]
+    ok(tn and tn.kind == "button" and tn.label == "MODS PAUSED (3) · ENABLE" and tn.place.host == "menu" and tn.place.corner == "top-right", "the title-screen notice", tn and tn.label)
+    eq(#lines("^%[ModManager%] NOTICE paused shown n=3$"), 1, "NOTICE paused shown n=3")
+    tn.onClick()
+    ok(U.open.main, "the notice's click opens the window")
+    eq(P.calls.enable, 1, "and stages ENABLE MODS")
+    eq(#lines("^%[ModManager%] ENABLE stage n=3 missing=0$"), 1, "ENABLE stage n=3 missing=0")
+    eq(A.calls.start, 1, "the helper started")
+    eq(U.byId.msg.text, "3 MODS TURN BACK ON WHEN THE GAME RESTARTS", "the message line")
+    ok(U.byId.pb.visible and U.byId.pause.label == "ENABLE MODS" and U.byId.restart.visible, "the paused banner, ENABLE MODS, RESTART NOW")
+    local n = rowOf(U, "Mod Manager Base")
+    ok(n and U.byId["m" .. n .. ".sub"].text:find("^PAUSED") ~= nil, "a paused row: PAUSED")
+    U.click("pb.en")
+    eq(P.calls.enable, 1, "ENABLE again while it is staged: refused")
+    eq(#lines("^%[ModManager%] ENABLE refuse switch%-staged$"), 1, "ENABLE refuse switch-staged")
+    restore()
+end
+
+do -- Paused: ENABLE refused while another change waits (RESTART FIRST); a paused mod's toggle is disabled and refused.
+    local mods = { "ModManagerBase" }
+    local core, U, P = pauseSession{ status = { paused = true, count = 1, mods = mods }, apply = { staged = "pending", txn = TXN, changes = 1 } }
+    core.ui.entries[1].onClick()
+    U.click("pb.en")
+    eq(P.calls.enable, 0, "a staged change: ENABLE MODS refused")
+    eq(U.byId.msg.text, "RESTART FIRST: OTHER CHANGES WAIT FOR A RESTART.", "ENABLE: RESTART FIRST")
+    restore()
+    core, U, P = pauseSession{ status = { paused = true, count = 1, mods = mods } }
+    core.ui.entries[1].onClick()
+    local n = rowOf(U, "Mod Manager Base")
+    focusRow(U, n)
+    eq(U.byId["dp.tog"].enabled, false, "a paused row: TURN ON disabled")
+    restore()
+end
+
+do -- No core.pause (an older core): no DISABLE MODS, no notice, no PAUSE line.
+    boot()
+    local core = newCore()
+    connect(core)
+    core.ui.entries[1].onClick()
+    ok(not core.ui.byId.pause.visible and not core.ui.byId.pb.visible and not core.ui.byId["tn.paused"], "no core.pause: no button, banner or notice")
+    eq(#lines("PAUSE"), 0, "no PAUSE line")
+    restore()
+end
 io.stdout:write(("main_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

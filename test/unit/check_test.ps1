@@ -76,7 +76,7 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     [string] $gearlook = 'OK GEARLOOK 1 Nucleus looks dim (offers dim)', [int[]] $popin = @(1, 2, 3, 4), [int[]] $hiddenFirst = @(2, 3, 4)) {
     $l = (Start-Log) + @(
         (L $D 'SCENARIO screen'), (L $D 'LOADED 7 steps'),
-        (L $M 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'), (L $M 'READY entry=manage need=>=0.28.0'),
+        (L $M 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'), (L $M 'READY entry=manage need=>=0.34.0'),
         (L $D 'ENTRY menu1 text=MANAGE MODS above=OPTIONS below=QUIT'),
         (L $D 'OK ENTRYPOS menu1 between OPTIONS (UI_Button_Master_2) and QUIT (UI_Button_Master_3)'), (L $D 'OK ENTRYLOOK menu1 style x / x font y / y (the options style)'),
         (L $M 'MOD 1 Nucleus | Nucleus | 0.8.0 | locked | settings=no | need=- | build=V8.2.3 26601774'))
@@ -265,7 +265,7 @@ Expect ($good | Where-Object { $_ -notmatch 'OK BLOCKEDGEAR' }) 'screen' 1 'scre
 Expect ($good | Where-Object { $_ -notmatch 'OK CFGDIMOPEN' }) 'screen' 1 'screen: no dimmed-gear Configure fails'
 Expect ($good | Where-Object { $_ -notmatch 'OK SAME' }) 'screen' 1 'screen: no SAME (DW-59) fails'
 Expect ($good | Where-Object { $_ -notmatch 'ENTRY menu1 text=' }) 'screen' 1 'screen: no entry text fails'
-Expect ($good + (L $M 'READY entry=manage need=>=0.28.0')) 'screen' 1 'screen: two READY lines fail'
+Expect ($good + (L $M 'READY entry=manage need=>=0.34.0')) 'screen' 1 'screen: two READY lines fail'
 Expect (($good | Where-Object { $_ -notmatch "\[$M\] OPEN rows" }) + (L $M 'OPEN rows=8 total=8 lang=en')) 'screen' 1 'screen: one OPEN fails' 'opened twice'
 $swapped = [Collections.Generic.List[string]]::new([string[]]$good)
 $ic = $swapped.FindIndex({ param($l) $l -match '\[ModManager\] CONNECT ok' }); $ir = $swapped.FindIndex({ param($l) $l -match '\[ModManager\] READY ' })
@@ -277,21 +277,21 @@ $noCore = @((U "Starting Lua mod '$D'"), (L $D 'SCENARIO no-core'), (U "Starting
     (L $M 'Nucleus is not installed. ModManager will not run.'), (L $D 'OK NOENTRY no MANAGE MODS entry in the menu for 15 s'),
     (L $D 'END result=PASS checks=2 failures=0'), '[run.ps1] FILES unchanged')
 Expect $noCore 'no-core' 0 'no-core: passes' 'All checks passed'
-Expect ($noCore + (L $M 'READY entry=manage need=>=0.28.0')) 'no-core' 1 'no-core: a second [ModManager] line fails'
+Expect ($noCore + (L $M 'READY entry=manage need=>=0.34.0')) 'no-core' 1 'no-core: a second [ModManager] line fails'
 Expect ($noCore | Where-Object { $_ -notmatch 'NOENTRY' }) 'no-core' 1 'no-core: no NOENTRY fails'
 $oldCore = (Start-Log) + @((L $D "OLDCORE published nucleus.version=0.1.0 (from Nucleus's installed mod.json)"),
-    (L $M 'ERROR Nucleus 0.1.0 is older than ModManager needs (>=0.28.0). Update Nucleus. ModManager will not run.'),
+    (L $M 'ERROR Nucleus 0.1.0 is older than ModManager needs (>=0.34.0). Update Nucleus. ModManager will not run.'),
     (L $D 'OK NOENTRY no MANAGE MODS entry in the menu for 15 s'), (L $D 'END result=PASS checks=2 failures=0'), '[run.ps1] FILES unchanged')
 Expect $oldCore 'old-core' 0 'old-core: passes' 'All checks passed'
 Expect ($oldCore + (L $M 'ERROR start failed: x')) 'old-core' 1 'old-core: a second [ModManager] line fails'
-Expect ($oldCore -replace 'needs \(>=0.28.0\)', 'needs (>=0.7.0)') 'old-core' 1 'old-core: the wrong need fails'
+Expect ($oldCore -replace 'needs \(>=0.34.0\)', 'needs (>=0.7.0)') 'old-core' 1 'old-core: the wrong need fails'
 
 # ---------------------------------------------------------------- restart (story 8): two sessions in one log
 $R = 'ModManagerRestart'
 function Session([int] $n) {
     (Start-Log) + @((L $R 'loaded') | Where-Object { $n -eq 1 }) + @(
         (L $D 'SCENARIO restart'), (L $D "RESTART session $n"), (L $D 'LOADED 20 steps'),
-        (L $M 'CONNECT ok Nucleus 0.21.0 (pong 0.21.0 boot=1)'), (L $M 'READY entry=manage need=>=0.28.0'),
+        (L $M 'CONNECT ok Nucleus 0.21.0 (pong 0.21.0 boot=1)'), (L $M 'READY entry=manage need=>=0.34.0'),
         (L $M 'OPEN rows=10 total=10 lang=en game=V8.2.3 build=- us=4000'), (L $M 'RESTARTMODE direct'))
 }
 $s1 = (Session 1) + @(
@@ -333,7 +333,7 @@ $lockRel = "NuclearNightmare\Binaries\Win64\ue4ss\Mods\$AA\Scripts\main.lua"
 function ApplySession([int] $n, [string] $status, [string[]] $loaded) {
     (Start-Log) + @($loaded | ForEach-Object { L $_ 'loaded' }) + @(
         (L $D 'SCENARIO apply'), (L $D "APPLY session $n"), (L $D 'LOADED 20 steps'),
-        (L $M 'CONNECT ok Nucleus 0.24.0 (pong 0.24.0 boot=1)'), (L $M 'READY entry=manage need=>=0.28.0'), (L $M "APPLY status $status"))
+        (L $M 'CONNECT ok Nucleus 0.24.0 (pong 0.24.0 boot=1)'), (L $M 'READY entry=manage need=>=0.34.0'), (L $M "APPLY status $status"))
 }
 $a1 = (ApplySession 1 'staged=pending result=none changes=3 attempts=0' @()) + @(
     (L $M 'APPLY start ok'), (L $D 'OK APWAIT1 x'), (L $D 'OK APRESULT1 x'), (L $D 'OK APNOTLOADED1 x'),
@@ -399,7 +399,7 @@ Expect ($agood -replace 'FILES changed: mods\.txt.*', 'FILES changed: Paks added
 $NN = 'nuclearnightmare-community'
 function BrowseLog([string[]] $pkgs, [string[]] $filters, [string[]] $rows = @('ROW Nucleus | 0.25.0', 'ROW Mod Manager | 0.6.0', 'ROW ModManagerDriver | -'), [int] $dones = 2) {
     $l = (Start-Log) + @((L $D 'SCENARIO browse'), (L $D 'LOADED 60 steps'),
-        (L $M 'CONNECT ok Nucleus 0.25.0 (pong 0.25.0 boot=1)'), (L $M 'CATALOG refresh job=1'), (L $M 'READY entry=manage need=>=0.28.0'),
+        (L $M 'CONNECT ok Nucleus 0.25.0 (pong 0.25.0 boot=1)'), (L $M 'CATALOG refresh job=1'), (L $M 'READY entry=manage need=>=0.34.0'),
         (L $M 'BUILD 26601774 from=index'))
     foreach ($p in $pkgs) { $l += L $M "BROWSE pkg $p" }
     $l += L $M "CATALOG done outcome=ok source=network packages=$($pkgs.Count) index_issued=2026-11-21T00:59:08Z"
@@ -700,6 +700,77 @@ ExpectIcons ($ic -replace "ICON done $IMID outcome=hash-mismatch", "ICON done $I
 ExpectIcons ($ic + (L $M 'CATALOG refresh busy')) 1 'icons: CATALOG refresh busy fails' 'refresh busy'
 ExpectIcons $ic 1 'icons: a missing screenshot folder fails' 'no screenshot folder' (Join-Path $tmp 'no-icshots')
 
+
+# ---------------------------------------------------------------- pause (Mod Manager v2 story 11): three sessions in one log
+function PauseSession([int] $n) {
+    $l = (Start-Log) + @((L $D 'SCENARIO pause'), (L $D "PAUSE session $n"), (L $D 'LOADED 90 steps'))
+    if ($n -ne 2) { foreach ($mm in 'HudClock', 'WhistleMute', 'Waypoints') { $l += U "Starting Lua mod '$mm'" } }
+    $l += @((L $M 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'), (L $M 'PAUSE keep=ModManagerDriver'), (L $M "READY entry=manage need=$NEEDV"),
+        (L $M "APPLY status staged=none result=$(if ($n -eq 1) { 'none' } else { 'applied' }) changes=0 attempts=0"))
+    if ($n -eq 1) {
+        $l += L $M 'PAUSE state paused=false n=0 staged=none'
+        $l += L $M 'PAUSE keep=ModManagerDriver'
+        foreach ($mm in 'HudClock modstxt=on enabledtxt=no paks=1', 'WhistleMute modstxt=on enabledtxt=no paks=0', 'Waypoints modstxt=on enabledtxt=no paks=0') { $l += L 'Nucleus' "native: pause: pause: $mm" }
+        $l += L 'Nucleus' "native: pause: staged n=3 txn=$TX"
+        $l += L $M 'PAUSE stage n=3 asked=3'
+        $l += L $M 'APPLY start ok'
+        $l += L $M 'PAUSE state paused=false n=0 staged=pause'
+        foreach ($k in 'PZLOADED1', 'PZPAK1', 'PZNOREC1', 'PZKEEP', 'PZSAVED', 'PZBUTTON', 'PZSTAGE', 'PZWAIT', 'PZNOTYET', 'PZRESTART1') { $l += L $D "OK $k x" }
+        $l += L $D 'CLICK RESTART NOW at (10,10)'
+        $l += L $M 'RESTART mode=direct pending=1'
+    } elseif ($n -eq 2) {
+        $l += L $M 'PAUSE state paused=true n=3 staged=none'
+        $l += L $M 'NOTICE paused shown n=3'
+        $l += L $M 'APPLY result applied reason=- path=- attempts=1'
+        $l += L $M 'APPLY ack ok'
+        $l += L 'Nucleus' "native: pause: enable staged n=3 missing=0 txn=$TX"
+        $l += L $M 'ENABLE stage n=3 missing=0'
+        $l += L $M 'APPLY start ok'
+        foreach ($k in 'PZOFF2', 'PZCORE2', 'PZPAK2', 'PZOFFPAK', 'PZLINE2', 'PZKEEPON2', 'PZREC', 'PZRECOFF', 'PZSETTINGS2', 'PZNOTICE', 'PZNOTICELOG', 'PZSTATE2',
+            'PZROW', 'PZBANNER', 'PZBUTTON2', 'PZENABLE', 'PZWAIT2', 'PZRESTART2') { $l += L $D "OK $k x" }
+        $l += L $D 'CLICK RESTART NOW at (10,10)'
+        $l += L $M 'RESTART mode=direct pending=1'
+    } else {
+        $l += L $M 'PAUSE state paused=false n=0 staged=none'
+        $l += L $M 'APPLY result applied reason=- path=- attempts=1'
+        $l += L $M 'APPLY ack ok'
+        $l += L 'HudClock' 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'
+        foreach ($k in 'PZLOADED3', 'PZPAK3', 'PZMODSTXT', 'PZNOREC3', 'PZSTATE3', 'PZAPPLIED3', 'PZSETTINGS3', 'PZNONOTICE') { $l += L $D "OK $k x" }
+        $l += L $D 'END result=PASS checks=60 failures=0'
+    }
+    return $l
+}
+$z1 = PauseSession 1; $z2 = PauseSession 2; $z3 = PauseSession 3
+$zS2 = '[run.ps1] SESSION 2 (relaunched by the game)'; $zS3 = '[run.ps1] SESSION 3 (relaunched by the game)'
+$ztail = @('[run.ps1] RELAUNCH old=1 new=2 cmdline=same userdir=yes', '[run.ps1] RELAUNCH old=2 new=3 cmdline=same userdir=yes', '[run.ps1] RUN finished', '[run.ps1] FILES unchanged')
+$pzShots = Join-Path $tmp 'pz-shots'
+New-Item -ItemType Directory -Force $pzShots | Out-Null
+foreach ($sh in 'pz-staged', 'pz-notice', 'pz-paused', 'pz-session3') { [IO.File]::WriteAllBytes((Join-Path $pzShots "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
+function PauseLog($p1 = $z1, $p2 = $z2, $p3 = $z3, $tl = $ztail) { @($p1) + $zS2 + @($p2) + $zS3 + @($p3) + @($tl) }
+function ExpectPause([string[]] $log, [int] $code, [string] $name, [string] $mustSay, [string] $shots = $pzShots) {
+    $p = Join-Path $tmp "pause-$([guid]::NewGuid().ToString('N').Substring(0, 6)).log"
+    Set-Content $p $log
+    $out = & pwsh -NoProfile -NonInteractive -File $check -Log $p -Scenario pause -Target vm -CoreManifest $coreManifest -ShotDir $shots 2>&1 | Out-String
+    $ok = $LASTEXITCODE -eq $code -and (-not $mustSay -or $out -match $mustSay)
+    if ($ok) { $script:passed++ } else { $script:failed++; Write-Host "FAIL $name (exit $LASTEXITCODE, want $code)"; Write-Host ($out -split "`n" | Where-Object { $_ -match 'FAIL|warn' } | Out-String) }
+}
+ExpectPause (PauseLog) 0 'pause: passes' 'All checks passed'
+ExpectPause (PauseLog -p2 ($z2 + (U "Starting Lua mod 'WhistleMute'"))) 1 'pause: a paused mod loading in session 2 fails' "session 2: !Starting Lua mod 'WhistleMute'"
+ExpectPause (PauseLog -p2 ($z2 + (L 'Waypoints' 'loaded'))) 1 'pause: a paused mod logging in session 2 fails' 'session 2: '
+ExpectPause (PauseLog -p3 ($z3 | Where-Object { $_ -notmatch "Starting Lua mod 'Waypoints'" })) 1 'pause: a mod not back in session 3 fails' "session 3: #1\|Starting Lua mod 'Waypoints'"
+ExpectPause (PauseLog -p1 ($z1 -replace 'PAUSE stage n=3 asked=3', 'PAUSE stage n=4 asked=4')) 1 'pause: four mods paused fails' 'PAUSE stage n=3'
+ExpectPause (PauseLog -p1 ($z1 | Where-Object { $_ -notmatch 'paks=1' })) 1 'pause: HudClock''s pak not renamed fails' 'HudClock modstxt=on'
+ExpectPause (PauseLog -p2 ($z2 | Where-Object { $_ -notmatch 'NOTICE paused shown n=3' })) 1 'pause: no paused notice fails' 'NOTICE paused shown'
+ExpectPause (PauseLog -p3 ($z3 + (L $M 'NOTICE paused shown n=3'))) 1 'pause: the notice after ENABLE fails' 'session 3: !'
+ExpectPause (PauseLog -p2 ($z2 -replace 'ENABLE stage n=3 missing=0', 'ENABLE stage n=3 missing=1')) 1 'pause: a missing file at ENABLE fails' 'ENABLE stage n=3 missing=0'
+ExpectPause (PauseLog -p2 ($z2 -replace 'OK PZSETTINGS2 x', 'FAIL PZSETTINGS2 x')) 1 'pause: a settings file changed fails' 'PZSETTINGS2'
+ExpectPause (PauseLog -p3 ($z3 -replace 'OK PZMODSTXT x', 'FAIL PZMODSTXT x')) 1 'pause: mods.txt not byte-identical fails' 'PZMODSTXT'
+ExpectPause (PauseLog -tl ($ztail -replace 'FILES unchanged', ('FILES changed: mods.txt sha256 ' + ('A' * 64) + ' -> ' + ('B' * 64)))) 1 'pause: FILES changed fails' 'FILES unchanged'
+ExpectPause (PauseLog -p1 ($z1 + (L $M 'PAUSE refuse restart-first pending=1 staged=none'))) 1 'pause: a refused switch fails' 'refuse'
+ExpectPause (PauseLog -p1 ($z1 + (L 'Nucleus' 'ERROR boom'))) 1 'pause: an ERROR line fails' ''
+ExpectPause (PauseLog -tl ($ztail | Select-Object -Skip 1)) 1 'pause: one RELAUNCH only fails' 'RELAUNCH'
+Remove-Item (Join-Path $pzShots 'sp-pz-paused.png')
+ExpectPause (PauseLog) 1 'pause: a missing screenshot fails' 'sp-pz-paused'
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host ("check_test: {0} passed, {1} failed" -f $script:passed, $script:failed)
 exit $(if ($script:failed) { 1 } else { 0 })

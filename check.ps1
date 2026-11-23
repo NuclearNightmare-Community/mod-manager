@@ -103,8 +103,19 @@
   IC* checks, END result=PASS. Core's one WARN for WhistleMute's image (image '...': cache '...' can't be shown) is the
   only WARN allowed. Every TAB line is followed by one MROW line per row; the screenshots sp-ic-installed, -browse,
   -panel-icon and -panel-letter exist in -ShotDir and are not older than the log by more than two hours.
+  pause (Mod Manager v2 story 11; VM, three sessions split at "[run.ps1] SESSION <n> (relaunched by the game)"): the
+  whole log has two RELAUNCH lines (same command line, userdir), "RUN finished", "FILES unchanged" (mods.txt's hash and
+  the pak names as after the deploy), no ERROR line. Each session: core, the Mod Manager and the driver start, "PAUSE
+  keep=ModManagerDriver". Session 1: HudClock, WhistleMute and Waypoints start, "PAUSE state paused=false n=0
+  staged=none", "PAUSE stage n=3 asked=3", core's "pause: staged n=3" and its per-mod lines (HudClock with one pak),
+  the helper started, the driver's PZ*1 checks, RESTART NOW. Session 2: none of the three starts or logs, the apply
+  result applied and acked, "PAUSE state paused=true n=3", "NOTICE paused shown n=3", "ENABLE stage n=3 missing=0" and
+  core's "pause: enable staged n=3 missing=0", the PZ*2 checks (pak, lines, record, settings, notice, banner, PAUSED
+  rows), RESTART NOW. Session 3: the three start again, the result applied and acked, "PAUSE state paused=false n=0
+  staged=none", no NOTICE paused, the PZ*3 checks (mods.txt byte-identical, the pak back, no record, settings), END
+  result=PASS. The screenshots sp-pz-staged, -notice, -paused and -session3 exist in -ShotDir.
   Exit code 1 when any check fails; otherwise prints "All checks passed."
-  Scenarios: screen, no-core, old-core, restart, apply, browse, install, update, layout, icons (run.ps1 drives them); unit needs no log: it runs test.ps1.
+  Scenarios: screen, no-core, old-core, restart, apply, browse, install, update, layout, icons, pause (run.ps1 drives them); unit needs no log: it runs test.ps1.
   -Target vm: a log from run.ps1 -Target vm. The VM's game shares the CPU with the host, so core's "hud slow tick"
   WARN under the Mod Manager's tag is soft there.
 .EXAMPLE
@@ -113,12 +124,12 @@
 param(
     [string] $Instance,
     [string] $Log,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout', 'icons', 'unit')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout', 'icons', 'pause', 'unit')]
     [string] $Scenario = 'screen',
     [ValidateSet('host', 'vm')] [string] $Target = 'host',
     [string] $CoreManifest, # Nucleus's deployed mod.json; default: -Instance's, else the workspace's mods/Nucleus/build/package
     [string] $CatalogIndex, # browse: the catalog's index.json to name packages by (default: the workspace's catalog/index.json)
-    [string] $ShotDir       # layout, icons: the VM run's screenshots (default: <copy>\vm beside the log's mod-manager folder)
+    [string] $ShotDir       # layout, icons, pause: the VM run's screenshots (default: <copy>\vm beside the log's mod-manager folder)
 )
 if ($Scenario -eq 'unit') { & pwsh -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'test.ps1'); exit $LASTEXITCODE }
 . (Join-Path $PSScriptRoot 'deploy-lib.ps1')
@@ -126,8 +137,8 @@ $CoreName = 'Nucleus'
 $manifest = Get-Content (Join-Path $PSScriptRoot 'mod.json') -Raw | ConvertFrom-Json
 $name = $manifest.name
 $M = [regex]::Escape($name); $D = [regex]::Escape("${name}Driver"); $K = [regex]::Escape($CoreName)
-# The runtime need main.lua passes to connect (READY need=..., old-core's refusal). v2 story 12: mod.json's dependsOn
-# (>=0.33.0, what an install brings) is newer than it on purpose: an older core still runs the window with letter tiles.
+# The runtime need main.lua passes to connect (READY need=..., old-core's refusal). It may differ from mod.json's dependsOn (what an install brings); since v2 story 11 both are
+# >=0.34.0 (core.pause).
 $mainSrc = Get-Content (Join-Path $PSScriptRoot 'Scripts\main.lua') -Raw
 if ($mainSrc -match 'local CORE, NEED, ME = "[^"]+", "([^"]+)"') { $needVer = $Matches[1] }
 else { $needVer = (@($manifest.dependsOn | Where-Object { Test-CoreId $_.id })[0]).version }
@@ -278,6 +289,18 @@ $expect = @{
         '#1|^\[run\.ps1\] RELAUNCH old=\d+ new=\d+ cmdline=same userdir=yes\s*$'
         '^\[run\.ps1\] RUN finished\s*$'
         '^\[run\.ps1\] FIXTURE server pid=\d+ port=\d+ cert=[0-9a-f]{64} config=\S+/catalog-test\.json\s*$'
+        '!\[[A-Za-z]+\] ERROR '
+        "#1|\[$D\] END result="
+    )
+    # Mod Manager v2 story 11: three sessions (each checked on its own part below), two relaunches by the game.
+    'pause' = @(
+        '^\[run\.ps1\] SESSION 2 \(relaunched by the game\)\s*$'
+        '^\[run\.ps1\] SESSION 3 \(relaunched by the game\)\s*$'
+        '#2|^\[run\.ps1\] SESSION '
+        '#2|^\[run\.ps1\] RELAUNCH old=\d+ new=\d+ cmdline=same userdir=yes\s*$'
+        '^\[run\.ps1\] RUN finished\s*$'
+        # the first session's set again: mods.txt byte-identical, the same pak names (run.ps1's before/after)
+        '^\[run\.ps1\] FILES unchanged$'
         '!\[[A-Za-z]+\] ERROR '
         "#1|\[$D\] END result="
     )
@@ -680,6 +703,81 @@ if ($Scenario -eq 'layout') {
 function IndexOf([string] $p) { for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match $p) { return $i } } return -1 }
 
 # Mod Manager v2 story 12: the icons scenario (one session).
+if ($Scenario -eq 'pause') {
+    # Mod Manager v2 story 11: session 1 stages DISABLE MODS and restarts; session 2 runs paused and stages ENABLE MODS;
+    # session 3 runs the first set again. Split at the runner's SESSION lines.
+    $cuts = @(for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\[run\.ps1\] SESSION [2-9] ') { $i } })
+    $bounds = @(-1) + $cuts + @($lines.Count)
+    $part = @(for ($j = 0; $j -lt 3; $j++) {
+        $a = if ($j -lt $bounds.Count - 1) { $bounds[$j] + 1 } else { $lines.Count }
+        $b = if ($j + 1 -lt $bounds.Count) { $bounds[$j + 1] - 1 } else { -1 }
+        , $(if ($b -ge $a) { @($lines[$a..$b]) } else { @() })
+    })
+    $three = 'HudClock', 'WhistleMute', 'Waypoints'
+    $loadedRx = @($three | ForEach-Object { "#1|Starting Lua mod '$_'" })
+    $notLoadedRx = @($three | ForEach-Object { "!Starting Lua mod '$_'" })
+    $coreRx = @($CoreName, $name, "${name}Driver" | ForEach-Object { "Starting Lua mod '$([regex]::Escape($_))'" })
+    $each = $running + $coreRx + @("\[$D\] SCENARIO pause\s*$", "\[$M\] PAUSE keep=${D}\s*$")
+    Test-Patterns ($each + $loadedRx + @(
+        "#1|\[$D\] PAUSE session 1\s*$"
+        "#1|\[$M\] PAUSE state paused=false n=0 staged=none\s*$"
+        "#1|\[$M\] PAUSE stage n=3 asked=3\s*$"
+        "!\[$M\] (PAUSE|ENABLE) (refuse|stage refused) "
+        "#1|\[$K\] native: pause: staged n=3 txn=[0-9a-f]{32}\s*$"
+        "\[$K\] native: pause: pause: HudClock modstxt=on enabledtxt=no paks=1\s*$"
+        "\[$K\] native: pause: pause: WhistleMute modstxt=on enabledtxt=no paks=0\s*$"
+        "\[$K\] native: pause: pause: Waypoints modstxt=on enabledtxt=no paks=0\s*$"
+        "\[$M\] APPLY start (ok|already started)\s*$"
+        "\[$D\] OK PZLOADED1 ", "\[$D\] OK PZPAK1 ", "\[$D\] OK PZNOREC1 ", "\[$D\] OK PZKEEP ", "\[$D\] OK PZSAVED ", "\[$D\] OK PZBUTTON "
+        "\[$D\] OK PZSTAGE ", "\[$D\] OK PZWAIT ", "\[$D\] OK PZNOTYET ", "\[$D\] OK PZRESTART1 "
+        "\[$D\] CLICK RESTART NOW at "
+        "#1|\[$M\] RESTART mode=direct pending=[1-9]\d*\s*$"
+        "!\[$M\] NOTICE paused "
+        "!\[$D\] END result="
+    )) $part[0] 'session 1: '
+    Test-Patterns ($each + $notLoadedRx + @(
+        "#1|\[$D\] PAUSE session 2\s*$"
+        "#1|\[$M\] APPLY status staged=none result=applied "
+        "#1|\[$M\] APPLY result applied "
+        "#1|\[$M\] APPLY ack ok\s*$"
+        "\[$M\] PAUSE state paused=true n=3 staged=none\s*$"
+        "#1|\[$M\] NOTICE paused shown n=3\s*$"
+        "#1|\[$M\] ENABLE stage n=3 missing=0\s*$"
+        "!\[$M\] (PAUSE|ENABLE) (refuse|stage refused) "
+        "#1|\[$K\] native: pause: enable staged n=3 missing=0 txn=[0-9a-f]{32}\s*$"
+        "!\[HudClock\] ", "!\[WhistleMute\] ", "!\[Waypoints\] "
+        "\[$D\] OK PZOFF2 ", "\[$D\] OK PZCORE2 ", "\[$D\] OK PZPAK2 ", "\[$D\] OK PZOFFPAK ", "\[$D\] OK PZLINE2 ", "\[$D\] OK PZKEEPON2 "
+        "\[$D\] OK PZREC ", "\[$D\] OK PZRECOFF ", "\[$D\] OK PZSETTINGS2 ", "\[$D\] OK PZNOTICE ", "\[$D\] OK PZNOTICELOG ", "\[$D\] OK PZSTATE2 "
+        "\[$D\] OK PZROW ", "\[$D\] OK PZBANNER ", "\[$D\] OK PZBUTTON2 ", "\[$D\] OK PZENABLE ", "\[$D\] OK PZWAIT2 ", "\[$D\] OK PZRESTART2 "
+        "\[$D\] CLICK RESTART NOW at "
+        "#1|\[$M\] RESTART mode=direct pending=[1-9]\d*\s*$"
+        "!\[$D\] END result="
+    )) $part[1] 'session 2: '
+    Test-Patterns ($each + $loadedRx + @(
+        "#1|\[$D\] PAUSE session 3\s*$"
+        "#1|\[$M\] APPLY status staged=none result=applied "
+        "#1|\[$M\] APPLY result applied "
+        "#1|\[$M\] APPLY ack ok\s*$"
+        "\[$M\] PAUSE state paused=false n=0 staged=none\s*$"
+        "!\[$M\] NOTICE paused "
+        "!\[$M\] (PAUSE|ENABLE) stage "
+        "\[$D\] OK PZLOADED3 ", "\[$D\] OK PZPAK3 ", "\[$D\] OK PZMODSTXT ", "\[$D\] OK PZNOREC3 ", "\[$D\] OK PZSTATE3 ", "\[$D\] OK PZAPPLIED3 "
+        "\[$D\] OK PZSETTINGS3 ", "\[$D\] OK PZNONOTICE "
+        "\[$D\] END result=PASS"
+        "!\[$M\] RESTART mode="
+    )) $part[2] 'session 3: '
+    # ---- the screenshots (VM): sp-pz-staged, sp-pz-notice, sp-pz-paused, sp-pz-session3
+    if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
+    $logStart = (Get-Item -LiteralPath $Log).LastWriteTime.AddHours(-2)
+    foreach ($sh in 'pz-staged', 'pz-notice', 'pz-paused', 'pz-session3') {
+        $f = Join-Path $ShotDir "sp-$sh.png"
+        $it = if (Test-Path -LiteralPath $f) { Get-Item -LiteralPath $f } else { $null }
+        if (-not $it -or $it.Length -le 0) { Fail "screenshot sp-$sh.png in $ShotDir" }
+        elseif ($it.LastWriteTime -lt $logStart) { Fail "screenshot sp-$sh.png is older than the log (more than 2 hours before it was written): an earlier run's" }
+        else { Pass "screenshot sp-$sh.png" }
+    }
+}
+
 if ($Scenario -eq 'icons') {
     $NNx = 'nuclearnightmare-community\.'
     $HC = "${NNx}hud-clock"; $WM = "${NNx}whistle-mute"; $WP = "${NNx}waypoints"; $IM = "${NNx}icon-mismatch"; $CI = $NNx + $K.ToLowerInvariant()

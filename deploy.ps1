@@ -42,6 +42,12 @@
   Mod Manager v2 story 12, -Scenario icons (VM only: -Staged): the same as layout, with the fixture catalog's icons
   (New-UpdateFixture -Icons: PNGs drawn at deploy time, never committed; an IconMismatch package whose icon the server
   answers with other bytes; HUD Clock's icon answered after a delay, so an INSTALL meets a running icon job).
+  Mod Manager v2 story 11: every -Test deploy writes Mods/ModManager/pause-keep.txt naming the driver (the Mod Manager
+  leaves the names it lists out of DISABLE MODS and logs PAUSE keep=; the package never has the file, and a deploy
+  without -Test, which rewrites Mods/ModManager/, leaves it out). -Scenario pause (VM only: -Staged): HUD Clock (with the
+  fixture pak as Content/Paks/HudClock_P.pak), WhistleMute and Waypoints from the workspace's mod repos at their own
+  versions, all on; ModManagerBase and ModManagerDep off and no ModManagerPak_P.pak (only the .disabled one), so a pause
+  turns off exactly those three.
   A deploy without -Test removes the driver and the fixtures. -Remove deletes all of it and their mods.txt lines;
   nothing else changes (mods.txt keeps its bytes when it had none of these lines). Both also delete the apply
   fixtures' folders (core's helper installs them) and a staged change of only those fixtures (NucleusData/staged/).
@@ -56,7 +62,7 @@
 param(
     [Parameter(Mandatory)] [string] $Instance,
     [switch] $Test,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout', 'icons')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout', 'icons', 'pause')]
     [string] $Scenario = 'screen',
     [switch] $Force,
     [switch] $Remove,
@@ -83,6 +89,7 @@ $coreData = Join-Path $ue4ss "${CoreName}Data"   # core's data folder (staged ch
 $installTarget = 'HudClock' # Mod Manager v2 story 5: the install scenario's mod (the live catalog's HUD Clock)
 $updateMods = @('HudClock', 'WhistleMute') # Mod Manager v2 story 6: the update scenario's installed fixtures
 $layoutTarget = 'Waypoints' # Mod Manager v2 story 9: the layout scenario installs it from the fixture catalog
+$pauseMods = @('HudClock', 'WhistleMute', 'Waypoints') # Mod Manager v2 story 11: the pause scenario's mods (all on)
 $testMarker = 'NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE' # core's test main.dll (build.ps1 -TestCatalog) carries it
 
 function Stop-Deploy([string] $why) { Write-Host "$name not deployed: $why"; exit 1 }
@@ -106,6 +113,11 @@ if ($usesUpdateFixture) {
     if (-not $Staged) { Stop-Deploy "the $Scenario scenario runs only in the VM (run.ps1 -Scenario $Scenario), which deploys into its stage with -Staged." }
     $mine += $updateMods
     if ($Scenario -in 'layout', 'icons') { $mine += $layoutTarget }
+}
+# v2 story 11: the pause scenario installs its own HudClock (with a pak), WhistleMute and Waypoints (VM stage only).
+if ($Test -and $Scenario -eq 'pause') {
+    if (-not $Staged) { Stop-Deploy 'the pause scenario runs only in the VM (run.ps1 -Scenario pause), which deploys into its stage with -Staged.' }
+    $mine += $pauseMods
 }
 $clean = Edit-ModsTxt -Lines $file.Lines -Remove $mine
 
@@ -178,6 +190,20 @@ if ($usesUpdateFixture) {
     $fixtureTmp = Join-Path ([IO.Path]::GetTempPath()) ("mm-update-fixture-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
     $updateFixture = New-UpdateFixture -Workspace $ws -Out $fixtureTmp -CoreName $CoreName -Icons:($Scenario -eq 'icons')
 }
+# v2 story 11: the pause scenario's three mods, each at its own version, from the workspace's mod repos (the update
+# fixture's packaging: mod.json and Scripts/; no catalog). Built before anything is written.
+$pauseFiles = $null
+if ($Test -and $Scenario -eq 'pause') {
+    $ws = Split-Path (Split-Path $inst)
+    . (Join-Path $here 'test\update-fixture.ps1')
+    $pauseFiles = [ordered]@{}
+    foreach ($repo in 'hud-clock', 'whistle-mute', 'waypoints') {
+        $dir = Join-Path $ws "mods\$repo"
+        if (-not (Test-Path -LiteralPath (Join-Path $dir 'mod.json'))) { Stop-Deploy "the pause scenario needs $dir (its mod.json)." }
+        $m = Get-UpdateFixtureLuaMod $dir ([string](Get-Content (Join-Path $dir 'mod.json') -Raw | ConvertFrom-Json).version)
+        foreach ($k in $m.Files.Keys) { $pauseFiles[$k] = $m.Files[$k] }
+    }
+}
 
 # The fixture pak (screen scenario): built once by build.ps1 -Fixtures.
 $fixturePak = Join-Path $here "build\fixtures\${name}Pak_P.pak"
@@ -200,8 +226,12 @@ $add = @($name)
 $off = @()
 if ($Test) {
     Copy-Item (Join-Path $here "test\$driver") (Join-Path $modsDir $driver) -Recurse -Force
-    foreach ($f in 'scenario.txt', 'request.txt', 'done.txt', 'restart-facts.txt', 'apply-session.txt', 'install-session.txt', 'update-session.txt', 'layout-session.txt', 'icons-session.txt') { Remove-Item (Join-Path $modsDir "$driver\Scripts\$f") -ErrorAction SilentlyContinue }
+    foreach ($f in 'scenario.txt', 'request.txt', 'done.txt', 'restart-facts.txt', 'apply-session.txt', 'install-session.txt', 'update-session.txt', 'layout-session.txt', 'icons-session.txt', 'pause-session.txt') { Remove-Item (Join-Path $modsDir "$driver\Scripts\$f") -ErrorAction SilentlyContinue }
+    Get-ChildItem (Join-Path $modsDir "$driver\Scripts") -Filter 'pause-s1-*.txt' -File -ErrorAction SilentlyContinue | Remove-Item -Force
     [IO.File]::WriteAllText((Join-Path $modsDir "$driver\Scripts\scenario.txt"), $Scenario)
+    # v2 story 11 (test only, never packaged): the names the Mod Manager leaves out of DISABLE MODS (its log: PAUSE keep=).
+    # A deploy without -Test rewrites Mods/<name>/ above, so the file goes with it.
+    [IO.File]::WriteAllText((Join-Path $modsDir "$name\pause-keep.txt"), "$driver`r`n")
     New-Item -ItemType Directory -Force (Join-Path $modsDir "${name}Fixture"), (Join-Path $modsDir "${name}Bare\Scripts"), (Join-Path $modsDir "${name}Long") | Out-Null
     Copy-Item (Join-Path $here "test\${name}Fixture\mod.json") (Join-Path $modsDir "${name}Fixture") -Force
     Copy-Item (Join-Path $here "test\${name}Long\mod.json") (Join-Path $modsDir "${name}Long") -Force
@@ -248,6 +278,26 @@ if ($Test) {
         }
         Write-Host "$Scenario scenario: core's test main.dll, the fixture catalog (core $($updateFixture.Core) offered) in Mods/$driver/fixture, $($updateMods -join ' and ') installed."
     }
+    if ($Scenario -eq 'pause') {
+        # v2 story 11: HudClock (and the fixture pak as its HudClock_P.pak), WhistleMute and Waypoints on; the other
+        # fixtures off (ModManagerBase and ModManagerDep's lines 0, no ModManagerPak_P.pak: only the .disabled one), so
+        # a pause turns off exactly these three. A pak and its .disabled name never both exist.
+        foreach ($m in $pauseMods) { Remove-Item (Join-Path $modsDir $m) -Recurse -Force -ErrorAction SilentlyContinue }
+        foreach ($rel in $pauseFiles.Keys) {
+            if ($rel -notmatch '^Mods/([A-Za-z0-9_-]+)/') { throw "unexpected pause fixture path $rel" }
+            $to = Join-Path $ue4ss ($rel -replace '/', '\')
+            New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+            [IO.File]::WriteAllBytes($to, [byte[]]$pauseFiles[$rel])
+        }
+        foreach ($m in $pauseMods) {
+            foreach ($p in (Join-Path $paksDir "LogicMods\$m.pak"), (Join-Path $paksDir "LogicMods\$m.pak.disabled"), (Join-Path $paksDir "${m}_P.pak"), (Join-Path $paksDir "${m}_P.pak.disabled")) { Remove-Item $p -Force -ErrorAction SilentlyContinue }
+        }
+        Copy-Item $fixturePak (Join-Path $paksDir 'HudClock_P.pak') -Force
+        Remove-Item (Join-Path $paksDir $fixturePaks[0]) -Force
+        $add = @($driver, $name) + $pauseMods
+        $off += "${name}Base", "${name}Dep"
+        Write-Host "pause scenario: $($pauseMods -join ', ') installed and on (HudClock with Content/Paks/HudClock_P.pak); $name's pause-keep.txt names $driver."
+    }
     if ($Scenario -eq 'apply') {
         # Story 3 (v2): plan A staged for core's helper (the Mod Manager starts it at launch), and the driver's copy of A's
         # files to compare the installed ones with after plan C's rollback.
@@ -263,5 +313,5 @@ Write-ModsTxt $modsTxt $file $lines
 
 Write-Host "$name $($manifest.version) deployed$(if ($Test) { " with $driver (scenario $Scenario) and the fixtures" }):"
 Get-ChildItem (Join-Path $modsDir $name) -Recurse -File | ForEach-Object { Write-Host "  Mods/$name/$($_.FullName.Substring((Join-Path $modsDir $name).Length + 1)) ($($_.Length) bytes)" }
-if ($Test) { foreach ($p in $fixturePaks) { Write-Host "  Content/Paks/$p" } }
+if ($Test) { foreach ($p in $fixturePaks) { if (Test-Path (Join-Path $paksDir $p)) { Write-Host "  Content/Paks/$p" } } }
 Write-Host "mods.txt: $(($lines | Where-Object { $_ -match '^\s*[\w-]+\s*:\s*\d' }) -join ', ')"

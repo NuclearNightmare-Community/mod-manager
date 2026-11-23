@@ -77,7 +77,13 @@ local want = { manage = "MANAGE MODS", title = "MOD MANAGER", version = "VERSION
     dpVersion = "VERSION %s", dpFor = "FOR %s", dpInstalled = "INSTALLED %s", categoryLine = "CATEGORY: %s", whoNeeds = "WHO NEEDS IT: %s",
     source = "SOURCE: %s", noModSelected = "NO MOD SELECTED", modListChanged = "MOD LIST CHANGED", turnOn = "TURN ON",
     hideDetails = "HIDE DETAILS", showDetails = "SHOW DETAILS", filters = "FILTERS", tabs = "TABS", back = "BACK",
-    padA = "A", padX = "X", padY = "Y", padLbRb = "LB/RB", padB = "B" }
+    padA = "A", padX = "X", padY = "Y", padLbRb = "LB/RB", padB = "B",
+    -- v2 story 11: pausing mods
+    disableMods = "DISABLE MODS", enableMods = "ENABLE MODS", modsPaused = "MODS PAUSED (%d) · ENABLE",
+    pausedBanner = "MODS ARE PAUSED: ONLY NUCLEUS AND THE MOD MANAGER RUN.", paused = "PAUSED", pausedTip = "PAUSED: ENABLE MODS TURNS IT BACK ON",
+    restartFirst = "RESTART FIRST: OTHER CHANGES WAIT FOR A RESTART.", switchStaged = "THE MODS SWITCH AT THE NEXT RESTART. RESTART FIRST.",
+    pauseStaged = "%d MODS TURN OFF WHEN THE GAME RESTARTS", enableStaged = "%d MODS TURN BACK ON WHEN THE GAME RESTARTS",
+    nothingToPause = "NO MODS ARE ON: NOTHING TO PAUSE", pauseRefused = "COULD NOT SWITCH THE MODS (%s)" }
 for k, v in pairs(want) do eq(S.TABLES.en[k], v, "en." .. k) end
 for k, v in pairs(S.TABLES.en) do
     ok(want[k] ~= nil, "en." .. k .. " is a string the spec names")
