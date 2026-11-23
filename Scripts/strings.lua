@@ -148,6 +148,20 @@ S.TABLES = {
         hideDetails = "HIDE DETAILS", showDetails = "SHOW DETAILS", -- X's caption
         filters = "FILTERS", tabs = "TABS", back = "BACK",          -- Y's, LB/RB's and B's captions
         padA = "A", padX = "X", padY = "Y", padLbRb = "LB/RB", padB = "B", -- the prompt's glyphs
+        -- v2 story 11: pausing mods (DISABLE MODS / ENABLE MODS): the footer button, the paused banner and its button, a
+        -- paused row's state, the title-screen notice (a button: it enables), the message line
+        disableMods = "DISABLE MODS",
+        enableMods = "ENABLE MODS",
+        modsPaused = "MODS PAUSED (%d) · ENABLE",
+        pausedBanner = "MODS ARE PAUSED: ONLY NUCLEUS AND THE MOD MANAGER RUN.",
+        paused = "PAUSED",
+        pausedTip = "PAUSED: ENABLE MODS TURNS IT BACK ON",
+        restartFirst = "RESTART FIRST: OTHER CHANGES WAIT FOR A RESTART.",
+        switchStaged = "THE MODS SWITCH AT THE NEXT RESTART. RESTART FIRST.",
+        pauseStaged = "%d MODS TURN OFF WHEN THE GAME RESTARTS",
+        enableStaged = "%d MODS TURN BACK ON WHEN THE GAME RESTARTS",
+        nothingToPause = "NO MODS ARE ON: NOTHING TO PAUSE",
+        pauseRefused = "COULD NOT SWITCH THE MODS (%s)",
         -- the 14 categories (spec-mod-manager-v2/categories.md), cat.<id>
         ["cat.gameplay"] = "GAMEPLAY", ["cat.content"] = "CONTENT", ["cat.visuals"] = "VISUALS", ["cat.audio"] = "AUDIO",
         ["cat.ui"] = "USER INTERFACE", ["cat.qol"] = "QUALITY OF LIFE", ["cat.tools"] = "UTILITIES & TOOLS",

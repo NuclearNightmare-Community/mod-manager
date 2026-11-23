@@ -24,6 +24,9 @@
 -- after the source is set and once more about 600 ms later while it says pending; "failed" marks the sha bad for the
 -- session (m.iconBad) and every element showing it goes back to the letter tile. Logs ICON show <row|panel> <id>
 -- as=<icon|letter> and ICON failed <id> <reason>, only on change and for at most MAX_ICON_LOGS ids.
+-- v2 story 11: data.pauseOn (core.pause exists), data.isPaused (the pause record exists) and data.paused (the paused
+-- names, rows.lua): the footer's DISABLE MODS (ENABLE MODS while paused; onPause() / onEnable()), the paused banner pb
+-- (pb.t and its ENABLE MODS pb.en, onEnable()) while paused, a paused row's state PAUSED and its TURN ON disabled.
 -- Callbacks the caller sets (each runs after core's hook, through defer): onInstall(id) (INSTALL or UPDATE),
 -- onUninstall(id), onConfigure(invKey), onToggle(invKey), onRevoked(id) (DETAILS on a revoked row: the revoked window),
 -- onRefresh(), onQuit(), onRestart(), onBeforeTab(tab) -> data | nil (before a switch fills), onTab(tab) (after it), onFilled(tab, shown, matched, total, all) (after
@@ -35,7 +38,8 @@
 --                 filter row (the search box q, CATEGORY f.cat, SCOPE f.scope, FOR f.for on BROWSE only); the age line and
 --                 the status line (story 4's, BROWSE and UPDATES); the list.
 --   top-right:    the details panel dp, the list's side panel (Right from a row's button, Left back).
---   bottom-right: the message line, the banner, the footer row (REFRESH on BROWSE and UPDATES, RESTART NOW, QUIT GAME),
+--   bottom-right: the message line, the banner, the paused banner, the footer row (REFRESH on BROWSE and UPDATES,
+--                 DISABLE / ENABLE MODS, RESTART NOW, QUIT GAME),
 --                 the prompt row (A, X, Y, LB/RB, B with captions, then <shown> OF <total> MODS). BACK is core's.
 --   row m<n>:     a letter tile m<n>.ic or the icon m<n>.im (v2 story 12; exactly one shows), a vertical panel m<n>.tx (m<n>.nm name and version, m<n>.ds description,
 --                 m<n>.sub state and primary category), the warning image m<n>.w, the one button m<n>.act.
@@ -80,7 +84,7 @@ Manager.GLYPHS = {            -- the prompt's glyphs and their colours (linear R
     { id = "b", key = "padB", caption = "back", colour = { r = 0.69, g = 0.09, b = 0.08, a = 1 } },
 }
 local ACT_KEY = { install = "install", update = "update", configure = "configure", details = "details" }
-local STATE_KEY = { pending = "pendingRestart", revoked = "stRevoked", off = "stOff", installed = "stInstalled",
+local STATE_KEY = { pending = "pendingRestart", paused = "paused", revoked = "stRevoked", off = "stOff", installed = "stInstalled",
     available = "stAvailable", ["other-build"] = "stOtherBuild", conflict = "stConflict" }
 local TAB_KEY = { installed = "tabInstalled", browse = "tabBrowse", updates = "tabUpdates" }
 local cut = Screen.cut
@@ -196,10 +200,26 @@ function Manager:build(size)
     self.refreshSpec = fb("refresh", "refresh", function() if self.onRefresh then self.onRefresh() end end)
     self.restartSpec = fb("restart", "restart", function() if self.onRestart then self.onRestart() end end)
     self.quitSpec = fb("quit", "quit", function() if self.onQuit then self.onQuit() end end)
+    -- v2 story 11: DISABLE MODS (ENABLE MODS while paused), with core.pause
+    self.pauseSpec = fb("pause", "disableMods", function()
+        if self.d.isPaused then
+            if self.onEnable then self.onEnable() end
+        elseif self.onPause then self.onPause() end
+    end)
     self.refreshBtn = ui.button.create(self.refreshSpec)
+    self.pauseBtn = ui.button.create(self.pauseSpec)
     self.restartBtn = ui.button.create(self.restartSpec)
     self.quitBtn = ui.button.create(self.quitSpec)
-    self.vis.refresh, self.vis.restart, self.vis.quit, self.vis.foot = true, true, true, true
+    self.vis.refresh, self.vis.pause, self.vis.restart, self.vis.quit, self.vis.foot = true, true, true, true, true
+    -- v2 story 11: the paused banner (while the pause record exists) with its own ENABLE MODS
+    local pb = ui.row.create{ id = "pb", place = br() }
+    self.pbRow = pb
+    self.pbText = ui.text.create{ id = "pb.t", text = self:str("pausedBanner"), place = { row = pb }, style = { font = "body" } }
+    self.pbSpec = { id = "pb.en", label = self:str("enableMods"), place = { row = pb },
+        onClick = function() later(self, self:str("enableMods"), function() if self.onEnable then self.onEnable() end end) end }
+    self.pbBtn = ui.button.create(self.pbSpec)
+    self.vis.pb = true
+    self:show("row", "pb", self.pbRow, false)
     self.banner = ui.text.create{ id = "banner", text = self:str("banner"), place = br(), style = { font = "body" } }
     self.msg = ui.text.create{ id = "msg", text = "", place = br(), style = { font = "body" } }
     self.vis.banner, self.vis.msg = true, true
@@ -660,13 +680,16 @@ function Manager:fillPanel()
     btn("dp.inst", p.instSpec, p.inst, act ~= nil, self:str(act == "update" and "update" or "install"))
     btn("dp.cfg", p.cfgSpec, p.cfg, cfg, self:str("configure"), { dimmed = not (it and it.inv and it.inv.settings) })
     local on = it and it.inv and it.inv.state ~= "off"
-    btn("dp.tog", p.togSpec, p.tog, tog, self:str(on and "turnOff" or "turnOn"), { tooltip = kind == "fixed" and self:str("pakFixed") or false })
+    -- v2 story 11: a paused mod's toggle is disabled (ENABLE MODS turns it back on)
+    local paused = it ~= nil and it.paused == true
+    local tip = paused and self:str("pausedTip") or (kind == "fixed" and self:str("pakFixed")) or false
+    btn("dp.tog", p.togSpec, p.tog, tog, self:str(on and "turnOff" or "turnOn"), { tooltip = tip })
     btn("dp.un", p.unSpec, p.un, un, self:str("uninstall"))
     -- disabled: INSTALL / UPDATE / UNINSTALL while a job runs; TURN OFF / ON on a pak-fixed row
     local function enable(k, h, e) if p.enabled[k] ~= e then ui.button.setEnabled(h, e); p.enabled[k] = e end end
     if act ~= nil then enable("inst", p.inst, not self.installing) end
     if un then enable("un", p.un, not self.installing) end
-    if tog then enable("tog", p.tog, kind == "box") end
+    if tog then enable("tog", p.tog, kind == "box" and not paused) end
     self:show("row", "dp.acts", p.acts, act ~= nil or cfg or tog or un)
     -- the log: which mod the panel shows, and whether it is visible
     local sig = (it and Catalog.token(it.logId) or "none") .. " visible=" .. (self.panelShown and "1" or "0")
@@ -720,10 +743,19 @@ function Manager:applyFooter()
     local pend = (self.pending or 0) > 0
     local rs = pend and self.restartable == true
     local rf = self.tab ~= "installed" and self:catalogTabs()
+    -- v2 story 11: DISABLE MODS, or ENABLE MODS while paused (with core.pause); the paused banner while paused
+    local d = self.d or {}
+    local pz = d.pauseOn == true
+    if pz then
+        local label = self:str(d.isPaused and "enableMods" or "disableMods")
+        if self.pauseSpec.label ~= label then self.pauseSpec.label = label; self.ui.button.create(self.pauseSpec) end
+    end
     self:show("button", "quit", self.quitBtn, pend)
     self:show("button", "restart", self.restartBtn, rs)
     self:show("button", "refresh", self.refreshBtn, rf)
-    self:show("row", "foot", self.footRow, pend or rf)
+    self:show("button", "pause", self.pauseBtn, pz)
+    self:show("row", "foot", self.footRow, pend or rf or pz)
+    self:show("row", "pb", self.pbRow, pz and d.isPaused == true)
     self:show("text", "banner", self.banner, pend)
     if self.message then self:setText("msg", self.msg, self.message) end
     self:show("text", "msg", self.msg, self.message ~= nil)
@@ -889,6 +921,9 @@ function Manager:relabel()
         local spec = self[k .. "Spec"]
         if spec.label ~= self:str(k) then spec.label = self:str(k); ui.button.create(spec) end
     end
+    -- v2 story 11: the paused banner and its button (DISABLE / ENABLE MODS follows in applyFooter)
+    self:setText("pb.t", self.pbText, self:str("pausedBanner"))
+    if self.pbSpec.label ~= self:str("enableMods") then self.pbSpec.label = self:str("enableMods"); ui.button.create(self.pbSpec) end
     if self.optLang ~= self.lang then
         self.optLang = self.lang
         for _, k in ipairs({ "cat", "scope", "for" }) do

@@ -152,5 +152,27 @@ do -- v2 story 12: an item's icon: a catalog row's, an installed row's through i
     ok(bb and bb.icon == nil, "a package without an icon: none")
 end
 
+
+do -- v2 story 11: a paused mod (d.paused, by folder or a pak-only row's name, without case): PAUSED after PENDING RESTART, before REVOKED.
+    local list = { inv("Alpha", { id = "x.alpha", version = "1.0.0", state = "off" }), inv("Beta", { version = "0.5.0", state = "off" }),
+        { key = "pako", folder = nil, name = "PakO", pakOnly = true, state = "off", deps = {}, scope = "unknown", paks = { "PakO_P.pak.disabled" } },
+        inv("Gamma", { id = "x.gamma", version = "1.0.0", state = "off" }) }
+    list[2].revoked = { reason = "bad" }
+    local dd = { inv = list, cat = rows, rev = rows, paused = { alpha = true, beta = true, pako = true } }
+    local shown = Rows.tab("installed", dd, { q = "", ["for"] = "game" })
+    local by = {}
+    for _, it in ipairs(shown) do by[it.name] = it end
+    ok(by.Alpha.paused and by.Beta.paused and by.PakO.paused and not by.Gamma.paused, "paused: the folders and the pak-only name in d.paused, without case")
+    eq(Rows.state(by.Alpha, {}), "paused", "paused: state PAUSED (not OFF)")
+    eq(Rows.state(by.Beta, {}), "paused", "paused before revoked")
+    eq(Rows.state(by.Alpha, { ["x.alpha"] = true }), "pending", "pending before paused")
+    eq(Rows.state(by.Gamma, {}), "off", "not paused: OFF")
+    eq(Rows.action(by.Gamma, {}), Rows.action(by.Alpha, {}), "paused: the row's action as an unpaused row's")
+    local b = Rows.tab("browse", dd, { q = "", ["for"] = "game" })
+    local ba
+    for _, it in ipairs(b) do if it.id == "x.alpha" then ba = it end end
+    ok(ba and ba.paused == true, "paused on BROWSE too (the joined installed row)")
+    ok(Rows.isPaused({}, list[1]) == false and Rows.isPaused({ paused = "x" }, list[1]) == false, "no paused set: nothing paused")
+end
 io.stdout:write(("rows_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

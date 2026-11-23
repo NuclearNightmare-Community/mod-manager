@@ -676,5 +676,41 @@ do -- An older core: no image.status: an icon may be set (images says true) but 
     for k = 1, 3 do ok(U.byId["m" .. k .. ".ic"].visible and not U.byId["m" .. k .. ".im"].visible, "old core: row " .. k .. " a letter tile") end
 end
 
+
+do -- v2 story 11: DISABLE MODS / ENABLE MODS in the footer, the paused banner and its ENABLE MODS, paused rows (PAUSED, TURN ON disabled).
+    local U, m = new()
+    local got = {}
+    m.onPause = function() got[#got + 1] = "pause" end
+    m.onEnable = function() got[#got + 1] = "enable" end
+    local d = standard()
+    m:open(d, "en", SIZE)
+    ok(not U.byId.pause.visible and not U.byId.pb.visible, "no core.pause: no DISABLE MODS, no paused banner")
+    d.pauseOn = true
+    m:update(d)
+    ok(U.byId.pause.visible and U.byId.pause.label == "DISABLE MODS" and U.byId.foot.visible and not U.byId.pb.visible, "core.pause: DISABLE MODS in the footer")
+    eq(U.byId.pause.place.row, U.byId.foot.handle, "DISABLE MODS in the footer row")
+    U.click("pause")
+    eq(table.concat(got, ","), "pause", "DISABLE MODS: onPause")
+    -- paused: HudClock and the pak in the record
+    d.isPaused, d.paused = true, { hudclock = true, modmanagerpak = true }
+    m:update(d)
+    ok(U.byId.pause.label == "ENABLE MODS" and U.byId.pb.visible and U.byId["pb.t"].text == "MODS ARE PAUSED: ONLY NUCLEUS AND THE MOD MANAGER RUN."
+        and U.byId["pb.en"].label == "ENABLE MODS", "paused: ENABLE MODS in the footer, the paused banner with its ENABLE MODS")
+    eq(U.byId.pb.place.corner, "bottom-right", "the paused banner bottom-right")
+    U.click("pause"); U.click("pb.en")
+    eq(table.concat(got, ","), "pause,enable,enable", "paused: both ENABLE MODS call onEnable")
+    eq(U.byId["m2.sub"].text, "PAUSED · USER INTERFACE", "a paused row: PAUSED (not OFF)")
+    eq(U.byId["m3.sub"].text, "PAUSED", "the paused pak: PAUSED")
+    eq(U.byId["m1.sub"].text, "UPDATE 0.1.0 → 0.2.0 · LIBRARIES & FRAMEWORKS", "Nucleus: never paused")
+    m:focus(U.byId.m2.handle)
+    ok(U.byId["dp.tog"].visible and U.byId["dp.tog"].enabled == false and U.byId["dp.tog"].tooltip == "PAUSED: ENABLE MODS TURNS IT BACK ON", "a paused row: TURN ON disabled, its tooltip")
+    -- enabled again (the record gone)
+    d.isPaused, d.paused = false, {}
+    m:update(d)
+    m:focus(U.byId.m1.handle)
+    m:focus(U.byId.m2.handle)
+    ok(U.byId.pause.label == "DISABLE MODS" and not U.byId.pb.visible and U.byId["dp.tog"].enabled ~= false and U.byId["m2.sub"].text == "OFF · USER INTERFACE",
+        "not paused: DISABLE MODS, no banner, the toggle back")
+end
 io.stdout:write(("manager_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

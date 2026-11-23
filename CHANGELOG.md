@@ -2,6 +2,20 @@
 
 All notable changes to the Mod Manager are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - 0.11.0
+
+### Added
+
+- DISABLE MODS / ENABLE MODS (Mod Manager v2 story 11). DISABLE MODS in the footer turns every mod that is on off for the next start (not Nucleus, the Mod Manager or UE4SS's own), Blueprint mods (paks) included; ENABLE MODS (in the footer, the paused banner, or the title-screen notice `MODS PAUSED (<n>) · ENABLE`) puts back exactly the set that was on. Both are applied by Nucleus's helper after the game has closed (RESTART NOW), with a full rollback on any failure. While paused the window shows the paused banner and each paused mod as `PAUSED` with its TURN ON disabled. A mod installed while paused stays off until ENABLE MODS.
+- Refusals: while a switch waits for the restart, INSTALL, UPDATE, UNINSTALL, TURN OFF / ON and a second switch say `THE MODS SWITCH AT THE NEXT RESTART. RESTART FIRST.`; while another change waits, a switch says `RESTART FIRST: OTHER CHANGES WAIT FOR A RESTART.`
+- Log lines `PAUSE state paused=<bool> n=<n> staged=<s>`, `PAUSE keep=<names>`, `PAUSE stage n=<n> asked=<n>`, `ENABLE stage n=<n> missing=<n>`, `PAUSE|ENABLE refuse ...`, `PAUSE|ENABLE stage refused <reason>`, `NOTICE paused shown n=<n>` and `NOTICE paused removed`.
+- The `pause` test scenario (VM, three sessions; screenshots `sp-pz-staged`, `sp-pz-notice`, `sp-pz-paused`, `sp-pz-session3`). Test deploys write `Mods/ModManager/pause-keep.txt` naming the driver; the package never has it.
+
+### Changed
+
+- Needs Nucleus 0.34.0 or newer, to install and to run (`dependsOn` and the connect need `>=0.34.0`).
+- Paks are still never renamed while the game runs; the README's "What it writes" says when they are now.
+
 ## [0.10.0] - 2026-11-23
 
 ### Added

@@ -16,11 +16,13 @@
 --   Rows.updatesCount(d, pending) -> n     the UPDATES tab's count: its items not already staged
 --   item = { key = "i:<inventory key>" | "c:<catalog id>", inv = <inventory row | nil>, cat = <catalog row | nil>,
 --            id = <catalog id or mod.json id | nil>, logId = <id, else the folder, else pak:<key>>, name, desc,
---            categories, primary, scope, version, revoked = <{ reason } | nil> }
+--            categories, primary, scope, version, revoked = <{ reason } | nil>, paused = <boolean> }
+--   v2 story 11: d.paused = { [<lower-case folder, or a pak-only row's name>] = true } (core.pause.status's mods): an
+--   installed item named in it is paused, and its state is "paused" (after pending, before revoked).
 --   Rows.action(item, pending) -> "install" | "update" | "configure" | "details"   the row's one button, the first that
 --       applies: INSTALL (Catalog.action install), UPDATE (Catalog.action update: an update, or a revoked version with a
 --       fix), CONFIGURE (an installed row; a revoked one without a fix gets DETAILS: the revoked window), else DETAILS.
---   Rows.state(item, pending) -> key, from, to    key: "pending" | "revoked" | "update" | "off" | "installed" |
+--   Rows.state(item, pending) -> key, from, to    key: "pending" | "paused" | "revoked" | "update" | "off" | "installed" |
 --       "available" | "other-build" | "conflict" (from and to for update)
 --   Rows.letter(name) -> one character: the name's first A-Z or 0-9 (ASCII, upper-cased), else "?"
 --   Rows.colour(key) -> 1..#Rows.PALETTE   a stable pick by a hash of the id or folder
@@ -128,10 +130,22 @@ local function matches(it, f, terms)
     return true
 end
 
+-- v2 story 11: whether an inventory row is paused (d.paused names its folder, or a pak-only row's name).
+local function isPaused(d, inv)
+    local set = type(d.paused) == "table" and d.paused or nil
+    local n = inv and (inv.folder or inv.name)
+    return set ~= nil and type(n) == "string" and set[n:lower()] == true
+end
+Rows.isPaused = isPaused
+
 local function installedItems(d)
     local join = joiner(d)
     local out = {}
-    for _, inv in ipairs(d.inv or {}) do out[#out + 1] = item(inv, join(inv)) end
+    for _, inv in ipairs(d.inv or {}) do
+        local it = item(inv, join(inv))
+        it.paused = isPaused(d, inv)
+        out[#out + 1] = it
+    end
     return out
 end
 
@@ -150,6 +164,7 @@ function Rows.tab(tab, d, f)
         for i, c in ipairs(shown) do
             out[i] = item(invOf(c), c)
             out[i].name = c.name ~= "" and c.name or c.id -- the catalog's name on BROWSE
+            out[i].paused = isPaused(d, out[i].inv)
         end
         return out, matched, #(d.cat or {}), all
     end
@@ -184,6 +199,7 @@ end
 function Rows.state(it, pending)
     local c, inv = it.cat, it.inv
     if it.id and pending and pending[it.id] then return "pending" end
+    if it.paused then return "paused" end -- v2 story 11
     if it.revoked then return "revoked" end
     if c and c.state == "update" then
         return "update", Catalog.clean(c.installedVersion ~= "" and c.installedVersion or "-", Catalog.MAX_FIELD), Catalog.clean(c.version, Catalog.MAX_FIELD)

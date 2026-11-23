@@ -72,6 +72,13 @@
   then the stage), then every icon done; screenshots sp-ic-installed, sp-ic-browse, sp-ic-panel-icon and
   sp-ic-panel-letter; icons for HUD Clock and Waypoints, letter tiles for WhistleMute (600x600: failed), IconMismatch
   (hash-mismatch) and Nucleus (no icon).
+  The pause scenario (Mod Manager v2 story 11; VM only, three game sessions in one run): deploy.ps1 -Test -Scenario
+  pause installs HUD Clock (with Content/Paks/HudClock_P.pak), WhistleMute and Waypoints, all on. The VM runner is
+  called with -RepeatUntilEnd and -DataDirs NucleusData. Session 1: DISABLE MODS, RESTART NOW (core's helper applies the
+  pause); session 2: only core, the Mod Manager and the driver load, the notice, the banner and PAUSED rows; the banner's
+  ENABLE MODS, RESTART NOW; session 3: the first set again (mods.txt byte-identical, the pak back, no record), END. The
+  FILES line then compares mods.txt's hash and the pak names before and after the run. Screenshots sp-pz-staged,
+  sp-pz-notice, sp-pz-paused and sp-pz-session3.
   The browse scenario (Mod Manager v2 story 4; VM only) runs against the live catalog: the Mod Manager's startup refresh
   and one REFRESH reach the catalog's endpoints through core's native part; it ends at the driver's END line.
   Keeps the log as <workspace>/dumps/<copy>/mod-manager/<scenario>[.vm].log (ignored by git) and runs check.ps1 on it.
@@ -84,15 +91,15 @@
 #>
 param(
     [Parameter(Mandatory)] [string] $Instance,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout', 'icons')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout', 'icons', 'pause')]
     [string] $Scenario = 'screen',
-    [int] $TimeoutSec = 0, # 0: screen 1200 s (about 90 requests and two map loads), restart 600 s (two launches), apply 1200 s (four launches and three helper runs), browse 600 s (two live refreshes), install 900 s (two launches, a download and an apply), update 900 s (two launches, three stages and an apply), layout 1200 s (two launches, four stages, a toggle and an apply), icons 900 s (one launch, the icons and one stage), others 420 s; x1.5 in the VM
+    [int] $TimeoutSec = 0, # 0: screen 1200 s (about 90 requests and two map loads), restart 600 s (two launches), apply 1200 s (four launches and three helper runs), browse 600 s (two live refreshes), install 900 s (two launches, a download and an apply), update 900 s (two launches, three stages and an apply), layout 1200 s (two launches, four stages, a toggle and an apply), icons 900 s (one launch, the icons and one stage), pause 900 s (three launches and two applies), others 420 s; x1.5 in the VM
     [ValidateSet('host', 'vm')] [string] $Target = 'vm',
     [switch] $AllowOtherDrivers # run even when another runner's test mod is enabled in the copy (tools/run-guard)
 )
 $ErrorActionPreference = 'Stop'
-$hostTimeout = switch ($Scenario) { 'screen' { 1200 } 'restart' { 600 } 'apply' { 1200 } 'browse' { 600 } 'install' { 900 } 'update' { 900 } 'layout' { 1200 } 'icons' { 900 } default { 420 } }
-if ($Scenario -in 'restart', 'apply', 'install', 'update', 'layout', 'icons' -and $Target -ne 'vm') { throw "The $Scenario scenario runs only in the VM (-Target vm): the host runner does not follow a game that starts itself again." }
+$hostTimeout = switch ($Scenario) { 'screen' { 1200 } 'restart' { 600 } 'apply' { 1200 } 'browse' { 600 } 'install' { 900 } 'update' { 900 } 'layout' { 1200 } 'icons' { 900 } 'pause' { 900 } default { 420 } }
+if ($Scenario -in 'restart', 'apply', 'install', 'update', 'layout', 'icons', 'pause' -and $Target -ne 'vm') { throw "The $Scenario scenario runs only in the VM (-Target vm): the host runner does not follow a game that starts itself again." }
 if ($Scenario -eq 'browse' -and $Target -ne 'vm') { throw "The browse scenario runs only in the VM (-Target vm): its driver asks for 'key RIGHT', 'type <text>' and screenshots, which only the VM runner serves (the host runner serves key ENTER, UP and DOWN, clicks, moves and wheels)." }
 if ($TimeoutSec -le 0 -and $Target -eq 'host') { $TimeoutSec = $hostTimeout }
 $CoreName = 'Nucleus'
@@ -111,6 +118,7 @@ $root     = Split-Path (Split-Path $inst)
 # Story 3 (v2): the apply scenario's fixtures (installed only by core's helper from staged changes; listed in the VM
 # run's -Mods so the restore removes them) and core's plan writer (Nucleus's native/test/New-StagedPlan.ps1).
 $applyFixtures = @(Get-ApplyFixtures $name)
+$pauseMods = @('HudClock', 'WhistleMute', 'Waypoints') # v2 story 11: the pause scenario's mods (deploy.ps1)
 $planWriter = Join-Path $root "mods\$CoreName\native\test\New-StagedPlan.ps1"
 $outDir   = Join-Path $root "dumps\$(Split-Path $inst -Leaf)\mod-manager"
 function Set-DeployTarget([string] $instance) {
@@ -236,6 +244,15 @@ if ($Target -eq 'vm') {
         $relaunch = @{ RepeatUntilEnd = $true; DataDirs = "${CoreName}Data"; FixtureServer = @{
                 Map = "$ueRel\Mods\$driver\fixture\map.json"; Template = "$ueRel\Mods\$driver\fixture\catalog-test.template.json"
                 Config = "$ueRel\${CoreName}Data\catalog-test.json" } }
+    }
+    if ($Scenario -eq 'pause') {
+        # v2 story 11: three sessions; core's data folder (the staged switch, paused.txt) saved and put back. HudClock,
+        # WhistleMute and Waypoints are the deploy's fixtures; HudClock's pak under both names, so the restore removes a
+        # .disabled one a failed run left behind and puts the copy's own back.
+        $runMods += $pauseMods
+        $runPaks += 'HudClock.pak', 'WhistleMute.pak', 'Waypoints.pak'
+        $runBasePaks += 'HudClock_P.pak', 'HudClock_P.pak.disabled', 'WhistleMute_P.pak', 'Waypoints_P.pak'
+        $relaunch = @{ RepeatUntilEnd = $true; DataDirs = "${CoreName}Data" }
     }
     if ($Scenario -eq 'apply') {
         # Story 3 (v2): four sessions; core's data folder saved and put back; plans B and C staged on request. The blocks

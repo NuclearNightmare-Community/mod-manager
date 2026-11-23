@@ -80,6 +80,11 @@
 --             the HUD Clock row; BROWSE, "type clock", HUD Clock's DETAILS, UNINSTALL and its confirm (UPUNTITLE2,
 --             UPUNDONE2, UPWAIT2: its files from installed.txt; core's helper starts and waits), the .old deleted by that
 --             helper (UPOLD); END. The run stops that helper before the game closes, so the removal is never applied.
+--   pause:    Mod Manager v2 story 11, three sessions (VM only; -RepeatUntilEnd), counted in pause-session.txt: DISABLE
+--             MODS and RESTART NOW, then the paused session (the three mods not loaded, the pak .disabled, paused.txt,
+--             the notice MODS PAUSED (3) · ENABLE, the banner, PAUSED rows) and ENABLE MODS and RESTART NOW, then the
+--             first session's set again (mods.txt byte-identical, the pak back, no record, no notice); the settings
+--             files and state.json as in session 1 throughout (buildPause).
 --   no-core:  (run.ps1 moves core aside) the menu has no MANAGE MODS entry.
 --   old-core: (run.ps1 sets core's installed mod.json to 0.1.0) publishes that version as <core>.version before the
 --             Mod Manager connects, as an old core would; the menu has no MANAGE MODS entry.
@@ -2366,6 +2371,169 @@ local function buildLayout()
     end
 end
 
+-- ---------------------------------------------------------------- pause (Mod Manager v2 story 11)
+-- Three sessions (VM only; -RepeatUntilEnd), counted in pause-session.txt next to this file. deploy.ps1 -Test -Scenario
+-- pause installed HUD Clock (with a pak, HudClock_P.pak), WhistleMute and Waypoints, all on; ModManagerBase and
+-- ModManagerDep off, the only fixture pak ModManagerPakOff_P.pak.disabled (off); pause-keep.txt names this driver.
+-- Session 1: the three loaded; their mods.txt, settings files and the Mod Manager's state.json saved next to this file
+-- (pause-s1-*); DISABLE MODS (PAUSE stage n=3, PAUSE keep=ModManagerDriver), core's helper waiting; RESTART NOW.
+-- Session 2: none of the three loaded (core, the Mod Manager and this driver are); the pak .disabled, their lines 0;
+-- NucleusData\paused.txt lists 3 mods; the title-screen notice MODS PAUSED (3) · ENABLE; the window's paused banner
+-- and the rows PAUSED; the settings as saved; the banner's ENABLE MODS (ENABLE stage n=3), RESTART NOW. Session 3: the
+-- three loaded again, mods.txt byte-identical to session 1's, the pak back, paused.txt gone, no notice, the settings as
+-- saved; END. (run.ps1's FILES line compares mods.txt's hash and the pak names before and after the run.)
+local function buildPause()
+    local HC, WM, WP = "HUD Clock", "Whistle Emote Mute", "Map Waypoints+"
+    local MODS3 = { "HudClock", "WhistleMute", "Waypoints" }
+    local SESSION = scriptDir .. "\\pause-session.txt"
+    local n = 1
+    do
+        local f = io.open(SESSION, "r")
+        if f then n = (tonumber((f:read("a") or ""):match("%d+")) or 0) + 1; f:close() end
+        local g = io.open(SESSION, "w")
+        if g then g:write(tostring(n)); g:close() end
+    end
+    say("PAUSE session %d", n)
+    local PAK = "..\\..\\..\\..\\Content\\Paks\\HudClock_P.pak"
+    local PAUSED = "..\\" .. CORE .. "Data\\paused.txt"
+    -- The files a switch must never touch: every mod's settings, the Mod Manager's state.
+    local KEEP = { "ModManager\\state.json" }
+    for _, m in ipairs({ "HudClock", "WhistleMute", "Waypoints", "ModManager", CORE }) do KEEP[#KEEP + 1] = m .. "\\settings.json"; KEEP[#KEEP + 1] = m .. "\\settings.json.bak" end
+    local function saved(i) return scriptDir .. "\\pause-s1-" .. i .. ".txt" end
+    local function writeAll(path, s) local f = io.open(path, "wb") if not f then return false end f:write(s) f:close() return true end
+    local function readAll(path) local f = io.open(path, "rb") if not f then return nil end local s = f:read("a") f:close() return s end
+    local function snap(rel) local s = readFile(rel) return s and ("present\n" .. s) or "absent" end
+    local function loaded(m) return (logCount("Starting Lua mod '" .. m .. "'") or 0) >= 1 end
+    local function L(t) return "[" .. MOD .. "] " .. t end
+    local function waitLogN(plain, k0, label, sec)
+        step("wait " .. label, function() return function() local k = logCount(plain) return k ~= nil and k >= k0 end, sec, label end)
+    end
+    local function applyStatus()
+        local add = MODS_DIR .. "\\" .. CORE .. "\\Scripts\\?.lua"
+        if not package.path:find(add, 1, true) then package.path = package.path .. ";" .. add end
+        local okM, M = pcall(require, CORE:lower() .. ".apply")
+        if not (okM and type(M) == "table") then return nil, "no " .. CORE:lower() .. ".apply" end
+        return M.status()
+    end
+    local function settingsSame(tag)
+        local diff = {}
+        for i, rel in ipairs(KEEP) do if readAll(saved("k" .. i)) ~= snap(rel) then diff[#diff + 1] = rel end end
+        check(#diff == 0, "PZSETTINGS%s the settings files and state.json as in session 1 (%s)", tag, #diff == 0 and "all same" or table.concat(diff, ", "))
+    end
+    local function away() step("cursor away", function() return request("move 5 5"), 30, "cursor away" end) settle(1) end
+    local function restartNow(tag)
+        step("pause: RESTART NOW shown " .. tag, function() check(shownW(footEl("restart")), "PZRESTART%s RESTART NOW is shown", tag) end)
+        step("pause: click RESTART NOW " .. tag, function()
+            if S.failures > 0 then
+                say("RESTART not clicked: %d check(s) failed in session %d", S.failures, n)
+                finish()
+                return
+            end
+            local r = absR(footEl("restart"))
+            if not check(r ~= nil, "PZPOINT%s RESTART NOW has a point to click", tag) then finish() return end
+            local x, y = center(r)
+            say("CLICK RESTART NOW at (%d,%d)", x, y)
+            request(string.format("click %d %d", x, y))
+            return after(120), 130, "the game to close after RESTART NOW"
+        end)
+        step("pause: still running " .. tag, function() check(false, "PZQUIT%s the game did not close within 120 s of the RESTART NOW click", tag) end)
+    end
+
+    waitWorld("menu" .. n, "NewMainMenu", 120)
+    pastStartup()
+    waitFor("the entry", function() return menu() ~= nil and entryOf(menu()) ~= nil end, 60)
+    waitLogN(L("READY "), 1, "the Mod Manager's READY", 60)
+    settle(2)
+    if n == 1 then
+        step("pause: session 1", function()
+            for _, m in ipairs(MODS3) do check(loaded(m), "PZLOADED1 %s loaded", m) end
+            check(exists(PAK) and not exists(PAK .. ".disabled"), "PZPAK1 HudClock_P.pak in place")
+            check(not exists(PAUSED), "PZNOREC1 no pause record")
+            check((logCount(L("PAUSE keep=" .. ME)) or 0) >= 1, "PZKEEP the Mod Manager logged PAUSE keep=%s", ME)
+            check(writeAll(saved("mods"), readFile("mods.txt") or ""), "PZSAVED mods.txt saved for session 3")
+            for i, rel in ipairs(KEEP) do writeAll(saved("k" .. i), snap(rel)) end
+        end)
+        openMain("pause")
+        step("pause: DISABLE MODS shown", function()
+            check(shownW(footEl("pause")) and labelOf(footEl("pause")) == "DISABLE MODS", "PZBUTTON the footer shows DISABLE MODS (%s)", tostring(labelOf(footEl("pause"))))
+        end)
+        clickOn("DISABLE MODS", function() return footEl("pause") end)
+        waitLogN(L("PAUSE stage n="), 1, "PAUSE stage", 30)
+        settle(2)
+        step("pause: staged", function()
+            check((logCount(L("PAUSE stage n=3 ")) or 0) == 1, "PZSTAGE PAUSE stage n=3 logged")
+            local s, why = applyStatus()
+            check(s ~= nil and s.staged == "waiting", "PZWAIT core's helper waits for the game to exit (%s)", s and tostring(s.staged) or tostring(why))
+            local t = readFile("mods.txt") or ""
+            check(t == readAll(saved("mods")), "PZNOTYET mods.txt unchanged until the exit")
+        end)
+        away()
+        shot("pz-staged")
+        restartNow("1")
+    elseif n == 2 then
+        step("pause: session 2", function()
+            for _, m in ipairs(MODS3) do check(not loaded(m), "PZOFF2 %s not loaded", m) end
+            for _, m in ipairs({ CORE, MOD, ME }) do check(loaded(m), "PZCORE2 %s loaded", m) end
+            check(exists(PAK .. ".disabled") and not exists(PAK), "PZPAK2 HudClock_P.pak is HudClock_P.pak.disabled")
+            check(exists("..\\..\\..\\..\\Content\\Paks\\" .. MOD .. "PakOff_P.pak.disabled"), "PZOFFPAK the pak that was off stays off")
+            local t = readFile("mods.txt") or ""
+            for _, m in ipairs(MODS3) do check(t:find("\n" .. m .. " : 0", 1, true) ~= nil, "PZLINE2 %s : 0 in mods.txt", m) end
+            check(t:find(ME .. " : 1", 1, true) ~= nil and t:find(MOD .. " : 1", 1, true) ~= nil, "PZKEEPON2 the driver's and the Mod Manager's lines on")
+            local rec = readFile(PAUSED) or ""
+            local _, nm = rec:gsub("\nmod\t", "")
+            check(nm == 3 and rec:find("\npak\tHudClock\t", 1, true) ~= nil, "PZREC paused.txt lists 3 mods and HudClock's pak (%d mods)", nm)
+            check(not rec:find("ModManagerBase", 1, true) and not rec:find("PakOff", 1, true), "PZRECOFF mods that were off are not in the record")
+        end)
+        settingsSame("2")
+        waitFor("the paused notice", function() return menuHostEl("tn.paused") ~= nil end, 20)
+        step("pause: the notice", function()
+            local w = menuHostEl("tn.paused")
+            check(shownW(w) and labelOf(w) == "MODS PAUSED (3) \u{B7} ENABLE", "PZNOTICE the title screen shows %s", tostring(labelOf(w)))
+            check((logCount(L("NOTICE paused shown n=3")) or 0) == 1, "PZNOTICELOG NOTICE paused shown n=3 logged once")
+            check((logCount(L("PAUSE state paused=true n=3 ")) or 0) >= 1, "PZSTATE2 PAUSE state paused=true n=3")
+        end)
+        shot("pz-notice")
+        openMain("pause 2")
+        step("pause: paused rows", function()
+            for _, nm in ipairs({ HC, WM, WP }) do
+                local k = bwRowNamed(nm)
+                local r = k and readRow(k)
+                check(r ~= nil and r.state == "PAUSED", "PZROW %s reads %s", nm, r and r.state or "no row")
+            end
+            check(shownW(mainEl("pb")) and shownW(winRowEl("pb", "pb.en")), "PZBANNER the paused banner with ENABLE MODS")
+            check(labelOf(footEl("pause")) == "ENABLE MODS", "PZBUTTON2 the footer reads ENABLE MODS (%s)", tostring(labelOf(footEl("pause"))))
+        end)
+        away()
+        shot("pz-paused")
+        clickOn("the banner's ENABLE MODS", function() return winRowEl("pb", "pb.en") end)
+        waitLogN(L("ENABLE stage n="), 1, "ENABLE stage", 30)
+        settle(2)
+        step("pause: enable staged", function()
+            check((logCount(L("ENABLE stage n=3 missing=0")) or 0) == 1, "PZENABLE ENABLE stage n=3 missing=0 logged")
+            local s, why = applyStatus()
+            check(s ~= nil and s.staged == "waiting", "PZWAIT2 core's helper waits for the game to exit (%s)", s and tostring(s.staged) or tostring(why))
+        end)
+        restartNow("2")
+    else
+        step("pause: session 3", function()
+            for _, m in ipairs(MODS3) do check(loaded(m), "PZLOADED3 %s loaded again", m) end
+            check(exists(PAK) and not exists(PAK .. ".disabled"), "PZPAK3 HudClock_P.pak back")
+            check((readFile("mods.txt") or "") == readAll(saved("mods")), "PZMODSTXT mods.txt byte-identical to session 1's")
+            check(not exists(PAUSED), "PZNOREC3 paused.txt gone")
+            check((logCount(L("PAUSE state paused=false n=0 ")) or 0) >= 1, "PZSTATE3 PAUSE state paused=false")
+            local s, why = applyStatus()
+            check(s ~= nil and s.staged == "none", "PZAPPLIED3 nothing staged (%s)", s and string.format("staged=%s result=%s", tostring(s.staged), tostring(s.result)) or tostring(why))
+        end)
+        settingsSame("3")
+        settle(3)
+        step("pause: no notice", function()
+            check(menuHostEl("tn.paused") == nil and (logCount(L("NOTICE paused")) or 0) == 0, "PZNONOTICE no paused notice")
+        end)
+        shot("pz-session3")
+        step("pause: end", function() finish() end)
+    end
+end
+
 -- ---------------------------------------------------------------- icons (Mod Manager v2 story 12)
 -- One session at the title screen with the layout scenario's fixture catalog and its icons. HUD Clock's icon is the
 -- first fetched and the fixture server holds it while fixture\hold-hud-clock.txt exists: INSTALL (Waypoints) meets a
@@ -2557,7 +2725,7 @@ local function tick()
 end
 
 local build = ({ screen = buildScreen, restart = buildRestart, apply = buildApply, browse = buildBrowse, install = buildInstall, update = buildUpdate,
-    layout = buildLayout, icons = buildIcons, ["no-core"] = buildNoEntry, ["old-core"] = buildNoEntry })[SCENARIO]
+    layout = buildLayout, icons = buildIcons, pause = buildPause, ["no-core"] = buildNoEntry, ["old-core"] = buildNoEntry })[SCENARIO]
 if not build then
     say("END result=FAIL checks=0 failures=1 reason=unknown-scenario %s", SCENARIO)
     return
