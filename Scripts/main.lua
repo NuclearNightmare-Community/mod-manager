@@ -1106,7 +1106,7 @@ local function start(core)
     -- The mods to pause: every installed row that is on (its mods.txt line or enabled.txt, or any pak not .disabled),
     -- except Nucleus and the Mod Manager (locked), UE4SS's own (never rows) and pause-keep.txt's names. The name is the
     -- folder (a pak-only row: its pak's name), [A-Za-z][A-Za-z0-9_-]{0,63} (the plan's rule; others are left out and
-    -- logged), each once without case, at most 256.
+    -- logged), each once without case, at most 256 (the rest logged).
     function pz.names(rows)
         local list, seen, kept = {}, {}, {}
         for _, r in ipairs(rows or {}) do
@@ -1117,7 +1117,8 @@ local function start(core)
                 seen[name:lower()] = true
                 if pz.keep[name:lower()] then kept[#kept + 1] = name
                 elseif not (#name <= 64 and name:match("^[A-Za-z][A-Za-z0-9_-]*$")) then log.info("PAUSE skip %s (not a plan name)", Screen.clean(name, 64))
-                elseif #list < 256 then list[#list + 1] = name end
+                elseif #list < 256 then list[#list + 1] = name
+                else log.info("PAUSE skip %s (over 256)", name) end
             end
         end
         return list, kept
