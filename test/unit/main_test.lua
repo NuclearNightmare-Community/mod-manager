@@ -1865,6 +1865,7 @@ local function revSession(o)
     local core = newCore{ catalog = F.api }
     fakeRestart(core)
     local A = fakeApply(core, o.apply)
+    if o.before then o.before(core) end -- v2 story 11: e.g. a core.pause (fakePause)
     connect(core)
     tick() -- the refresh's done
     return core, core.ui, F, A
@@ -2851,6 +2852,28 @@ do -- Paused: ENABLE refused while another change waits (RESTART FIRST); a pause
     restore()
 end
 
+
+do -- A switch staged: INSTALL, UPDATE and UNINSTALL are refused (the log line, the message), no confirm, nothing staged.
+    local P
+    local core, U, F = revSession{ before = function(c) P = fakePause(c, { status = { staged = "pause" } }) end,
+        unstagePoll = unstageOk(3, 0), stagePoll = stageOk({}) }
+    U = openBrowse(core)
+    local SW = "THE MODS SWITCH AT THE NEXT RESTART. RESTART FIRST."
+    for _, c in ipairs({ { "Map Waypoints+", "dp.inst", "INSTALL", "waypoints" }, { "HUD Clock", "dp.inst", "INSTALL", "hud%-clock" },
+        { "Whistle Emote Mute", "dp.un", "UNINSTALL", "whistle%-mute" } }) do
+        local n = rowNamed(U, c[1])
+        focusRow(U, n)
+        ok(U.byId[c[2]].visible, c[1] .. ": " .. c[2] .. " shown")
+        U.click(c[2]) tick()
+        eq(#lines("^%[ModManager%] " .. c[3] .. " refuse nuclearnightmare%-community%." .. c[4] .. " reason=switch%-staged$"), 1, c[1] .. ": " .. c[3] .. " refuse ... reason=switch-staged")
+        eq(U.byId.msg.text, SW, c[1] .. ": the switchStaged message")
+        ok(not U.open.install and not U.open.uninstall, c[1] .. ": no confirm window")
+    end
+    eq(F.stages, nil, "switch staged: no core.catalog.stage call")
+    eq(F.unstages, nil, "switch staged: no core.catalog.unstage call")
+    eq(P.calls.stage, 0, "switch staged: no second switch")
+    endSession()
+end
 do -- No core.pause (an older core): no DISABLE MODS, no notice, no PAUSE line.
     boot()
     local core = newCore()
