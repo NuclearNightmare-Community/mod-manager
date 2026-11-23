@@ -111,7 +111,7 @@
   the helper started, the driver's PZ*1 checks, RESTART NOW. Session 2: none of the three starts or logs, the apply
   result applied and acked, "PAUSE state paused=true n=3", "NOTICE paused shown n=3", "ENABLE stage n=3 missing=0" and
   core's "pause: enable staged n=3 missing=0", the PZ*2 checks (pak, lines, record, settings, notice, banner, PAUSED
-  rows), RESTART NOW. Session 3: the three start again, the result applied and acked, "PAUSE state paused=false n=0
+  rows), RESTART NOW. Session 3: the three start again, the status result applied (session 3 opens no window, so nothing acks it), "PAUSE state paused=false n=0
   staged=none", no NOTICE paused, the PZ*3 checks (mods.txt byte-identical, the pak back, no record, settings), END
   result=PASS. The screenshots sp-pz-staged, -notice, -paused and -session3 exist in -ShotDir.
   Exit code 1 when any check fails; otherwise prints "All checks passed."
@@ -755,9 +755,8 @@ if ($Scenario -eq 'pause') {
     )) $part[1] 'session 2: '
     Test-Patterns ($each + $loadedRx + @(
         "#1|\[$D\] PAUSE session 3\s*$"
+        # the enable's result (shown and acked at the window's first open, which session 3 doesn't make)
         "#1|\[$M\] APPLY status staged=none result=applied "
-        "#1|\[$M\] APPLY result applied "
-        "#1|\[$M\] APPLY ack ok\s*$"
         "\[$M\] PAUSE state paused=false n=0 staged=none\s*$"
         "!\[$M\] NOTICE paused "
         "!\[$M\] (PAUSE|ENABLE) stage "
