@@ -2369,11 +2369,12 @@ local SHA = { ["hud-clock"] = string.rep("1a", 32), waypoints = string.rep("2b",
 -- done ok with the asked sha); o.iconStart(c) may answer the call instead (nil, reason).
 local function iconSession(o)
     o = o or {}
-    boot()
+    boot{ mods = o.mods }
     W.queue = {}
     os.time = function() return NOW end
     local p = o.payload or fixture("catalog-ok.json")
     local shas = o.icons or SHA
+    local rp = 0
     local byId = {}
     for _, pk in ipairs(p.index.packages) do
         local short = pk.id:gsub("^nuclearnightmare%-community%.", "")
@@ -2386,7 +2387,11 @@ local function iconSession(o)
     local F = fakeCatalog{
         stage = o.stage,
         poll = function(_, job)
-            if job < 100 then return done("ok", p)() end
+            if job < 100 then
+                rp = rp + 1
+                if o.refreshPoll then return o.refreshPoll(rp, p) end
+                return done("ok", p)()
+            end
             if job > 300 then
                 local c = I.byJob[job]
                 if o.iconPoll then return o.iconPoll(c) end
@@ -2570,6 +2575,101 @@ do -- An older core (no ui.image.file / status, or no core.catalog.icon): letter
         eq(#lines("ICON "), 0, "old core: no ICON line")
         endSession()
     end
+end
+
+do -- A refresh that is not ok drops the queue untried (core forgot its catalog); the next ok refresh queues it again.
+    local release = false
+    local core, U, F, I = iconSession{
+        refreshPoll = function(n, p) if n == 2 then return done("bad-signature", { details = {} }, "signature does not verify")() end return done("ok", p)() end,
+        iconPoll = function(c)
+            if c.id:find("hud") and not release then return "running" end
+            return "done", { outcome = "ok", payload = { id = c.id, version = c.version, sha256 = I.byId[c.id], size = 100, file = "x" } }
+        end }
+    tick()
+    U = openBrowse(core)
+    U.click("refresh")
+    tick()
+    eq(#lines("^%[ModManager%] ICON busy%-wait refresh$"), 1, "not ok: the REFRESH waits for HUD Clock's icon job")
+    release = true
+    ticks(4)
+    eq(F.refreshes, 2, "not ok: the second refresh ran")
+    eq(#lines("CATALOG done outcome=bad%-signature"), 1, "not ok: the refresh was refused")
+    eq(callIds(I), "hud-clock@0.3.0", "not ok: the queued icons are not asked (no 'no verified catalog' answers)")
+    eq(#lines("ICON done .* outcome=no%-verified%-catalog"), 0, "not ok: nothing marked tried")
+    U.click("refresh")
+    ticks(6)
+    eq(F.refreshes, 3, "the third refresh ran (ok)")
+    eq(callIds(I), "hud-clock@0.3.0,waypoints@0.3.1,whistle-mute@0.2.1", "after an ok refresh: the dropped icons are asked for")
+    endSession()
+end
+
+do -- UNINSTALL confirmed while an icon job runs: ICON busy-wait uninstall, no unstage until the icon job is done.
+    local release = false
+    local core, U, F, I = iconSession{
+        mods = { WhistleMute = modJson(NNC .. "whistle-mute", "0.2.1") },
+        iconPoll = function(c)
+            if c.id:find("hud") and not release then return "running" end
+            return "done", { outcome = "ok", payload = { id = c.id, version = c.version, sha256 = I.byId[c.id], size = 100, file = "x" } }
+        end,
+        stagePoll = function(job) if job > 200 then return unstageOk(3, 0)() end return stageOk({})() end }
+    tick()
+    eq(#I.calls, 1, "uninstall: HUD Clock's icon job runs")
+    U = openBrowse(core)
+    local n = rowNamed(U, "Whistle Emote Mute")
+    focusRow(U, n)
+    U.click("dp.un")
+    tick()
+    ok(U.open.uninstall, "uninstall: the confirm opens")
+    U.click("un.ok")
+    tick()
+    eq(#lines("^%[ModManager%] ICON busy%-wait uninstall$"), 1, "ICON busy-wait uninstall")
+    eq(F.unstages, nil, "uninstall: no unstage while the icon job runs")
+    ok(U.byId.msg.text ~= "CATALOG BUSY", "uninstall: never CATALOG BUSY", U.byId.msg.text)
+    release = true
+    tick()
+    eq(F.unstages, 1, "uninstall: the unstage starts once the icon job is done")
+    eq(#lines("^%[ModManager%] UNINSTALL stage job=201$"), 1, "UNINSTALL stage job")
+    ticks(3)
+    eq(#lines("^%[ModManager%] UNINSTALL done outcome=ok "), 1, "the uninstall staged")
+    endSession()
+end
+
+do -- core.catalog.icon answering nil, "busy" (another mod's job): requeued, not tried, not counted; asked again after a stage.
+    local p = fixture("catalog-ok.json")
+    local base = p.index.packages[#p.index.packages]
+    local shas = {}
+    for i = 1, 70 do
+        local pk = {}
+        for k, v in pairs(base) do pk[k] = v end
+        pk.id = NNC .. "many-" .. i
+        pk.name = "Many" .. i
+        pk.displayName = "Many " .. i
+        local v = {}
+        for k, x in pairs(base.versions[1]) do v[k] = x end
+        pk.versions = { v }
+        p.index.packages[#p.index.packages + 1] = pk
+        shas["many-" .. i] = string.format("%064x", i)
+    end
+    local busy = true
+    local core, U, F, I = iconSession{ payload = p, icons = shas,
+        iconStart = function() if busy then busy = false return nil, "busy" end return nil, "no icon" end,
+        stagePoll = function() return stageOk({ NNC .. "waypoints" })() end }
+    ticks(3)
+    eq(#I.calls, 1, "busy: one call, then the queue waits")
+    eq(#lines("ICON done .* outcome=busy"), 0, "busy: no ICON done line")
+    eq(#lines("ICON fetch"), 0, "busy: no ICON fetch line")
+    -- a stage finishing is the next trigger
+    U = openBrowse(core)
+    local n = rowNamed(U, "Map Waypoints+")
+    U.click("m" .. n .. ".act")
+    tick()
+    U.click("in.ok")
+    ticks(4)
+    eq(#lines("^%[ModManager%] INSTALL done outcome=ok "), 1, "busy: the stage ran")
+    ok(#I.calls >= 2 and I.calls[2].id == I.calls[1].id, "busy: the same id asked again after the stage", I.calls[2] and I.calls[2].id)
+    eq(#I.calls, 65, "busy: not counted toward the 64 fetches (1 busy + 64)")
+    eq(#lines("^%[ModManager%] ICON cap 64 "), 1, "busy: the cap after 64 counted fetches")
+    endSession()
 end
 
 do -- At most 64 icon fetches per session.
