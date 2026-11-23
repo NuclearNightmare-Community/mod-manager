@@ -702,7 +702,6 @@ if ($Scenario -eq 'layout') {
 
 function IndexOf([string] $p) { for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match $p) { return $i } } return -1 }
 
-# Mod Manager v2 story 12: the icons scenario (one session).
 if ($Scenario -eq 'pause') {
     # Mod Manager v2 story 11: session 1 stages DISABLE MODS and restarts; session 2 runs paused and stages ENABLE MODS;
     # session 3 runs the first set again. Split at the runner's SESSION lines.
@@ -777,6 +776,7 @@ if ($Scenario -eq 'pause') {
     }
 }
 
+# Mod Manager v2 story 12: the icons scenario (one session).
 if ($Scenario -eq 'icons') {
     $NNx = 'nuclearnightmare-community\.'
     $HC = "${NNx}hud-clock"; $WM = "${NNx}whistle-mute"; $WP = "${NNx}waypoints"; $IM = "${NNx}icon-mismatch"; $CI = $NNx + $K.ToLowerInvariant()

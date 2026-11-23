@@ -2849,6 +2849,13 @@ do -- Paused: ENABLE refused while another change waits (RESTART FIRST); a pause
     local n = rowOf(U, "Mod Manager Base")
     focusRow(U, n)
     eq(U.byId["dp.tog"].enabled, false, "a paused row: TURN ON disabled")
+    -- the click arrives anyway (the button enabled by hand, as a click racing the disable): onToggle's guard refuses it
+    local before = W.files[TXT]
+    U.byId["dp.tog"].enabled = true
+    ok(U.click("dp.tog"), "the forced click reaches onToggle")
+    eq(W.files[TXT], before, "a paused row's toggle: mods.txt unchanged")
+    eq(#lines("^%[ModManager%] TOGGLE refuse ModManagerBase paused$"), 1, "TOGGLE refuse ModManagerBase paused")
+    eq(U.byId.msg.text, "PAUSED: ENABLE MODS TURNS IT BACK ON", "the pausedTip message")
     restore()
 end
 
