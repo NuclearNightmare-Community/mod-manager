@@ -732,8 +732,6 @@ function PauseSession([int] $n) {
         $l += L $M 'RESTART mode=direct pending=1'
     } else {
         $l += L $M 'PAUSE state paused=false n=0 staged=none'
-        $l += L $M 'APPLY result applied reason=- path=- attempts=1'
-        $l += L $M 'APPLY ack ok'
         $l += L 'HudClock' 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'
         foreach ($k in 'PZLOADED3', 'PZPAK3', 'PZMODSTXT', 'PZNOREC3', 'PZSTATE3', 'PZAPPLIED3', 'PZSETTINGS3', 'PZNONOTICE') { $l += L $D "OK $k x" }
         $l += L $D 'END result=PASS checks=60 failures=0'
@@ -762,6 +760,7 @@ ExpectPause (PauseLog -p1 ($z1 -replace 'PAUSE stage n=3 asked=3', 'PAUSE stage 
 ExpectPause (PauseLog -p1 ($z1 | Where-Object { $_ -notmatch 'paks=1' })) 1 'pause: HudClock''s pak not renamed fails' 'HudClock modstxt=on'
 ExpectPause (PauseLog -p2 ($z2 | Where-Object { $_ -notmatch 'NOTICE paused shown n=3' })) 1 'pause: no paused notice fails' 'NOTICE paused shown'
 ExpectPause (PauseLog -p3 ($z3 + (L $M 'NOTICE paused shown n=3'))) 1 'pause: the notice after ENABLE fails' 'session 3: !'
+ExpectPause (PauseLog -p3 ($z3 -replace 'APPLY status staged=none result=applied', 'APPLY status staged=none result=failed')) 1 'pause: the enable not applied fails' 'session 3: #1'
 ExpectPause (PauseLog -p2 ($z2 -replace 'ENABLE stage n=3 missing=0', 'ENABLE stage n=3 missing=1')) 1 'pause: a missing file at ENABLE fails' 'ENABLE stage n=3 missing=0'
 ExpectPause (PauseLog -p2 ($z2 -replace 'OK PZSETTINGS2 x', 'FAIL PZSETTINGS2 x')) 1 'pause: a settings file changed fails' 'PZSETTINGS2'
 ExpectPause (PauseLog -p3 ($z3 -replace 'OK PZMODSTXT x', 'FAIL PZMODSTXT x')) 1 'pause: mods.txt not byte-identical fails' 'PZMODSTXT'
