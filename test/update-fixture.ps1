@@ -17,6 +17,14 @@
     map.json               https-fixture-server.ps1's transport map: both built-in bases (keys.json 404, index,
                            revoked and their signatures) and every zip url
     catalog-test.template.json  {"keys": [release, backup, revoke]}: the public keys core's test main.dll trusts
+  -Icons (Mod Manager v2 story 12's icons scenario) adds version icons: PNGs drawn here with System.Drawing (never
+  committed) as site/icon-hud-clock.png (128x128, HUD Clock 0.3.1), site/icon-waypoints.png (64x64, Waypoints) and
+  site/icon-whistle-mute.png (600x600: core's image check refuses it), each url in the release form
+  (.../releases/download/v<version>/icon.png); HUD Clock's answer is held while hold-hud-clock.txt exists in -Out
+  (the fixture server's holdFile: the driver deletes it once its INSTALL met the running icon job). And one more
+  package, IconMismatch 0.1.0 (a tiny zip, catalog only), whose icon the index names by a 64x64 PNG of its own
+  (SHA-256 and size) while the server answers that PNG with one byte changed (site/icon-mismatch.png): hash-mismatch.
+  Core's newer version has no icon (a letter tile).
   The keys are made with minisign -G -W in a temporary folder and deleted with their secret halves once signed; nothing
   of this is ever committed or packaged (the deploy writes it into the VM run's stage only). Zips are built like
   tools/release/release.ps1's (sorted entries, Deflate, release layout). Returns @{ Core; Files } (the new core
@@ -57,6 +65,29 @@ function New-UpdateFixtureZip([System.Collections.IDictionary] $Files) {
     , $ms.ToArray()
 }
 
+# v2 story 12: a PNG drawn at run time (System.Drawing): a dark square of $Size px with a coloured disc and a band;
+# $Hue picks the colours. Returns the bytes.
+function New-UpdateFixturePng([int] $Size, [int] $Hue) {
+    Add-Type -AssemblyName System.Drawing
+    $bmp = [Drawing.Bitmap]::new($Size, $Size, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    try {
+        $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $g.Clear([Drawing.Color]::FromArgb(255, 24, 28, 32))
+        $c = [Drawing.Color]::FromArgb(255, (60 + $Hue * 70) % 256, (200 - $Hue * 50) % 256, (90 + $Hue * 40) % 256)
+        $b = [Drawing.SolidBrush]::new($c)
+        $m = [int]($Size / 8)
+        $g.FillEllipse($b, $m, $m, $Size - 2 * $m, $Size - 2 * $m)
+        $w = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(255, 235, 235, 225))
+        $g.FillRectangle($w, [int]($Size * 0.42), [int]($Size * 0.2), [int]($Size * 0.16), [int]($Size * 0.6))
+        $b.Dispose(); $w.Dispose()
+    } finally { $g.Dispose() }
+    $ms = [IO.MemoryStream]::new()
+    $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Dispose()
+    , $ms.ToArray()
+}
+
 # A Lua mod's package files (mod.json with $Version, Scripts/<its deploy-lib $ModScripts>).
 function Get-UpdateFixtureLuaMod([string] $Repo, [string] $Version) {
     $manifest = Get-Content (Join-Path $Repo 'mod.json') -Raw | ConvertFrom-Json
@@ -73,7 +104,8 @@ function Get-UpdateFixtureLuaMod([string] $Repo, [string] $Version) {
 }
 
 function New-UpdateFixture {
-    param([Parameter(Mandatory)] [string] $Workspace, [Parameter(Mandatory)] [string] $Out, [Parameter(Mandatory)] [string] $CoreName, [string] $Minisign)
+    param([Parameter(Mandatory)] [string] $Workspace, [Parameter(Mandatory)] [string] $Out, [Parameter(Mandatory)] [string] $CoreName, [string] $Minisign,
+        [switch] $Icons)
     $ErrorActionPreference = 'Stop'
     if (-not $Minisign) {
         $cmd = Get-Command minisign -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -114,6 +146,13 @@ function New-UpdateFixture {
         "waypoints|$($wp.Manifest.version)"   = @{ Mod = $wp; Bytes = (New-UpdateFixtureZip $wp.Files) }
         "$($CoreName.ToLowerInvariant())|$coreNew"                   = @{ Mod = @{ Manifest = $coreManifest; Name = $coreManifest.name }; Bytes = (New-UpdateFixtureZip $coreFiles) }
     }
+    # v2 story 12: IconMismatch, a catalog-only package (never installed) whose icon is answered with other bytes
+    if ($Icons) {
+        $imJson = '{ "id": "nuclearnightmare-community.icon-mismatch", "name": "IconMismatch", "displayName": "Icon Mismatch", "description": "A fixture package whose icon the server answers with other bytes (Mod Manager icons scenario).", "categories": ["tools"], "version": "0.1.0", "scope": "client", "game": ' +
+            ($hc1.Manifest.game | ConvertTo-Json -Compress) + ', "ue4ss": "' + $hc1.Manifest.ue4ss + '", "dependsOn": [], "license": "MIT" }'
+        $imFiles = [ordered]@{ 'Mods/IconMismatch/mod.json' = $utf8.GetBytes($imJson); 'Mods/IconMismatch/Scripts/main.lua' = $utf8.GetBytes("print('[IconMismatch] fixture')`n") }
+        $zips['icon-mismatch|0.1.0'] = @{ Mod = @{ Manifest = ($imJson | ConvertFrom-Json); Name = 'IconMismatch' }; Bytes = (New-UpdateFixtureZip $imFiles) }
+    }
 
     # ---- the index, the map
     $map = [ordered]@{}
@@ -121,6 +160,20 @@ function New-UpdateFixture {
     foreach ($b in $bases) {
         $map["${b}keys.json"] = @{ status = 404 }
         foreach ($f in 'index.json', 'index.json.minisig', 'revoked.json', 'revoked.json.minisig') { $map["$b$f"] = @{ status = 200; file = $f } }
+    }
+    $iconOf = @{}
+    if ($Icons) {
+        $png64 = New-UpdateFixturePng 64 2
+        # IconMismatch's own picture (its sha must differ from every other icon's: icons are kept by sha), served with
+        # one byte changed
+        $pngM = New-UpdateFixturePng 64 4
+        $flip = [byte[]]$pngM.Clone(); $flip[$flip.Length - 20] = $flip[$flip.Length - 20] -bxor 0xFF
+        $iconOf['hud-clock|0.3.1'] = @{ File = 'icon-hud-clock.png'; Bytes = (New-UpdateFixturePng 128 1); Hold = 'hold-hud-clock.txt' }
+        $iconOf['hud-clock|0.3.1'].Served = $iconOf['hud-clock|0.3.1'].Bytes
+        $iconOf["waypoints|$($wp.Manifest.version)"] = @{ File = 'icon-waypoints.png'; Bytes = $png64; Served = $png64 }
+        $big = New-UpdateFixturePng 600 3
+        $iconOf["whistle-mute|$($wm.Manifest.version)"] = @{ File = 'icon-whistle-mute.png'; Bytes = $big; Served = $big }
+        $iconOf['icon-mismatch|0.1.0'] = @{ File = 'icon-mismatch.png'; Bytes = $pngM; Served = $flip }
     }
     $pkgs = [ordered]@{}
     foreach ($k in $zips.Keys) {
@@ -135,6 +188,16 @@ function New-UpdateFixture {
         $ver = [ordered]@{ version = $v; scope = $m.scope; game = [ordered]@{ version = $m.game.version; build = $m.game.build }; ue4ss = $m.ue4ss
             dependsOn = $deps; url = $url; sha256 = (Get-UpdateFixtureSha $z.Bytes); size = $z.Bytes.Length; published = $now; installable_after = $now
             changelog_url = "https://github.com/$repo/releases/tag/v$v"; attestation = $null }
+        # v2 story 12: the icons (HUD Clock 0.3.1, WhistleMute, Waypoints, IconMismatch); 0.3.0 and core have none
+        if ($Icons -and $iconOf.Contains($k)) {
+            $ic = $iconOf[$k]
+            $iconUrl = "https://github.com/$repo/releases/download/v$v/icon.png"
+            [IO.File]::WriteAllBytes((Join-Path $site $ic.File), $ic.Served)
+            $entry = @{ status = 200; file = "site/$($ic.File)" }
+            if ($ic.Hold) { $entry.holdFile = $ic.Hold; [IO.File]::WriteAllText((Join-Path $Out $ic.Hold), "held until the driver deletes this file`r`n", $utf8) }
+            $map[$iconUrl] = $entry
+            $ver.icon = [ordered]@{ url = $iconUrl; sha256 = (Get-UpdateFixtureSha $ic.Bytes); size = $ic.Bytes.Length }
+        }
         if (-not $pkgs.Contains($mod)) {
             $p = [ordered]@{ id = "$($m.id)".ToLowerInvariant(); name = $z.Mod.Name }
             if ($m.displayName) { $p.displayName = $m.displayName }

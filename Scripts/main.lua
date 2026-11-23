@@ -29,6 +29,12 @@
 -- mod with one button (INSTALL, UPDATE, CONFIGURE or DETAILS), and a details panel that follows the focused row (TURN
 -- OFF / ON, CONFIGURE, INSTALL / UPDATE, UNINSTALL). The Browse and Details windows and the notice line are gone; the
 -- dialogs (Configure, the confirms, the alert, the revoked window) stay. Nucleus 0.28.0's UI-18 pieces build it.
+-- v2 story 12: mod icons. After every ok refresh the icon of each catalog package's shown version is fetched through
+-- core.catalog.icon (Nucleus 0.33.0: core keeps it as <Core>Data/downloads/<sha256>.png), in model order, one job at a
+-- time, at most MAX_ICON_FETCHES per session and each sha once per session; a refresh, stage or unstage always comes
+-- first (one pressed while an icon job runs waits for it: ICON busy-wait). The window shows a ready icon in place of
+-- the letter tile through core.ui.image's { cache = <sha256> } (features ui.image.file and ui.image.status). An older
+-- core: letter tiles only.
 local CORE, NEED, ME = "Nucleus", ">=0.28.0", "ModManager"
 local ENTRY = "manage"
 local MAX_WARN_KEYS = 64     -- distinct warnings logged per session; then one line says the rest are dropped
@@ -41,6 +47,8 @@ local MAX_LOGGED_PKGS = 512  -- distinct packages whose BROWSE pkg line is logge
 local MAX_IDS_LOG = 2000     -- bytes of ids on a BROWSE filter line
 local MAX_SET_LOG = 1000     -- v2 story 5: bytes of id@version pairs on an INSTALL ask line
 local MAX_NEEDED_BY = 4      -- v2 story 6: names in CAN'T UNINSTALL ... NEEDED BY, then AND <n> MORE
+local MAX_ICON_FETCHES = 64  -- v2 story 12: core.catalog.icon calls per session
+local ICON_FIRST_MS = 10     -- v2 story 12: the first poll of an icon job (a cached one is done at once)
 
 local source = debug.getinfo(1, "S").source:gsub("^@", "")
 local scriptDir = source:match("^(.*)[/\\]") or "."
@@ -194,6 +202,9 @@ local function start(core)
     -- v2 story 4-6: the catalog (cat) and this session's stages (ins), set up below with Browse; declared here because
     -- the main window's rows show their update and revocation (annotate)
     local cat, ins
+    -- v2 story 12: whether icons can show (core.catalog.icon, ui.image.file and ui.image.status), and the icon queue
+    -- (set up below with the catalog)
+    local iconsOn, icons = false, nil
 
     local function statePath(paths) return paths.mods .. "\\" .. Inv.SELF_FOLDER .. "\\state.json" end
     local function modsTxtPath(paths) return paths.mods .. "\\mods.txt" end
@@ -374,7 +385,7 @@ local function start(core)
         return { inv = inv or view.data or {}, cat = cat and cat.rows or {}, rev = cat and cat.revRows or {}, state = cat and cat.state or "none",
             outcome = cat and cat.outcome, buildKnown = cat ~= nil and cat.build ~= nil, indexIssued = d and d.indexIssued,
             revokedIssued = d and d.revokedIssued, now = os.time(), pending = ins and ins.staged or {}, catalog = catalogApi ~= nil,
-            canUninstall = catalogApi ~= nil and type(catalogApi.unstage) == "function" }
+            canUninstall = catalogApi ~= nil and type(catalogApi.unstage) == "function", images = iconsOn, iconReady = icons and icons.ready or {} }
     end
 
     -- v2 story 6: the catalog model again (buildModel, below): the startup refresh may finish before the menu's footer
@@ -523,6 +534,11 @@ local function start(core)
     -- The window's clicks, choices, keys and focus moves all arrive inside core's hooks: manager.lua records them and
     -- asks for its work through soon.
     mgr.defer = function(what, fn) soon(what, fn) end
+    -- v2 story 12: fn about ms later (the icon's status read again), on the game thread
+    mgr.after = function(ms, what, fn)
+        if type(ExecuteInGameThreadWithDelay) == "function" and pcall(ExecuteInGameThreadWithDelay, ms, function() guard(what, fn) end) then return end
+        soon(what, fn)
+    end
 
     mgr.onToggle = function(key)
         if not guard("the toggle", onToggle, key) then pcall(mgr.setMessage, mgr, fmt("couldNotSave")) end
@@ -647,6 +663,119 @@ local function start(core)
     -- ins.info: { [id] = { name, deps, removal } } for Catalog.dependents.
     ins = { ask = nil, job = nil, polls = 0, name = nil, kind = nil, staged = {}, info = {} }
     local unAsk
+    -- ---------------------------------------------------------------- v2 story 12: icons
+    local iconApi = catalogApi and type(catalogApi.icon) == "function" and catalogApi.icon or nil
+    do
+        local okH, has = pcall(function()
+            return type(core.has) == "function" and core.has("ui.image.file") == true and core.has("ui.image.status") == true
+        end)
+        iconsOn = iconApi ~= nil and okH and has == true and type(ui.image.status) == "function"
+    end
+    -- icons.queue: { { id, version, sha } } in model order; icons.job / icons.cur: the icon job running and its entry;
+    -- icons.ready: sha -> true (fetched ok this session); icons.tried: sha -> true (asked once: never again this session);
+    -- icons.fetches: core.catalog.icon calls this session; icons.waiting: the player's actions pressed while an icon
+    -- job ran ({ what, fn }), started once it is done.
+    icons = { queue = {}, job = nil, cur = nil, polls = 0, ready = {}, tried = {}, fetches = 0, waiting = {}, capped = false }
+    local iconPump
+    -- A refresh, stage or unstage asked or running: no icon job starts.
+    local function iconBlocked()
+        return cat.job ~= nil or ins.job ~= nil or ins.ask ~= nil or unAsk ~= nil or #icons.waiting > 0
+    end
+    -- A player's action that starts a core job: now, or once the running icon job is done (never CATALOG BUSY for it).
+    local function afterIcon(what, fn)
+        if icons.job then
+            log.info("ICON busy-wait %s", what)
+            icons.waiting[#icons.waiting + 1] = { what = what, fn = fn }
+            return
+        end
+        fn()
+    end
+    local function iconDone(res)
+        local e = icons.cur or {}
+        icons.job, icons.cur = nil, nil
+        local outcome = Catalog.token(type(res.outcome) == "string" and res.outcome or "error")
+        local p = type(res.payload) == "table" and res.payload or {}
+        local good = outcome == "ok" and type(p.sha256) == "string" and p.sha256:lower() == e.sha
+        if outcome == "ok" and not good then outcome = "error" end -- not the file asked for: never shown
+        if good then icons.ready[e.sha] = true end
+        log.info("ICON done %s outcome=%s cached=%d", Catalog.token(e.id), outcome, p.cached == true and 1 or 0)
+        if outcome ~= "ok" and type(res.message) == "string" and res.message ~= "" then
+            log.info("ICON message %s: %s", Catalog.token(e.id), Catalog.clean(res.message, 200))
+        end
+        if good and mgr:isOpen() then guard("the icons", function() mgr:refreshIcons() end) end
+        -- the player's actions that waited, in order
+        local w = icons.waiting
+        icons.waiting = {}
+        for _, a in ipairs(w) do guard(a.what, a.fn) end
+        iconPump()
+    end
+    local iconPoll
+    local function iconLater(ms)
+        if type(ExecuteInGameThreadWithDelay) == "function" and pcall(ExecuteInGameThreadWithDelay, ms, iconPoll) then return end
+        iconDone({ outcome = "error", message = "the game thread can't be scheduled" })
+    end
+    iconPoll = function()
+        local okG = guard("the icon poll", function()
+            local job = icons.job
+            if not job then return end
+            icons.polls = icons.polls + 1
+            local okP, st, res = pcall(catalogApi.poll, job)
+            if not okP then
+                warnOnce("icon-poll", "core.catalog.poll failed: %s", Catalog.clean(tostring(st), 200))
+                iconDone({ outcome = "error", message = "poll failed" })
+                return
+            end
+            if st == "done" and type(res) == "table" then iconDone(res) return end
+            if st == nil then iconDone({ outcome = "error", message = Catalog.clean(tostring(res), 200) }) return end
+            if icons.polls >= MAX_POLLS then iconDone({ outcome = "error", message = "no answer in 10 minutes" }) return end
+            iconLater(POLL_MS)
+        end)
+        if not okG and icons.job then pcall(iconDone, { outcome = "error", message = "the poll faulted" }) end
+    end
+    -- The next icon in the queue, when nothing else is asked or running.
+    iconPump = function()
+        if not iconsOn or icons.job or iconBlocked() then return end
+        while #icons.queue > 0 do
+            if icons.fetches >= MAX_ICON_FETCHES then
+                if not icons.capped then icons.capped = true; log.info("ICON cap %d fetches this session; the rest show letters", MAX_ICON_FETCHES) end
+                icons.queue = {}
+                return
+            end
+            local e = table.remove(icons.queue, 1)
+            if not icons.tried[e.sha] then
+                local okI, job, why = pcall(iconApi, e.id, e.version)
+                if okI and job == nil and why == "busy" then
+                    -- another mod's job holds core's worker: tried again at the next refresh, stage or icon done
+                    table.insert(icons.queue, 1, e)
+                    return
+                end
+                icons.tried[e.sha] = true
+                icons.fetches = icons.fetches + 1
+                if okI and math.type(job) == "integer" then
+                    icons.job, icons.cur, icons.polls = job, e, 0
+                    log.info("ICON fetch %s v=%s job=%d", Catalog.token(e.id), Catalog.token(e.version), job)
+                    iconLater(ICON_FIRST_MS)
+                    return
+                end
+                local reason = tostring(okI and why or job):match("^[^\n]*") or "error"
+                log.info("ICON done %s outcome=%s cached=0", Catalog.token(e.id), Catalog.token((Catalog.clean(reason, 64):gsub("%s+", "-"))))
+            end
+        end
+    end
+    -- After an ok refresh: the icons of the packages' shown versions, in model order (each sha once per session).
+    local function iconQueue()
+        if not iconsOn then return end
+        local q, seen = {}, {}
+        for _, r in ipairs(cat.rows or {}) do
+            local ic = r.icon
+            if type(ic) == "table" and type(ic.sha256) == "string" and not icons.tried[ic.sha256] and not seen[ic.sha256] then
+                seen[ic.sha256] = true
+                q[#q + 1] = { id = r.id, version = r.version, sha = ic.sha256 }
+            end
+        end
+        icons.queue = q
+        iconPump()
+    end
     local pkgLogged, nPkgLogged = {}, 0
     local revLogged = {}
     local updateNotices -- the main window's notice line, the title-screen notice, the revoked window (below)
@@ -734,6 +863,8 @@ local function start(core)
             d and Catalog.token(d.indexIssued) or "-")
         if mgr:isOpen() then refresh() end -- the installed rows and the catalog's, joined again
         if updateNotices then updateNotices() end -- v2 story 6: after every done
+        -- v2 story 12: the icons of this verified catalog (an ok refresh), else the queue goes on
+        if outcome == "ok" and cat.decoded then iconQueue() else iconPump() end
     end
 
     local pollOnce
@@ -762,7 +893,7 @@ local function start(core)
 
     -- A refresh: at onReady and on REFRESH. One job at a time: a second ask, or core's "busy", shows CATALOG BUSY and is
     -- never retried by itself.
-    local function startRefresh()
+    local function startRefreshNow()
         if not catalogApi then return end
         if cat.job then
             log.info("CATALOG refresh busy")
@@ -786,6 +917,11 @@ local function start(core)
             cat.state, cat.outcome, cat.decoded, cat.rows = "error", "error", nil, {}
             updateMain()
         end
+    end
+    -- v2 story 12: a refresh pressed while an icon job runs waits for it
+    local function startRefresh()
+        if not catalogApi then return end
+        afterIcon("refresh", startRefreshNow)
     end
 
     rebuildModel = buildModel
@@ -972,6 +1108,7 @@ local function start(core)
     end
     local function jobDone(res)
         if ins.kind == "uninstall" then uninstallDone(res) else installDone(res) end
+        iconPump() -- v2 story 12: the icons go on after a stage or unstage
     end
 
     local jobPoll
@@ -1048,6 +1185,8 @@ local function start(core)
         ins.ask = nil
         browse:closeInstall()
         if ins.job or not stageApi then return end
+        afterIcon(a.kind, function() -- v2 story 12: after a running icon job
+        if ins.job then say(fmt("busy")) return end
         local tag = TAG[a.kind]
         local list = {}
         for _, e in ipairs(a.set) do list[#list + 1] = { id = e.id, version = e.version } end
@@ -1067,6 +1206,8 @@ local function start(core)
         if okS and why == "busy" then say(fmt("busy"))
         elseif not okS or reason:find("^error") then say(fmt(upd and "updateFailed" or "installFailed"))
         else say(fmt(upd and "updateRefused" or "installRefused", reason)) end
+        iconPump()
+        end)
     end
 
     -- ---------------------------------------------------------------- UNINSTALL
@@ -1111,6 +1252,8 @@ local function start(core)
         unAsk = nil
         browse:closeUninstall()
         if ins.job or not unstageApi then return end
+        afterIcon("uninstall", function() -- v2 story 12: after a running icon job
+        if ins.job then say(fmt("busy")) return end
         local okS, job, why = pcall(unstageApi, a.id, a.version)
         if okS and math.type(job) == "integer" then
             ins.job, ins.polls, ins.name, ins.kind, ins.target = job, 0, a.name, "uninstall", a.id
@@ -1126,6 +1269,8 @@ local function start(core)
         if okS and why == "busy" then say(fmt("busy"))
         elseif not okS or reason:find("^error") then say(fmt("uninstallFailed"))
         else say(fmt("uninstallRefused", reason)) end
+        iconPump()
+        end)
     end
 
     -- The main window's notice line and the revoked window's buttons (core calls them inside its hook: after it).
@@ -1147,6 +1292,7 @@ local function start(core)
         elseif info.id == "revoked" then
             log.info("REVIEW closed (%s)", tostring(info.reason or info.event)) -- LATER: nothing staged
         end
+        if (info.id == "install" or info.id == "uninstall") and iconPump then soon("the icons", iconPump) end -- v2 story 12
     end)
     if not okIW then warnOnce("watch-install", "the install window can't be watched: %s", tostring(errIW):match("^[^\n]*")) end
     if catalogApi and not stageApi then warnOnce("no-stage", "%s has no core.catalog.stage: the window has no INSTALL", CORE) end

@@ -13,14 +13,22 @@
 --   m:setPending(count)        QUIT GAME and the banner while count > 0; m:setRestartable(on) RESTART NOW beside them
 --   m:setInstalling(on)        while a stage or unstage runs, the panel's INSTALL / UPDATE / UNINSTALL are disabled
 --   m:togglePanel()            X: the details panel hidden (the list wider) or shown again
+--   m:refreshIcons()           v2 story 12: the rows' and the panel's tile or icon again (an icon became ready)
 --   m.tab, m.shown, m.matched, m.total, m.filters, m.panelShown, m.panelKey   the window's state now
 -- data = { inv = <inventory rows>, cat = <Catalog.model rows>, rev = <revoked rows>, state = "checking" | "ok" | "copy" |
 --          "unavailable" | "refused" | "error" | "none", outcome, buildKnown, indexIssued, revokedIssued, now,
---          pending = { [id] = true }, catalog = <boolean: core.catalog exists>, canUninstall = <boolean> }
+--          pending = { [id] = true }, catalog = <boolean: core.catalog exists>, canUninstall = <boolean>,
+--          images = <boolean: core has ui.image.file and ui.image.status>, iconReady = { [sha256] = true } }
+-- v2 story 12: a row or the panel shows the item's icon ({ cache = <sha256> }, 56 units) in place of its letter tile when
+-- the sha is ready (core fetched it this session), images is true and the sha has not failed: image.status is read
+-- after the source is set and once more about 600 ms later while it says pending; "failed" marks the sha bad for the
+-- session (m.iconBad) and every element showing it goes back to the letter tile. Logs ICON show <row|panel> <id>
+-- as=<icon|letter> and ICON failed <id> <reason>, only on change and for at most MAX_ICON_LOGS ids.
 -- Callbacks the caller sets (each runs after core's hook, through defer): onInstall(id) (INSTALL or UPDATE),
 -- onUninstall(id), onConfigure(invKey), onToggle(invKey), onRevoked(id) (DETAILS on a revoked row: the revoked window),
 -- onRefresh(), onQuit(), onRestart(), onBeforeTab(tab) -> data | nil (before a switch fills), onTab(tab) (after it), onFilled(tab, shown, matched, total, all) (after
--- every fill), onDetails(item, lines) (DETAILS showed the panel); defer(what, fn); log(fmt, ...) (INFO lines).
+-- every fill), onDetails(item, lines) (DETAILS showed the panel); defer(what, fn); after(ms, what, fn) (v2 story 12: fn
+-- about ms later; defer when unset); log(fmt, ...) (INFO lines).
 --
 -- Layout (reference/mod-manager-layout-d.html, in core's game look):
 --   top-left:     the title; the tab row (tab.installed, tab.browse, tab.updates; the current one selected); the
@@ -29,7 +37,7 @@
 --   top-right:    the details panel dp, the list's side panel (Right from a row's button, Left back).
 --   bottom-right: the message line, the banner, the footer row (REFRESH on BROWSE and UPDATES, RESTART NOW, QUIT GAME),
 --                 the prompt row (A, X, Y, LB/RB, B with captions, then <shown> OF <total> MODS). BACK is core's.
---   row m<n>:     a letter tile m<n>.ic, a vertical panel m<n>.tx (m<n>.nm name and version, m<n>.ds description,
+--   row m<n>:     a letter tile m<n>.ic or the icon m<n>.im (v2 story 12; exactly one shows), a vertical panel m<n>.tx (m<n>.nm name and version, m<n>.ds description,
 --                 m<n>.sub state and primary category), the warning image m<n>.w, the one button m<n>.act.
 -- Rows are made as first needed and hidden past the count, never removed. Every click is addressed by the item's key
 -- at the click; when the list changed meanwhile, nothing runs and the message reads MOD LIST CHANGED.
@@ -61,6 +69,9 @@ Manager.DEP_LINES = 4
 Manager.PANEL_TITLE_CHARS, Manager.PANEL_LINE_CHARS = 30, 72
 Manager.STATUS_LINES = 3
 Manager.MAX_LOG_ROWS = 250
+Manager.ICON_PX = 56          -- v2 story 12: a row's and the panel's icon, the tile's size
+Manager.ICON_RECHECK_MS = 600 -- v2 story 12: image.status read again once while pending
+Manager.MAX_ICON_LOGS = 512   -- v2 story 12: distinct (where, id) pairs whose ICON show line is logged
 Manager.GLYPHS = {            -- the prompt's glyphs and their colours (linear RGB)
     { id = "a", key = "padA", caption = nil, colour = { r = 0.11, g = 0.52, b = 0.07, a = 1 } },
     { id = "x", key = "padX", caption = nil, colour = { r = 0.04, g = 0.27, b = 0.69, a = 1 } },
@@ -78,7 +89,7 @@ function Manager.new(ui, strings)
     return setmetatable({ ui = ui, S = strings, lang = "en", tab = "installed", made = 0, cells = {}, shown = {}, matched = 0,
         total = 0, filters = { q = "", ["for"] = "game" }, panelShown = true, panelKey = nil,
         d = { inv = {}, cat = {}, rev = {}, state = "none", pending = {} }, message = nil, pending = 0, restartable = false,
-        installing = false, texts = {}, vis = {}, logged = {} }, Manager)
+        installing = false, texts = {}, vis = {}, logged = {}, iconBad = {}, iconLogged = {}, nIconLogged = 0 }, Manager)
 end
 
 function Manager:str(key) return self.S.get(key, self.lang) end
@@ -91,6 +102,9 @@ local function later(self, what, fn)
     if self.defer then self.defer(what, fn) else fn() end
 end
 local function info(self, fmt, ...) if self.log then self.log(fmt, ...) end end
+local function after(self, ms, what, fn)
+    if self.after then self.after(ms, what, fn) else later(self, what, fn) end
+end
 
 -- Text and visibility, only when they changed.
 function Manager:setText(key, h, text)
@@ -201,6 +215,18 @@ function Manager:buildPanel()
     local function at() return { panel = self.dp } end
     local function body(id, font) self.vis[id] = true return ui.text.create{ id = id, text = "", place = at(), style = { font = font or "body" } } end
     local p = { desc = {}, needs = {}, st = {} }
+    -- v2 story 12: the mod's letter tile or its icon, above the title (exactly one shows while a mod is selected), in
+    -- a row of their own so they keep their size (a vertical panel stretches its children across its width)
+    p.hd = ui.row.create{ id = "dp.hd", place = at() }
+    self.vis["dp.hd"] = true
+    p.tileSpec = { id = "dp.tile", text = "?", place = { row = p.hd }, style = { font = "heading", minWidth = Manager.TILE, align = "center", background = Rows.PALETTE[1] } }
+    p.tile = ui.text.create(p.tileSpec)
+    p.tileColour, p.tileLetter = 1, "?"
+    self.vis["dp.tile"] = true
+    p.imSpec = { id = "dp.im", place = { row = p.hd }, size = Manager.ICON_PX }
+    p.im = ui.image.create(p.imSpec)
+    self.vis["dp.im"] = true
+    self:show("image", "dp.im", p.im, false)
     p.title = ui.text.create{ id = "dp.title", text = "", place = at(), style = { font = "heading", minWidth = Manager.PANEL_W } }
     p.ver = body("dp.ver", "small")
     for k = 1, Manager.DESC_LINES do p.desc[k] = body("dp.d" .. k) end
@@ -255,6 +281,11 @@ function Manager:makeRow(n)
     c.icSpec = { id = p .. ".ic", text = "?", place = { row = c.row }, style = { font = "heading", minWidth = Manager.TILE, align = "center", background = Rows.PALETTE[1] } }
     c.icH = ui.text.create(c.icSpec)
     c.colour = 1
+    -- v2 story 12: the icon, made once next to the tile and hidden until the item's icon is ready
+    c.imSpec = { id = p .. ".im", place = { row = c.row }, size = Manager.ICON_PX }
+    c.imH = ui.image.create(c.imSpec)
+    ui.image.setVisible(c.imH, false)
+    c.icVis, c.imVis, c.imSha = true, false, nil
     c.tx = ui.panel.create{ id = p .. ".tx", place = { row = c.row, fill = 1 }, layout = "vertical", style = { background = "none", padding = "none" } }
     c.nmH = ui.text.create{ id = p .. ".nm", text = "", place = { panel = c.tx }, style = { font = "body", overflow = "ellipsis" } }
     c.dsH = ui.text.create{ id = p .. ".ds", text = "", place = { panel = c.tx }, style = { font = "small", overflow = "ellipsis" } }
@@ -308,6 +339,80 @@ end
 
 function Manager:actOf(it) return Rows.action(it, self.d.pending) end
 
+-- ---------------------------------------------------------------- v2 story 12: icons
+-- The sha256 to show for an item now, or nil (the letter tile).
+function Manager:iconOf(it)
+    local d = self.d
+    local ic = it and it.icon
+    if not (d.images == true and type(ic) == "table" and type(ic.sha256) == "string") then return nil end
+    local sha = ic.sha256
+    if not (type(d.iconReady) == "table" and d.iconReady[sha]) or self.iconBad[sha] then return nil end
+    return sha
+end
+
+local function iconLog(self, where, it, as)
+    if self.d.images ~= true then return end -- an older core: letters only, nothing to say
+    local key = where .. " " .. Catalog.token(it.logId)
+    if self.iconLogged[key] == as then return end
+    if not self.iconLogged[key] then
+        if self.nIconLogged >= Manager.MAX_ICON_LOGS then return end
+        self.nIconLogged = self.nIconLogged + 1
+    end
+    self.iconLogged[key] = as
+    info(self, "ICON show %s %s as=%s", where, Catalog.token(it.logId), as)
+end
+
+-- A sha whose image failed: bad for the session; every element showing it goes back to its letter tile.
+function Manager:iconFailed(sha, it, reason)
+    if self.iconBad[sha] then return end
+    self.iconBad[sha] = true
+    local why = Catalog.token((tostring(reason or "failed"):gsub("%s+", "-")))
+    info(self, "ICON failed %s %s", Catalog.token(it and it.logId or sha), why)
+    if self.built and self:isOpen() then self:refreshIcons() end
+end
+
+-- image.status of h, which shows sha for it (just set): failed marks the sha bad; pending is read again once, later.
+-- still(): whether h still shows sha then.
+function Manager:checkIcon(h, sha, it, still)
+    local status = self.ui.image.status
+    if type(status) ~= "function" then return end
+    local okS, st, why = pcall(status, h)
+    if not okS then return end
+    if st == "failed" then self:iconFailed(sha, it, why) return end
+    if st ~= "pending" then return end
+    after(self, Manager.ICON_RECHECK_MS, "the icon's status", function()
+        if not still() or self.iconBad[sha] then return end
+        local okL, st2, why2 = pcall(status, h)
+        if okL and st2 == "failed" then self:iconFailed(sha, it, why2) end
+    end)
+end
+
+-- One tile-or-icon slot: shows sha's icon (sha) or the letter tile (nil). slot = { icVis, imVis, imSha }; handles ic, im.
+function Manager:applyIcon(slot, kind, icKey, imKey, ic, im, sha, it, where)
+    local ui = self.ui
+    if sha and slot.imSha ~= sha then
+        ui.image.set(im, { image = { cache = sha } })
+        slot.imSha = sha
+        self:checkIcon(im, sha, it, function() return slot.imSha == sha and slot.imVis == true end)
+        if self.iconBad[sha] then sha = nil end -- failed at once: the tile after all
+    end
+    local showIm = sha ~= nil
+    if slot.imVis ~= showIm then ui.image.setVisible(im, showIm); slot.imVis = showIm end
+    if slot.icVis ~= not showIm then ui[kind].setVisible(ic, not showIm); slot.icVis = not showIm end
+    if icKey then self.vis[icKey], self.vis[imKey] = slot.icVis, slot.imVis end
+    if it then iconLog(self, where, it, showIm and "icon" or "letter") end
+end
+
+-- An icon became ready (or failed): every visible row's slot and the panel's again (no other cell changes).
+function Manager:refreshIcons()
+    if not (self.built and self:isOpen()) then return end
+    for n = 1, self.made do
+        local c, it = self.cells[n], self.shown[n]
+        if it and c.visible then self:applyIcon(c, "text", nil, nil, c.icH, c.imH, self:iconOf(it), it, "row") end
+    end
+    self:fillPanel()
+end
+
 function Manager:fillRow(c, it)
     local ui = self.ui
     local letter = Rows.letter(it.name)
@@ -318,6 +423,7 @@ function Manager:fillRow(c, it)
         c.colour, c.ic = colour, letter
     end
     if c.ic ~= letter then ui.text.set(c.icH, letter); c.ic = letter end
+    self:applyIcon(c, "text", nil, nil, c.icH, c.imH, self:iconOf(it), it, "row")
     local nm = cut(it.name, 64) .. "  " .. cut(self:versionOf(it), 64)
     if c.nm ~= nm then ui.text.set(c.nmH, nm); c.nm = nm end
     local ds = cut(Catalog.cutChars(it.desc or "", Catalog.MAX_DESCRIPTION), Screen.MAX_TEXT)
@@ -505,6 +611,25 @@ function Manager:fillPanel()
     local l = it and self:panelLines(it) or { desc = {}, needs = {}, st = {} }
     if it then self:setText("dp.title", p.title, l.title) end
     self:show("text", "dp.title", p.title, it ~= nil)
+    -- v2 story 12: the tile or the icon above the title; neither with NO MOD SELECTED
+    self:show("row", "dp.hd", p.hd, it ~= nil)
+    if it then
+        local letter = Rows.letter(it.name)
+        local colour = Rows.colour(it.id or (it.inv and it.inv.folder) or it.key)
+        if p.tileColour ~= colour then
+            p.tileSpec.text, p.tileSpec.style.background = letter, Rows.PALETTE[colour]
+            ui.text.create(p.tileSpec)
+            p.tileColour, p.tileLetter = colour, letter
+            self.texts["dp.tile"] = letter
+        end
+        self:setText("dp.tile", p.tile, letter)
+        p.slot = p.slot or { icVis = self.vis["dp.tile"], imVis = self.vis["dp.im"] }
+        p.slot.icVis, p.slot.imVis = self.vis["dp.tile"], self.vis["dp.im"]
+        self:applyIcon(p.slot, "text", "dp.tile", "dp.im", p.tile, p.im, self:iconOf(it), it, "panel")
+    else
+        self:show("text", "dp.tile", p.tile, false)
+        self:show("image", "dp.im", p.im, false)
+    end
     txt("dp.ver", p.ver, l.ver)
     for k = 1, Manager.DESC_LINES do txt("dp.d" .. k, p.desc[k], l.desc[k]) end
     txt("dp.cat", p.cat, l.cat)

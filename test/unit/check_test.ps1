@@ -52,7 +52,7 @@ $SW = @{
 function Sc([string] $s) { " | scope=$s | stip=$($SW[$s]) | runs=RUNS ON: $($SW[$s])" }
 $rowLines = @(
     ("ROW Nucleus | 0.8.0 | toggle=lock | box=none | gear=dim | status=0 | icons=- | need=- | build=V8.2.3 26601774" + (Sc 'client'))
-    ("ROW Mod Manager | $MV | toggle=lock | box=none | gear=dim | status=0 | icons=- | need=>=0.28.0 | build=V8.2.3 26601774" + (Sc 'client'))
+    ("ROW Mod Manager | $MV | toggle=lock | box=none | gear=dim | status=0 | icons=- | need=$((Get-Content (Join-Path $repo 'mod.json') -Raw | ConvertFrom-Json).dependsOn[0].version) | build=V8.2.3 26601774" + (Sc 'client'))
     ("ROW Mod Manager Base | 1.0.0 | toggle=on | box=live | gear=dim | status=0 | icons=- | need=>=0.12.0 | build=V8.2.3 26601774" + (Sc 'host'))
     ("ROW Mod Manager Dep | 1.0.0 | toggle=on | box=live | gear=dim | status=0 | icons=- | need=- | build=V8.2.3 26601774" + (Sc 'both'))
     ("ROW ModManagerBare | - | toggle=off | box=live | gear=dim | status=0 | icons=- | need=- | build=-" + (Sc 'unknown'))
@@ -442,10 +442,12 @@ Expect ($bgood + (L $M 'WARN catalog package 3 skipped: no name')) 'browse' 1 'b
 
 # ---------------------------------------------------------------- install (Mod Manager v2 story 5): two sessions in one log
 $HCID = 'nuclearnightmare-community.hud-clock'
+# main.lua's runtime need (connect's need, the READY line); mod.json's dependsOn is newer on purpose (v2 story 12)
+$NEEDV = [regex]::Match((Get-Content (Join-Path $repo 'Scripts\main.lua') -Raw), 'local CORE, NEED, ME = "[^"]+", "([^"]+)"').Groups[1].Value
 function InstallSession([int] $n) {
     $l = (Start-Log) + @(
         (L $D 'SCENARIO install'), (L $D "INSTALL session $n"), (L $D 'LOADED 30 steps'),
-        (L $M 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'), (L $M 'CATALOG refresh job=1'), (L $M "READY entry=manage need=$((Get-Content (Join-Path $repo 'mod.json') -Raw | ConvertFrom-Json).dependsOn[0].version)"),
+        (L $M 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'), (L $M 'CATALOG refresh job=1'), (L $M "READY entry=manage need=$NEEDV"),
         (L $M "APPLY status staged=none result=$(if ($n -eq 1) { 'none' } else { 'applied' }) changes=0 attempts=0"),
         (L $M 'CATALOG done outcome=ok source=network packages=5 index_issued=2026-11-21T00:59:08Z'))
     if ($n -eq 1) {
@@ -495,7 +497,7 @@ $TX = '0123456789abcdef0123456789abcdef'
 function UpdateSession([int] $n) {
     $l = (Start-Log) + @(
         (L $D 'SCENARIO update'), (L $D "UPDATE session $n"), (L $D 'LOADED 90 steps'),
-        (L $M 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'), (L $M 'CATALOG refresh job=1'), (L $M "READY entry=manage need=$((Get-Content (Join-Path $repo 'mod.json') -Raw | ConvertFrom-Json).dependsOn[0].version)"),
+        (L $M 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'), (L $M 'CATALOG refresh job=1'), (L $M "READY entry=manage need=$NEEDV"),
         (L $M "APPLY status staged=none result=$(if ($n -eq 1) { 'none' } else { 'applied' }) changes=0 attempts=0"))
     if ($n -eq 1) {
         $l += L 'Nucleus' 'native: catalog: NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE: catalog-test.json read (keys 3, proxy 127.0.0.1:5, pinned certificate yes)'
@@ -561,7 +563,7 @@ $WPID = 'nuclearnightmare-community.waypoints'
 function LayoutSession([int] $n) {
     $l = (Start-Log) + @(
         (L $D 'SCENARIO layout'), (L $D "LAYOUT session $n"), (L $D 'LOADED 120 steps'),
-        (L $M 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'), (L $M 'CATALOG refresh job=1'), (L $M "READY entry=manage need=$((Get-Content (Join-Path $repo 'mod.json') -Raw | ConvertFrom-Json).dependsOn[0].version)"),
+        (L $M 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'), (L $M 'CATALOG refresh job=1'), (L $M "READY entry=manage need=$NEEDV"),
         (L $M "APPLY status staged=none result=$(if ($n -eq 1) { 'none' } else { 'applied' }) changes=0 attempts=0"))
     if ($n -eq 1) {
         $l += L 'Nucleus' 'native: catalog: NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE: catalog-test.json read (keys 3, proxy 127.0.0.1:5, pinned certificate yes)'
@@ -644,6 +646,59 @@ ExpectLayout (LayoutLog) 1 'layout: a missing screenshot folder fails' 'no scree
 [IO.File]::WriteAllBytes((Join-Path $shotDir 'sp-d-updates.png'), [byte[]](137, 80, 78, 71))
 (Get-Item (Join-Path $shotDir 'sp-d-browse.png')).LastWriteTime = [datetime]'2026-11-01T00:00:00'
 ExpectLayout (LayoutLog) 1 'layout: a screenshot older than the log fails' 'sp-d-browse\.png is older than the log'
+
+# ---------------------------------------------------------------- icons (Mod Manager v2 story 12): one session
+$IMID = 'nuclearnightmare-community.icon-mismatch'
+function IconsLog {
+    $l = (Start-Log) + @(
+        (L $D 'SCENARIO icons'), (L $D 'LOADED 90 steps'),
+        (L $M 'CONNECT ok Nucleus 0.33.0 (pong 0.33.0 boot=1)'), (L $M 'CATALOG refresh job=1'), (L $M "READY entry=manage need=$NEEDV"),
+        (L $M 'APPLY status staged=none result=none changes=0 attempts=0'),
+        (L 'Nucleus' 'native: catalog: NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE: catalog-test.json read (keys 3, proxy 127.0.0.1:5, pinned certificate yes)'),
+        (L $M 'CATALOG done outcome=ok source=network packages=6 index_issued=2026-11-21T00:59:08Z'),
+        (L $M "ICON fetch $HCID v=0.3.1 job=2"), (L $D 'OK ICHELD x'),
+        (L $M 'TAB installed shown=2 total=2'), (L $M "MROW installed 1 id=$NUID act=update state=update"), (L $M "MROW installed 2 id=$HCID act=update state=revoked"),
+        (L $M "ICON show row $WPID as=letter"),
+        (L $M 'TAB browse shown=2 total=2'), (L $M "MROW browse 1 id=$HCID act=update state=revoked"), (L $M "MROW browse 2 id=$WPID act=install state=available"),
+        (L $D 'OK ICWPROW x'), (L $M "ACTION install $WPID"), (L $M "INSTALL ask $WPID set=$WPID@0.3.1"),
+        (L $M 'ICON busy-wait install'), (L $D 'OK ICBUSYWAIT x'), (L $D 'OK ICNOTBUSY x'), (L $D 'OK ICRELEASE x'),
+        (L $M "ICON done $HCID outcome=ok cached=0"), (L $M 'INSTALL stage job=3'),
+        (L $M "INSTALL done outcome=ok txn=$TX owners=1 ops=9"), (L $M 'APPLY start ok'), (L $D 'OK ICINSTALL x'),
+        (L $M "ICON fetch $WMID v=0.2.1 job=4"), (L $M "ICON done $WMID outcome=ok cached=0"),
+        (L $M "ICON fetch $WPID v=0.3.1 job=5"), (L $M "ICON done $WPID outcome=ok cached=0"),
+        (L $M "ICON fetch $IMID v=0.1.0 job=6"), (L $M "ICON done $IMID outcome=hash-mismatch cached=0"),
+        (L $M "WARN image 'm3.im': cache '$('ab' * 32)' can't be shown (600x600 pixels, outside 64 to 512); showing a placeholder"),
+        (L $M "ICON failed $WMID 600x600-pixels,-outside-64-to-512"),
+        (L $M "ICON show row $HCID as=icon"), (L $M "ICON show row $WPID as=icon"), (L $M "ICON show row $WMID as=letter"),
+        (L $M "ICON show row $IMID as=letter"), (L $M "ICON show row $NUID as=letter"), (L $M "ICON show panel $NUID as=letter"), (L $M "ICON show panel $HCID as=icon"),
+        (L $D 'OK ICSLOT installed HUD Clock shows icon (icon)'), (L $D 'OK ICSLOT browse Map Waypoints+ shows icon (icon)'),
+        (L $D 'OK ICSLOT browse Whistle Emote Mute shows letter (letter)'), (L $D 'OK ICSLOT browse Icon Mismatch shows letter (letter)'),
+        (L $D 'OK ICPANELICON x'), (L $D 'OK ICPANELLETTER x'), (L $D 'OK ICLOG x'), (L $D 'OK ICMISMATCH x'), (L $D 'OK ICNOCORE x'),
+        (L $D 'END result=PASS checks=30 failures=0'))
+    $l + @("[run.ps1] FIXTURE server pid=7 port=50123 cert=$('ab' * 32) config=NuclearNightmare/Binaries/Win64/ue4ss/NucleusData/catalog-test.json", '[run.ps1] RUN finished',
+        ('[run.ps1] FILES changed: mods.txt sha256 ' + ('A' * 64) + ' -> ' + ('B' * 64)))
+}
+$icShots = Join-Path $tmp 'icshots'
+New-Item -ItemType Directory -Force $icShots | Out-Null
+foreach ($sh in 'ic-installed', 'ic-browse', 'ic-panel-icon', 'ic-panel-letter') { [IO.File]::WriteAllBytes((Join-Path $icShots "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
+function ExpectIcons([string[]] $log, [int] $code, [string] $name, [string] $mustSay, [string] $shots = $icShots) {
+    $p = Join-Path $tmp "icons-$([guid]::NewGuid().ToString('N').Substring(0, 6)).log"
+    Set-Content $p $log
+    $out = & pwsh -NoProfile -NonInteractive -File $check -Log $p -Scenario icons -Target vm -CoreManifest $coreManifest -ShotDir $shots 2>&1 | Out-String
+    $ok = $LASTEXITCODE -eq $code -and (-not $mustSay -or $out -match $mustSay)
+    if ($ok) { $script:passed++ } else { $script:failed++; Write-Host "FAIL $name (exit $LASTEXITCODE, want $code)"; Write-Host ($out -split "`n" | Where-Object { $_ -match 'FAIL|warn' } | Out-String) }
+}
+$ic = IconsLog
+ExpectIcons $ic 0 'icons: passes' 'All checks passed'
+ExpectIcons ($ic | Where-Object { $_ -notmatch 'ICON busy-wait install' }) 1 'icons: no busy-wait fails' 'busy-wait'
+ExpectIcons (@($ic | Where-Object { $_ -notmatch 'INSTALL stage job=' }) | ForEach-Object { $_; if ($_ -match 'ICON busy-wait install') { L $M 'INSTALL stage job=3' } }) 1 'icons: the stage before the icon job ended fails' 'want increasing'
+ExpectIcons ($ic + (L $M "ICON show row $IMID as=icon")) 1 'icons: IconMismatch shown as an icon fails' 'icon-mismatch'
+ExpectIcons ($ic + (L $M "ICON fetch $NUID v=0.33.1 job=9")) 1 'icons: an icon asked for core fails' 'ICON fetch'
+ExpectIcons ($ic + (L $M 'WARN something else')) 1 'icons: another WARN fails' 'WARN'
+ExpectIcons ($ic + (L $M "ICON failed $HCID not-a-PNG")) 1 'icons: HUD Clock failed fails' 'ICON failed'
+ExpectIcons ($ic -replace "ICON done $IMID outcome=hash-mismatch", "ICON done $IMID outcome=ok") 1 'icons: no hash-mismatch fails' 'hash-mismatch'
+ExpectIcons ($ic + (L $M 'CATALOG refresh busy')) 1 'icons: CATALOG refresh busy fails' 'refresh busy'
+ExpectIcons $ic 1 'icons: a missing screenshot folder fails' 'no screenshot folder' (Join-Path $tmp 'no-icshots')
 
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host ("check_test: {0} passed, {1} failed" -f $script:passed, $script:failed)

@@ -2,6 +2,18 @@
 
 All notable changes to the Mod Manager are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] - 2026-11-23
+
+### Added
+
+- Mod icons (Mod Manager v2 story 12). After every successful catalog refresh, the icon of each package's shown version (`icon = { url, sha256, size }` in the catalog) is fetched through Nucleus (`core.catalog.icon`, kept as `NucleusData/downloads/<sha256>.png`), one at a time in catalog order, at most 64 per session and each picture once per session. A row's letter tile and the details panel's new tile slot (above the title) show the icon instead, 56 units (`m<n>.im`, `dp.tile`, `dp.im`); an installed mod shows its catalog package's icon. The letter tile stays when there is no icon, the download fails, or Nucleus can't show the picture (`image.status` failed). A refresh, install, update or uninstall pressed while an icon downloads waits for it, never CATALOG BUSY. A malformed icon in the catalog is treated as none (one WARN per package).
+- Log lines `ICON fetch <id> v=<v> job=<n>`, `ICON done <id> outcome=<o> cached=<0|1>`, `ICON busy-wait <action>`, `ICON show <row|panel> <id> as=<icon|letter>`, `ICON failed <id> <reason>`.
+- The `icons` test scenario (VM, the layout deploy with icons drawn at deploy time; screenshots `sp-ic-installed`, `sp-ic-browse`, `sp-ic-panel-icon`, `sp-ic-panel-letter`). The workspace's fixture server holds an answer while a named file exists (`holdFile`).
+
+### Changed
+
+- Installs with Nucleus 0.33.0 or newer (`dependsOn` `>=0.33.0`, was `>=0.28.0`), which downloads and shows icons. It still runs on Nucleus 0.28.0 or newer (the connect need stays `>=0.28.0`) and then shows letter tiles only.
+
 ## [0.9.0] - 2026-11-21
 
 ### Changed
