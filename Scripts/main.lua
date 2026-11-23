@@ -863,8 +863,9 @@ local function start(core)
             d and Catalog.token(d.indexIssued) or "-")
         if mgr:isOpen() then refresh() end -- the installed rows and the catalog's, joined again
         if updateNotices then updateNotices() end -- v2 story 6: after every done
-        -- v2 story 12: the icons of this verified catalog (an ok refresh), else the queue goes on
-        if outcome == "ok" and cat.decoded then iconQueue() else iconPump() end
+        -- v2 story 12: the icons of this verified catalog (an ok refresh). Any other outcome: core forgot its verified
+        -- catalog, so the queue is dropped untried (the next ok refresh queues those icons again).
+        if outcome == "ok" and cat.decoded then iconQueue() else icons.queue = {} end
     end
 
     local pollOnce
