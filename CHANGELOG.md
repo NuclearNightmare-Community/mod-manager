@@ -2,14 +2,42 @@
 
 All notable changes to the Mod Manager are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] - 0.11.0
+## [Unreleased] - 0.12.0
+
+Game: Nuclear Nightmare V8.2.3 (build 26601774). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.36.0.
+
+For players: the MOD MANAGER window keeps one size, says for every installed mod whether it is on, off, paused or always on, has an UPDATE ALL button and says what a mod needs in plain words.
 
 ### Added
 
-- DISABLE MODS / ENABLE MODS (Mod Manager v2 story 11). DISABLE MODS in the footer turns every mod that is on off for the next start (not Nucleus, the Mod Manager or UE4SS's own), Blueprint mods (paks) included; ENABLE MODS (in the footer, the paused banner, or the title-screen notice `MODS PAUSED (<n>) · ENABLE`) puts back exactly the set that was on. Both are applied by Nucleus's helper after the game has closed (RESTART NOW), with a full rollback on any failure. While paused the window shows the paused banner and each paused mod as `PAUSED` with its TURN ON disabled. A mod installed while paused stays off until ENABLE MODS.
+- Mod Manager v2 story 13. INSTALLED rows: a state column (a mark and a word: `ALWAYS ON` with a lock for Nucleus and the Mod Manager, `ON`, `OFF`, `PAUSED` with our own two-bar mark `img/paused.png`, `ON AFTER RESTART`, `OFF AFTER RESTART`) and at most one flag (`AFTER RESTART`, `REVOKED`, `NEEDS`, `UPDATE`; its tooltip says the whole sentence). Revoked rows sort first.
+- SHOW on INSTALLED: ALL, ON, OFF, UPDATES, PROBLEMS. The count on the filter row: `<n> MODS`, or `SHOWING <n> OF <m> MODS`.
+- UPDATE ALL (`<n>`): every update of a mod that is on (paused and always-on mods included; off mods are left out and update from their row), with every missing or too-old dependency, in one confirm and one stage job (`Catalog.installSetMany`).
+- UNDO: TURN ON / TURN OFF on a mod changed this session reads UNDO and puts it back.
+- The details panel's always-on line for Nucleus and the Mod Manager, its NEEDS heading with one icon per need, `VERSION · FOR GAME · <state>`.
+- Log lines `SHOW <value> shown=<n> total=<n>`, `UPDATEALL n=<n> skipped=<ids|->`, `UPDATE ask all n=<n> set=...`, `NEEDTEXT <id> <i> <text>`.
+
+### Changed
+
+- The window is a fixed card (1500 x 900, Nucleus's `screen.open{ size }`): focus moves, the details panel, filters and the refresh tick never resize or move it. The list and the details panel are fixed boxes; the panel's text wraps at its width, the description stops at 4 lines, and SOURCE is the first line dropped when the panel runs out of height.
+- Tabs are Nucleus's tab bar: INSTALLED (with the update count) and BROWSE (disabled without the catalog); LB/RB and Q/E wrap. The UPDATES tab is INSTALLED's SHOW UPDATES. SCOPE is on BROWSE only.
+- Key hints are Nucleus's hint bar (A, X HIDE / SHOW DETAILS, Y SEARCH, LB/RB TABS, B BACK at the right, the last-used device's glyphs); the coloured glyph tiles and the separate BACK button are gone.
+- The message line always keeps its space and shows `CHANGES APPLY AFTER A RESTART.` while changes are pending (no banner of its own).
+- Needs in words everywhere (the panel, the status tooltips, Configure's NUCLEUS line): `NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0`, `... · NOT INSTALLED`, `<NAME> · TURNED OFF`, `<NAME> · UNKNOWN VERSION NEED`, `MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE`. MET and NOT MET are gone.
+- Pausing is worded PAUSE MODS (the footer, only while nothing is paused) and RESUME MODS (only in the window's notice slot, present when the mods were paused at the open, and the title-screen notice `MODS PAUSED (<n>) · RESUME`): `MODS PAUSED: ONLY NUCLEUS AND MOD MANAGER RUN.`, `<n> MODS PAUSE WHEN THE GAME RESTARTS.`, `<n> MODS RESUME WHEN THE GAME RESTARTS.`. The log keeps its `PAUSE` / `ENABLE` tags.
+- `MROW <tab> <id> state=<key> flag=<key|none> act=<act>` (was `MROW <tab> <n> id=<id> act=<act> state=<s>`).
+- The package ships `Mods/ModManager/img/paused.png`.
+- Needs Nucleus 0.36.0 or newer, to install and to run (`dependsOn` and the connect need `>=0.36.0`).
+- Tests: the `layout` scenario drives the fixed card (`FIXSIZE`), the state words, SHOW, the flags, the needs, UNDO and the always-on line (screenshots `sp-p13-*`); `update` drives UPDATE ALL with WhistleMute off (the fixture offers it one patch newer); `pause` checks the notice slot's single RESUME MODS.
+
+## [0.11.0] - not released on its own (ships with 0.12.0)
+
+### Added
+
+- PAUSE MODS / RESUME MODS (Mod Manager v2 story 11; the words are 0.12.0's). PAUSE MODS in the footer turns every mod that is on off for the next start (not Nucleus, the Mod Manager or UE4SS's own), Blueprint mods (paks) included; RESUME MODS (in the window's notice slot, or the title-screen notice `MODS PAUSED (<n>) · RESUME`) puts back exactly the set that was on. Both are applied by Nucleus's helper after the game has closed (RESTART NOW), with a full rollback on any failure. While paused the window shows the notice slot and each paused mod as `PAUSED` with its TURN ON disabled. A mod installed while paused stays off until RESUME MODS.
 - Refusals: while a switch waits for the restart, INSTALL, UPDATE, UNINSTALL, TURN OFF / ON and a second switch say `THE MODS SWITCH AT THE NEXT RESTART. RESTART FIRST.`; while another change waits, a switch says `RESTART FIRST: OTHER CHANGES WAIT FOR A RESTART.`
 - Log lines `PAUSE state paused=<bool> n=<n> staged=<s>`, `PAUSE keep=<names>`, `PAUSE stage n=<n> asked=<n>`, `ENABLE stage n=<n> missing=<n>`, `PAUSE|ENABLE refuse ...`, `PAUSE|ENABLE stage refused <reason>`, `NOTICE paused shown n=<n>` and `NOTICE paused removed`.
-- The `pause` test scenario (VM, three sessions; screenshots `sp-pz-staged`, `sp-pz-notice`, `sp-pz-paused`, `sp-pz-session3`). Test deploys write `Mods/ModManager/pause-keep.txt` naming the driver; the package never has it.
+- The `pause` test scenario (VM, three sessions; screenshots `sp-pz-staged`, `sp-pz-notice`, `sp-p13-paused` (0.12.0), `sp-pz-session3`). Test deploys write `Mods/ModManager/pause-keep.txt` naming the driver; the package never has it.
 
 ### Changed
 

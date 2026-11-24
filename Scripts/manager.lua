@@ -126,7 +126,6 @@ local SHOW_KEY = { all = "showAll", on = "showOn", off = "showOff", updates = "s
 local ACT_KEY = { install = "install", update = "update", configure = "configure", details = "details" }
 local STATE_KEY = { pending = "pendingRestart", paused = "paused", revoked = "stRevoked", off = "stOff", installed = "stInstalled",
     available = "stAvailable", ["other-build"] = "stOtherBuild", conflict = "stConflict" }
-local TAB_KEY = { installed = "tabInstalled", browse = "tabBrowse" }
 local cut = Screen.cut
 
 function Manager.new(ui, strings)
