@@ -35,14 +35,20 @@
 -- first (one pressed while an icon job runs waits for it: ICON busy-wait). The window shows a ready icon in place of
 -- the letter tile through core.ui.image's { cache = <sha256> } (features ui.image.file and ui.image.status). An older
 -- core: letter tiles only.
--- v2 story 11: pausing mods (Nucleus 0.34.0's core.pause). DISABLE MODS (the footer) stages one change for core's apply
+-- v2 story 11: pausing mods (Nucleus 0.34.0's core.pause). PAUSE MODS (the footer) stages one change for core's apply
 -- helper that turns off every installed mod that is on, except Nucleus, the Mod Manager and UE4SS's own (and, in a test
--- deploy only, the names in Mods/ModManager/pause-keep.txt); ENABLE MODS (the footer, the paused banner, the
--- title-screen notice "MODS PAUSED (<n>) · ENABLE") stages the exact inverse from core's pause record. Both apply after
+-- deploy only, the names in Mods/ModManager/pause-keep.txt); RESUME MODS (the window's notice slot, the
+-- title-screen notice "MODS PAUSED (<n>) · RESUME") stages the exact inverse from core's pause record. Both apply after
 -- the game exits (RESTART NOW). The Mod Manager names mods only; core works out every file. While a switch is staged,
 -- installs, updates, uninstalls, toggles and a second switch are refused; while another change waits for a restart, a
 -- switch is refused (RESTART FIRST).
-local CORE, NEED, ME = "Nucleus", ">=0.34.0", "ModManager"
+-- v2 story 13 (Nucleus 0.36.0's shared UI pieces): the one window is a fixed card with core's tab bar (INSTALLED with its
+-- update count, BROWSE; UPDATES is INSTALLED's SHOW UPDATES), core's key hints, a state column (ALWAYS ON, ON, OFF,
+-- PAUSED, ON / OFF AFTER RESTART) and one flag per row, needs in words, and UPDATE ALL: one confirm and one stage job
+-- for every update of a mod that is on, with the missing or too old dependencies (Catalog.installSetMany). Pausing is
+-- worded PAUSE MODS / RESUME MODS (the user, 2026-11-23): PAUSE MODS in the footer, RESUME MODS only in the window's
+-- notice slot and the title-screen notice "MODS PAUSED (<n>) · RESUME".
+local CORE, NEED, ME = "Nucleus", ">=0.36.0", "ModManager"
 local ENTRY = "manage"
 local MAX_WARN_KEYS = 64     -- distinct warnings logged per session; then one line says the rest are dropped
 local MAX_LOGGED_ROWS = 512  -- distinct mods whose data is logged per session
@@ -163,7 +169,7 @@ end
 local function start(core)
     local log = core.log
     local ui = type(core.ui) == "table" and core.ui or nil
-    local need = { "menu", "screen", "list", "row", "image", "text", "button", "checkbox", "choice", "slider", "textbox", "panel" }
+    local need = { "menu", "screen", "list", "row", "image", "text", "button", "checkbox", "choice", "slider", "textbox", "panel", "tabs", "hints" }
     local missing = {}
     for _, k in ipairs(need) do if not (ui and type(ui[k]) == "table") then missing[#missing + 1] = k end end
     if #missing > 0 then
@@ -176,7 +182,7 @@ local function start(core)
     -- v2 story 3: core.apply (Nucleus 0.24.0): a change staged for the next exit, applied by core's helper.
     local applyApi = type(core.apply) == "table" and type(core.apply.status) == "function" and type(core.apply.start) == "function"
         and type(core.apply.ack) == "function" and core.apply or nil
-    -- v2 story 4: core.catalog (Nucleus 0.23.0). Missing: no BROWSE or UPDATES tab (one WARN).
+    -- v2 story 4: core.catalog (Nucleus 0.23.0). Missing: BROWSE disabled, no updates (one WARN).
     local catalogApi = type(core.catalog) == "table" and type(core.catalog.refresh) == "function" and type(core.catalog.poll) == "function"
         and core.catalog or nil
     -- v2 story 11: core.pause (Nucleus 0.34.0) and this session's pause state; pz holds the pause code (below).
@@ -548,7 +554,7 @@ local function start(core)
         local _, row = invOf(key)
         if not row then mgr:setMessage(fmt("modListChanged")) return end
         if Screen.toggleKind(row) ~= "box" then return end -- the lock and a pak's fixed state: nothing
-        -- v2 story 11: no toggle while a switch is staged; a paused mod's comes back with ENABLE MODS
+        -- v2 story 11: no toggle while a switch is staged; a paused mod's comes back with RESUME MODS
         pz.read()
         if pz.switchStaged() then log.info("TOGGLE refuse %s switch-staged", row.folder) mgr:setMessage(fmt("switchStaged")) return end
         if pz.set[(row.folder or row.name or ""):lower()] then log.info("TOGGLE refuse %s paused", row.folder) mgr:setMessage(fmt("pausedTip")) return end
@@ -974,8 +980,9 @@ local function start(core)
 
     rebuildModel = buildModel
 
-    -- v2 story 9: BROWSE and UPDATES are tabs of the one window. Before a catalog tab fills, the model again (the
-    -- installed mods and the build as they are now: the menu's footer is up), as story 4's BROWSE did.
+    -- v2 story 9: BROWSE is a tab of the one window (v2 story 13: UPDATES is INSTALLED's SHOW UPDATES). Before it
+    -- fills, the model again (the installed mods and the build as they are now: the menu's footer is up), as story 4's
+    -- BROWSE did.
     mgr.onBeforeTab = function(tab)
         if tab == "installed" then return nil end
         buildModel()
@@ -1071,7 +1078,7 @@ local function start(core)
     end
     updateNotices = function()
         guard("the notices", function()
-            updateMain() -- UPDATES (<n>), the rows' states
+            updateMain() -- the INSTALLED badge (<n>), the rows' states and flags
             titleNotice()
             if view:isRevokedOpen() then view:fillRevoked(Catalog.revokedInstalled(cat.revRows or {}, ins.staged)) end
         end)
@@ -1094,7 +1101,8 @@ local function start(core)
         end
     end
 
-    -- ---------------------------------------------------------------- v2 story 11: DISABLE MODS / ENABLE MODS
+    -- ---------------------------------------------------------------- v2 story 11: PAUSE MODS / RESUME MODS (the log
+    -- keeps its PAUSE / ENABLE tags: a test contract)
     -- A stage (INSTALL, UPDATE, UNINSTALL) while a switch is staged: refused, the message says why. true when refused.
     function pz.refuseStage(tag, id)
         pz.read()
@@ -1147,7 +1155,7 @@ local function start(core)
         elseif why == "nothing to pause" then mgr:setMessage(fmt("nothingToPause"))
         else mgr:setMessage(fmt("pauseRefused", upper(reason))) end
     end
-    -- DISABLE MODS (after core's hook): the pause, staged for the next exit; then core's helper waits (afterStaged).
+    -- PAUSE MODS (after core's hook): the pause, staged for the next exit; then core's helper waits (afterStaged).
     function pz.disable()
         if not pz.api or pz.refused("PAUSE") then return end
         if pz.paused then pz.enable() return end
@@ -1167,7 +1175,7 @@ local function start(core)
         mgr:setMessage(fmt("pauseStaged", r.mods))
         if mgr:isOpen() then refresh() end
     end
-    -- ENABLE MODS (the footer, the paused banner, the title-screen notice; after core's hook): the inverse, from core's
+    -- RESUME MODS (the window's notice slot, the title-screen notice; after core's hook): the inverse, from core's
     -- record.
     function pz.enable()
         if not pz.api or pz.refused("ENABLE") then return end
@@ -1177,13 +1185,13 @@ local function start(core)
         log.info("ENABLE stage n=%d missing=%s", r.mods, tostring(math.tointeger(r.missing) or 0))
         afterStaged()
         pz.read()
-        mgr:setMessage(fmt("enableStaged", r.mods))
+        mgr:setMessage(fmt("resumeStaged", r.mods))
         if mgr:isOpen() then refresh() end
     end
-    mgr.onPause = function() guard("DISABLE MODS", pz.disable) end
-    mgr.onEnable = function() guard("ENABLE MODS", pz.enable) end
-    -- The title-screen notice while paused: one button, top right on core's menu host, "MODS PAUSED (<n>) · ENABLE"; a
-    -- click opens the window and stages ENABLE MODS there (RESTART NOW beside it). Removed once nothing is paused.
+    mgr.onPause = function() guard("PAUSE MODS", pz.disable) end
+    mgr.onEnable = function() guard("RESUME MODS", pz.enable) end
+    -- The title-screen notice while paused: one button, top right on core's menu host, "MODS PAUSED (<n>) · RESUME"; a
+    -- click opens the window and stages RESUME MODS there (RESTART NOW beside it). Removed once nothing is paused.
     function pz.notice()
         if not (pz.api and pz.paused) then
             if pz.noticeEl then
@@ -1196,7 +1204,7 @@ local function start(core)
         local label = Screen.cut(S.fmt("modsPaused", S.language(), pz.n), Screen.MAX_TEXT)
         if pz.noticeLabel == label then return end
         pz.noticeEl = ui.button.create{ id = "tn.paused", label = label, place = { host = "menu", corner = "top-right" },
-            onClick = function() soon("ENABLE MODS", function() openMain() pz.enable() end) end }
+            onClick = function() soon("RESUME MODS", function() openMain() pz.enable() end) end }
         pz.noticeLabel = label
         log.info("NOTICE paused shown n=%d", pz.n)
     end
@@ -1226,7 +1234,8 @@ local function start(core)
             end
         end
         afterStaged()
-        say(fmt(kind == "update" and "updatesOnRestart" or "installsOnRestart", ins.name or "-"))
+        if ins.many then say(fmt("updateAllOnRestart", ins.many)) -- v2 story 13: UPDATE ALL
+        else say(fmt(kind == "update" and "updatesOnRestart" or "installsOnRestart", ins.name or "-")) end
         updateNotices()
     end
 
@@ -1334,6 +1343,36 @@ local function start(core)
             okLabel = S.get(kind == "update" and "update" or "install", view.lang) }
     end
     mgr.onInstall = onInstall
+    -- v2 story 13: UPDATE ALL (manager.lua chose the ids and logged UPDATEALL; after core's hook): one confirm (id install)
+    -- listing every update and every missing or too old dependency of them (Catalog.installSetMany), then the same
+    -- confirm and stage job as UPDATE. Refused while a catalog job runs (CATALOG BUSY) or a switch is staged.
+    mgr.onUpdateAll = function(ids)
+        if not stageApi or type(ids) ~= "table" or #ids == 0 then return end
+        if ins.job or cat.job then log.info("UPDATEALL refuse busy") say(fmt("busy")) return end
+        if pz.refuseStage("UPDATEALL", ids[1]) then return end
+        local set, why, info = Catalog.installSetMany(cat.rows, ids)
+        if not set then
+            log.info("UPDATEALL refuse reason=%s", Catalog.token(why))
+            info = info or {}
+            if why == "unsatisfiable" and info.dep then say(fmt("cantUpdateNeeds", upper(info.name), upper(info.dep), Catalog.clean(info.need or "", 64)))
+            else say(fmt("cantUpdate", upper(info.name or "-"), upper(why))) end
+            return
+        end
+        local also, bytes = {}, 0
+        for _, e in ipairs(set) do
+            bytes = bytes + (e.size or 0)
+            also[#also + 1] = e.flag == "update" and fmt("alsoUpdate", upper(e.name), Catalog.clean(e.version, 64), Catalog.clean(e.from or "-", 64))
+                or fmt("alsoNew", upper(e.name), Catalog.clean(e.version, 64))
+        end
+        local more = #also > Browse.INSTALL_LINES and #also - Browse.INSTALL_LINES or nil
+        while #also > Browse.INSTALL_LINES do table.remove(also) end
+        local size = Catalog.sizeText(bytes)
+        ins.ask = { kind = "update", id = ids[1], name = fmt("countAll", #ids), set = set, many = #ids }
+        log.info("UPDATE ask all n=%d set=%s", #ids, setLog(set))
+        browse.lang = view.lang
+        browse:openInstall{ title = fmt("updateAllTitle", #ids), also = also, more = more, size = fmt("downloadSize", fmt(size.key, size.n)),
+            okLabel = S.get("update", view.lang) }
+    end
     -- The confirm window's INSTALL or UPDATE (after core's hook): the stage job, polled from the game thread.
     browse.onInstallConfirm = function()
         local a = ins.ask
@@ -1348,7 +1387,7 @@ local function start(core)
         for _, e in ipairs(a.set) do list[#list + 1] = { id = e.id, version = e.version } end
         local okS, job, why = pcall(stageApi, list)
         if okS and math.type(job) == "integer" then
-            ins.job, ins.polls, ins.name, ins.kind = job, 0, a.name, a.kind
+            ins.job, ins.polls, ins.name, ins.kind, ins.many = job, 0, a.name, a.kind, a.many
             log.info("%s stage job=%d", tag, job)
             browse:setInstalling(true)
             mgr:setInstalling(true)
@@ -1457,7 +1496,7 @@ local function start(core)
     if catalogApi then
         startRefresh()
     else
-        warnOnce("no-catalog", "%s has no core.catalog: the main window has no BROWSE or UPDATES tab", CORE)
+        warnOnce("no-catalog", "%s has no core.catalog: the main window's BROWSE tab is disabled", CORE)
     end
 
     local okE, err = pcall(ui.menu.entry, { id = ENTRY, label = S.byLanguage("manage"), style = "options",

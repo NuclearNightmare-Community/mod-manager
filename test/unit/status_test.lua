@@ -47,9 +47,9 @@ do -- the matrix: healthy rows none; the fixture build + dependency (two lines);
     local f = st.modmanagerfixture
     eq(table.concat(f.kinds, ","), "build,dep", "fixture: build, then dependency")
     eq(f.tips.build, "MADE FOR GAME V0.0.0 (BUILD 1). THIS GAME: V8.2.3 (BUILD -).", "build tooltip: both games, build unknown as -")
-    eq(f.tips.dep, "NEEDS nuclearnightmare-community.mod-manager-missing (NOT INSTALLED)\nNEEDS Mod Manager Base >=2.0.0 (INSTALLED: 1.0.0)", "one dependency icon, two lines")
+    eq(f.tips.dep, "NEEDS NUCLEARNIGHTMARE-COMMUNITY.MOD-MANAGER-MISSING 1.0.0 OR LATER · NOT INSTALLED\nNEEDS MOD MANAGER BASE 2.0.0 OR LATER · YOU HAVE 1.0.0", "one dependency icon, two lines in words (v2 story 13)")
     eq(#f.lines, 3, "three problem lines")
-    eq(Status.logText(f), "build,dep | MADE FOR GAME V0.0.0 (BUILD 1). THIS GAME: V8.2.3 (BUILD -). / NEEDS nuclearnightmare-community.mod-manager-missing (NOT INSTALLED) / NEEDS Mod Manager Base >=2.0.0 (INSTALLED: 1.0.0)", "the STATUS text")
+    eq(Status.logText(f), "build,dep | MADE FOR GAME V0.0.0 (BUILD 1). THIS GAME: V8.2.3 (BUILD -). / NEEDS NUCLEARNIGHTMARE-COMMUNITY.MOD-MANAGER-MISSING 1.0.0 OR LATER · NOT INSTALLED / NEEDS MOD MANAGER BASE 2.0.0 OR LATER · YOU HAVE 1.0.0", "the STATUS text")
 end
 do -- the build compare: build when both known, else version; unknown on either side: none
     local r = rows()
@@ -95,10 +95,10 @@ do -- dependencies: turned off, unknown version, legacy alias handled upstream (
     local r = rows()
     r[3].state = "off"
     local st = Status.compute(r, { baseline = {}, running = RUN, fmt = fmt })
-    eq(st.modmanagerdep.tips.dep, "NEEDS Mod Manager Base (TURNED OFF)", "the needed mod off: TURNED OFF")
+    eq(st.modmanagerdep.tips.dep, "NEEDS MOD MANAGER BASE · TURNED OFF", "the needed mod off: TURNED OFF")
     r[3].state = "on"; r[3].version = nil
     st = Status.compute(r, { baseline = {}, running = RUN, fmt = fmt })
-    eq(st.modmanagerdep.tips.dep, "NEEDS Mod Manager Base >=1.0.0 (INSTALLED: -)", "unknown version: a problem")
+    eq(st.modmanagerdep.tips.dep, "NEEDS MOD MANAGER BASE 1.0.0 OR LATER · YOU HAVE -", "unknown version: a problem")
     r[3].version = "1.0.0"
     r[4].deps = { { id = BASE } }
     st = Status.compute(r, { baseline = {}, running = RUN, fmt = fmt })

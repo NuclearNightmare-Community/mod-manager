@@ -23,6 +23,7 @@
 -- lines, its settings list (or NO SETTINGS) and its message line in its top-left corner.
 local Screen = {}
 Screen.__index = Screen
+local CORE_FOLDER = "Nucleus"
 
 Screen.ICON = 28           -- icons and icon buttons, square, canvas units
 -- Layout budget of the dialogs' lists (layout units): LIST_RESERVE from the height, SIDE_RESERVE from the width.
@@ -250,13 +251,26 @@ end
 
 -- ---------------------------------------------------------------- Configure
 
--- The Configure window's detail lines for a row: heading, VERSION, NUCLEUS, GAME BUILD, RUNS ON (story 12).
+-- The Configure window's detail lines for a row: heading, VERSION, NUCLEUS, GAME BUILD, RUNS ON (story 12). v2 story
+-- 13: the NUCLEUS line says the need in words (rows.lua needText against the installed core in self.data), never the
+-- raw need string: "NEEDS NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0"; "NUCLEUS -" without a need.
 function Screen:configureLines(row)
     local unknown = self:str("unknown")
+    local need = self:str("nucleus") .. " " .. unknown
+    if row.need then
+        local core
+        for _, r in ipairs(self.data or {}) do
+            if r.state == "locked" and type(r.folder) == "string" and r.folder:lower() == CORE_FOLDER:lower() then core = r end
+        end
+        local function f(key, ...) return self:fmt(key, ...) end
+        local Rows = require("rows") -- (loaded on use: rows.lua needs core's pure modules)
+        need = self:fmt("needsVersion", (Rows.needText(core and core.name or self:str("nucleus"), row.need, core and (core.version or unknown) or nil,
+            { off = false, floor = core and core.floor, fmt = f })))
+    end
     return {
         title = row.name,
         ver = self:str("version") .. " " .. self:versionText(row),
-        need = self:str("nucleus") .. " " .. (row.need or unknown),
+        need = need,
         build = self:str("gameBuild") .. " " .. (row.build or unknown),
         scope = self:scopeLine(row),
     }

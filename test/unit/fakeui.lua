@@ -11,6 +11,10 @@
 -- Story 11: core calls onChange and onClick inside a Blueprint hook. U.toggle / U.pick / U.slide / U.click raise U.inHook
 -- around the callback, and every ui.* call made while it is up is also recorded in U.hookCalls (the dependent must do
 -- no ui work there: an asset load inside a hook stalls the engine).
+-- v2 story 13 (Nucleus 0.36.0, core story 55): screen.open's size (and the actions lb / rb refused next to a keyed tab
+-- bar), core.ui.tabs (create, select, selected, setBadge, setDisabled, setKeys, remove; U.tabKey("rb" | "lb") is LB/RB
+-- or Q/E: the next / previous enabled tab with wrap, its onSelect(id, "keys") inside the hook; U.tabClick(bar, id)) and
+-- core.ui.hints (create, set, remove: U.hints.items(h) reads the items; U.hintClick(key) clicks one with onClick).
 local F = {}
 
 function F.new()
@@ -203,6 +207,104 @@ function F.new()
         setVisible = vis("textbox"),
     }
     U.row = { create = function(o) return create("row", o) end, setVisible = vis("row") }
+    -- core story 55: tab bars and key-hint bars
+    local bars = {}
+    U.tabs = {
+        create = function(o)
+            assert(type(o.tabs) == "table" and #o.tabs >= 1 and #o.tabs <= 8, "tabs.create: 1 to 8 tabs")
+            local ids = {}
+            for _, t in ipairs(o.tabs) do
+                assert(type(t.id) == "string" and t.id:match("^[%w_.-]+$") and #t.id <= 32 and not ids[t.id], "tabs.create: tab id")
+                assert(type(t.label) == "string" and #t.label >= 1 and #t.label <= 32, "tabs.create: label")
+                assert(t.badge == nil or (type(t.badge) == "string" and #t.badge <= 8), "tabs.create: badge")
+                ids[t.id] = t
+            end
+            assert(ids[o.selected] and not ids[o.selected].disabled, "tabs.create: selected must be an enabled tab")
+            assert(type(o.onSelect) == "function", "tabs.create: onSelect")
+            local pl = o.place
+            assert(pl == nil or (type(pl) == "table" and pl.row == nil and pl.list == nil), "tabs.create: never in a row or a list")
+            local win = type(pl) == "table" and pl.screen and pl.screen.id
+            if win and o.keys ~= false then
+                local a = U.actions[win]
+                assert(not (a and (a.lb or a.rb)), "tabs.create: keys with actions.lb / rb")
+            end
+            local h = create("tabbar", o)
+            local el = U.els[h]
+            el.tabs, el.sel, el.keysOn, el.win = {}, o.selected, o.keys ~= false, win
+            for i, t in ipairs(o.tabs) do el.tabs[i] = { id = t.id, label = t.label, badge = t.badge, disabled = t.disabled == true } end
+            bars[#bars + 1] = el
+            return h
+        end,
+        select = function(h, id) rec("tabs.select", h, id) local el = elOf(h) el.sel = id end,
+        selected = function(h) return elOf(h).sel end,
+        setBadge = function(h, id, b) rec("tabs.setBadge", h, id, b)
+            assert(b == nil or (type(b) == "string" and #b <= 8), "tabs.setBadge: badge")
+            for _, t in ipairs(elOf(h).tabs) do if t.id == id then t.badge = b end end end,
+        setDisabled = function(h, id, d) rec("tabs.setDisabled", h, id, d)
+            local el = elOf(h)
+            assert(not (d and el.sel == id), "tabs.setDisabled: the selected tab")
+            for _, t in ipairs(el.tabs) do if t.id == id then t.disabled = d end end end,
+        setKeys = function(h, on) rec("tabs.setKeys", h, on) elOf(h).keysOn = on end,
+        remove = function(h) rec("tabs.remove", h) local el = elOf(h) el.removed, el.visible = true, false end,
+    }
+    function U.tabOf(h, id) for _, t in ipairs(elOf(h).tabs) do if t.id == id then return t end end end
+    -- LB/RB (Q/E) on the top window: its keyed bar steps with wrap, skipping disabled tabs.
+    function U.tabKey(k)
+        local win = U.order[#U.order]
+        for _, el in ipairs(bars) do
+            if el.win == win and el.keysOn and not el.removed then
+                local n, at = #el.tabs, 1
+                for i, t in ipairs(el.tabs) do if t.id == el.sel then at = i end end
+                local dir = k == "lb" and -1 or 1
+                for j = 1, n do
+                    local t = el.tabs[((at - 1 + dir * j) % n) + 1]
+                    if not t.disabled then
+                        if t.id ~= el.sel then el.sel = t.id; inHook(el.onSelect, t.id, "keys") end
+                        return true
+                    end
+                end
+                return false
+            end
+        end
+        return false
+    end
+    function U.tabClick(h, id)
+        local el = elOf(h)
+        local t = U.tabOf(h, id)
+        if not t or t.disabled then return false end
+        el.sel = id
+        inHook(el.onSelect, id, "click")
+        return true
+    end
+    local HINT_KEYS = { a = true, x = true, y = true, lb = true, rb = true, lbrb = true, dpad = true }
+    local function validHints(items)
+        assert(type(items) == "table" and #items <= 8, "hints: items")
+        for _, x in ipairs(items) do
+            assert(HINT_KEYS[x.key], "hints: key " .. tostring(x.key))
+            assert(type(x.label) == "string" and #x.label >= 1 and #x.label <= 32, "hints: label " .. tostring(x.label))
+            assert(x.onClick == nil or type(x.onClick) == "function", "hints: onClick")
+        end
+    end
+    U.hints = {
+        create = function(o)
+            assert(type(o.place) == "table" and o.place.screen, "hints need a window")
+            validHints(o.items or {})
+            local h = create("hintbar", o)
+            elOf(h).items = o.items or {}
+            return h
+        end,
+        set = function(h, items) rec("hints.set", h, items) validHints(items) elOf(h).items = items end,
+        remove = function(h) rec("hints.remove", h) local el = elOf(h) el.removed, el.visible = true, false end,
+        items = function(h) return elOf(h).items end,
+    }
+    function U.hintClick(key)
+        for _, e in pairs(U.byId) do
+            if e.kind == "hintbar" and not e.removed then
+                for _, x in ipairs(e.items or {}) do if x.key == key and x.onClick then inHook(x.onClick, e.handle) return true end end
+            end
+        end
+        return false
+    end
     U.list = { create = function(o) return create("list", o) end, setVisible = vis("list") }
     local function dispatch(info) for _, w in ipairs(U.watchers) do w(U.windows[info.id], info) end end
     local function closeOne(id, reason)
@@ -218,14 +320,24 @@ function F.new()
         closeOne(id, reason)
     end
     U.actions = {}
+    U.sizes = {}
     U.screen = {
         open = function(o)
             rec("screen.open", o)
+            -- core story 55: size = { w = 320..3840, h = 240..2160 } (integers)
+            if o.size ~= nil then
+                assert(type(o.size) == "table" and math.type(o.size.w) == "integer" and o.size.w >= 320 and o.size.w <= 3840
+                    and math.type(o.size.h) == "integer" and o.size.h >= 240 and o.size.h <= 2160, "screen.open: bad size")
+            end
+            if not U.open[o.id] then U.sizes[o.id] = o.size end
             -- UI-18: actions = { x, y, lb, rb } (any subset; each open sets or replaces them)
             if o.actions ~= nil then
                 assert(type(o.actions) == "table", "screen.open: actions must be a table")
                 for k, v in pairs(o.actions) do
                     assert(k == "x" or k == "y" or k == "lb" or k == "rb", "screen.open: unknown action " .. tostring(k))
+                    if k == "lb" or k == "rb" then
+                        for _, e in pairs(U.byId) do assert(not (e.kind == "tabbar" and e.win == o.id and e.keysOn and not e.removed), "screen.open: actions.lb / rb next to a keyed tab bar") end
+                    end
                     assert(type(v) == "function", "screen.open: action " .. tostring(k) .. " must be a function")
                 end
             end

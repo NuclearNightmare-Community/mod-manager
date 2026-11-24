@@ -19,6 +19,7 @@ local Status = {}
 
 local CORE_FOLDER = "Nucleus"
 local SV = require(CORE_FOLDER:lower() .. ".semver") -- core's pure semver module (nucleus.semver), as modid in inventory.lua
+local Rows = require("rows") -- v2 story 13: a need in words (Rows.needText)
 
 Status.MAX_TIP = 512     -- core's tooltip cap (bytes)
 Status.MAX_SHOWN = 64    -- an id or a version inside a text (bytes)
@@ -65,17 +66,19 @@ local function byIdOf(rows)
     return byId
 end
 
+-- v2 story 13: each line is "NEEDS " and the need in words (Rows.needText), never the raw need string.
 local function depLines(row, byId, fmt)
     local out = {}
     for _, d in ipairs(row.deps or {}) do
         if d.id ~= row.id then
             local t = byId[d.id]
+            local floor = t and t.state == "locked" and t.folder and t.folder:lower() == CORE_FOLDER:lower() and t.floor or nil
             if not t then
-                out[#out + 1] = fmt("needsMissing", shown(d.id))
+                out[#out + 1] = fmt("needsMissing", (Rows.needText(d.id, d.need, nil, { fmt = fmt })))
             elseif not Status.isOn(t) then
-                out[#out + 1] = fmt("needsOff", shown(t.name))
-            elseif d.need and not (t.version and SV.check(t.version, d.need)) then
-                out[#out + 1] = fmt("needsVersion", shown(t.name), shown(d.need), shown(t.version or "-"))
+                out[#out + 1] = fmt("needsOff", (Rows.needText(t.name, d.need, t.version or "-", { off = true, fmt = fmt })))
+            elseif d.need and not (t.version and SV.check(t.version, d.need, floor)) then
+                out[#out + 1] = fmt("needsVersion", (Rows.needText(t.name, d.need, t.version or "-", { floor = floor, fmt = fmt })))
             end
         end
     end
