@@ -77,23 +77,30 @@
   the whole log has no crash or driver FAIL, one RELAUNCH line (same command line, userdir), "RUN finished", the
   "[run.ps1] FIXTURE server" line, no ERROR line anywhere. Session 1: core's test main.dll read catalog-test.json,
   CATALOG done ok from the network (the fixture server), "REVOKED nuclearnightmare-community.hud-clock v=0.3.0
-  action=disable fix=0.3.1", "NOTICE shown n=1" then "NOTICE removed", "REVIEW open n=1", two "UPDATE ask" (HUD Clock to
-  0.3.1, core to its fixture version) each with "UPDATE stage job=<n>" and "UPDATE done outcome=ok", "UNINSTALL ask
-  nuclearnightmare-community.whistle-mute", "UNINSTALL done outcome=ok ... files=3 kept=0", core's stage and unstage job
+  action=disable fix=0.3.1", "NOTICE shown n=1" then "NOTICE removed", "REVIEW open n=1", v2 story 13's UPDATE ALL:
+  "UPDATEALL n=2 skipped=nuclearnightmare-community.whistle-mute" (the off one), one "UPDATE ask all n=2" naming HUD
+  Clock 0.3.1 and core (never WhistleMute), one "UPDATE stage job=<n>" and one "UPDATE done outcome=ok ... owners=2", no
+  UNINSTALL, core's stage job
   lines, the driver's UP* checks, "RESTART mode=direct", no END line. Session 2: "APPLY status staged=none
   result=applied", "APPLY result applied", "APPLY ack ok", core's READY (the driver's UPCORE: its mod.json at the fixture version), no test main.dll, a
   "[HudClock]" line, CATALOG done ok from the network (the live catalog: the fixture's serials are 1, no higher than
   its), no NOTICE shown, no UPDATE or INSTALL, the helper's renamed copy bin\<Core>Restart.<txn>.old still
-  there (UPOLDBEFORE), then "UNINSTALL ask" HUD Clock, "UNINSTALL done outcome=ok ... kept=0" (its files from
+  there (UPOLDBEFORE), WhistleMute at its old version and off (UPWMKEPT, UPWMLINE, UPWMROW2, no [WhistleMute] line),
+  then "UNINSTALL ask" HUD Clock, "UNINSTALL done outcome=ok ... kept=0" (its files from
   installed.txt) and "APPLY start ok" (a helper starts: only one in apply mode deletes the .old), the driver's UP*
   checks (UPOLD: the .old gone), END result=PASS.
-  layout (Mod Manager v2 story 9; VM, the update scenario's fixture catalog, two sessions split at "[run.ps1] SESSION
-  2"): the whole log as update. Session 1: the test main.dll's catalog, CATALOG done ok, TAB installed and browse with
-  at least 4 rows, Waypoints' MROW act=install state=available, TAB updates shown=2, PANEL lines with visible=0 and 1,
-  the Waypoints install, the HUD Clock and core updates, TOGGLE WhistleMute off, its uninstall, CONFIGURE HudClock, one
-  ACTION line per action, the driver's LY* checks, RESTART NOW; computed: every TAB line followed by one MROW line per
-  row. Session 2: core's READY, [HudClock] and [Waypoints] lines, the apply result, the LY* checks, END result=PASS. The
-  screenshots sp-d-installed, -nodetails, -browse, -updates and -session2 exist in -ShotDir (default <copy>\vm).
+  layout (Mod Manager v2 story 9, reworked by v2 story 13; VM, the update scenario's fixture catalog, two sessions split
+  at "[run.ps1] SESSION 2"): the whole log as update. Session 1: the test main.dll's catalog, CATALOG done ok, TAB
+  installed and browse with at least 4 rows, Waypoints' "MROW browse ... state=available flag=none act=install", the
+  INSTALLED rows' state column (core and the Mod Manager always, HUD Clock on with the revoked flag, an off row, the
+  fixture onAfter, WhistleMute offAfter; no other state), SHOW all / on / off / problems lines and "SHOW updates shown=2",
+  NEEDTEXT for HUD Clock in words ("OR LATER", "YOU HAVE"; never ^, >= or MET), PANEL lines with visible=0 and 1, the
+  Waypoints install, the HUD Clock and core updates, TOGGLE ModManagerFixture on and off (UNDO), TOGGLE WhistleMute off,
+  its uninstall, CONFIGURE HudClock, one ACTION line per action, the driver's LY* checks (five LYSHOW, the LYFIXSIZE
+  steps), RESTART NOW; computed: every TAB line followed by one MROW line per row, and every FIXSIZE line (at least 8)
+  naming one card rectangle. Session 2: core's READY, [HudClock] and [Waypoints] lines, the apply result, the LY*
+  checks, END result=PASS. The screenshots sp-p13-installed, -panel, -nodetails, -browse, -updates and -session2 exist
+  in -ShotDir (default <copy>\vm).
   icons (Mod Manager v2 story 12; VM, the layout deploy with the fixture catalog's icons, one session): the test
   main.dll's catalog, CATALOG done ok, one ICON fetch each for HUD Clock 0.3.1, Waypoints, WhistleMute and IconMismatch
   (none for core), ICON done ok (cached=0) for the first three and hash-mismatch for IconMismatch, ICON busy-wait install
@@ -110,10 +117,11 @@
   staged=none", "PAUSE stage n=3 asked=3", core's "pause: staged n=3" and its per-mod lines (HudClock with one pak),
   the helper started, the driver's PZ*1 checks, RESTART NOW. Session 2: none of the three starts or logs, the apply
   result applied and acked, "PAUSE state paused=true n=3", "NOTICE paused shown n=3", "ENABLE stage n=3 missing=0" and
-  core's "pause: enable staged n=3 missing=0", the PZ*2 checks (pak, lines, record, settings, notice, banner, PAUSED
-  rows), RESTART NOW. Session 3: the three start again, the status result applied (session 3 opens no window, so nothing acks it), "PAUSE state paused=false n=0
+  core's "pause: enable staged n=3 missing=0", the PZ*2 checks (pak, lines, record, settings, notice, the notice slot
+  with its one RESUME MODS and no PAUSE MODS, PAUSED rows, the off fixtures OFF, core ALWAYS ON; v2 story 13), MROW
+  lines with state=paused, core's state=always and an off one, RESTART NOW. Session 3: the three start again, the status result applied (session 3 opens no window, so nothing acks it), "PAUSE state paused=false n=0
   staged=none", no NOTICE paused, the PZ*3 checks (mods.txt byte-identical, the pak back, no record, settings), END
-  result=PASS. The screenshots sp-pz-staged, -notice, -paused and -session3 exist in -ShotDir.
+  result=PASS. The screenshots sp-pz-staged, sp-pz-notice, sp-p13-paused and sp-pz-session3 exist in -ShotDir.
   Exit code 1 when any check fails; otherwise prints "All checks passed."
   Scenarios: screen, no-core, old-core, restart, apply, browse, install, update, layout, icons, pause (run.ps1 drives them); unit needs no log: it runs test.ps1.
   -Target vm: a log from run.ps1 -Target vm. The VM's game shares the CPU with the host, so core's "hud slow tick"
@@ -548,8 +556,9 @@ if ($Scenario -eq 'install') {
 }
 
 if ($Scenario -eq 'update') {
-    # Mod Manager v2 story 6: session 1 resolves the revoked HUD Clock, updates core and uninstalls WhistleMute, then
-    # RESTART NOW; session 2 is the relaunched game after core's helper applied it all.
+    # Mod Manager v2 story 6, reworked by v2 story 13: session 1 looks at the revoked HUD Clock, then UPDATE ALL stages HUD
+    # Clock's fix and core in one job (the off WhistleMute skipped), then RESTART NOW; session 2 is the relaunched game
+    # after core's helper applied it.
     $cut = -1
     for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\[run\.ps1\] SESSION 2 ') { $cut = $i; break } }
     $s1 = if ($cut -gt 0) { @($lines[0..($cut - 1)]) } elseif ($cut -lt 0) { $lines } else { @() }
@@ -565,22 +574,22 @@ if ($Scenario -eq 'update') {
         "#1|\[$M\] NOTICE shown n=1\s*$"
         "#1|\[$M\] NOTICE removed\s*$"
         "\[$M\] REVIEW open n=1\s*$"
-        "#1|\[$M\] UPDATE ask $HC set=$HC@0\.3\.1\s*$"
-        "#1|\[$M\] UPDATE ask $CI set=$CI@\S+\s*$"
-        "#2|\[$M\] UPDATE stage job=\d+\s*$"
-        "#2|\[$M\] UPDATE done outcome=ok txn=[0-9a-f]{32} owners=1 ops=\d+\s*$"
+        # v2 story 13: UPDATE ALL: HUD Clock (its fix) and core, the off WhistleMute skipped; one confirm, one stage job
+        "#1|\[$M\] UPDATEALL n=2 skipped=$WM\s*$"
+        "!\[$M\] UPDATEALL refuse "
+        "#1|\[$M\] UPDATE ask all n=2 set=(?=\S*$HC@0\.3\.1)(?=\S*$CI@)\S+\s*$"
+        "!\[$M\] UPDATE ask all n=2 set=\S*$WM@"
+        "!\[$M\] UPDATE ask (?!all )"
+        "#1|\[$M\] UPDATE stage job=\d+\s*$"
+        "#1|\[$M\] UPDATE done outcome=ok txn=[0-9a-f]{32} owners=2 ops=\d+\s*$"
         "!\[$M\] (UPDATE|UNINSTALL) (refuse|cancel) "
-        "#1|\[$M\] UNINSTALL ask $WM\s*$"
-        "#1|\[$M\] UNINSTALL stage job=\d+\s*$"
-        "#1|\[$M\] UNINSTALL done outcome=ok txn=[0-9a-f]{32} files=3 kept=0\s*$"
+        "!\[$M\] UNINSTALL "
         "\[$M\] APPLY start (ok|already started)\s*$"
-        "\[$K\] native: catalog: stage job \d+ started \($HC 0\.3\.1\)"
+        "#1|\[$K\] native: catalog: stage job \d+ started "
         "\[$K\] native: catalog: stage job \d+ done: ok: "
-        "\[$K\] native: catalog: unstage job \d+ "
-        "\[$D\] OK UPNOTICE ", "\[$D\] OK UPREVIEWBTN ", "\[$D\] OK UPRVNAME ", "\[$D\] OK UPRVBUTTONS ", "\[$D\] OK UPTITLE "
-        "\[$D\] OK UPDONE1 ", "\[$D\] OK UPREMOVED ", "\[$D\] OK UPNONOTICE ", "\[$D\] OK UPLINE ", "\[$D\] OK UPARROW "
-        "\[$D\] OK UPPENDING ", "\[$D\] OK UPCOREROW ", "\[$D\] OK UPCORETITLE ", "\[$D\] OK UPDONE2 ", "\[$D\] OK UPWMROW "
-        "\[$D\] OK UPUNTITLE ", "\[$D\] OK UPUNLINE ", "\[$D\] OK UPUNDONE ", "\[$D\] OK UPWAIT ", "\[$D\] OK UPRESTART "
+        "\[$D\] OK UPNOTICE ", "\[$D\] OK UPREVIEWBTN ", "\[$D\] OK UPRVNAME ", "\[$D\] OK UPRVBUTTONS ", "\[$D\] OK UPLINE "
+        "\[$D\] OK UPALLBTN ", "\[$D\] OK UPWMOFF ", "\[$D\] OK UPFLAGS ", "\[$D\] OK UPALLTITLE ", "\[$D\] OK UPALLALSO ", "\[$D\] OK UPOK "
+        "\[$D\] OK UPDONEALL ", "\[$D\] OK UPREMOVED ", "\[$D\] OK UPNONOTICE ", "\[$D\] OK UPPENDING ", "\[$D\] OK UPWAIT ", "\[$D\] OK UPRESTART "
         "\[$D\] CLICK RESTART NOW at "
         "#1|\[$M\] RESTART mode=direct pending=[1-9]\d*\s*$"
         "!\[$M\] WARN RESTART NOW"
@@ -597,8 +606,9 @@ if ($Scenario -eq 'update') {
         "#1|\[$M\] APPLY ack ok\s*$"
         "!\[$M\] NOTICE shown "
         "!\[$M\] (UPDATE|INSTALL) "
-        "\[$D\] OK UPAPPLIED ", "\[$D\] OK UPCORE ", "\[$D\] OK UPLOADED ", "\[$D\] OK UPJSON ", "\[$D\] OK UPOLDFILE ", "\[$D\] OK UPWMGONE "
-        "\[$D\] OK UPWMLINE ", "\[$D\] OK UPMODSTXT ", "\[$D\] OK UPNONOTICE2 ", "\[$D\] OK UPROW2 ", "\[$D\] OK UPOLDBEFORE "
+        "\[$D\] OK UPAPPLIED ", "\[$D\] OK UPCORE ", "\[$D\] OK UPLOADED ", "\[$D\] OK UPJSON ", "\[$D\] OK UPOLDFILE ", "\[$D\] OK UPWMKEPT "
+        "\[$D\] OK UPWMLINE ", "\[$D\] OK UPMODSTXT ", "\[$D\] OK UPNONOTICE2 ", "\[$D\] OK UPROW2 ", "\[$D\] OK UPWMROW2 ", "\[$D\] OK UPOLDBEFORE "
+        "!\[WhistleMute\] "
         # the HUD Clock uninstall that starts core's helper (from installed.txt: kept=0), then the .old gone
         "#1|\[$M\] UNINSTALL ask $HC\s*$"
         "#1|\[$M\] UNINSTALL done outcome=ok txn=[0-9a-f]{32} files=[1-9]\d* kept=0\s*$"
@@ -625,11 +635,25 @@ if ($Scenario -eq 'layout') {
         "#1|\[$D\] LAYOUT session 1\s*$"
         "\[$K\] native: catalog: $marker"
         "\[$M\] CATALOG done outcome=ok source=network "
-        # one row per mod on each tab: INSTALLED at least 4, BROWSE at least 4 with Waypoints NOT INSTALLED, UPDATES 2
+        # one row per mod on each tab: INSTALLED at least 4, BROWSE at least 4 with Waypoints NOT INSTALLED
         "\[$M\] TAB installed shown=([4-9]|\d\d+) total=\d+\s*$"
         "\[$M\] TAB browse shown=([4-9]|\d\d+) total=\d+\s*$"
-        "\[$M\] MROW browse \d+ id=$WP act=install state=available\s*$"
-        "\[$M\] TAB updates shown=2 total=2\s*$"
+        "\[$M\] MROW browse $WP state=available flag=none act=install\s*$"
+        # v2 story 13: the state column (always for core and the Mod Manager; on, off, onAfter, offAfter for the fixtures),
+        # the flags, SHOW (UPDATES: HUD Clock and core), the needs in words
+        "\[$M\] MROW installed $CI state=always flag=update act=update\s*$"
+        "\[$M\] MROW installed nuclearnightmare-community\.mod-manager state=always flag=\S+ act=\S+\s*$"
+        "\[$M\] MROW installed $HC state=on flag=revoked act=update\s*$"
+        "\[$M\] MROW installed \S+ state=off flag=\S+ act=\S+\s*$"
+        "\[$M\] MROW installed \S+ state=onAfter flag=\S+ act=\S+\s*$"
+        "\[$M\] MROW installed $WM state=offAfter flag=\S+ act=\S+\s*$"
+        "!\[$M\] MROW installed \S+ state=(?!(always|on|off|paused|onAfter|offAfter) )"
+        "\[$M\] SHOW all shown=([4-9]|\d\d+) total=\d+\s*$"
+        "\[$M\] SHOW on shown=\d+ total=\d+\s*$", "\[$M\] SHOW off shown=\d+ total=\d+\s*$", "\[$M\] SHOW problems shown=\d+ total=\d+\s*$"
+        "\[$M\] SHOW updates shown=2 total=\d+\s*$"
+        "\[$M\] NEEDTEXT $HC \d+ .+ OR LATER \u00B7 YOU HAVE \S+\s*$"
+        "!\[$M\] NEEDTEXT .*(\^|>=|\bMET\b)"
+        "#1|\[$M\] TOGGLE ${name}Fixture on\s*$", "#1|\[$M\] TOGGLE ${name}Fixture off\s*$"
         "\[$M\] PANEL \S+ visible=0\s*$"
         "\[$M\] PANEL \S+ visible=1\s*$"
         "#1|\[$M\] INSTALL ask $WP set=$WP@\S+\s*$"
@@ -647,6 +671,10 @@ if ($Scenario -eq 'layout') {
         "!\[$M\] ACTION stale "
         "\[$M\] APPLY start (ok|already started)\s*$"
         "\[$D\] OK LYINSTALLED ", "\[$D\] OK LYUPDCOUNT ", "\[$D\] OK LYPANEL ", "\[$D\] OK LYPANELDOWN ", "\[$D\] OK LYPANELHOVER "
+        "\[$D\] OK LYTABS ", "\[$D\] OK LYSTATECOL ", "\[$D\] OK LYNODESC ", "\[$D\] OK LYALWAYS ", "\[$D\] OK LYFLAGS ", "\[$D\] OK LYREVFIRST "
+        "\[$D\] OK LYCOUNT ", "\[$D\] OK LYHINTS ", "\[$D\] OK LYBACKRIGHT ", "\[$D\] OK LYNOBACK ", "\[$D\] OK LYNEEDS ", "\[$D\] OK LYVERLINE "
+        "#5|\[$D\] OK LYSHOW ", "\[$D\] OK LYFIXSIZE open ", "\[$D\] OK LYFIXSIZE focus ", "\[$D\] OK LYFIXSIZE x again ", "\[$D\] OK LYFIXSIZE show all "
+        "\[$D\] OK LYLOCKLINE ", "\[$D\] OK LYFXON ", "\[$D\] OK LYONAFTER ", "\[$D\] OK LYUNDOFOCUS ", "\[$D\] OK LYUNDO ", "\[$D\] OK LYOFFAFTER "
         "\[$D\] OK LYXHIDE ", "\[$D\] OK LYXSHOW ", "\[$D\] OK LYBROWSE ", "\[$D\] OK LYSEARCH ", "\[$D\] OK LYWPINSTALL ", "\[$D\] OK LYINTITLE "
         "\[$D\] OK LYINDONE ", "\[$D\] OK LYUPDROWS ", "\[$D\] OK LYHCUPDATE ", "\[$D\] OK LYUPD1 ", "\[$D\] OK LYCOREFOCUS ", "\[$D\] OK LYCORETITLE "
         "\[$D\] OK LYUPD2 ", "\[$D\] OK LYQQ ", "\[$D\] OK LYRIGHT ", "\[$D\] OK LYTOGFOCUS ", "\[$D\] OK LYTOGGLE ", "\[$D\] OK LYUNFOCUS "
@@ -677,14 +705,19 @@ if ($Scenario -eq 'layout') {
         $tabs++
         $tab, $shown = $Matches[1], [int]$Matches[2]
         $n = 0
-        for ($j = $i + 1; $j -lt $s1.Count -and $s1[$j] -match "\[$M\] MROW (\S+) (\d+) "; $j++) { if ($Matches[1] -eq $tab) { $n++ } }
+        for ($j = $i + 1; $j -lt $s1.Count -and $s1[$j] -match "\[$M\] (MROW (\S+) \S+ state=|SHOW )"; $j++) { if ($Matches[2] -eq $tab) { $n++ } }
         $want = [math]::Min($shown, 250)
         if ($n -ne $want) { Fail "TAB line $($i + 1) ($tab shown=$shown) is followed by $n MROW line(s), want $want" }
     }
-    if ($tabs -ge 3) { Pass "every one of the $tabs TAB lines is followed by one MROW line per row" } else { Fail "TAB lines: $tabs (at least 3: INSTALLED, BROWSE, UPDATES)" }
-    # ---- the screenshots (VM): sp-d-installed, sp-d-nodetails, sp-d-browse, sp-d-updates, sp-d-session2
+    if ($tabs -ge 3) { Pass "every one of the $tabs TAB lines is followed by one MROW line per row" } else { Fail "TAB lines: $tabs (at least 3)" }
+    # ---- v2 story 13: the fixed card: every FIXSIZE line names the same rectangle (the driver's LYFIXSIZE checks each)
+    $rects = @($s1 | ForEach-Object { if ($_ -match "\[$D\] FIXSIZE .+ card=(\(\S+\)-\(\S+\))\s*$") { $Matches[1] } })
+    $distinct = @($rects | Sort-Object -Unique)
+    if ($rects.Count -ge 8 -and $distinct.Count -eq 1) { Pass "the $($rects.Count) FIXSIZE lines name one card rectangle $($distinct[0])" }
+    else { Fail "FIXSIZE: $($rects.Count) line(s), $($distinct.Count) rectangle(s) ($($distinct -join ', ')); want at least 8 lines, one rectangle" }
+    # ---- the screenshots (VM): sp-p13-installed, -panel, -nodetails, -browse, -updates, -session2
     if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
-    $shots = 'd-installed', 'd-nodetails', 'd-browse', 'd-updates', 'd-session2'
+    $shots = 'p13-installed', 'p13-panel', 'p13-nodetails', 'p13-browse', 'p13-updates', 'p13-session2'
     # A screenshot from an earlier run fails like a missing one: older than two hours before the kept log was written
     # (the end of the run; a layout run takes about 15 minutes). The log's own timestamps are the VM's wall clock in
     # its time zone (VM layout run 2: Europe/Bucharest), so they can't be compared with the host's file times.
@@ -697,7 +730,7 @@ if ($Scenario -eq 'layout') {
             elseif ($logStart -and $it.LastWriteTime -lt $logStart) { Fail "screenshot sp-$sh.png is older than the log ($($it.LastWriteTime.ToString('s')), more than 2 hours before the log was written): an earlier run's" }
             else { Pass "screenshot sp-$sh.png" }
         }
-    } else { Fail "no screenshot folder at $ShotDir (sp-d-installed, sp-d-nodetails, sp-d-browse, sp-d-updates, sp-d-session2)" }
+    } else { Fail "no screenshot folder at $ShotDir ($(($shots | ForEach-Object { "sp-$_" }) -join ', '))" }
 }
 
 function IndexOf([string] $p) { for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match $p) { return $i } } return -1 }
@@ -727,7 +760,7 @@ if ($Scenario -eq 'pause') {
         "\[$K\] native: pause: pause: WhistleMute modstxt=on enabledtxt=no paks=0\s*$"
         "\[$K\] native: pause: pause: Waypoints modstxt=on enabledtxt=no paks=0\s*$"
         "\[$M\] APPLY start (ok|already started)\s*$"
-        "\[$D\] OK PZLOADED1 ", "\[$D\] OK PZPAK1 ", "\[$D\] OK PZNOREC1 ", "\[$D\] OK PZKEEP ", "\[$D\] OK PZSAVED ", "\[$D\] OK PZBUTTON "
+        "\[$D\] OK PZLOADED1 ", "\[$D\] OK PZPAK1 ", "\[$D\] OK PZNOREC1 ", "\[$D\] OK PZKEEP ", "\[$D\] OK PZSAVED ", "\[$D\] OK PZBUTTON ", "\[$D\] OK PZNOSLOT1 "
         "\[$D\] OK PZSTAGE ", "\[$D\] OK PZWAIT ", "\[$D\] OK PZNOTYET ", "\[$D\] OK PZRESTART1 "
         "\[$D\] CLICK RESTART NOW at "
         "#1|\[$M\] RESTART mode=direct pending=[1-9]\d*\s*$"
@@ -748,6 +781,11 @@ if ($Scenario -eq 'pause') {
         "\[$D\] OK PZOFF2 ", "\[$D\] OK PZCORE2 ", "\[$D\] OK PZPAK2 ", "\[$D\] OK PZOFFPAK ", "\[$D\] OK PZLINE2 ", "\[$D\] OK PZKEEPON2 "
         "\[$D\] OK PZREC ", "\[$D\] OK PZRECOFF ", "\[$D\] OK PZSETTINGS2 ", "\[$D\] OK PZNOTICE ", "\[$D\] OK PZNOTICELOG ", "\[$D\] OK PZSTATE2 "
         "\[$D\] OK PZROW ", "\[$D\] OK PZBANNER ", "\[$D\] OK PZBUTTON2 ", "\[$D\] OK PZENABLE ", "\[$D\] OK PZWAIT2 ", "\[$D\] OK PZRESTART2 "
+        "\[$D\] OK PZROWOFF ", "\[$D\] OK PZROWCORE ", "\[$D\] OK PZONERESUME "
+        # v2 story 13: the rows' state column while paused: the three PAUSED, the two off fixtures OFF, core ALWAYS ON
+        "\[$M\] MROW installed \S+ state=paused "
+        "\[$M\] MROW installed nuclearnightmare-community\.$($CoreName.ToLowerInvariant()) state=always "
+        "\[$M\] MROW installed \S+ state=off "
         "\[$D\] CLICK RESTART NOW at "
         "#1|\[$M\] RESTART mode=direct pending=[1-9]\d*\s*$"
         "!\[$D\] END result="
@@ -764,10 +802,10 @@ if ($Scenario -eq 'pause') {
         "\[$D\] END result=PASS"
         "!\[$M\] RESTART mode="
     )) $part[2] 'session 3: '
-    # ---- the screenshots (VM): sp-pz-staged, sp-pz-notice, sp-pz-paused, sp-pz-session3
+    # ---- the screenshots (VM): sp-pz-staged, sp-pz-notice, sp-p13-paused (v2 story 13), sp-pz-session3
     if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
     $logStart = (Get-Item -LiteralPath $Log).LastWriteTime.AddHours(-2)
-    foreach ($sh in 'pz-staged', 'pz-notice', 'pz-paused', 'pz-session3') {
+    foreach ($sh in 'pz-staged', 'pz-notice', 'p13-paused', 'pz-session3') {
         $f = Join-Path $ShotDir "sp-$sh.png"
         $it = if (Test-Path -LiteralPath $f) { Get-Item -LiteralPath $f } else { $null }
         if (-not $it -or $it.Length -le 0) { Fail "screenshot sp-$sh.png in $ShotDir" }

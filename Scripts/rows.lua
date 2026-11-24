@@ -3,17 +3,22 @@
 -- st), the verified catalog's package rows (catalog.lua Catalog.model) and its revoked rows (the model's rows and its
 -- orphans), and this session's staged ids.
 --
---   Rows.TABS = { "installed", "browse", "updates" }
+--   Rows.TABS = { "installed", "browse" }   (v2 story 13: UPDATES is the INSTALLED tab's SHOW UPDATES)
+--   Rows.SHOW = { "all", "on", "off", "updates", "problems" }   the INSTALLED tab's SHOW filter (v2 story 13)
 --   Rows.tab(tab, d, f) -> shown, matched, total
---       d = { inv = <inventory rows>, cat = <Catalog.model rows>, rev = <revoked rows: the model's and its orphans> };
---       f = { q, cat, scope, ["for"] } (FOR counts on BROWSE only).
+--       d = { inv = <inventory rows>, cat = <Catalog.model rows>, rev = <revoked rows: the model's and its orphans>,
+--             pending = <staged ids> };
+--       f = { q, cat, scope, ["for"], show } (FOR counts on BROWSE only, SHOW on INSTALLED only).
 --       installed: every inventory row (pak-only too), in the inventory's order, each joined to its catalog row by id,
---                  else by folder (Catalog.model's installedOf rule);
+--                  else by folder (Catalog.model's installedOf rule); under SHOW ALL the revoked rows first (stable).
+--                  Each item also carries stateKey (Rows.stateColumn), flagKey and flagTip (Rows.flag) and staged.
 --       browse:    Catalog.filter's offered rows (at most Catalog.MAX_SHOWN), each joined to its installed row;
---       updates:   the installed items whose catalog state is update, or that are revoked.
 --       shown: the items after the filters (browse: capped); matched: how many matched; total: the tab's items before
 --       the filters; browse also gives a 4th result, every matching catalog row (Catalog.filter's all).
---   Rows.updatesCount(d, pending) -> n     the UPDATES tab's count: its items not already staged
+--   Rows.updatesCount(d, pending) -> n     the INSTALLED tab's badge: installed items with an update or revoked, not staged
+--   Rows.updateAll(d) -> ids, skipped      v2 story 13: UPDATE ALL's ids (every installed item whose Catalog.action is
+--       update, in inventory order, minus OFF and OFF AFTER RESTART items, minus staged ids; paused and always-on items
+--       are in) and the ids it skipped because the mod is off
 --   item = { key = "i:<inventory key>" | "c:<catalog id>", inv = <inventory row | nil>, cat = <catalog row | nil>,
 --            id = <catalog id or mod.json id | nil>, logId = <id, else the folder, else pak:<key>>, name, desc,
 --            categories, primary, scope, version, revoked = <{ reason } | nil>, paused = <boolean> }
@@ -22,17 +27,40 @@
 --   Rows.action(item, pending) -> "install" | "update" | "configure" | "details"   the row's one button, the first that
 --       applies: INSTALL (Catalog.action install), UPDATE (Catalog.action update: an update, or a revoked version with a
 --       fix), CONFIGURE (an installed row; a revoked one without a fix gets DETAILS: the revoked window), else DETAILS.
---   Rows.state(item, pending) -> key, from, to    key: "pending" | "paused" | "revoked" | "update" | "off" | "installed" |
---       "available" | "other-build" | "conflict" (from and to for update)
+--   Rows.state(item, pending) -> key, from, to    BROWSE's state text: "pending" | "paused" | "revoked" | "update" |
+--       "off" | "installed" | "available" | "other-build" | "conflict" (from and to for update)
+--   v2 story 13, the INSTALLED tab:
+--   Rows.stateColumn(item, ctx) -> key | nil    the state column (nil: not installed): "always" (Nucleus, the Mod
+--       Manager: the lock), "paused" (in core.pause's set; never always), "onAfter" / "offAfter" (the on state differs
+--       from the session's baseline: status.lua st.pending on / off), else "on" / "off". A pending setting changes
+--       nothing. ctx is unused (reserved).
+--   Rows.flag(item, st, pending[, fmt]) -> key, tip | nil   at most one flag, by priority: "staged" (a catalog install,
+--       update or uninstall staged this session), "revoked", "needs" (status.lua's dep kind: a need missing, too old or
+--       off), "update" (Catalog.action update); tip is the full sentence. st: the item's status (inv.st), pending: the
+--       staged ids, fmt(key, ...) a strings formatter (default English).
+--   Rows.show(item, value) -> boolean   SHOW: all; on (on, always, onAfter); off (off, offAfter, paused); updates (an
+--       update or revoked, not staged); problems (flag revoked or needs)
+--   Rows.needText(name, need, have, st) -> text, met   a need in words (never the raw need string): name of the needed
+--       mod (upper-cased, cut to Status.MAX_TIP), need its version need (">=X.Y.Z"), have the installed version (nil: not
+--       installed), st = { off = <the needed mod is off>, floor = <core's compat floor, for a need on core>, fmt }.
+--   Rows.needs(item, d[, fmt]) -> { { text, met }, ... }   the item's needs (its catalog version's, else its mod.json's)
+--       against the installed rows
 --   Rows.letter(name) -> one character: the name's first A-Z or 0-9 (ASCII, upper-cased), else "?"
 --   Rows.colour(key) -> 1..#Rows.PALETTE   a stable pick by a hash of the id or folder
 --   Rows.repo(v) -> v | nil   a catalog repo shown as text: "<owner>/<name>" of [%w._-], at most 100 characters
 local CORE = "Nucleus"
 local Catalog = require("catalog")
 local MID = require(CORE:lower() .. ".modid")
+local SV = require(CORE:lower() .. ".semver")
+local S = require("strings")
 
 local Rows = {}
-Rows.TABS = { "installed", "browse", "updates" }
+Rows.CORE = CORE
+Rows.TABS = { "installed", "browse" }
+Rows.SHOW = { "all", "on", "off", "updates", "problems" }
+-- core's tooltip cap (bytes): a need's name is cut to it. A copy of Status.MAX_TIP: status.lua requires rows.lua, so
+-- rows.lua can't read it (status_test checks the two are equal)
+Rows.MAX_TIP = 512
 -- six dark tile backgrounds (linear RGB), white letters read on each
 Rows.PALETTE = {
     { r = 0.20, g = 0.05, b = 0.05, a = 1 },
@@ -153,6 +181,106 @@ local function isUpdate(it)
     if it.revoked then return true end
     return it.cat ~= nil and it.cat.state == "update"
 end
+local function isStaged(it, pending) return it.id ~= nil and type(pending) == "table" and pending[it.id] == true end
+
+-- ---------------------------------------------------------------- v2 story 13: the INSTALLED tab's state column and flag
+function Rows.stateColumn(it, _)
+    local inv = it and it.inv
+    if not inv then return nil end
+    if inv.state == "locked" then return "always" end
+    if it.paused then return "paused" end
+    local p = type(inv.st) == "table" and inv.st.pending or nil
+    if p == "on" then return "onAfter" end
+    if p == "off" then return "offAfter" end
+    if inv.state == "off" then return "off" end
+    return "on"
+end
+
+local function enFmt(key, ...) return S.fmt(key, "en", ...) end
+local function cutTip(s) return (Catalog.clean(s, Rows.MAX_TIP)) end
+
+function Rows.flag(it, st, pending, fmt)
+    fmt = fmt or enFmt
+    if isStaged(it, pending) then return "staged", cutTip(fmt("flagStagedTip")) end
+    if it.revoked then
+        local why = type(it.revoked.reason) == "string" and it.revoked.reason ~= "" and it.revoked.reason or fmt("noReason")
+        return "revoked", cutTip(fmt("revokedTip", Catalog.clean(why, 480)))
+    end
+    if type(st) == "table" then
+        for _, k in ipairs(st.kinds or {}) do
+            if k == "dep" then
+                local tip = st.tips and st.tips.dep
+                return "needs", (type(tip) == "string" and tip ~= "") and cutTip(tip) or nil
+            end
+        end
+    end
+    if Catalog.action(it.cat, pending) == "update" then
+        local c = it.cat
+        return "update", cutTip(fmt("flagUpdateTip", Catalog.clean(c.installedVersion ~= "" and c.installedVersion or "-", Catalog.MAX_FIELD),
+            Catalog.clean(c.offered and c.offered.version or c.version, Catalog.MAX_FIELD)))
+    end
+    return nil
+end
+
+local SHOW_ON = { on = true, always = true, onAfter = true }
+local SHOW_OFF = { off = true, offAfter = true, paused = true }
+function Rows.show(it, value)
+    if value == nil or value == "all" then return true end
+    if value == "on" then return SHOW_ON[it.stateKey or Rows.stateColumn(it)] == true end
+    if value == "off" then return SHOW_OFF[it.stateKey or Rows.stateColumn(it)] == true end
+    if value == "updates" then return isUpdate(it) and not it.staged end
+    if value == "problems" then return it.flagKey == "revoked" or it.flagKey == "needs" end
+    return true
+end
+
+-- A need in words: "<NAME> <X.Y.Z> OR LATER · YOU HAVE <v>" (met or too old), "... · NOT INSTALLED", "<NAME> · TURNED
+-- OFF", "<NAME>" (no version given), "<NAME> · UNKNOWN VERSION NEED", or core's floor refusing it.
+function Rows.needText(name, need, have, st)
+    st = type(st) == "table" and st or {}
+    local fmt = st.fmt or enFmt
+    local nm = Catalog.clean(type(name) == "string" and name or "-", Rows.MAX_TIP):upper()
+    if nm:match("^%s*$") then nm = "-" end
+    if st.off and have ~= nil then return cutTip(fmt("needOff", nm)), false end
+    if need == nil or need == "" then
+        if have == nil then return cutTip(fmt("needMissing", nm)), false end
+        return cutTip(nm), true
+    end
+    local n = SV.parseNeed(need)
+    if not n then return cutTip(fmt("needUnknown", nm)), false end
+    local want = fmt("needOrLater", nm, string.format("%d.%d.%d", n.major, n.minor, n.patch))
+    if have == nil then return cutTip(fmt("needMissing", want)), false end
+    local okC, kind = SV.check(have, need, st.floor)
+    if kind == "mod-too-old" then return cutTip(fmt("needFloor")), false end
+    return cutTip(fmt("needHave", want, Catalog.clean(tostring(have), Catalog.MAX_FIELD))), okC == true
+end
+
+function Rows.needs(it, d, fmt)
+    d = d or {}
+    local byId, core = {}, nil
+    for _, r in ipairs(d.inv or {}) do
+        if type(r.id) == "string" then
+            local id = MID.normalize(r.id) or r.id
+            byId[id] = byId[id] or r
+        end
+        if r.state == "locked" and type(r.folder) == "string" and r.folder:lower() == CORE:lower() then core = r end
+    end
+    local list = {}
+    if it.cat and it.cat.deps then
+        for _, x in ipairs(it.cat.deps) do list[#list + 1] = { id = x.id, need = x.need, name = x.name } end
+    elseif it.inv then
+        for _, x in ipairs(it.inv.deps or {}) do list[#list + 1] = { id = x.id, need = x.need } end
+    end
+    local out = {}
+    for _, x in ipairs(list) do
+        local id = type(x.id) == "string" and (MID.normalize(x.id) or x.id) or nil
+        local r = id and byId[id] or nil
+        local floor = (r and r == core and type(r.floor) == "string") and r.floor or nil
+        local text, met = Rows.needText(r and r.name or x.name or Catalog.token(x.id), x.need, r and r.version or nil,
+            { off = r ~= nil and r.state == "off", floor = floor, fmt = fmt })
+        out[#out + 1] = { text = text, met = met }
+    end
+    return out
+end
 
 function Rows.tab(tab, d, f)
     d, f = d or {}, f or {}
@@ -169,22 +297,46 @@ function Rows.tab(tab, d, f)
         return out, matched, #(d.cat or {}), all
     end
     local all = installedItems(d)
-    if tab == "updates" then
-        local u = {}
-        for _, it in ipairs(all) do if isUpdate(it) then u[#u + 1] = it end end
-        all = u
+    local pending = d.pending
+    for _, it in ipairs(all) do
+        it.staged = isStaged(it, pending)
+        it.stateKey = Rows.stateColumn(it)
+        it.flagKey, it.flagTip = Rows.flag(it, it.inv and it.inv.st, pending, d.fmt)
+    end
+    local show = f.show or "all"
+    if show == "all" then -- the revoked rows first, otherwise the inventory's order
+        local idx = {}
+        for i, it in ipairs(all) do idx[it] = i end
+        table.sort(all, function(a, b)
+            local ra, rb = a.revoked ~= nil, b.revoked ~= nil
+            if ra ~= rb then return ra end
+            return idx[a] < idx[b]
+        end)
     end
     local out = {}
-    for _, it in ipairs(all) do if matches(it, f, terms) then out[#out + 1] = it end end
+    for _, it in ipairs(all) do if Rows.show(it, show) and matches(it, f, terms) then out[#out + 1] = it end end
     return out, #out, #all
 end
 
 function Rows.updatesCount(d, pending)
     local n = 0
     for _, it in ipairs(installedItems(d or {})) do
-        if isUpdate(it) and not (pending and it.id and pending[it.id]) then n = n + 1 end
+        if isUpdate(it) and not isStaged(it, pending) then n = n + 1 end
     end
     return n
+end
+
+function Rows.updateAll(d)
+    d = d or {}
+    local ids, skipped, seen = {}, {}, {}
+    for _, it in ipairs(installedItems(d)) do
+        if it.id and not seen[it.id] and Catalog.action(it.cat, d.pending) == "update" then
+            seen[it.id] = true
+            local k = Rows.stateColumn(it)
+            if k == "off" or k == "offAfter" then skipped[#skipped + 1] = it.id else ids[#ids + 1] = it.id end
+        end
+    end
+    return ids, skipped
 end
 
 function Rows.action(it, pending)

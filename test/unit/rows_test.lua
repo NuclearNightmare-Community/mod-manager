@@ -76,11 +76,11 @@ do -- BROWSE: the offered rows (Catalog.filter), FOR, joined to the installed ro
     eq(ids(Rows.tab("browse", d, { cat = "maps" })), "x.new", "category on BROWSE")
 end
 
-do -- UPDATES and its count; actions and states.
-    eq(ids(Rows.tab("updates", d, {})), "x.beta", "UPDATES: Beta")
+do -- SHOW UPDATES (v2 story 13: the UPDATES tab's rule) and the badge's count; actions and states.
+    eq(ids(Rows.tab("installed", d, { show = "updates" })), "x.beta", "SHOW UPDATES: Beta")
     eq(Rows.updatesCount(d, {}), 1, "count 1")
     eq(Rows.updatesCount(d, { ["x.beta"] = true }), 0, "staged: not counted")
-    eq(ids(Rows.tab("updates", d, {})), "x.beta", "staged: still listed")
+    eq(ids(Rows.tab("installed", { inv = d.inv, cat = d.cat, rev = d.rev, pending = { ["x.beta"] = true } }, { show = "updates" })), "", "SHOW UPDATES: a staged update is not listed")
     local b = Rows.tab("browse", d, { ["for"] = "all" })
     local byId = {}
     for _, it in ipairs(b) do byId[it.id] = it end
@@ -113,7 +113,7 @@ do -- Revoked: REVOKED first; with a fix UPDATE (a revoked installed version wit
     local items = Rows.tab("installed", d2, {})
     eq((Rows.state(items[1], {})), "revoked", "REVOKED")
     eq(Rows.action(items[1], {}), "update", "revoked with a fix: UPDATE")
-    eq(ids(Rows.tab("updates", d2, {})), "x.alpha", "UPDATES lists a revoked mod")
+    eq(ids(Rows.tab("installed", d2, { show = "updates" })), "x.alpha", "SHOW UPDATES lists a revoked mod")
     eq((Rows.state(items[1], { ["x.alpha"] = true })), "pending", "staged: PENDING RESTART first")
 end
 
@@ -173,6 +173,141 @@ do -- v2 story 11: a paused mod (d.paused, by folder or a pak-only row's name, w
     for _, it in ipairs(b) do if it.id == "x.alpha" then ba = it end end
     ok(ba and ba.paused == true, "paused on BROWSE too (the joined installed row)")
     ok(Rows.isPaused({}, list[1]) == false and Rows.isPaused({ paused = "x" }, list[1]) == false, "no paused set: nothing paused")
+end
+
+-- ---------------------------------------------------------------- v2 story 13
+local function st(o) return { kinds = o and o.kinds or {}, tips = o and o.tips or {}, lines = {}, pending = o and o.pending } end
+
+do -- The state column: always, paused, onAfter / offAfter, on / off (a pending setting changes nothing).
+    local list = {
+        inv("Nucleus", { id = "nuclearnightmare-community.nucleus", version = "0.36.0", state = "locked" }),
+        inv("ModManager", { id = "nuclearnightmare-community.mod-manager", version = "0.12.0", state = "locked" }),
+        inv("On", { version = "1.0.0" }), inv("Off", { version = "1.0.0", state = "off" }),
+        inv("Later", { version = "1.0.0" }), inv("Gone", { version = "1.0.0", state = "off" }),
+        inv("Paused", { version = "1.0.0", state = "off" }), inv("WasOff", { version = "1.0.0", state = "off" }),
+        inv("Setting", { version = "1.0.0" }),
+        { key = "pak", name = "Pak", pakOnly = true, state = "on", deps = {}, scope = "unknown", paks = { "Pak_P.pak" } },
+    }
+    list[5].st = st({ pending = "on" })
+    list[6].st = st({ pending = "off" })
+    list[9].st = st({ pending = "setting" })
+    local dd = { inv = list, cat = {}, rev = {}, paused = { paused = true, nucleus = true } }
+    local shown = Rows.tab("installed", dd, {})
+    local got = {}
+    for _, it in ipairs(shown) do got[#got + 1] = it.name .. "=" .. tostring(it.stateKey) end
+    eq(table.concat(got, ","), "Nucleus=always,ModManager=always,On=on,Off=off,Later=onAfter,Gone=offAfter,Paused=paused,WasOff=off,Setting=on,Pak=on",
+        "state keys: Nucleus and the Mod Manager always (never paused), on, off, onAfter, offAfter, paused, an off mod outside the set off, a pending setting on, a pak on")
+    eq(Rows.stateColumn({ cat = {} }), nil, "not installed: no state column")
+    eq(Rows.stateColumn(shown[1], {}), "always", "ctx is optional")
+end
+
+do -- The flag: one at most, staged > revoked > needs > update; its tooltip is a sentence.
+    local rv = { revoked = { { id = "x.beta", version = "0.5.0", sha256 = string.rep("a", 64), reason = "bad", action = "block" } } }
+    local list = { inv("Beta", { id = "x.beta", version = "0.5.0" }), inv("Alpha", { id = "x.alpha", version = "1.0.0" }) }
+    local p2 = { pkg("x.beta", { folder = "Beta", version = "0.6.0" }), pkg("x.alpha", { folder = "Alpha", version = "2.0.0" }) }
+    local r2 = Catalog.model({ packages = p2 }, rv, list, "1.0.0", B)
+    local dd = { inv = list, cat = r2, rev = r2, pending = {} }
+    local items = Rows.tab("installed", dd, {})
+    local beta, alpha = items[1], items[2]
+    ok(beta.revoked ~= nil, "Beta's installed version is revoked")
+    local k, tip = Rows.flag(beta, st(), {})
+    eq(k, "revoked", "revoked + update: revoked")
+    eq(tip, "REVOKED: bad", "revoked: the reason in the tooltip")
+    k, tip = Rows.flag(alpha, st({ kinds = { "dep" }, tips = { dep = "NEEDS X 1.0.0 OR LATER · NOT INSTALLED" } }), {})
+    eq(k, "needs", "needs + update: needs")
+    eq(tip, "NEEDS X 1.0.0 OR LATER · NOT INSTALLED", "needs: the status tooltip")
+    k, tip = Rows.flag(alpha, st(), {})
+    eq(k, "update", "an update alone: update")
+    eq(tip, "UPDATE AVAILABLE: 1.0.0 → 2.0.0.", "update: the sentence, from → to")
+    eq((Rows.flag(beta, st(), { ["x.beta"] = true })), "staged", "staged first, over revoked")
+    eq((Rows.flag(alpha, st({ kinds = { "dep" } }), { ["x.alpha"] = true })), "staged", "staged first, over needs")
+    eq((Rows.flag({ inv = list[2] }, st({ kinds = { "build", "restart" } }), {})), nil, "a build or restart status alone: no flag")
+    eq(Rows.flag(beta, st(), {}, function(key) return key end), "revoked", "a formatter: the key stays")
+    -- revoked rows sort first under SHOW ALL, and only there
+    eq(ids(Rows.tab("installed", { inv = { list[2], list[1] }, cat = r2, rev = r2, pending = {} }, {})), "x.beta,x.alpha", "ALL: the revoked row first")
+    eq(ids(Rows.tab("installed", { inv = { list[2], list[1] }, cat = r2, rev = r2, pending = {} }, { show = "updates" })), "x.alpha,x.beta", "SHOW UPDATES: inventory order")
+end
+
+do -- SHOW: all, on (on, always, onAfter), off (off, offAfter, paused), updates, problems (revoked, needs).
+    local list = {
+        inv("Nucleus", { id = "nuclearnightmare-community.nucleus", version = "0.36.0", state = "locked" }),
+        inv("Alpha", { id = "x.alpha", version = "1.0.0" }), inv("Beta", { version = "0.5.0", state = "off" }),
+        inv("Gamma", { id = "x.gamma", version = "1.0.0", state = "off" }), inv("Lone", { version = "2.0.0" }),
+        inv("Taken", { id = "x.other", version = "1.0.0" }),
+    }
+    list[5].st = st({ pending = "on", kinds = { "dep" }, tips = { dep = "NEEDS X" } })
+    list[6].st = st({ pending = "off" })
+    list[4].st = nil
+    local dd = { inv = list, cat = rows, rev = rows, paused = { gamma = true }, pending = {} }
+    local function show(v) return ids(Rows.tab("installed", dd, { show = v })) end
+    eq(show("all"), "nuclearnightmare-community.nucleus,x.alpha,x.beta,x.gamma,Lone,x.other", "ALL")
+    eq(show(nil), show("all"), "no SHOW: ALL")
+    eq(show("on"), "nuclearnightmare-community.nucleus,x.alpha,Lone", "ON: always, on, onAfter")
+    eq(show("off"), "x.beta,x.gamma,x.other", "OFF: off, paused, offAfter")
+    eq(show("updates"), "x.beta", "UPDATES: Beta's update")
+    eq(show("problems"), "Lone", "PROBLEMS: a need")
+    local items, matched, total = Rows.tab("installed", dd, { show = "on", q = "alpha" })
+    eq(ids(items), "x.alpha", "SHOW and the search together")
+    ok(matched == 1 and total == 6, "matched and total")
+end
+
+do -- UPDATE ALL: the updates of mods that are on (paused and always-on in), off and offAfter skipped, staged left out.
+    local list = {
+        inv("Nucleus", { id = "nuclearnightmare-community.nucleus", version = "0.1.0", state = "locked" }),
+        inv("Alpha", { id = "x.alpha", version = "0.9.0", state = "off" }),
+        inv("Beta", { id = "x.beta", version = "0.9.0" }),
+        inv("Gamma", { id = "x.gamma", version = "0.9.0", state = "off" }),
+        inv("Delta", { id = "x.delta", version = "0.9.0" }),
+        inv("Eps", { id = "x.eps", version = "0.9.0" }),
+    }
+    list[5].st = st({ pending = "off" })
+    local p3 = { pkg("nuclearnightmare-community.nucleus", { folder = "Nucleus", version = "0.2.0" }), pkg("x.alpha", { folder = "Alpha" }),
+        pkg("x.beta", { folder = "Beta" }), pkg("x.gamma", { folder = "Gamma" }), pkg("x.delta", { folder = "Delta" }), pkg("x.eps", { folder = "Eps" }) }
+    local r3 = Catalog.model({ packages = p3 }, nil, list, "1.0.0", B)
+    local dd = { inv = list, cat = r3, rev = r3, paused = { gamma = true }, pending = { ["x.eps"] = true } }
+    local up, skipped = Rows.updateAll(dd)
+    eq(table.concat(up, ","), "nuclearnightmare-community.nucleus,x.beta,x.gamma", "the always-on, the on and the paused updates")
+    eq(table.concat(skipped, ","), "x.alpha,x.delta", "skipped: off and offAfter")
+    eq(Rows.updatesCount(dd, dd.pending), 5, "the badge keeps the off ones (not the staged one)")
+    eq(#(Rows.updateAll({})), 0, "no data: none")
+end
+
+do -- A need in words, never the raw need string.
+    local function nt(...) return (Rows.needText(...)) end
+    eq(nt("Nucleus (Mod Core)", "^0.31.0", "0.34.0"), "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0", "met")
+    eq(select(2, Rows.needText("Nucleus (Mod Core)", "^0.31.0", "0.34.0")), true, "met: true")
+    eq(nt("Nucleus (Mod Core)", ">=0.31.0", "0.28.0"), "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.28.0", "too old")
+    eq(select(2, Rows.needText("x", ">=0.31.0", "0.28.0")), false, "too old: not met")
+    eq(nt("HUD Clock", "0.2.0", nil), "HUD CLOCK 0.2.0 OR LATER · NOT INSTALLED", "missing")
+    eq(nt("HUD Clock", ">=0.2.0", "0.3.0", { off = true }), "HUD CLOCK · TURNED OFF", "off")
+    eq(nt("HUD Clock", "", "0.3.0"), "HUD CLOCK", "no version given")
+    eq(nt("HUD Clock", nil, "0.3.0"), "HUD CLOCK", "no version given (nil)")
+    eq(nt("HUD Clock", nil, nil), "HUD CLOCK · NOT INSTALLED", "no version given, missing")
+    eq(nt("Nucleus", ">=0.1.0", "0.36.0", { floor = "0.5.0" }), "MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE", "the floor refuses it")
+    eq(nt("Nucleus", ">=0.6.0", "0.36.0", { floor = "0.5.0" }), "NUCLEUS 0.6.0 OR LATER · YOU HAVE 0.36.0", "above the floor: met")
+    eq(nt("HUD Clock", "~~", "0.3.0"), "HUD CLOCK · UNKNOWN VERSION NEED", "unparseable")
+    for _, n in ipairs({ "^0.31.0", ">=0.31.0", "~~" }) do
+        local t = nt("x", n, "0.1.0")
+        ok(not t:find("^", 1, true) and not t:find(">=", 1, true) and not t:find("MET", 1, true), "no raw need or MET: " .. n)
+    end
+    eq(#nt(string.rep("a", 600), ">=1.0.0", "1.0.0"), 512, "cut to the tooltip cap")
+    eq(nt(nil, ">=1.0.0", "1.0.0"), "- 1.0.0 OR LATER · YOU HAVE 1.0.0", "no name: -")
+    eq(nt("x", ">=1.0.0", "1.0.0", { fmt = function(k) return k end }), "needHave", "a formatter")
+end
+
+do -- An item's needs: the catalog version's, else the installed mod.json's, against the installed rows (off, missing).
+    local list = { inv("Nucleus", { id = "nuclearnightmare-community.nucleus", name = "Nucleus (Mod Core)", version = "0.34.0", state = "locked" }),
+        inv("Off", { id = "x.off", version = "1.0.0", state = "off" }), inv("Mine", { id = "x.mine", version = "1.0.0" }) }
+    list[1].floor = "0.1.0"
+    list[3].deps = { { id = "nuclearnightmare-community.nucleus", need = "^0.31.0" }, { id = "x.off", need = ">=1.0.0" }, { id = "x.none", need = ">=2.0.0" } }
+    local dd = { inv = list, cat = {}, rev = {} }
+    local items = Rows.tab("installed", dd, {})
+    local n = Rows.needs(items[3], dd)
+    eq(#n, 3, "three needs")
+    eq(n[1].text, "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0", "core, met"); eq(n[1].met, true, "met")
+    eq(n[2].text, "OFF · TURNED OFF", "off"); eq(n[2].met, false, "off: not met")
+    eq(n[3].text, "X.NONE 2.0.0 OR LATER · NOT INSTALLED", "missing: the id"); eq(n[3].met, false, "missing: not met")
+    eq(#Rows.needs(items[2], dd), 0, "no needs")
 end
 io.stdout:write(("rows_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

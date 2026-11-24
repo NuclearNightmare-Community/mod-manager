@@ -66,25 +66,28 @@
 --             HudClock line above Keybinds, Mods/HudClock/mod.json 0.3.0 (INAPPLIED, INLOADED, INMODSTXT, INJSON);
 --             BROWSE, "clock": HUD Clock INSTALLED without INSTALL (INROW2, ININSTALLED, INNOBUTTON2; shot
 --             install-installed); END.
---   update:   Mod Manager v2 story 6, two sessions (VM, a fixture catalog served in the VM; -RepeatUntilEnd), counted
---             in update-session.txt next to this file; deploy.ps1 installed core's test main.dll, HUD Clock 0.3.0
---             (revoked in the fixture catalog) and WhistleMute. Session 1: the startup refresh's CATALOG done; the
---             title-screen notice reads HUD CLOCK 0.3.0 WAS REVOKED (UPNOTICE, shot update-notice); its REVIEW: the
---             revoked window (UPRV*), UPDATE TO 0.3.1, the confirm UPDATE HUD CLOCK 0.3.0 -> 0.3.1? (UPTITLE), UPDATE,
---             "UPDATE done", NOTICE removed (UPDONE1, UPREMOVED); its BACK, MANAGE MODS: the notice line reads 1 UPDATES
---             AVAILABLE (UPLINE, UPARROW); UPDATES: Browse, HUD Clock PENDING RESTART, the Nucleus row's UPDATE and its
---             confirm (UPPENDING, UPCORETITLE, UPDONE2); BACK, BROWSE, "type whistle", WhistleMute's DETAILS, UNINSTALL
---             and its confirm (UPUNTITLE, UPUNLINE, UPUNDONE, UPWAIT); BACK twice, RESTART NOW. Session 2: core 0.27.1
---             and HUD Clock 0.3.1 run, the file only 0.3.0 had and WhistleMute's files and mods.txt line are gone, no
---             title notice (UP* checks), the helper's renamed copy bin\<Core>Restart.<txn>.old still there (UPOLDBEFORE),
---             the HUD Clock row; BROWSE, "type clock", HUD Clock's DETAILS, UNINSTALL and its confirm (UPUNTITLE2,
---             UPUNDONE2, UPWAIT2: its files from installed.txt; core's helper starts and waits), the .old deleted by that
---             helper (UPOLD); END. The run stops that helper before the game closes, so the removal is never applied.
---   pause:    Mod Manager v2 story 11, three sessions (VM only; -RepeatUntilEnd), counted in pause-session.txt: DISABLE
---             MODS and RESTART NOW, then the paused session (the three mods not loaded, the pak .disabled, paused.txt,
---             the notice MODS PAUSED (3) · ENABLE, the banner, PAUSED rows) and ENABLE MODS and RESTART NOW, then the
---             first session's set again (mods.txt byte-identical, the pak back, no record, no notice); the settings
---             files and state.json as in session 1 throughout (buildPause).
+--   update:   Mod Manager v2 story 6, reworked by v2 story 13: two sessions (VM, a fixture catalog served in the VM;
+--             -RepeatUntilEnd), counted in update-session.txt next to this file; deploy.ps1 installed core's test
+--             main.dll, HUD Clock 0.3.0 (revoked in the fixture catalog, 0.3.1 its fix) and WhistleMute (off; the
+--             catalog offers it one patch newer). Session 1: the startup refresh's CATALOG done; the title-screen notice
+--             reads HUD CLOCK 0.3.0 WAS REVOKED (UPNOTICE, shot update-notice); its REVIEW: the revoked window (UPRV*),
+--             LATER; MANAGE MODS: the INSTALLED badge (3), UPDATE ALL (2), WhistleMute OFF with UPDATE, HUD Clock REVOKED,
+--             core UPDATE and ALWAYS ON (UPLINE, UPALLBTN, UPWMOFF, UPFLAGS; shot p13-update-main); UPDATE ALL: one
+--             confirm UPDATE 2 MODS? listing the set (UPALLTITLE, UPALLALSO), UPDATE, one "UPDATE done", NOTICE removed,
+--             the two rows AFTER RESTART and WhistleMute still UPDATE, the helper waiting (UPDONEALL, UPREMOVED,
+--             UPNONOTICE, UPPENDING, UPWAIT); RESTART NOW. Session 2: core one patch newer and HUD Clock 0.3.1 run, the
+--             file only 0.3.0 had is gone, WhistleMute keeps its old version and its 0 line (UPWMKEPT, UPWMLINE), no
+--             title notice (UP* checks), the helper's renamed copy bin\<Core>Restart.<txn>.old still there
+--             (UPOLDBEFORE), the rows (UPROW2; UPWMROW2: WhistleMute at its old version, OFF); BROWSE, "type clock", HUD Clock's DETAILS, UNINSTALL and its
+--             confirm (UPUNTITLE2, UPUNDONE2, UPWAIT2: its files from installed.txt; core's helper starts and waits),
+--             the .old deleted by that helper (UPOLD); END. The run stops that helper before the game closes, so the
+--             removal is never applied.
+--   pause:    Mod Manager v2 story 11 (v2 story 13's words), three sessions (VM only; -RepeatUntilEnd), counted in
+--             pause-session.txt: PAUSE MODS and RESTART NOW, then the paused session (the three mods not loaded, the pak
+--             .disabled, paused.txt, the notice MODS PAUSED (3) · RESUME, the window's notice slot with the one RESUME
+--             MODS and no PAUSE MODS, PAUSED rows, the off fixtures OFF, Nucleus and the Mod Manager ALWAYS ON) and
+--             RESUME MODS and RESTART NOW, then the first session's set again (mods.txt byte-identical, the pak back, no
+--             record, no notice); the settings files and state.json as in session 1 throughout (buildPause).
 --   no-core:  (run.ps1 moves core aside) the menu has no MANAGE MODS entry.
 --   old-core: (run.ps1 sets core's installed mod.json to 0.1.0) publishes that version as <core>.version before the
 --             Mod Manager connects, as an old core would; the menu has no MANAGE MODS entry.
@@ -217,8 +220,12 @@ end
 -- v2 story 9 (layout D): the one window "main". Its list "list" holds one row m<n> per mod: m<n>.ic (the letter tile),
 -- m<n>.tx (a vertical panel: m<n>.nm "<name>  <version>", m<n>.ds the description, m<n>.sub "<state> · <category>"),
 -- m<n>.w (the warning image) and m<n>.act (the row's one button). The details panel "dp" (top right) holds texts and the
--- actions row dp.acts (dp.inst, dp.cfg, dp.tog, dp.un). The tab row "tabs", the filter row "flt", the footer row "foot"
--- (refresh, restart, quit) and the prompt row "prompt" are rows on the window.
+-- actions row dp.acts (dp.inst, dp.cfg, dp.tog, dp.un). The filter row "flt", the footer row "foot" (refresh, pause,
+-- restart, quit) are rows on the window. v2 story 13: INSTALLED rows show the state column (m<n>.sm the mark, m<n>.sw
+-- the word) and at most one flag (m<n>.fi, m<n>.ft) instead of m<n>.ds, m<n>.sub and m<n>.w; the tabs are core's tab
+-- bar "tabs" (its HBox holds a WBP_<Core>Tab per tab tagged "#tab:tabs:<id>", with Label and Badge); the info row
+-- "info" holds age and status; the notice slot "pz" (pz.t, pz.res); core's hint bar is in the screen widget's
+-- HintLeft ("#hint:hints:<i>:<slot>") and HintRight ("#hint:hints:back").
 local function mainList() local _, c = screenOf("main") return childTagged(c, "list") end
 local function rowW(n) return childTagged(prop(mainList(), "VBox"), "m" .. n) end
 local function cell(n, part) return childTagged(prop(rowW(n), "HBox"), "m" .. n .. "." .. part) end
@@ -285,7 +292,21 @@ local function winRowEl(rowId, id) return childTagged(prop(mainEl(rowId), "HBox"
 local function dpEl(id) return childTagged(prop(mainEl("dp"), "VBox"), id) end
 local function dpAct(id) return childTagged(prop(dpEl("dp.acts"), "HBox"), id) end
 local function footEl(id) return winRowEl("foot", id) end
-local function tabEl(t) return winRowEl("tabs", "tab." .. t) end
+local function tabEl(t) return winRowEl("tabs", "#tab:tabs:" .. t) end
+-- v2 story 13: a tab's badge text, the info row's texts, the hint bar's items, the card's rectangle.
+local function tabBadge(t)
+    local b = prop(tabEl(t), "Badge")
+    local vis = visOf(b)
+    if not b or vis == VIS_COLLAPSED or vis == VIS_HIDDEN then return "" end
+    return try(function() return b:GetText():ToString() end) or ""
+end
+local function infoEl(id) return winRowEl("info", id) end
+local function hintEl(i, slot) local s = screenOf("main") return childTagged(prop(s, "HintLeft"), string.format("#hint:hints:%d:%d", i, slot or 1)) end
+local function hintBack() local s = screenOf("main") return childTagged(prop(s, "HintRight"), "#hint:hints:back") end
+local function cardRect() local s = screenOf("main") return absR(prop(s, "Card")) end
+local function sameRect(a, b) return a ~= nil and b ~= nil and math.abs(a.l - b.l) <= 1 and math.abs(a.t - b.t) <= 1 and math.abs(a.r - b.r) <= 1 and math.abs(a.b - b.b) <= 1 end
+-- The pending text on the message line (v2 story 13: no banner of its own).
+local BANNER = "CHANGES APPLY AFTER A RESTART."
 local function fltEl(id) return winRowEl("flt", id) end
 local function hasKeyFocus(w) local b = prop(w, "Btn") return b ~= nil and try(function() return b:HasKeyboardFocus() end) == true end
 local function cfgEl(part) local _, c = screenOf("configure") return childTagged(c, "cfg." .. part) end
@@ -332,19 +353,33 @@ local function near4(c, want) return c ~= nil and math.abs(c.R - want[1]) < 0.01
 -- toggle (off when the state reads OFF, else on; the panel says lock and the box: panelOf), its button's label
 -- (m<n>.act), the warning image (m<n>.w: warning | restart, else -) with its tooltip, and its rectangle. status is how
 -- many warning images show (0 or 1: one per row now).
+-- v2 story 13: on INSTALLED the state is the state column's word (m<n>.sw), flag the flag's word (m<n>.ft) and icons its
+-- icon (m<n>.fi); on BROWSE the state is m<n>.sub's and icons the warning image's (m<n>.w). desc: m<n>.ds shows.
+local OFF_WORDS = { OFF = true, ["OFF AFTER RESTART"] = true, PAUSED = true }
 local function readRow(n)
     local r = rowW(n)
     if not r or visOf(r) == VIS_COLLAPSED or visOf(r) == VIS_HIDDEN then return nil end
     local nm = textOf(rowText(n, "nm")) or "?"
     local name, ver = nm:match("^(.-)  (.*)$")
-    local sub = textOf(rowText(n, "sub")) or "?"
-    local state = sub:gsub(" \u{B7} .*$", "")
-    local img = prop(cell(n, "w"), "Img")
-    local kind = STATUS_TEX[texOf(img)]
+    local sw, ft = cell(n, "sw"), cell(n, "ft")
+    local inst = shownW(sw)
+    local state, flag, img
+    if inst then
+        state = textOf(sw) or "?"
+        flag = shownW(ft) and (textOf(ft) or "?") or "-"
+        img = shownW(cell(n, "fi")) and prop(cell(n, "fi"), "Img") or nil
+    else
+        local sub = textOf(rowText(n, "sub")) or "?"
+        state = sub:gsub(" \u{B7} .*$", "")
+        flag = "-"
+        img = prop(cell(n, "w"), "Img")
+    end
+    local kind = img and STATUS_TEX[texOf(img)] or nil
     local tips = {}
     if kind then tips[1] = tipOf(img) or "" end
-    return { n = n, name = name or nm, ver = ver or "?", state = state, toggle = state == "OFF" and "off" or "on", act = labelOf(cell(n, "act")) or "?",
-        status = kind and 1 or 0, icons = kind or "-", tips = tips, rect = absR(r) }
+    return { n = n, name = name or nm, ver = ver or "?", state = state, toggle = OFF_WORDS[state] and "off" or "on", act = labelOf(cell(n, "act")) or "?",
+        status = kind and 1 or 0, icons = kind or "-", tips = tips, rect = absR(r), flag = flag, installed = inst,
+        mark = inst and texOf(prop(cell(n, "sm"), "Img")) or nil, desc = shownW(rowText(n, "ds")) }
 end
 local function readRows()
     local rows = {}
@@ -698,8 +733,8 @@ local function buildScreen()
     local function fileWait(what, rel, pred, sec)
         waitFor(what, function() local t = readFile(rel) return t ~= nil and pred(t) end, sec or 10)
     end
-    local function pendingShown() return shownW(mainEl("banner")) and shownW(footEl("quit")) end
-    local function pendingHidden() return not shownW(mainEl("banner")) and not shownW(footEl("quit")) end
+    local function pendingShown() return shownW(footEl("quit")) end
+    local function pendingHidden() return textOf(mainEl("msg")) ~= BANNER and not shownW(footEl("quit")) end
     local BASE, DEP = "Mod Manager Base", "Mod Manager Dep"
 
     -- 2. The rows, each one's Configure data, the long name's measure, a screenshot.
@@ -1225,8 +1260,8 @@ local function buildScreen()
         local same = sig(rows) == R.sig2
         check(same, "SAME the window after the match lists the same %d rows, with their states and icons (%d now)", R.rows and #R.rows or -1, #rows)
         if not same then say("SAME before: %s", (tostring(R.sig2):gsub("\n", " / "))) say("SAME now: %s", (sig(rows):gsub("\n", " / "))) end
-        check(shownW(mainEl("banner")) and shownW(footEl("quit")), "QUITUI changes pending after the match: the banner and QUIT GAME are shown")
-        check(textOf(mainEl("banner")) == "CHANGES APPLY AFTER A RESTART.", "BANNER reads %s", tostring(textOf(mainEl("banner"))))
+        check(shownW(footEl("quit")), "QUITUI changes pending after the match: QUIT GAME is shown")
+        check(textOf(mainEl("msg")) == BANNER, "BANNER the message line reads %s", tostring(textOf(mainEl("msg"))))
     end)
     shot("mm-reopen")
     -- 10. END, then QUIT GAME: the game closes itself (run.ps1 waits for that; check.ps1 wants [ModManager] QUIT after
@@ -1266,8 +1301,8 @@ local function buildRestart()
         clickOn(RSNAME .. "'s TURN OFF / ON", function() return dpAct("dp.tog") end)
     end
     local function txtHas(s) return function() local t = readFile("mods.txt") return t ~= nil and t:find(s, 1, true) ~= nil end end
-    local function pendingShown() return shownW(mainEl("banner")) and shownW(footEl("quit")) and shownW(footEl("restart")) end
-    local function noneShown() return not shownW(mainEl("banner")) and not shownW(footEl("quit")) and not shownW(footEl("restart")) end
+    local function pendingShown() return shownW(footEl("quit")) and shownW(footEl("restart")) end
+    local function noneShown() return textOf(mainEl("msg")) ~= BANNER and not shownW(footEl("quit")) and not shownW(footEl("restart")) end
     local facts
     do
         local f = io.open(FACTS, "r")
@@ -1432,7 +1467,7 @@ local function buildApply()
             tostring(s.reason), tostring(s.path), tostring(s.attempts), tostring(s.changes))
     end
     local function loaded(m) return ModRef:GetSharedVariable(m:lower() .. ".loaded") == true end
-    local function pendingShown() return shownW(mainEl("banner")) and shownW(footEl("quit")) and shownW(footEl("restart")) end
+    local function pendingShown() return shownW(footEl("quit")) and shownW(footEl("restart")) end
     local function startWaiting(id)
         step("apply: start the helper", function()
             local s, why = st()
@@ -1628,8 +1663,8 @@ local function buildBrowse()
         local names = bwNames()
         check(#names >= 5, "BWLIST %d package rows (at least the five for this build): %s", #names, table.concat(names, ", "))
         say("BROWSE rows %s", table.concat(names, " | "))
-        say("BROWSE age %s", tostring(textOf(mainEl("age"))))
-        say("BROWSE count %s", tostring(textOf(winRowEl("prompt", "pr.count"))))
+        say("BROWSE age %s", tostring(textOf(infoEl("age"))))
+        say("BROWSE count %s", tostring(textOf(fltEl("count"))))
     end)
     step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
     settle(1)
@@ -1882,6 +1917,8 @@ local function buildUpdate()
     -- package entry: its id followed by its name, unlike a dependsOn entry).
     local CORE_NEW = (readFile(ME .. "\\fixture\\index.json") or ""):match('"id":%s*"nuclearnightmare%-community%.' .. CORE:lower() .. '",%s*"name".-"versions":%s*%[%s*{%s*"version":%s*"([^"]+)"') or "?"
     local ARROW = "\u{2192}"
+    -- v2 story 13: WhistleMute's installed version (the fixture offers one patch newer; deploy left it off)
+    local WM_OLD = (readFile(ME .. "\\fixture\\whistle-old.txt") or ""):match("(%d+%.%d+%.%d+)") or "?"
     local oldRel -- session 2: the helper's renamed copy bin\<Core>Restart.<txn>.old (from apply-result.txt)
 
     waitWorld("menu" .. n, "NewMainMenu", 120)
@@ -1912,94 +1949,44 @@ local function buildUpdate()
         end)
         away()
         shot("update-revoked")
-        clickOn("UPDATE TO", function() return rvEl(1, "upd") end)
-        waitFor("the update confirm", function() return screenOf("install") ~= nil end, 15)
+        -- v2 story 13: LATER (BACK), then UPDATE ALL in the window: HUD Clock (revoked, its fix) and core, not the off
+        -- WhistleMute; one confirm, one stage job
+        closeWin("revoked")
+        openMain("update")
+        step("update: the window", function()
+            for _, r in ipairs(readRows()) do say("ROW %s | %s | %s | %s | %s", r.name, r.ver, r.state, r.flag or "-", r.act) end
+            check(tabBadge("installed") == "(3)", "UPLINE the INSTALLED tab's badge reads %s (want (3): the off one counts)", tostring(tabBadge("installed")))
+            check(shownW(fltEl("upall")) and labelOf(fltEl("upall")) == "UPDATE ALL (2)", "UPALLBTN the filter row shows %s (want UPDATE ALL (2))", tostring(labelOf(fltEl("upall"))))
+            local w = readRow(bwRowNamed(WM) or 0) or {}
+            check(w.state == "OFF" and w.flag == "UPDATE", "UPWMOFF %s reads %s with the flag %s", WM, tostring(w.state), tostring(w.flag))
+            local h, c = readRow(bwRowNamed(HC) or 0) or {}, readRow(bwRowNamed(NU) or 0) or {}
+            check(h.flag == "REVOKED" and c.flag == "UPDATE" and c.state == "ALWAYS ON", "UPFLAGS %s REVOKED, %s UPDATE and ALWAYS ON (%s, %s, %s)", HC, NU, tostring(h.flag), tostring(c.flag), tostring(c.state))
+        end)
+        away()
+        shot("p13-update-main")
+        clickOn("UPDATE ALL", function() return fltEl("upall") end)
+        waitFor("the update-all confirm", function() return screenOf("install") ~= nil end, 15)
         settle(2)
         step("update: the confirm", function()
             local t = textOf(winEl("install", "in.title"))
-            check(t == "UPDATE HUD CLOCK 0.3.0 " .. ARROW .. " 0.3.1?", "UPTITLE the confirm reads %s", tostring(t))
-            check(not shownW(winEl("install", "in.also")), "UPNOALSO no ALSO INSTALLS")
+            check(t == "UPDATE 2 MODS?", "UPALLTITLE the confirm reads %s", tostring(t))
+            check(shownW(winEl("install", "in.also")), "UPALLALSO it lists the set")
             check(shownW(winEl("install", "in.ok")), "UPOK the confirm shows UPDATE")
         end)
         away()
         shot("update-confirm")
         clickOn("the confirm's UPDATE", function() return winEl("install", "in.ok") end)
-        waitLogN(UPD_DONE, 1, "UPDATE done (HUD Clock)", 300)
-        settle(2)
-        -- 3. the notice goes; MANAGE MODS: the notice line
-        step("update: HUD Clock staged", function()
-            check((logCount(UPD_DONE .. "outcome=ok ") or 0) == 1, "UPDONE1 the HUD Clock update staged ok")
-            check((logCount("[" .. MOD .. "] NOTICE removed") or 0) == 1, "UPREMOVED NOTICE removed")
-            check(not shownW(menuHostEl("tn.text")), "UPNONOTICE the title notice is gone")
-        end)
-        closeWin("revoked")
-        openMain("update")
-        step("update: the UPDATES tab's count", function()
-            local t = labelOf(tabEl("updates"))
-            check(t == "UPDATES (1)", "UPLINE the UPDATES tab reads %s", tostring(t))
-            local arrow = false
-            for _, r in ipairs(readRows()) do
-                say("ROW %s | %s | %s | %s", r.name, r.ver, r.state, r.icons)
-                if r.state:find(ARROW, 1, true) then arrow = true end
-            end
-            check(arrow, "UPARROW a row's state reads UPDATE <installed> -> <offered>")
-        end)
-        away()
-        shot("update-main")
-        -- 4. UPDATES, the Nucleus update
-        openTab("updates")
-        settle(1)
-        step("update: the UPDATES tab", function()
-            say("BWROWS %s", table.concat(bwNames(), ", "))
-            local h = bwRowNamed(HC)
-            local hr = h and readRow(h)
-            check(hr ~= nil and hr.state == "PENDING RESTART", "UPPENDING %s reads PENDING RESTART (%s)", HC, hr and tostring(hr.state) or "no row")
-            check(hr ~= nil and hr.act ~= "UPDATE", "UPPENDBTN no UPDATE on the staged row (%s)", tostring(hr and hr.act))
-            local c = bwRowNamed(NU)
-            local cr = c and readRow(c)
-            check(cr ~= nil and cr.act == "UPDATE", "UPCOREROW %s shows UPDATE (%s)", NU, tostring(cr and cr.act))
-        end)
-        clickOn("Nucleus UPDATE", function() local c = bwRowNamed(NU) return c and cell(c, "act") end)
-        waitFor("the Nucleus update confirm", function() return screenOf("install") ~= nil end, 15)
-        settle(2)
-        step("update: the Nucleus confirm", function()
-            local t = textOf(winEl("install", "in.title")) or ""
-            check(t:find("UPDATE NUCLEUS (MOD CORE) ", 1, true) == 1 and t:find(ARROW .. " " .. CORE_NEW .. "?", 1, true) ~= nil, "UPCORETITLE the confirm reads %s", t)
-        end)
-        clickOn("the Nucleus confirm's UPDATE", function() return winEl("install", "in.ok") end)
-        waitLogN(UPD_DONE, 2, "UPDATE done (Nucleus)", 300)
-        settle(2)
-        step("update: Nucleus staged", function()
-            check((logCount(UPD_DONE .. "outcome=ok ") or 0) == 2, "UPDONE2 the Nucleus update staged ok")
-        end)
-        -- 5. BROWSE, WhistleMute's details panel, UNINSTALL
-        openTab("browse")
-        search("whistle")
-        step("update: WhistleMute row", function()
-            check(bwRowNamed(WM) ~= nil, "UPWMROW 'whistle' shows %s (%s)", WM, table.concat(bwNames(), ", "))
-        end)
-        hoverRow(WM, function() return bwRowNamed(WM) end)
-        step("update: the details panel", function()
-            check(textOf(dpEl("dp.title")) == WM and shownW(dpAct("dp.un")), "UPDTUN the details panel shows %s with UNINSTALL", WM)
-        end)
-        clickOn("UNINSTALL", function() return dpAct("dp.un") end)
-        waitFor("the uninstall confirm", function() return screenOf("uninstall") ~= nil end, 15)
-        settle(2)
-        step("update: the uninstall confirm", function()
-            local t = textOf(winEl("uninstall", "un.title"))
-            check(t == "UNINSTALL WHISTLE EMOTE MUTE 0.2.1?", "UPUNTITLE the confirm reads %s", tostring(t))
-            local l = textOf(winEl("uninstall", "un.line"))
-            check(l == "REMOVES ITS FILES AND ITS MODS.TXT LINE", "UPUNLINE the confirm's line reads %s", tostring(l))
-        end)
-        away()
-        shot("update-uninstall")
-        clickOn("the confirm's UNINSTALL", function() return winEl("uninstall", "un.ok") end)
-        waitLogN("[" .. MOD .. "] UNINSTALL done ", 1, "UNINSTALL done", 300)
+        waitLogN(UPD_DONE, 1, "UPDATE done (UPDATE ALL)", 300)
         settle(2)
         step("update: all staged", function()
-            check((logCount("[" .. MOD .. "] UNINSTALL done outcome=ok ") or 0) == 1, "UPUNDONE the uninstall staged ok")
-            local s, why = applyStatus()
-            check(s ~= nil and s.staged == "waiting", "UPWAIT core's helper waits for the game to exit (%s)", s and tostring(s.staged) or tostring(why))
+            check((logCount(UPD_DONE .. "outcome=ok ") or 0) == 1, "UPDONEALL the UPDATE ALL stage ok (one job)")
+            check((logCount("[" .. MOD .. "] NOTICE removed") or 0) == 1, "UPREMOVED NOTICE removed")
+            check(not shownW(menuHostEl("tn.text")), "UPNONOTICE the title notice is gone")
+            local h, c, w = readRow(bwRowNamed(HC) or 0) or {}, readRow(bwRowNamed(NU) or 0) or {}, readRow(bwRowNamed(WM) or 0) or {}
+            check(h.flag == "AFTER RESTART" and c.flag == "AFTER RESTART" and w.flag == "UPDATE", "UPPENDING the staged rows read AFTER RESTART, %s still UPDATE (%s, %s, %s)", WM,
+                tostring(h.flag), tostring(c.flag), tostring(w.flag))
+            local s0, why = applyStatus()
+            check(s0 ~= nil and s0.staged == "waiting", "UPWAIT core's helper waits for the game to exit (%s)", s0 and tostring(s0.staged) or tostring(why))
         end)
         away()
         shot("update-staged")
@@ -2034,9 +2021,11 @@ local function buildUpdate()
             local j = readFile("HudClock\\mod.json") or ""
             check(j:find('"version"%s*:%s*"0%.3%.1"') ~= nil, "UPJSON Mods/HudClock/mod.json is 0.3.1")
             check(readFile("HudClock\\Scripts\\old-0.3.0.txt") == nil, "UPOLDFILE the file only 0.3.0 had is gone")
-            check(readFile("WhistleMute\\mod.json") == nil and readFile("WhistleMute\\Scripts\\main.lua") == nil, "UPWMGONE WhistleMute's files are gone")
+            -- v2 story 13: the off WhistleMute was left out of UPDATE ALL: its old version, still off
+            local wj = readFile("WhistleMute\\mod.json") or ""
+            check(WM_OLD ~= "?" and wj:find('"version"%s*:%s*"' .. WM_OLD:gsub("%.", "%%.") .. '"') ~= nil, "UPWMKEPT WhistleMute keeps %s", WM_OLD)
             local t = readFile("mods.txt") or ""
-            check(not t:find("WhistleMute", 1, true), "UPWMLINE mods.txt has no WhistleMute line")
+            check(t:find("WhistleMute : 0", 1, true) ~= nil, "UPWMLINE mods.txt keeps WhistleMute : 0")
             local ih, ik = t:find("HudClock : 1", 1, true), t:find("Keybinds : 1", 1, true)
             check(ih ~= nil and ik ~= nil and ih < ik, "UPMODSTXT mods.txt keeps HudClock : 1 above Keybinds : 1")
             check(not shownW(menuHostEl("tn.text")), "UPNONOTICE2 no title notice")
@@ -2056,6 +2045,9 @@ local function buildUpdate()
                 if r.name == HC then hc = r end
             end
             check(hc ~= nil and hc.ver == "0.3.1", "UPROW2 %s's row reads 0.3.1 (%s)", HC, hc and hc.ver or "no row")
+            local w = readRow(bwRowNamed(WM) or 0) or {}
+            -- (session 2 reads the live catalog, where this version is the newest: no UPDATE flag there)
+            check(w.ver == WM_OLD and w.state == "OFF", "UPWMROW2 %s %s, OFF (%s)", WM, tostring(w.ver), tostring(w.state))
         end)
         away()
         shot("update-session2")
@@ -2098,16 +2090,23 @@ end
 -- ---------------------------------------------------------------- layout (Mod Manager v2 story 9; VM, the update fixture)
 -- Two sessions, counted in layout-session.txt next to this file; deploy.ps1 -Scenario layout laid out the update
 -- scenario's fixture (core's test main.dll, HUD Clock 0.3.0 revoked with 0.3.1 offered, WhistleMute installed, core one
--- patch newer and Waypoints offered). Session 1, through the one window: MANAGE MODS (shot d-installed); DOWN and a
--- hover each move the details panel (one PANEL line each); X hides the panel (shot d-nodetails) and X shows it; E:
--- BROWSE (shot d-browse); Y, "way", ENTER, ENTER on Waypoints' INSTALL and a click on the confirm; the search cleared
--- (Y, BACK x3, ENTER: it stays across tabs); a click on the UPDATES tab (shot d-updates), a click on HUD Clock's UPDATE
--- and on its confirm; keys to the Nucleus row, ENTER, ENTER; Q twice (INSTALLED); keys to WhistleMute's row, RIGHT into
--- the panel, RIGHT to TURN OFF, ENTER, RIGHT to UNINSTALL, ENTER, ENTER; a click on HUD Clock's CONFIGURE and its BACK;
--- RESTART NOW. Session 2: Waypoints, HUD Clock 0.3.1 and the new core run, WhistleMute is gone; MANAGE MODS (shot
--- d-session2); END. X, Y, Q and E are the keyboard twins of the gamepad's X, Y, LB and RB (core's window actions).
+-- patch newer and Waypoints offered). Session 1, through the one window (v2 story 13: the fixed card, core's tabs and
+-- hints, the state column and flags, SHOW): MANAGE MODS (LYTABS, LYUPDCOUNT, LYSTATECOL, LYNODESC, LYALWAYS, LYFLAGS,
+-- LYREVFIRST, LYCOUNT, LYHINTS, LYBACKRIGHT, LYNOBACK; shot p13-installed); DOWN moves the details panel (one PANEL
+-- line), DOWN and UP over the rows, a hover (one PANEL line); the panel on HUD Clock, its NEEDS in words (LYNEEDS; shot
+-- p13-panel); X hides the panel (shot p13-nodetails) and X shows it; SHOW ON, OFF, UPDATES (shot p13-updates), PROBLEMS,
+-- ALL by its arrow (LYSHOW); E: BROWSE (shot p13-browse); Y, "way", ENTER, ENTER on Waypoints' INSTALL and a click on
+-- the confirm; the search cleared (Y, BACK x3, ENTER: it stays across tabs); a click on the INSTALLED tab, a click on HUD
+-- Clock's UPDATE and on its confirm; keys to the Nucleus row (its always-on line, LYLOCKLINE), ENTER, ENTER; Q twice
+-- (BROWSE with wrap, then INSTALLED); the off fixture's TURN ON (ON AFTER RESTART, UNDO), UNDO (OFF); keys to
+-- WhistleMute's row, RIGHT into the panel, RIGHT to TURN OFF, ENTER (OFF AFTER RESTART, UNDO), RIGHT to UNINSTALL, ENTER,
+-- ENTER; a click on HUD Clock's CONFIGURE and its BACK; RESTART NOW. The card's rectangle is the same at every FIXSIZE
+-- step (LYFIXSIZE). Session 2: Waypoints, HUD Clock 0.3.1 and the new core run, WhistleMute is gone; MANAGE MODS (shot
+-- p13-session2); END. X, Y, Q and E are the keyboard twins of the gamepad's X, Y, LB and RB (core's window actions and
+-- tab keys).
 local function buildLayout()
     local HC, NU, WM, WP = "HUD Clock", "Nucleus (Mod Core)", "Whistle Emote Mute", "Map Waypoints+"
+    local FX = "ModManagerFixture" -- v2 story 13: the off fixture turned on and back (ON AFTER RESTART, UNDO)
     local SESSION = scriptDir .. "\\layout-session.txt"
     local n = 1
     do
@@ -2176,40 +2175,123 @@ local function buildLayout()
     settle(2)
     step("wait CATALOG done", function() return function() local k = logCount(DONE_LINE) return k ~= nil and k >= 1 end, 150, "CATALOG done" end)
     settle(2)
+    -- v2 story 13: the card's rectangle never changes while the window is open (FIXSIZE <when> card=<rect> same=<0|1>).
+    local function fixsize(label)
+        step("layout: FIXSIZE " .. label, function()
+            local r = cardRect()
+            if label == "open" then R.card0 = r end
+            say("FIXSIZE %s card=%s", label, rs(r))
+            check(r ~= nil and sameRect(r, R.card0), "LYFIXSIZE %s the card keeps its rectangle %s (now %s)", label, rs(R.card0), rs(r))
+        end)
+    end
+    local STATE_WORDS = { ["ALWAYS ON"] = true, ON = true, OFF = true, PAUSED = true, ["ON AFTER RESTART"] = true, ["OFF AFTER RESTART"] = true }
+    local FLAG_WORDS = { ["-"] = true, ["AFTER RESTART"] = true, REVOKED = true, NEEDS = true, UPDATE = true }
+    -- SHOW's rule over the rows of SHOW ALL (their state words and flags): the names SHOW value lists.
+    local SHOW_OF = {
+        on = function(r) return r.state == "ON" or r.state == "ALWAYS ON" or r.state == "ON AFTER RESTART" end,
+        off = function(r) return r.state == "OFF" or r.state == "OFF AFTER RESTART" or r.state == "PAUSED" end,
+        updates = function(r) return r.flag == "UPDATE" or r.flag == "REVOKED" end,
+        problems = function(r) return r.flag == "REVOKED" or r.flag == "NEEDS" end,
+    }
+    -- SHOW's arrows don't wrap: Next steps ON, OFF, UPDATES, PROBLEMS; Prev four times back to ALL. The rows compared as
+    -- sets (SHOW ALL puts the revoked rows first, the others keep the installed order).
+    local function showNext(value, arrow, times)
+        for k = 1, times or 1 do
+            clickOn("SHOW's " .. (arrow or "Next") .. " (" .. value .. ") " .. k, function() return prop(fltEl("f.show"), arrow or "Next") end)
+        end
+        settle(1)
+        step("layout: SHOW " .. value, function()
+            local want = {}
+            for _, r in ipairs(R.all or {}) do if SHOW_OF[value] == nil or SHOW_OF[value](r) then want[#want + 1] = r.name end end
+            local got = bwNames()
+            table.sort(want)
+            table.sort(got)
+            check(table.concat(got, ",") == table.concat(want, ",") and choiceText(fltEl("f.show")) == value:upper(), "LYSHOW %s lists %s (want %s; SHOW reads %s; count %s)",
+                value, table.concat(got, ", "), table.concat(want, ", "), tostring(choiceText(fltEl("f.show"))), tostring(textOf(fltEl("count"))))
+        end)
+        fixsize("show " .. value)
+    end
     if n == 1 then
-        -- 2. MANAGE MODS: INSTALLED
+        -- 2. MANAGE MODS: INSTALLED (v2 story 13: core's tabs and hints, the state column, the flags, the count)
         openMain("layout")
+        fixsize("open")
         step("layout: installed", function()
             local rows = readRows()
-            for _, r in ipairs(rows) do say("ROW %s | %s | %s | %s | %s", r.name, r.ver, r.state, r.act, r.icons) end
+            R.all = rows
+            for _, r in ipairs(rows) do say("ROW %s | %s | %s | %s | %s | %s", r.name, r.ver, r.state, r.flag or "-", r.act, r.icons) end
             check(#rows >= 4, "LYINSTALLED INSTALLED lists %d rows (at least 4)", #rows)
-            check(labelOf(tabEl("updates")) == "UPDATES (2)", "LYUPDCOUNT the UPDATES tab reads %s (want UPDATES (2))", tostring(labelOf(tabEl("updates"))))
+            check(labelOf(tabEl("installed")) == "INSTALLED" and labelOf(tabEl("browse")) == "BROWSE" and tabEl("updates") == nil, "LYTABS two tabs of core's: %s, %s",
+                tostring(labelOf(tabEl("installed"))), tostring(labelOf(tabEl("browse"))))
+            check(tabBadge("installed") == "(2)", "LYUPDCOUNT the INSTALLED tab's badge reads %s (want (2))", tostring(tabBadge("installed")))
+            local bad, desc = {}, 0
+            for _, r in ipairs(rows) do
+                if not (r.installed and STATE_WORDS[r.state] and FLAG_WORDS[r.flag]) then bad[#bad + 1] = r.name end
+                if r.desc then desc = desc + 1 end
+            end
+            check(#bad == 0, "LYSTATECOL every row has a state word and at most one flag (%s)", #bad == 0 and "all" or table.concat(bad, ", "))
+            check(desc == 0, "LYNODESC no description line on INSTALLED rows (%d shown)", desc)
+            local nu, mm = bwRowNamed(NU), bwRowNamed("Mod Manager")
+            check(nu and mm and readRow(nu).state == "ALWAYS ON" and readRow(mm).state == "ALWAYS ON", "LYALWAYS %s and Mod Manager read ALWAYS ON", NU)
+            local hc = bwRowNamed(HC)
+            check(hc and readRow(hc).flag == "REVOKED" and readRow(nu).flag == "UPDATE", "LYFLAGS %s's flag REVOKED, %s's UPDATE (%s, %s)", HC, NU,
+                tostring(hc and readRow(hc).flag), tostring(nu and readRow(nu).flag))
+            check(hc == 1, "LYREVFIRST the revoked %s sorts first (row %s)", HC, tostring(hc))
+            local c = textOf(fltEl("count")) or ""
+            check(c == #rows .. " MODS", "LYCOUNT the filter row's count reads %s (want %d MODS)", c, #rows)
+            local hx, hy, hb = labelOf(hintEl(2)), labelOf(hintEl(3)), hintBack()
+            check(hx == "HIDE DETAILS" and hy == "SEARCH" and shownW(hb), "LYHINTS core's key hints: X %s, Y %s, B BACK %s", tostring(hx), tostring(hy), tostring(shownW(hb)))
+            local h1, rb = absR(hintEl(1)), absR(hb)
+            check(h1 ~= nil and rb ~= nil and rb.l > h1.r and rb.b <= (R.card0 or rb).b + 1, "LYBACKRIGHT B BACK at the right, inside the card (%s, %s)", rs(h1), rs(rb))
+            check(not shownW(closeOf("main")), "LYNOBACK no separate BACK button")
             local p = panelOf()
             check(p.shown and p.title ~= nil and not p.none, "LYPANEL the details panel shows %s", tostring(p.title))
         end)
         away()
-        shot("d-installed")
-        -- 3. DOWN: one PANEL line; 4. a hover onto another row: one more
+        shot("p13-installed")
+        -- 3. DOWN: one PANEL line; then DOWN over the rest of the rows (the card never moves); 4. a hover: one more
         step("layout: before DOWN", function() R.p0 = panelLines() end)
         key("DOWN")
         step("layout: after DOWN", function()
             local d = panelLines() - (R.p0 or 0)
             check(d == 1 and focusRow() == 2 and textOf(dpEl("dp.title")) == (readRow(2) or {}).name, "LYPANELDOWN DOWN: focus on row %s, %d PANEL line(s), the panel shows %s",
                 tostring(focusRow()), d, tostring(textOf(dpEl("dp.title"))))
-            R.p1 = panelLines()
         end)
+        for _ = 1, 6 do key("DOWN") end
+        for _ = 1, 6 do key("UP") end
+        fixsize("focus")
+        step("layout: before the hover", function() R.p1 = panelLines() end)
         hoverRow("row 3", function() return 3 end)
         step("layout: after the hover", function()
             local d = panelLines() - (R.p1 or 0)
             check(d == 1 and textOf(dpEl("dp.title")) == (readRow(3) or {}).name, "LYPANELHOVER the hover: %d PANEL line(s), the panel shows %s", d, tostring(textOf(dpEl("dp.title"))))
         end)
+        -- the panel on HUD Clock (its NEEDS in words): shot p13-panel
+        hoverRow(HC, function() return bwRowNamed(HC) end)
+        step("layout: the panel's needs", function()
+            local nh, n1 = textOf(dpEl("dp.nh")), textOf(childTagged(prop(dpEl("dp.n1"), "HBox"), "dp.n1.t"))
+            check(nh == "NEEDS" and n1 ~= nil and n1:find(" OR LATER \u{B7} YOU HAVE ", 1, true) ~= nil, "LYNEEDS the panel's NEEDS: %s / %s", tostring(nh), tostring(n1))
+            local v = textOf(dpEl("dp.ver")) or ""
+            check(v:find("^VERSION ") ~= nil and v:find(" \u{B7} OFF$") == nil, "LYVERLINE the version line: %s", v)
+        end)
+        away()
+        shot("p13-panel")
         -- 5. X: the panel hidden, then shown again
         key("X")
         step("layout: X", function() check(not shownW(mainEl("dp")), "LYXHIDE X hides the details panel") end)
+        fixsize("x")
         away()
-        shot("d-nodetails")
+        shot("p13-nodetails")
         key("X")
         step("layout: X again", function() check(shownW(mainEl("dp")), "LYXSHOW X shows the details panel again") end)
+        fixsize("x again")
+        -- 5b. SHOW: ON, OFF, UPDATES (shot p13-updates), PROBLEMS, ALL
+        showNext("on")
+        showNext("off")
+        showNext("updates")
+        away()
+        shot("p13-updates")
+        showNext("problems")
+        showNext("all", "Prev", 4)
         -- 6. E (RB): BROWSE
         key("E")
         settle(1)
@@ -2219,8 +2301,9 @@ local function buildLayout()
             for _, x in ipairs(names) do if x == WP then wp = true end end
             check((logCount("[" .. MOD .. "] BROWSE open ") or 0) >= 1 and #names >= 4 and wp, "LYBROWSE E: BROWSE lists %d rows with %s (%s)", #names, WP, table.concat(names, ", "))
         end)
+        fixsize("browse")
         away()
-        shot("d-browse")
+        shot("p13-browse")
         -- 7. Y (the search box), "way", ENTER: the first row; ENTER on Waypoints' INSTALL; the confirm by a click
         searchKey()
         step("type way", function() return request("type way"), 30, "type way" end)
@@ -2248,15 +2331,12 @@ local function buildLayout()
         searchKey()
         for _ = 1, 3 do key("BACK") end
         key("ENTER")
-        -- 8. the UPDATES tab by a click; HUD Clock's UPDATE by a click, its confirm
-        openTab("updates")
-        step("layout: updates", function()
-            local names = bwNames()
-            check(#names == 2 and bwRowNamed(HC) ~= nil and bwRowNamed(NU) ~= nil, "LYUPDROWS UPDATES lists %s and %s (%s)", HC, NU, table.concat(names, ", "))
+        -- 8. the INSTALLED tab by a click (core's tab); HUD Clock's UPDATE by a click, its confirm
+        openTab("installed")
+        step("layout: installed by a click", function()
+            check(bwRowNamed(HC) ~= nil and bwRowNamed(WP) == nil, "LYUPDROWS a click on INSTALLED: %s listed (%s)", HC, table.concat(bwNames(), ", "))
             check((readRow(bwRowNamed(HC) or 0) or {}).act == "UPDATE", "LYHCUPDATE %s's row offers UPDATE", HC)
         end)
-        away()
-        shot("d-updates")
         clickOn("HUD Clock's UPDATE", function() local h = bwRowNamed(HC) return h and cell(h, "act") end)
         confirmed("install")
         clickOn("the confirm's UPDATE", function() return winEl("install", "in.ok") end)
@@ -2267,7 +2347,12 @@ local function buildLayout()
         end)
         -- 9. keys to the Nucleus row, ENTER, then ENTER on the confirm's UPDATE
         toRow(NU)
-        step("layout: Nucleus focused", function() check(focusRow() ~= nil and focusRow() == bwRowNamed(NU), "LYCOREFOCUS the keys reach %s's row (focus row %s)", NU, tostring(focusRow())) end)
+        step("layout: Nucleus focused", function()
+            check(focusRow() ~= nil and focusRow() == bwRowNamed(NU), "LYCOREFOCUS the keys reach %s's row (focus row %s)", NU, tostring(focusRow()))
+            local l = textOf(dpEl("dp.lock"))
+            check(l == "ALWAYS ON: OTHER MODS NEED IT. REMOVE IT WITH THE INSTALLER." and not shownW(dpAct("dp.tog")) and not shownW(dpAct("dp.un")),
+                "LYLOCKLINE %s's panel: %s, no TURN OFF, no UNINSTALL", NU, tostring(l))
+        end)
         key("ENTER")
         confirmed("install")
         step("layout: the Nucleus confirm", function()
@@ -2280,12 +2365,39 @@ local function buildLayout()
         step("layout: Nucleus staged", function()
             check((logCount("[" .. MOD .. "] UPDATE done outcome=ok ") or 0) == 2, "LYUPD2 the Nucleus update staged ok")
         end)
-        -- 10. Q twice: INSTALLED; WhistleMute: RIGHT into the panel, RIGHT to TURN OFF, ENTER; RIGHT to UNINSTALL, ENTER, ENTER
+        -- 10. Q twice (core's tab keys, with wrap): BROWSE, then INSTALLED again
         key("Q")
         key("Q")
         step("layout: installed again", function()
             check(bwRowNamed(WM) ~= nil and bwRowNamed(WP) == nil, "LYQQ Q twice: INSTALLED again (%s listed, %s not)", WM, WP)
         end)
+        -- 10b. the off fixture: TURN ON (ON AFTER RESTART), the toggle reads UNDO; UNDO: OFF again, nothing else pending
+        toRow(FX)
+        key("RIGHT")
+        key("RIGHT")
+        step("layout: the fixture's TURN ON", function()
+            check(hasKeyFocus(dpAct("dp.tog")) and labelOf(dpAct("dp.tog")) == "TURN ON" and textOf(dpEl("dp.title")) == FX, "LYFXON RIGHT twice: TURN ON for %s (%s)", FX, tostring(labelOf(dpAct("dp.tog"))))
+        end)
+        key("ENTER")
+        waitLogN("[" .. MOD .. "] TOGGLE " .. FX .. " on", 1, "TOGGLE " .. FX .. " on", 15)
+        settle(1)
+        step("layout: ON AFTER RESTART", function()
+            local r = readRow(bwRowNamed(FX) or 0) or {}
+            check(r.state == "ON AFTER RESTART" and labelOf(dpAct("dp.tog")) == "UNDO", "LYONAFTER %s reads %s, the toggle %s", FX, tostring(r.state), tostring(labelOf(dpAct("dp.tog"))))
+        end)
+        fixsize("toggle")
+        toRow(FX)
+        key("RIGHT")
+        key("RIGHT")
+        step("layout: UNDO focused", function() check(hasKeyFocus(dpAct("dp.tog")) and labelOf(dpAct("dp.tog")) == "UNDO", "LYUNDOFOCUS RIGHT twice: UNDO (%s)", tostring(labelOf(dpAct("dp.tog")))) end)
+        key("ENTER")
+        waitLogN("[" .. MOD .. "] TOGGLE " .. FX .. " off", 1, "TOGGLE " .. FX .. " off", 15)
+        settle(1)
+        step("layout: UNDO", function()
+            local r = readRow(bwRowNamed(FX) or 0) or {}
+            check(r.state == "OFF" and labelOf(dpAct("dp.tog")) == "TURN ON", "LYUNDO UNDO: %s reads %s, the toggle %s", FX, tostring(r.state), tostring(labelOf(dpAct("dp.tog"))))
+        end)
+        -- 10c. WhistleMute: RIGHT into the panel, RIGHT to TURN OFF, ENTER (UNDO then); RIGHT to UNINSTALL, ENTER, ENTER
         toRow(WM)
         key("RIGHT")
         step("layout: in the panel", function()
@@ -2295,9 +2407,12 @@ local function buildLayout()
         step("layout: TURN OFF", function() check(hasKeyFocus(dpAct("dp.tog")) and labelOf(dpAct("dp.tog")) == "TURN OFF", "LYTOGFOCUS RIGHT: TURN OFF") end)
         key("ENTER")
         waitLogN("[" .. MOD .. "] TOGGLE WhistleMute off", 1, "TOGGLE WhistleMute off", 15)
+        settle(1)
         step("layout: toggled", function()
             local t = readFile("mods.txt") or ""
             check(t:find("WhistleMute : 0", 1, true) ~= nil, "LYTOGGLE ENTER: WhistleMute off in mods.txt")
+            local r = readRow(bwRowNamed(WM) or 0) or {}
+            check(r.state == "OFF AFTER RESTART" and labelOf(dpAct("dp.tog")) == "UNDO", "LYOFFAFTER %s reads %s, the toggle %s", WM, tostring(r.state), tostring(labelOf(dpAct("dp.tog"))))
         end)
         key("RIGHT")
         step("layout: UNINSTALL", function() check(hasKeyFocus(dpAct("dp.un")), "LYUNFOCUS RIGHT: UNINSTALL") end)
@@ -2366,20 +2481,21 @@ local function buildLayout()
             check(bwRowNamed(WP) ~= nil and bwRowNamed(WM) == nil, "LYROWS2 %s listed, %s gone", WP, WM)
         end)
         away()
-        shot("d-session2")
+        shot("p13-session2")
         step("layout: end", function() finish() end)
     end
 end
 
--- ---------------------------------------------------------------- pause (Mod Manager v2 story 11)
+-- ---------------------------------------------------------------- pause (Mod Manager v2 story 11; v2 story 13's words)
 -- Three sessions (VM only; -RepeatUntilEnd), counted in pause-session.txt next to this file. deploy.ps1 -Test -Scenario
 -- pause installed HUD Clock (with a pak, HudClock_P.pak), WhistleMute and Waypoints, all on; ModManagerBase and
 -- ModManagerDep off, the only fixture pak ModManagerPakOff_P.pak.disabled (off); pause-keep.txt names this driver.
 -- Session 1: the three loaded; their mods.txt, settings files and the Mod Manager's state.json saved next to this file
--- (pause-s1-*); DISABLE MODS (PAUSE stage n=3, PAUSE keep=ModManagerDriver), core's helper waiting; RESTART NOW.
+-- (pause-s1-*); PAUSE MODS (PAUSE stage n=3, PAUSE keep=ModManagerDriver), core's helper waiting; RESTART NOW.
 -- Session 2: none of the three loaded (core, the Mod Manager and this driver are); the pak .disabled, their lines 0;
--- NucleusData\paused.txt lists 3 mods; the title-screen notice MODS PAUSED (3) · ENABLE; the window's paused banner
--- and the rows PAUSED; the settings as saved; the banner's ENABLE MODS (ENABLE stage n=3), RESTART NOW. Session 3: the
+-- NucleusData\paused.txt lists 3 mods; the title-screen notice MODS PAUSED (3) · RESUME; the window's notice slot with
+-- the one RESUME MODS, no PAUSE MODS, the three rows PAUSED, the two off fixtures OFF, core and the Mod Manager ALWAYS ON
+-- (shot p13-paused); the settings as saved; the slot's RESUME MODS (ENABLE stage n=3), RESTART NOW. Session 3: the
 -- three loaded again, mods.txt byte-identical to session 1's, the pak back, paused.txt gone, no notice, the settings as
 -- saved; END. (run.ps1's FILES line compares mods.txt's hash and the pak names before and after the run.)
 local function buildPause()
@@ -2454,10 +2570,11 @@ local function buildPause()
             for i, rel in ipairs(KEEP) do writeAll(saved("k" .. i), snap(rel)) end
         end)
         openMain("pause")
-        step("pause: DISABLE MODS shown", function()
-            check(shownW(footEl("pause")) and labelOf(footEl("pause")) == "DISABLE MODS", "PZBUTTON the footer shows DISABLE MODS (%s)", tostring(labelOf(footEl("pause"))))
+        step("pause: PAUSE MODS shown", function()
+            check(shownW(footEl("pause")) and labelOf(footEl("pause")) == "PAUSE MODS", "PZBUTTON the footer shows PAUSE MODS (%s)", tostring(labelOf(footEl("pause"))))
+            check(not shownW(mainEl("pz")), "PZNOSLOT1 no notice slot while nothing is paused")
         end)
-        clickOn("DISABLE MODS", function() return footEl("pause") end)
+        clickOn("PAUSE MODS", function() return footEl("pause") end)
         waitLogN(L("PAUSE stage n="), 1, "PAUSE stage", 30)
         settle(2)
         step("pause: staged", function()
@@ -2488,24 +2605,42 @@ local function buildPause()
         waitFor("the paused notice", function() return menuHostEl("tn.paused") ~= nil end, 20)
         step("pause: the notice", function()
             local w = menuHostEl("tn.paused")
-            check(shownW(w) and labelOf(w) == "MODS PAUSED (3) \u{B7} ENABLE", "PZNOTICE the title screen shows %s", tostring(labelOf(w)))
+            check(shownW(w) and labelOf(w) == "MODS PAUSED (3) \u{B7} RESUME", "PZNOTICE the title screen shows %s", tostring(labelOf(w)))
             check((logCount(L("NOTICE paused shown n=3")) or 0) == 1, "PZNOTICELOG NOTICE paused shown n=3 logged once")
             check((logCount(L("PAUSE state paused=true n=3 ")) or 0) >= 1, "PZSTATE2 PAUSE state paused=true n=3")
         end)
         shot("pz-notice")
         openMain("pause 2")
         step("pause: paused rows", function()
+            for _, r in ipairs(readRows()) do say("ROW %s | %s | %s | %s", r.name, r.state, r.flag or "-", tostring(r.mark)) end
             for _, nm in ipairs({ HC, WM, WP }) do
                 local k = bwRowNamed(nm)
                 local r = k and readRow(k)
                 check(r ~= nil and r.state == "PAUSED", "PZROW %s reads %s", nm, r and r.state or "no row")
             end
-            check(shownW(mainEl("pb")) and shownW(winRowEl("pb", "pb.en")), "PZBANNER the paused banner with ENABLE MODS")
-            check(labelOf(footEl("pause")) == "ENABLE MODS", "PZBUTTON2 the footer reads ENABLE MODS (%s)", tostring(labelOf(footEl("pause"))))
+            for _, nm in ipairs({ "Mod Manager Base", "Mod Manager Dep" }) do
+                local k = bwRowNamed(nm)
+                local r = k and readRow(k)
+                check(r ~= nil and r.state == "OFF", "PZROWOFF %s (off before the pause) reads %s", nm, r and r.state or "no row")
+            end
+            for _, nm in ipairs({ "Nucleus (Mod Core)", "Mod Manager" }) do
+                local k = bwRowNamed(nm)
+                local r = k and readRow(k)
+                check(r ~= nil and r.state == "ALWAYS ON", "PZROWCORE %s reads %s", nm, r and r.state or "no row")
+            end
+            check(shownW(mainEl("pz")) and textOf(winRowEl("pz", "pz.t")) == "MODS PAUSED: ONLY NUCLEUS AND MOD MANAGER RUN."
+                and shownW(winRowEl("pz", "pz.res")) and labelOf(winRowEl("pz", "pz.res")) == "RESUME MODS", "PZBANNER the notice slot with its RESUME MODS (%s)", tostring(textOf(winRowEl("pz", "pz.t"))))
+            check(not shownW(footEl("pause")), "PZBUTTON2 no PAUSE MODS in the footer while paused")
+            local n0 = 0
+            for _, id in ipairs({ "refresh", "pause", "restart", "quit" }) do
+                local l = shownW(footEl(id)) and labelOf(footEl(id)) or ""
+                if l:find("RESUME", 1, true) or l:find("ENABLE", 1, true) then n0 = n0 + 1 end
+            end
+            check(n0 == 0, "PZONERESUME exactly one RESUME MODS: none in the footer (%d)", n0)
         end)
         away()
-        shot("pz-paused")
-        clickOn("the banner's ENABLE MODS", function() return winRowEl("pb", "pb.en") end)
+        shot("p13-paused")
+        clickOn("the notice slot's RESUME MODS", function() return winRowEl("pz", "pz.res") end)
         waitLogN(L("ENABLE stage n="), 1, "ENABLE stage", 30)
         settle(2)
         step("pause: enable staged", function()

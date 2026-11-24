@@ -1,99 +1,140 @@
--- Mod Manager v2 story 9 (layout D): the one window, id "main". Three tabs (INSTALLED, BROWSE, UPDATES), one list row
--- per mod with exactly one button, and a details panel that follows the focused row. Through core.ui only (Nucleus >=
--- 0.28.0: list onFocus and side, window actions, core.ui.focus, a button's selected look, text minWidth and align, a
--- vertical panel in a row). Rows (rows.lua) decides what each tab lists, the row's action and its state.
+-- Mod Manager v2 story 9 (layout D), rebuilt by v2 story 13 on core story 55's pieces: the one window, id "main". A
+-- fixed card (screen.open{ size }), core's tab bar (INSTALLED with its update count, BROWSE), one filter row, one list
+-- row per mod with exactly one button, a details panel that follows the focused row, the message line, the footer and
+-- core's key-hint bar (B BACK at its right). Through core.ui only (Nucleus >= 0.36.0). Rows (rows.lua) decides what
+-- each tab lists, the row's action, its state column and its flag.
 --
 --   local m = Manager.new(ui, strings)
 --   m:open(data, lang, size)   opens the window (or brings it back): INSTALLED, filters reset, the panel as the session
---                              left it (shown at first); size as screen.lua's (layout units)
+--                              left it (shown at first); size: the viewport in layout units (main.lua layoutSize)
 --   m:update(data)             new data into the open window
 --   m:isOpen() -> boolean
---   m:switchTab(tab)           "installed" | "browse" | "updates" (a hidden tab: nothing)
---   m:setMessage(text | nil)   the message line (bottom right)
---   m:setPending(count)        QUIT GAME and the banner while count > 0; m:setRestartable(on) RESTART NOW beside them
+--   m:switchTab(tab)           "installed" | "browse" (a disabled tab: nothing)
+--   m:setMessage(text | nil)   the message line (bottom left)
+--   m:setPending(count)        QUIT GAME and the pending text while count > 0; m:setRestartable(on) RESTART NOW beside them
 --   m:setInstalling(on)        while a stage or unstage runs, the panel's INSTALL / UPDATE / UNINSTALL are disabled
---   m:togglePanel()            X: the details panel hidden (the list wider) or shown again
+--   m:togglePanel()            X: the details panel hidden (the list wider, in the panel's box) or shown again
 --   m:refreshIcons()           v2 story 12: the rows' and the panel's tile or icon again (an icon became ready)
---   m.tab, m.shown, m.matched, m.total, m.filters, m.panelShown, m.panelKey   the window's state now
+--   m:updateAll()              v2 story 13: UPDATE ALL (the filter row's button)
+--   m.tab, m.shown, m.matched, m.total, m.filters, m.panelShown, m.panelKey, m.boxes   the window's state now
 -- data = { inv = <inventory rows>, cat = <Catalog.model rows>, rev = <revoked rows>, state = "checking" | "ok" | "copy" |
 --          "unavailable" | "refused" | "error" | "none", outcome, buildKnown, indexIssued, revokedIssued, now,
 --          pending = { [id] = true }, catalog = <boolean: core.catalog exists>, canUninstall = <boolean>,
---          images = <boolean: core has ui.image.file and ui.image.status>, iconReady = { [sha256] = true } }
+--          images = <boolean: core has ui.image.file and ui.image.status>, iconReady = { [sha256] = true },
+--          pauseOn = <core.pause exists>, isPaused = <the pause record exists>, paused = <rows.lua's paused set> }
 -- v2 story 12: a row or the panel shows the item's icon ({ cache = <sha256> }, 56 units) in place of its letter tile when
 -- the sha is ready (core fetched it this session), images is true and the sha has not failed: image.status is read
 -- after the source is set and once more about 600 ms later while it says pending; "failed" marks the sha bad for the
 -- session (m.iconBad) and every element showing it goes back to the letter tile. Logs ICON show <row|panel> <id>
 -- as=<icon|letter> and ICON failed <id> <reason>, only on change and for at most MAX_ICON_LOGS ids.
--- v2 story 11: data.pauseOn (core.pause exists), data.isPaused (the pause record exists) and data.paused (the paused
--- names, rows.lua): the footer's DISABLE MODS (ENABLE MODS while paused; onPause() / onEnable()), the paused banner pb
--- (pb.t and its ENABLE MODS pb.en, onEnable()) while paused, a paused row's state PAUSED and its TURN ON disabled.
 -- Callbacks the caller sets (each runs after core's hook, through defer): onInstall(id) (INSTALL or UPDATE),
--- onUninstall(id), onConfigure(invKey), onToggle(invKey), onRevoked(id) (DETAILS on a revoked row: the revoked window),
--- onRefresh(), onQuit(), onRestart(), onBeforeTab(tab) -> data | nil (before a switch fills), onTab(tab) (after it), onFilled(tab, shown, matched, total, all) (after
--- every fill), onDetails(item, lines) (DETAILS showed the panel); defer(what, fn); after(ms, what, fn) (v2 story 12: fn
--- about ms later; defer when unset); log(fmt, ...) (INFO lines).
+-- onUpdateAll(ids) (UPDATE ALL), onUninstall(id), onConfigure(invKey), onToggle(invKey), onRevoked(id) (DETAILS on a
+-- revoked row: the revoked window), onRefresh(), onQuit(), onRestart(), onPause() (PAUSE MODS), onEnable() (RESUME
+-- MODS), onBeforeTab(tab) -> data | nil (before a switch fills), onTab(tab) (after it), onFilled(tab, shown, matched,
+-- total, all) (after every fill), onDetails(item, lines) (DETAILS showed the panel); defer(what, fn); after(ms, what, fn)
+-- (v2 story 12: fn about ms later; defer when unset); log(fmt, ...) (INFO lines).
 --
--- Layout (reference/mod-manager-layout-d.html, in core's game look):
---   top-left:     the title; the tab row (tab.installed, tab.browse, tab.updates; the current one selected); the
---                 filter row (the search box q, CATEGORY f.cat, SCOPE f.scope, FOR f.for on BROWSE only); the age line and
---                 the status line (story 4's, BROWSE and UPDATES); the list.
---   top-right:    the details panel dp, the list's side panel (Right from a row's button, Left back).
---   bottom-right: the message line, the banner, the paused banner, the footer row (REFRESH on BROWSE and UPDATES,
---                 DISABLE / ENABLE MODS, RESTART NOW, QUIT GAME),
---                 the prompt row (A, X, Y, LB/RB, B with captions, then <shown> OF <total> MODS). BACK is core's.
---   row m<n>:     a letter tile m<n>.ic or the icon m<n>.im (v2 story 12; exactly one shows), a vertical panel m<n>.tx (m<n>.nm name and version, m<n>.ds description,
---                 m<n>.sub state and primary category), the warning image m<n>.w, the one button m<n>.act.
+-- Layout (the approved mockup "Mod Manager: fixed window"; canvas units, the card 1500 x 900, core clamps it):
+--   top-left:     the title; the tab bar "tabs" (installed with the badge "(n)", browse); the filter row flt (the
+--                 search box q, SHOW f.show and CATEGORY f.cat on INSTALLED, CATEGORY, SCOPE f.scope and FOR f.for on
+--                 BROWSE, UPDATE ALL upall on INSTALLED while there are updates, the count); the info row (age and
+--                 status, story 4's lines; a blank line when neither applies); the notice slot pz (only when the mods
+--                 were paused at the open: pz.t and RESUME MODS pz.res); the list (a fixed box).
+--   top-right:    the details panel dp, the list's side panel, in a fixed box beside the list (offset down to the list's
+--                 top); hidden by X, the list then takes its box too.
+--   bottom-left:  the message line msg (always shown: the message, else CHANGES APPLY AFTER A RESTART. while changes are
+--                 pending, else blank).
+--   bottom-right: the footer row foot (REFRESH, PAUSE MODS, RESTART NOW, QUIT GAME).
+--   the card's bottom edge: core's hint bar "hints" (A <the row's action>, X HIDE / SHOW DETAILS, Y SEARCH, LB/RB TABS;
+--                 B BACK at the right). Core draws no BACK button of its own then.
+--   row m<n>:     INSTALLED: the state column (the mark m<n>.sm and the word m<n>.sw), the letter tile m<n>.ic or the
+--                 icon m<n>.im, m<n>.tx holding only m<n>.nm (name and version, one line), the flag (m<n>.fi and
+--                 m<n>.ft, at most one), the one button m<n>.act. BROWSE: the tile or icon, m<n>.tx (m<n>.nm, the
+--                 description m<n>.ds, m<n>.sub state and primary category), the warning image m<n>.w, m<n>.act.
+-- Nothing resizes the card while it is open: the boxes are computed once per open from the card and the viewport.
 -- Rows are made as first needed and hidden past the count, never removed. Every click is addressed by the item's key
 -- at the click; when the list changed meanwhile, nothing runs and the message reads MOD LIST CHANGED.
 local Screen = require("screen")
 local Catalog = require("catalog")
 local Rows = require("rows")
-local SV = require(("Nucleus"):lower() .. ".semver") -- core's pure semver module (its name: catalog.lua's CORE)
 
 local Manager = {}
 Manager.__index = Manager
 
 Manager.ICON = Screen.ICON
 Manager.TILE = 56             -- the letter tile's minimum width
-Manager.GLYPH = 28            -- a prompt glyph's minimum width
-Manager.PANEL_W = 520         -- the panel title's minimum width: it fixes the panel's width
-Manager.SEARCH_W = 360
--- Layout budget (layout units; the card's chrome and BACK are core's): RESERVE_H is the height of everything in the
--- card but the list (title, tabs, filters, age and status lines, the bottom-right stack, gaps); RESERVE_W the width
--- left of and around the list; PANEL_RESERVE the list's width given to the details panel while it shows.
-Manager.RESERVE_H = 640
-Manager.RESERVE_W = 480
-Manager.PANEL_RESERVE = 600
+Manager.SEARCH_W = 300
+-- v2 story 13: the fixed card and the boxes in it (canvas units). CARD is the card's outer size (screen.open's size);
+-- CARD_PAD, CARD_MARGIN and HINT_H are core's theme.window.padding, theme.window.margin and the hint bar with the space
+-- above it (theme.hints.height 40 + 8), used to work out the inner box as core does (SC._fixed). INSET is a corner
+-- stack's inset and gap ("normal"). HEAD_H: from the inner box's top to the list's top (title, tabs, filter row, info
+-- row and their gaps; measured on the VM's 1280x720 shots), NOTICE_H the notice slot and its gap, FOOT_H the bottom
+-- (the footer row or the message line, its inset, the gap above it and room for a taller row: VM layout run 3 found
+-- the card 5 units short with 82). PANEL_W the details panel's box.
+Manager.CARD = { w = 1500, h = 900 }
+Manager.CARD_PAD, Manager.CARD_MARGIN, Manager.HINT_H, Manager.INSET = 24, 32, 48, 16
+Manager.HEAD_H, Manager.NOTICE_H, Manager.FOOT_H = 236, 72, 100
+Manager.PANEL_W = 560
+Manager.PANEL_PAD = 8         -- the panel's own padding (core's "normal")
+Manager.PANEL_WRAP = Manager.PANEL_W - 2 * Manager.PANEL_PAD   -- a panel text's wrap width
+Manager.NEED_WRAP = Manager.PANEL_WRAP - Screen.ICON - 8       -- a need line's, beside its icon
 Manager.LIST_MIN = { w = 400, h = 200 }
 Manager.MAX_ROWS = 250        -- core's list holds 256 children
-Manager.DESC_LINES, Manager.DESC_WIDTH = 5, 60
+Manager.STATE_W = 190         -- the state column's word: its minimum width (OFF AFTER RESTART fits)
+Manager.DESC_LINES, Manager.DESC_WIDTH = 4, 60
 Manager.DEP_LINES = 4
 -- The panel's text widths have no maximum (core sizes a text to its content), so its lines are cut in characters: a
--- 64-character name in the heading font made the card wider than a 1280x720 viewport (VM layout run 1).
-Manager.PANEL_TITLE_CHARS, Manager.PANEL_LINE_CHARS = 30, 72
+-- 64-character name in the heading font made the card wider than a 1280x720 viewport (VM layout run 1). v2 story 13:
+-- its other texts wrap at the panel's width (core's text wrap, PANEL_WRAP; a need line beside its icon NEED_WRAP), each
+-- at most PANEL_WRAP_LINES lines of about PANEL_LINE_CHARS characters.
+Manager.PANEL_TITLE_CHARS, Manager.PANEL_LINE_CHARS, Manager.PANEL_WRAP_LINES = 30, 72, 2
 Manager.STATUS_LINES = 3
+-- v2 story 13: the panel's height budget (canvas units): its fixed parts (the tile row, the title, the version line,
+-- the actions or the always-on line, the padding) and one text line with the gap; lines past the box are dropped,
+-- SOURCE first (Manager.panelBudget).
+Manager.PANEL_FIXED, Manager.PANEL_LINE_H = 224, 32
 Manager.MAX_LOG_ROWS = 250
+Manager.MAX_NEEDTEXT_LOGS = 512
 Manager.ICON_PX = 56          -- v2 story 12: a row's and the panel's icon, the tile's size
 Manager.ICON_RECHECK_MS = 600 -- v2 story 12: image.status read again once while pending
 Manager.MAX_ICON_LOGS = 512   -- v2 story 12: distinct (where, id) pairs whose ICON show line is logged
-Manager.GLYPHS = {            -- the prompt's glyphs and their colours (linear RGB)
-    { id = "a", key = "padA", caption = nil, colour = { r = 0.11, g = 0.52, b = 0.07, a = 1 } },
-    { id = "x", key = "padX", caption = nil, colour = { r = 0.04, g = 0.27, b = 0.69, a = 1 } },
-    { id = "y", key = "padY", caption = "filters", colour = { r = 0.80, g = 0.57, b = 0.07, a = 1 } },
-    { id = "lb", key = "padLbRb", caption = "tabs", colour = { r = 0.15, g = 0.17, b = 0.19, a = 1 } },
-    { id = "b", key = "padB", caption = "back", colour = { r = 0.69, g = 0.09, b = 0.08, a = 1 } },
+Manager.PAUSED_IMAGE = "img/paused.png" -- v2 story 13: the paused mark (two bars, ours: img/draw.ps1)
+-- v2 story 13: colours (linear RGB) of the state column's marks and the flags' icons; the word always goes with them.
+Manager.COLOUR = {
+    light = { r = 0.823, g = 0.855, b = 0.846, a = 1 },  -- #eaeeed
+    dim = { r = 0.325, g = 0.366, b = 0.408, a = 1 },    -- #9aa3ab
+    yellow = { r = 0.807, g = 0.479, b = 0.069, a = 1 }, -- #e8b84a
+    red = { r = 0.871, g = 0.216, b = 0.162, a = 1 },    -- #f08070
 }
+Manager.NOTICE_BG = { r = 0.195, g = 0.120, b = 0.018, a = 1 } -- the notice slot's text background (#7a6124)
+-- The state column: key -> { mark (an image source), colour, word }.
+Manager.STATE = {
+    always = { image = { icon = "lock" }, colour = "light", word = "stateAlways" },
+    on = { image = { icon = "checkbox-on" }, colour = "light", word = "stateOn" },
+    off = { image = { icon = "checkbox-off" }, colour = "dim", word = "stateOff" },
+    paused = { image = { file = Manager.PAUSED_IMAGE }, colour = "yellow", word = "statePaused" },
+    onAfter = { image = { icon = "checkbox-on" }, colour = "yellow", word = "stateOnAfter" },
+    offAfter = { image = { icon = "checkbox-off" }, colour = "yellow", word = "stateOffAfter" },
+}
+-- The flag: key -> { icon, colour, word }.
+Manager.FLAG = {
+    staged = { icon = "restart", colour = "yellow", word = "flagStaged" },
+    revoked = { icon = "warning", colour = "red", word = "flagRevoked" },
+    needs = { icon = "warning", colour = "yellow", word = "flagNeeds" },
+    update = { icon = "restart", colour = "yellow", word = "flagUpdate" },
+}
+local SHOW_KEY = { all = "showAll", on = "showOn", off = "showOff", updates = "showUpdates", problems = "showProblems" }
 local ACT_KEY = { install = "install", update = "update", configure = "configure", details = "details" }
 local STATE_KEY = { pending = "pendingRestart", paused = "paused", revoked = "stRevoked", off = "stOff", installed = "stInstalled",
     available = "stAvailable", ["other-build"] = "stOtherBuild", conflict = "stConflict" }
-local TAB_KEY = { installed = "tabInstalled", browse = "tabBrowse", updates = "tabUpdates" }
 local cut = Screen.cut
 
 function Manager.new(ui, strings)
     return setmetatable({ ui = ui, S = strings, lang = "en", tab = "installed", made = 0, cells = {}, shown = {}, matched = 0,
-        total = 0, filters = { q = "", ["for"] = "game" }, panelShown = true, panelKey = nil,
+        total = 0, filters = { q = "", ["for"] = "game", show = "all" }, panelShown = true, panelKey = nil,
         d = { inv = {}, cat = {}, rev = {}, state = "none", pending = {} }, message = nil, pending = 0, restartable = false,
-        installing = false, texts = {}, vis = {}, logged = {}, iconBad = {}, iconLogged = {}, nIconLogged = 0 }, Manager)
+        installing = false, texts = {}, vis = {}, logged = {}, iconBad = {}, iconLogged = {}, nIconLogged = 0,
+        needLogged = {}, nNeedLogged = 0, pausedOpen = false }, Manager)
 end
 
 function Manager:str(key) return self.S.get(key, self.lang) end
@@ -119,16 +160,70 @@ function Manager:show(kind, key, h, on)
     if self.vis[key] ~= on then self.ui[kind].setVisible(h, on); self.vis[key] = on end
 end
 
--- ---------------------------------------------------------------- sizes
-function Manager.listSize(size, panel)
-    size = size or { w = 1920, h = 1080 }
-    local w = size.w - Manager.RESERVE_W - (panel and Manager.PANEL_RESERVE or 0)
-    return { w = math.max(Manager.LIST_MIN.w, w), h = math.max(Manager.LIST_MIN.h, size.h - Manager.RESERVE_H) }
+-- ---------------------------------------------------------------- sizes (pure)
+-- The card's inner box for a viewport (layout units; nil: core's default 1920 x 1080), as core works it out: the
+-- card's outer size clamped to the viewport less the margin, less the padding and the hint bar.
+function Manager.cardInner(vp)
+    vp = vp or { w = 1920, h = 1080 }
+    local ow, oh = Manager.CARD.w, Manager.CARD.h
+    local mw, mh = vp.w - 2 * Manager.CARD_MARGIN, vp.h - 2 * Manager.CARD_MARGIN
+    if mw > 0 and ow > mw then ow = mw end
+    if mh > 0 and oh > mh then oh = mh end
+    return { w = math.max(ow - 2 * Manager.CARD_PAD, 0), h = math.max(oh - 2 * Manager.CARD_PAD - Manager.HINT_H, 0) }
 end
 
--- The list, again with the same id: its size follows the layout size and the panel (core updates it in place).
+-- The fixed boxes for a viewport: { list = { w, h } (with the panel), wide = { w, h } (the panel hidden), panelW,
+-- panelTop (the panel's offset down from its corner), titleMin (the panel title's minimum width: it fixes the panel's
+-- width), lines (the panel's text lines that fit) }. notice: the notice slot shows.
+function Manager.boxes(vp, notice)
+    local inner = Manager.cardInner(vp)
+    local top = Manager.HEAD_H + (notice and Manager.NOTICE_H or 0)
+    local h = math.max(Manager.LIST_MIN.h, inner.h - top - Manager.FOOT_H)
+    local full = inner.w - 2 * Manager.INSET
+    local w = math.max(Manager.LIST_MIN.w, full - Manager.PANEL_W - Manager.INSET)
+    return { list = { w = math.floor(w), h = math.floor(h) }, wide = { w = math.floor(math.max(Manager.LIST_MIN.w, full)), h = math.floor(h) },
+        panelW = Manager.PANEL_W, panelTop = top - Manager.INSET, titleMin = Manager.PANEL_W - 2 * Manager.PANEL_PAD,
+        lines = math.max(1, math.floor((h - Manager.PANEL_FIXED) / Manager.PANEL_LINE_H)), inner = inner }
+end
+
+-- The lines a panel text takes: about PANEL_LINE_CHARS characters each, at least 1, at most PANEL_WRAP_LINES.
+local function weight(t)
+    if type(t) == "table" then t = t.text end
+    if type(t) ~= "string" then return 1 end
+    local okL, n = pcall(utf8.len, t)
+    if not (okL and n) then n = #t end
+    return math.max(1, math.min(Manager.PANEL_WRAP_LINES, math.ceil(n / Manager.PANEL_LINE_CHARS)))
+end
+Manager._weight = weight
+
+-- The panel's lines cut to a budget of n text lines (a wrapped text counts its lines; the always-on line counts too):
+-- SOURCE first, then the
+-- description down to 2 lines, then the status lines down to 1, then CATEGORY, then the needs down to 1 (with AND n
+-- MORE), then WHO NEEDS IT. l as panelLines'; changed in place and returned.
+function Manager.panelBudget(l, n)
+    local function count()
+        local c = #l.desc + 1 -- the NEEDS heading
+        for _, x in ipairs(l.needs) do c = c + weight(x) end
+        for _, x in ipairs(l.st) do c = c + weight(x) end
+        for _, k in ipairs({ "cat", "who", "more", "src", "lock" }) do if l[k] then c = c + weight(l[k]) end end
+        return c
+    end
+    if count() > n then l.src = nil end
+    while count() > n and #l.desc > 2 do table.remove(l.desc) end
+    while count() > n and #l.st > 1 do table.remove(l.st) end
+    if count() > n then l.cat = nil end
+    while count() > n and #l.needs > 1 do
+        l.hidden = (l.hidden or 0) + 1
+        table.remove(l.needs)
+        l.more = true
+    end
+    if count() > n then l.who = nil end
+    return l
+end
+
+-- The list, again with the same id: its size follows the boxes and the panel (core updates it in place).
 function Manager:makeList()
-    local ls = Manager.listSize(self.size, self.panelShown)
+    local ls = self.panelShown and self.boxes.list or self.boxes.wide
     self.listSz = ls
     self.list = self.ui.list.create{ id = "list", size = ls, place = { screen = self.win, corner = "top-left", gap = "normal" },
         onFocus = function(_, row) self:onRowFocus(row) end, side = self.dp }
@@ -139,25 +234,32 @@ function Manager:options(kind)
     local o = { self:str("all") }
     if kind == "cat" then for _, c in ipairs(Catalog.CATEGORIES) do o[#o + 1] = self:str("cat." .. c) end
     elseif kind == "scope" then for _, s in ipairs(Catalog.SCOPES) do o[#o + 1] = self:str("scope" .. Screen.SCOPE_KEY[s]) end
+    elseif kind == "show" then
+        o = {}
+        for _, v in ipairs(self.showValues) do o[#o + 1] = self:str(SHOW_KEY[v]) end
     else o = { self:str("forGame"), self:str("forReady"), self:str("forAll") } end
     return o
 end
 
-function Manager:build(size)
+-- SHOW's values: every one with the catalog; without it no UPDATES (nothing knows an update).
+function Manager:makeShowValues()
+    local v = {}
+    for _, s in ipairs(Rows.SHOW) do if s ~= "updates" or self.d.catalog == true then v[#v + 1] = s end end
+    self.showValues = v
+end
+
+function Manager:build()
     local ui = self.ui
     local win = self.win
-    self.size = { w = size.w, h = size.h }
     local function tl() return { screen = win, corner = "top-left", gap = "normal" } end
     self.title = ui.text.create{ id = "title", text = self:str("title"), place = tl(), style = { font = "title" } }
-    -- the tabs
-    local tabs = ui.row.create{ id = "tabs", place = tl() }
-    self.tabRow = tabs
-    self.tabSpec, self.tabBtn, self.tabSel = {}, {}, {}
-    for _, t in ipairs(Rows.TABS) do
-        local spec = { id = "tab." .. t, label = self:str(TAB_KEY[t]), place = { row = tabs }, selected = t == self.tab,
-            onClick = function() later(self, "the " .. t .. " tab", function() self:switchTab(t, true) end) end }
-        self.tabSpec[t], self.tabBtn[t], self.tabSel[t] = spec, ui.button.create(spec), t == self.tab
-    end
+    -- the tabs: core's tab bar (LB/RB and Q/E select with wrap; a disabled tab is skipped)
+    self.tabSel = "installed"
+    self.tabBar = ui.tabs.create{ id = "tabs", place = tl(), selected = "installed",
+        tabs = { { id = "installed", label = self:str("tabInstalled") }, { id = "browse", label = self:str("tabBrowse"), disabled = not self:catalogTabs() } },
+        onSelect = function(id) later(self, "the " .. tostring(id) .. " tab", function() self:switchTab(id, true) end) end }
+    self.tabDisabled = not self:catalogTabs()
+    self.badge = nil
     -- the filters, one row
     local flt = ui.row.create{ id = "flt", place = tl() }
     self.fltRow = flt
@@ -167,73 +269,71 @@ function Manager:build(size)
     self.q = ui.textbox.create(self.qSpec)
     self.qLang = self.lang
     self.fl = {}
+    self:makeShowValues()
     local function choice(k, labelKey)
         self.fl[k] = ui.text.create{ id = "f." .. k .. ".l", text = self:str(labelKey), place = { row = flt }, style = { font = "body" } }
+        self.vis["f." .. k .. ".l"], self.vis["f." .. k] = true, true
         return ui.choice.create{ id = "f." .. k, options = self:options(k), selected = 1, place = { row = flt },
             onChange = function(_, i) self:onChoice(k, i) end }
     end
+    self.showC = choice("show", "showFilter")
     self.cat = choice("cat", "category")
     self.scope = choice("scope", "scopeFilter")
     self.forC = choice("for", "forFilter")
-    self.age = ui.text.create{ id = "age", text = "", place = tl(), style = { font = "small" } }
-    self.status = ui.text.create{ id = "status", text = "", place = tl(), style = { font = "body" } }
-    self.vis.age, self.vis.status = true, true
-    self:show("text", "age", self.age, false)
+    self.upSpec = { id = "upall", label = self:fmt("updateAll", 0), place = { row = flt },
+        onClick = function() later(self, "UPDATE ALL", function() self:updateAll() end) end }
+    self.upBtn = ui.button.create(self.upSpec)
+    self.vis.upall = true
+    self.count = ui.text.create{ id = "count", text = "", place = { row = flt }, style = { font = "body" } }
+    -- the info row: story 4's age and status lines, one line that always takes its space
+    local inf = ui.row.create{ id = "info", place = tl() }
+    self.age = ui.text.create{ id = "age", text = " ", place = { row = inf }, style = { font = "small" } }
+    self.status = ui.text.create{ id = "status", text = "", place = { row = inf }, style = { font = "small" } }
+    self.texts.age, self.vis.age, self.vis.status = " ", true, true
     self:show("text", "status", self.status, false)
+    -- the notice slot (shown only when the mods were paused at the open)
+    self.pzRow = ui.row.create{ id = "pz", place = tl() }
+    self.pzText = ui.text.create{ id = "pz.t", text = self:str("pausedBanner"), place = { row = self.pzRow },
+        style = { font = "body", background = Manager.NOTICE_BG, padding = "tight" } }
+    self.pzSpec = { id = "pz.res", label = self:str("resumeMods"), place = { row = self.pzRow },
+        onClick = function() later(self, self:str("resumeMods"), function() if self.onEnable then self.onEnable() end end) end }
+    self.pzBtn = ui.button.create(self.pzSpec)
+    self.vis.pz = true
+    self:show("row", "pz", self.pzRow, false)
     -- the details panel (before the list: the list names it as its side panel)
     self:buildPanel()
     self:makeList()
-    -- the bottom-right stack, from the bottom up: the prompt, the footer buttons, the banner, the message line
-    local function br() return { screen = win, corner = "bottom-right", gap = "normal" } end
-    local pr = ui.row.create{ id = "prompt", place = br() }
-    self.glyph, self.glyphTile = {}, {}
-    for _, g in ipairs(Manager.GLYPHS) do
-        self.glyphTile[g.id] = ui.text.create{ id = "pr." .. g.id, text = self:str(g.key), place = { row = pr },
-            style = { font = "small", minWidth = Manager.GLYPH, align = "center", background = g.colour, padding = "tight" } }
-        self.glyph[g.id] = ui.text.create{ id = "pr." .. g.id .. ".t", text = g.caption and self:str(g.caption) or "", place = { row = pr },
-            style = { font = "small" } }
-    end
-    self.count = ui.text.create{ id = "pr.count", text = "", place = { row = pr }, style = { font = "small" } }
-    local foot = ui.row.create{ id = "foot", place = br() }
+    -- the bottom: the message line (left) and the footer row (right)
+    self.msg = ui.text.create{ id = "msg", text = " ", place = { screen = win, corner = "bottom-left", gap = "normal" }, style = { font = "body" } }
+    self.texts.msg = " "
+    local foot = ui.row.create{ id = "foot", place = { screen = win, corner = "bottom-right", gap = "normal" } }
     self.footRow = foot
     local function fb(id, key, fn) return { id = id, label = self:str(key), place = { row = foot }, onClick = function() later(self, self:str(key), fn) end } end
     self.refreshSpec = fb("refresh", "refresh", function() if self.onRefresh then self.onRefresh() end end)
+    self.pauseSpec = fb("pause", "pauseMods", function() if self.onPause then self.onPause() end end) -- v2 story 11 / 13
     self.restartSpec = fb("restart", "restart", function() if self.onRestart then self.onRestart() end end)
     self.quitSpec = fb("quit", "quit", function() if self.onQuit then self.onQuit() end end)
-    -- v2 story 11: DISABLE MODS (ENABLE MODS while paused), with core.pause
-    self.pauseSpec = fb("pause", "disableMods", function()
-        if self.d.isPaused then
-            if self.onEnable then self.onEnable() end
-        elseif self.onPause then self.onPause() end
-    end)
     self.refreshBtn = ui.button.create(self.refreshSpec)
     self.pauseBtn = ui.button.create(self.pauseSpec)
     self.restartBtn = ui.button.create(self.restartSpec)
     self.quitBtn = ui.button.create(self.quitSpec)
     self.vis.refresh, self.vis.pause, self.vis.restart, self.vis.quit, self.vis.foot = true, true, true, true, true
-    -- v2 story 11: the paused banner (while the pause record exists) with its own ENABLE MODS
-    local pb = ui.row.create{ id = "pb", place = br() }
-    self.pbRow = pb
-    self.pbText = ui.text.create{ id = "pb.t", text = self:str("pausedBanner"), place = { row = pb }, style = { font = "body" } }
-    self.pbSpec = { id = "pb.en", label = self:str("enableMods"), place = { row = pb },
-        onClick = function() later(self, self:str("enableMods"), function() if self.onEnable then self.onEnable() end end) end }
-    self.pbBtn = ui.button.create(self.pbSpec)
-    self.vis.pb = true
-    self:show("row", "pb", self.pbRow, false)
-    self.banner = ui.text.create{ id = "banner", text = self:str("banner"), place = br(), style = { font = "body" } }
-    self.msg = ui.text.create{ id = "msg", text = "", place = br(), style = { font = "body" } }
-    self.vis.banner, self.vis.msg = true, true
-    self:show("text", "banner", self.banner, false)
-    self:show("text", "msg", self.msg, false)
+    -- core's key-hint bar at the card's bottom edge (B BACK at its right; no BACK button of core's own)
+    self.hintSig = nil
+    self.hints = ui.hints.create{ id = "hints", place = { screen = win }, items = self:hintItems(), back = true }
 end
 
--- The details panel's elements (once): title, version line, description lines, CATEGORY, WHO NEEDS IT, NEEDS lines,
--- SOURCE, status lines, the actions row, and NO MOD SELECTED.
+-- The details panel's elements (once): the tile row, title, version line, description lines, CATEGORY, WHO NEEDS IT,
+-- the NEEDS heading and its lines (an icon and a text each), AND n MORE, SOURCE, status lines, the actions row, the
+-- always-on line, and NO MOD SELECTED.
 function Manager:buildPanel()
     local ui = self.ui
-    self.dp = ui.panel.create{ id = "dp", place = { screen = self.win, corner = "top-right", gap = "normal" }, layout = "vertical" }
+    self.dp = ui.panel.create{ id = "dp", place = self:panelPlace(), layout = "vertical" }
     local function at() return { panel = self.dp } end
-    local function body(id, font) self.vis[id] = true return ui.text.create{ id = id, text = "", place = at(), style = { font = font or "body" } } end
+    local function body(id, font, wrap)
+        self.vis[id] = true
+        return ui.text.create{ id = id, text = "", place = at(), style = { font = font or "small" }, wrap = wrap and Manager.PANEL_WRAP or nil }
+    end
     local p = { desc = {}, needs = {}, st = {} }
     -- v2 story 12: the mod's letter tile or its icon, above the title (exactly one shows while a mod is selected), in
     -- a row of their own so they keep their size (a vertical panel stretches its children across its width)
@@ -247,15 +347,26 @@ function Manager:buildPanel()
     p.im = ui.image.create(p.imSpec)
     self.vis["dp.im"] = true
     self:show("image", "dp.im", p.im, false)
-    p.title = ui.text.create{ id = "dp.title", text = "", place = at(), style = { font = "heading", minWidth = Manager.PANEL_W } }
-    p.ver = body("dp.ver", "small")
+    p.titleSpec = { id = "dp.title", text = "", place = at(), style = { font = "heading", minWidth = self.boxes.titleMin } }
+    p.title = ui.text.create(p.titleSpec)
+    p.titleMin = self.boxes.titleMin
+    p.ver = body("dp.ver")
     for k = 1, Manager.DESC_LINES do p.desc[k] = body("dp.d" .. k) end
-    p.cat = body("dp.cat")
-    p.who = body("dp.who")
-    for k = 1, Manager.DEP_LINES do p.needs[k] = body("dp.n" .. k) end
+    p.cat = body("dp.cat", nil, true)
+    p.who = body("dp.who", nil, true)
+    p.nh = body("dp.nh", "body")
+    p.nrow, p.nicon, p.ntext, p.nspec = {}, {}, {}, {}
+    for k = 1, Manager.DEP_LINES do
+        local id = "dp.n" .. k
+        p.nrow[k] = ui.row.create{ id = id, place = at() }
+        self.vis[id] = true
+        p.nspec[k] = { id = id .. ".i", place = { row = p.nrow[k] }, size = Manager.ICON, image = { icon = "warning" } }
+        p.nicon[k] = ui.image.create(p.nspec[k])
+        p.ntext[k] = ui.text.create{ id = id .. ".t", text = "", place = { row = p.nrow[k] }, style = { font = "small" }, wrap = Manager.NEED_WRAP }
+    end
     p.more = body("dp.nmore")
-    p.src = body("dp.src")
-    for k = 1, Manager.STATUS_LINES do p.st[k] = body("dp.st" .. k) end
+    p.src = body("dp.src", nil, true)
+    for k = 1, Manager.STATUS_LINES do p.st[k] = body("dp.st" .. k, nil, true) end
     p.acts = ui.row.create{ id = "dp.acts", place = at() }
     self.vis["dp.acts"] = true
     local function act(id, key, fn)
@@ -286,18 +397,30 @@ function Manager:buildPanel()
         info(self, "ACTION uninstall %s", Catalog.token(it.logId))
         if self.onUninstall and it.id then self.onUninstall(it.id) end
     end)
+    p.lock = body("dp.lock", nil, true)
     p.none = ui.text.create{ id = "dp.none", text = self:str("noModSelected"), place = at(), style = { font = "body" } }
     self.vis["dp.none"] = true
     p.enabled = { inst = true, un = true, tog = true }
     self.p = p
 end
 
--- Row n's elements (made once).
+-- The panel's place: at the card's top right, the corner stack's inset in from the right and down at the list's top
+-- (the notice slot moves it). Absolute, not a corner stack: core's hug rule adds a top-right stack's width to the
+-- top-left one's (the filter row), which would count the panel beside the filter row and warn that it is clipped.
+function Manager:panelPlace()
+    return { screen = self.win, absolute = { anchor = "top-right", x = -Manager.INSET, y = self.boxes.panelTop + Manager.INSET } }
+end
+
+-- Row n's elements (made once): both tabs' cells; fillRow shows the ones of the row's tab.
 function Manager:makeRow(n)
     local ui = self.ui
     local p = "m" .. n
-    local c = { visible = true, ic = "", colour = nil, nm = "", ds = "", sub = "", red = false, warn = nil, act = nil }
+    local c = { visible = true, ic = "", colour = nil, nm = "", ds = "", sub = "", red = false, warn = nil, act = nil, vis = {} }
     c.row = ui.row.create{ id = p, place = { list = self.list } }
+    -- v2 story 13: the state column (INSTALLED): a mark and a word of a fixed width
+    c.smSpec = { id = p .. ".sm", place = { row = c.row }, size = Manager.ICON, image = { icon = "checkbox-on" } }
+    c.smH = ui.image.create(c.smSpec)
+    c.swH = ui.text.create{ id = p .. ".sw", text = "", place = { row = c.row }, style = { font = "small", minWidth = Manager.STATE_W } }
     c.icSpec = { id = p .. ".ic", text = "?", place = { row = c.row }, style = { font = "heading", minWidth = Manager.TILE, align = "center", background = Rows.PALETTE[1] } }
     c.icH = ui.text.create(c.icSpec)
     c.colour = 1
@@ -310,6 +433,10 @@ function Manager:makeRow(n)
     c.nmH = ui.text.create{ id = p .. ".nm", text = "", place = { panel = c.tx }, style = { font = "body", overflow = "ellipsis" } }
     c.dsH = ui.text.create{ id = p .. ".ds", text = "", place = { panel = c.tx }, style = { font = "small", overflow = "ellipsis" } }
     c.subH = ui.text.create{ id = p .. ".sub", text = "", place = { panel = c.tx }, style = { font = "small", overflow = "ellipsis" } }
+    -- v2 story 13: the flag (INSTALLED): an icon and a word, at most one
+    c.fiSpec = { id = p .. ".fi", place = { row = c.row }, size = Manager.ICON, image = { icon = "warning" } }
+    c.fiH = ui.image.create(c.fiSpec)
+    c.ftH = ui.text.create{ id = p .. ".ft", text = "", place = { row = c.row }, style = { font = "small" } }
     c.wSpec = { id = p .. ".w", place = { row = c.row }, size = Manager.ICON }
     c.w = ui.image.create(c.wSpec)
     c.actSpec = { id = p .. ".act", label = self:str("details"), place = { row = c.row }, onClick = function()
@@ -318,9 +445,15 @@ function Manager:makeRow(n)
         if key then later(self, "the row's button", function() self:runAct(key) end) end
     end }
     c.actH = ui.button.create(c.actSpec)
+    for _, k in ipairs({ "sm", "sw", "ds", "sub", "fi", "ft", "wi" }) do c.vis[k] = true end
     self.cells[n] = c
     self.made = n
     return c
+end
+
+-- A cell's part shown or hidden, only on change.
+local function cellShow(self, c, part, kind, h, on)
+    if c.vis[part] ~= on then self.ui[kind].setVisible(h, on); c.vis[part] = on end
 end
 
 -- ---------------------------------------------------------------- what a row shows
@@ -338,8 +471,8 @@ function Manager:stateText(it)
     return self:str(STATE_KEY[key] or "stAvailable"), key
 end
 
--- The warning image: the revoked badge (red), else a status problem's icon (another game build, a dependency, a change
--- waiting for a restart), else core too old for it; its tooltip says which.
+-- BROWSE's warning image: the revoked badge (red), else a status problem's icon (another game build, a dependency, a
+-- change waiting for a restart), else core too old for it; its tooltip says which.
 function Manager:warnOf(it, stKey)
     local ICONS = { build = "warning", dep = "warning", restart = "restart" }
     if stKey == "revoked" then
@@ -358,6 +491,13 @@ function Manager:warnOf(it, stKey)
 end
 
 function Manager:actOf(it) return Rows.action(it, self.d.pending) end
+
+-- The always-on line of an always-on item (Nucleus: other mods need it; the Mod Manager: it runs this window), or nil.
+function Manager:alwaysLine(it)
+    if not (it and it.inv and it.inv.state == "locked") then return nil end
+    local f = type(it.inv.folder) == "string" and it.inv.folder:lower() or ""
+    return self:str(f == Rows.CORE:lower() and "alwaysCore" or "alwaysSelf")
+end
 
 -- ---------------------------------------------------------------- v2 story 12: icons
 -- The sha256 to show for an item now, or nil (the letter tile).
@@ -433,7 +573,8 @@ function Manager:refreshIcons()
     self:fillPanel()
 end
 
-function Manager:fillRow(c, it)
+-- The tile (letter or icon), shared by both tabs.
+local function fillTile(self, c, it)
     local ui = self.ui
     local letter = Rows.letter(it.name)
     local colour = Rows.colour(it.id or (it.inv and it.inv.folder) or it.key)
@@ -444,6 +585,54 @@ function Manager:fillRow(c, it)
     end
     if c.ic ~= letter then ui.text.set(c.icH, letter); c.ic = letter end
     self:applyIcon(c, "text", nil, nil, c.icH, c.imH, self:iconOf(it), it, "row")
+end
+
+-- v2 story 13: an INSTALLED row: the state column, the tile, the name and version on one line, at most one flag, the
+-- button. Returns the act, the state column's key and the flag's key.
+function Manager:fillInstalledRow(c, it)
+    local ui = self.ui
+    for _, part in ipairs({ { "ds", "text", c.dsH }, { "sub", "text", c.subH }, { "wi", "image", c.w } }) do cellShow(self, c, part[1], part[2], part[3], false) end
+    local sk = it.stateKey or Rows.stateColumn(it) or "on"
+    local def = Manager.STATE[sk] or Manager.STATE.on
+    local tip = sk == "always" and self:alwaysLine(it) or (sk == "paused" and self:str("pausedTip")) or nil
+    local ssig = sk .. "|" .. tostring(tip)
+    if c.sm ~= ssig then
+        c.smSpec.image, c.smSpec.style, c.smSpec.tooltip = def.image, { tint = Manager.COLOUR[def.colour] }, tip and cut(tip, 512) or nil
+        ui.image.create(c.smSpec) -- source, tint and tooltip in one: the same id again
+        c.sm = ssig
+    end
+    local word = self:str(def.word)
+    if c.sw ~= word then ui.text.set(c.swH, word); c.sw = word end
+    cellShow(self, c, "sm", "image", c.smH, true)
+    cellShow(self, c, "sw", "text", c.swH, true)
+    fillTile(self, c, it)
+    local nm = cut(it.name, 64) .. "  " .. cut(self:versionOf(it), 64)
+    if c.nm ~= nm then ui.text.set(c.nmH, nm); c.nm = nm end
+    local fk, ftip = it.flagKey, it.flagTip
+    if it.flagKey == nil and it.stateKey == nil then fk, ftip = Rows.flag(it, it.inv and it.inv.st, self.d.pending, function(k, ...) return self:fmt(k, ...) end) end
+    local f = fk and Manager.FLAG[fk]
+    if f then
+        local fsig = fk .. "|" .. tostring(ftip)
+        if c.fl ~= fsig then
+            c.fiSpec.image, c.fiSpec.style, c.fiSpec.tooltip = { icon = f.icon }, { tint = Manager.COLOUR[f.colour] }, ftip and cut(ftip, 512) or nil
+            ui.image.create(c.fiSpec)
+            c.fl = fsig
+        end
+        local fw = self:str(f.word)
+        if c.ft ~= fw then ui.text.set(c.ftH, fw); c.ft = fw end
+    end
+    cellShow(self, c, "fi", "image", c.fiH, f ~= nil)
+    cellShow(self, c, "ft", "text", c.ftH, f ~= nil)
+    return sk, fk
+end
+
+-- A BROWSE row: the tile, the name and version, the description, the state and primary category, the warning image.
+function Manager:fillBrowseRow(c, it)
+    local ui = self.ui
+    for _, part in ipairs({ { "sm", "image", c.smH }, { "sw", "text", c.swH }, { "fi", "image", c.fiH }, { "ft", "text", c.ftH } }) do
+        cellShow(self, c, part[1], part[2], part[3], false)
+    end
+    fillTile(self, c, it)
     local nm = cut(it.name, 64) .. "  " .. cut(self:versionOf(it), 64)
     if c.nm ~= nm then ui.text.set(c.nmH, nm); c.nm = nm end
     local ds = cut(Catalog.cutChars(it.desc or "", Catalog.MAX_DESCRIPTION), Screen.MAX_TEXT)
@@ -456,6 +645,8 @@ function Manager:fillRow(c, it)
         ui.text.setStyle(c.subH, red and { font = "small", overflow = "ellipsis", background = Screen.RED } or { font = "small", overflow = "ellipsis" })
         c.red = red
     end
+    cellShow(self, c, "ds", "text", c.dsH, true)
+    cellShow(self, c, "sub", "text", c.subH, true)
     local icon, tint, tip = self:warnOf(it, stKey)
     local wsig = tostring(icon) .. "|" .. tostring(tint ~= nil) .. "|" .. tostring(tip)
     if c.warn ~= wsig then
@@ -463,6 +654,14 @@ function Manager:fillRow(c, it)
         ui.image.create(c.wSpec) -- source, tint and tooltip in one: the same id again
         c.warn = wsig
     end
+    cellShow(self, c, "wi", "image", c.w, true)
+    return stKey, nil
+end
+
+function Manager:fillRow(c, it)
+    local ui = self.ui
+    local stKey, flKey
+    if self.tab == "installed" then stKey, flKey = self:fillInstalledRow(c, it) else stKey, flKey = self:fillBrowseRow(c, it) end
     local act = self:actOf(it)
     local label = self:str(ACT_KEY[act])
     local dim = act == "configure" and not (it.inv and it.inv.settings) or false
@@ -472,10 +671,10 @@ function Manager:fillRow(c, it)
         c.act, c.dim = label, dim
     end
     if not c.visible then ui.row.setVisible(c.row, true); c.visible = true end
-    return act, stKey
+    return act, stKey, flKey
 end
 
--- ---------------------------------------------------------------- the status and age lines (story 4, BROWSE and UPDATES)
+-- ---------------------------------------------------------------- the status and age lines (story 4)
 local function ageText(self, iso, now)
     local a = Catalog.age(iso, now)
     if not a then return self:str("unknown") end
@@ -484,8 +683,7 @@ local function ageText(self, iso, now)
 end
 function Manager:statusText()
     local d = self.d
-    local catTab = self.tab ~= "installed"
-    if catTab then
+    if self.tab == "browse" then
         local st = d.state
         if st == "checking" then return self:str("checking") end
         if st == "unavailable" then return self:str("unavailable") end
@@ -501,48 +699,66 @@ function Manager:statusText()
 end
 function Manager:ageLine()
     local d = self.d
-    if self.tab == "installed" or (d.state ~= "ok" and d.state ~= "copy") then return nil end
+    if self.tab ~= "browse" or (d.state ~= "ok" and d.state ~= "copy") then return nil end
     local s = self:fmt("catalogUpdated", ageText(self, d.indexIssued, d.now)) .. " - " .. self:fmt("revocationsChecked", ageText(self, d.revokedIssued, d.now))
     if d.state == "copy" then s = self:str("offline") .. " - " .. s end
     return s
 end
-local function line(self, key, el, text)
-    if text then self:setText(key, el, text) end
-    self:show("text", key, el, text ~= nil)
+-- The info row always takes one line: the age line, the status line, or a blank age line when neither applies.
+function Manager:fillInfo()
+    local age, status = self:ageLine(), self:statusText()
+    self:setText("age", self.age, age or (status and "" or " "))
+    self:show("text", "age", self.age, age ~= nil or status == nil)
+    if status then self:setText("status", self.status, status) end
+    self:show("text", "status", self.status, status ~= nil)
 end
 
 -- ---------------------------------------------------------------- fill
 function Manager:catalogTabs() return self.d.catalog == true end
 
+-- The count on the filter row: <total> MODS, or SHOWING <shown> OF <total> MODS while a search or filter hides any.
+function Manager:countText(matched, total, shownN)
+    local s = matched < total and self:fmt("countShowing", matched, total) or self:fmt("countAll", total)
+    if matched > shownN then s = s .. " - " .. self:fmt("capped", shownN) end
+    return s
+end
+
 function Manager:fill()
     local ui = self.ui
     local d = self.d
+    d.fmt = function(k, ...) return self:fmt(k, ...) end -- the flags' tooltips in the player's language
     local shown, matched, total, all = Rows.tab(self.tab, d, self.filters)
     while #shown > Manager.MAX_ROWS do table.remove(shown) end
     self.shown, self.matched, self.total = shown, matched, total
     for n = self.made + 1, #shown do self:makeRow(n) end
-    local acts, states = {}, {}
+    local acts, states, flags = {}, {}, {}
     for n = 1, self.made do
         local c, it = self.cells[n], shown[n]
-        if it then acts[n], states[n] = self:fillRow(c, it)
+        if it then acts[n], states[n], flags[n] = self:fillRow(c, it)
         elseif c.visible then ui.row.setVisible(c.row, false); c.visible = false end
     end
-    -- the tabs: labels (UPDATES (<n>)), BROWSE and UPDATES only with core.catalog
-    for _, t in ipairs(Rows.TABS) do
-        local label = t == "updates" and self:fmt("tabUpdates", Rows.updatesCount(d, d.pending)) or self:str(TAB_KEY[t])
-        local spec = self.tabSpec[t]
-        if spec.label ~= label then spec.label = label; ui.button.create(spec) end
-        self:show("button", "tab." .. t, self.tabBtn[t], t == "installed" or self:catalogTabs())
+    -- the tabs: the INSTALLED badge "(n)" (none at 0), BROWSE disabled without core.catalog
+    local n = Rows.updatesCount(d, d.pending)
+    local badge = n > 0 and ("(" .. math.min(n, 9999) .. ")") or nil
+    if self.badge ~= badge then ui.tabs.setBadge(self.tabBar, "installed", badge); self.badge = badge end
+    local dis = not self:catalogTabs()
+    if self.tabDisabled ~= dis and self.tab ~= "browse" then ui.tabs.setDisabled(self.tabBar, "browse", dis); self.tabDisabled = dis end
+    -- the filter row: SHOW and UPDATE ALL on INSTALLED; SCOPE and FOR on BROWSE; CATEGORY and the count on both
+    local inst = self.tab == "installed"
+    self:show("text", "f.show.l", self.fl.show, inst)
+    self:show("choice", "f.show", self.showC, inst)
+    for _, k in ipairs({ "scope", "for" }) do
+        self:show("text", "f." .. k .. ".l", self.fl[k], not inst)
+        self:show("choice", "f." .. k, k == "scope" and self.scope or self.forC, not inst)
     end
-    -- FOR on BROWSE only
-    local isBrowse = self.tab == "browse"
-    self:show("text", "f.for.l", self.fl["for"], isBrowse)
-    self:show("choice", "f.for", self.forC, isBrowse)
-    line(self, "age", self.age, self:ageLine())
-    line(self, "status", self.status, self:statusText())
-    local count = self:fmt("count", matched, total)
-    if matched > #shown then count = count .. " - " .. self:fmt("capped", #shown) end
-    self:setText("count", self.count, count)
+    local up = (inst and self:catalogTabs()) and #(Rows.updateAll(d)) or 0
+    if up > 0 then
+        local label = self:fmt("updateAll", up)
+        if self.upSpec.label ~= label then self.upSpec.label = label; ui.button.create(self.upSpec) end
+    end
+    self:show("button", "upall", self.upBtn, up > 0)
+    self:setText("count", self.count, self:countText(matched, total, #shown))
+    self:fillInfo()
     self:applyFooter()
     -- the panel: the focused item, else the first row. Core keeps the row that last held focus across a refill, so when
     -- a refill puts another mod into that row, focus returning to it fires no onFocus: the panel follows the row here.
@@ -551,11 +767,12 @@ function Manager:fill()
     if not (self.panelKey and self:itemOf(self.panelKey)) then self.panelKey = shown[1] and shown[1].key or nil end
     self:fillPanel()
     self:applyPrompt()
-    -- the log: the tab and one line per row
+    -- the log: the tab, SHOW on INSTALLED, and one line per row
     info(self, "TAB %s shown=%d total=%d", self.tab, #shown, total)
-    for n, it in ipairs(shown) do
-        if n > Manager.MAX_LOG_ROWS then break end
-        info(self, "MROW %s %d id=%s act=%s state=%s", self.tab, n, Catalog.token(it.logId), acts[n], states[n])
+    if inst then info(self, "SHOW %s shown=%d total=%d", self.filters.show or "all", #shown, total) end
+    for k, it in ipairs(shown) do
+        if k > Manager.MAX_LOG_ROWS then break end
+        info(self, "MROW %s %s state=%s flag=%s act=%s", self.tab, Catalog.token(it.logId), tostring(states[k]), flags[k] or "none", acts[k])
     end
     if self.onFilled then self.onFilled(self.tab, shown, matched, total, all) end
 end
@@ -566,7 +783,8 @@ function Manager:itemOf(key)
 end
 
 -- ---------------------------------------------------------------- the details panel
--- What the panel shows for an item: { title, ver, desc = { line, ... }, cat, who, needs = { line, ... }, more, src, st }.
+-- What the panel shows for an item: { title, ver, desc = { line, ... }, cat, who, needs = { { text, met }, ... }, more,
+-- src, st = { line, ... }, lock }, cut to the panel's box (Manager.panelBudget).
 local function fit(s, n)
     s = s or ""
     local okL, len = pcall(utf8.len, s)
@@ -576,36 +794,33 @@ local function fit(s, n)
 end
 Manager._fit = fit
 
+-- The state word of an item for the panel: the state column's on INSTALLED (and for an installed item), else BROWSE's.
+function Manager:stateWord(it)
+    local sk = it.inv and (it.stateKey or Rows.stateColumn(it)) or nil
+    if sk and Manager.STATE[sk] then return self:str(Manager.STATE[sk].word) end
+    return (self:stateText(it))
+end
+
 function Manager:panelLines(it)
     local l = { title = cut(it.name, 64), desc = Catalog.wrap(it.desc or "", Manager.DESC_WIDTH, Manager.DESC_LINES), needs = {}, st = {} }
-    local parts = { self:fmt("dpVersion", cut(it.cat and Catalog.clean(it.cat.version, Catalog.MAX_FIELD) or self:versionOf(it), 64)) }
-    if it.cat and it.cat.gameVersion then parts[#parts + 1] = self:fmt("dpFor", Catalog.clean(it.cat.gameVersion, Catalog.MAX_FIELD)) end
-    if it.inv then parts[#parts + 1] = self:fmt("dpInstalled", cut(self:versionOf(it), 64)) end
+    local v = it.inv and self:versionOf(it) or Catalog.clean(it.cat and it.cat.version or "", Catalog.MAX_FIELD)
+    local parts = { self:fmt("dpVersion", cut(v, 64)) }
+    local gv = (it.cat and it.cat.gameVersion) or (it.inv and it.inv.gameVersion)
+    if gv then parts[#parts + 1] = self:fmt("dpFor", Catalog.clean(gv, Catalog.MAX_FIELD)) end
+    parts[#parts + 1] = self:stateWord(it)
     l.ver = table.concat(parts, " · ")
     local cats = {}
     for _, c in ipairs(it.categories or {}) do cats[#cats + 1] = self:str("cat." .. c) end
     l.cat = self:fmt("categoryLine", #cats > 0 and table.concat(cats, ", ") or self:str("unknown"))
     local name, means = Screen.scopeWords(self, { scope = it.scope })
     l.who = self:fmt("whoNeeds", name .. " - " .. means)
-    -- NEEDS: the catalog's dependencies with met / not met; an installed mod outside the catalog: its mod.json's,
-    -- met when an installed mod's version satisfies the need
-    local deps = {}
-    if it.cat and it.cat.deps then
-        for _, x in ipairs(it.cat.deps) do deps[#deps + 1] = { name = x.name or Catalog.token(x.id), need = x.need or "", met = x.met } end
-    elseif it.inv then
-        local byId = {}
-        for _, r in ipairs(self.d.inv or {}) do if type(r.id) == "string" then byId[r.id] = r end end
-        for _, x in ipairs(it.inv.deps or {}) do
-            local r = byId[x.id]
-            local met = r ~= nil and type(r.version) == "string" and (x.need == nil or SV.satisfies(r.version, x.need) == true)
-            deps[#deps + 1] = { name = r and r.name or Catalog.token(x.id), need = x.need or "", met = met }
-        end
+    -- NEEDS: the catalog version's dependencies, else the installed mod.json's, in words (rows.lua needText)
+    local all = Rows.needs(it, self.d, function(k, ...) return self:fmt(k, ...) end)
+    for i, x in ipairs(all) do
+        if i > Manager.DEP_LINES then l.more = true l.hidden = #all - Manager.DEP_LINES break end
+        l.needs[i] = x
     end
-    if #deps == 0 then l.needs[1] = self:str("needsNothing") end
-    for i, x in ipairs(deps) do
-        if i > Manager.DEP_LINES then l.more = self:fmt("andMoreNeeds", #deps - Manager.DEP_LINES) break end
-        l.needs[i] = self:fmt("needLine", cut(x.name, 64), Catalog.clean(x.need, Catalog.MAX_FIELD), self:str(x.met and "met" or "notMet"))
-    end
+    l.allNeeds = all
     local repo = it.cat and Catalog.repoText(it.cat.repo)
     l.src = repo and self:fmt("source", repo) or nil
     local st = it.inv and it.inv.st
@@ -613,12 +828,17 @@ function Manager:panelLines(it)
         if i > Manager.STATUS_LINES then break end
         l.st[i] = s
     end
+    l.lock = self:alwaysLine(it)
+    Manager.panelBudget(l, self.boxes and self.boxes.lines or 99)
+    if l.more then l.more = self:fmt("andMoreNeeds", l.hidden or 0) end
     local W = Manager.PANEL_LINE_CHARS
+    local W2 = W * Manager.PANEL_WRAP_LINES -- a wrapped text
     l.title = fit(l.title, Manager.PANEL_TITLE_CHARS)
-    -- (WHO NEEDS IT is a fixed vocabulary, at most 86 characters: kept whole, as Configure repeats it)
-    l.ver, l.cat, l.more, l.src = fit(l.ver, W), fit(l.cat, W), l.more and fit(l.more, W), l.src and fit(l.src, W)
-    for i, x in ipairs(l.needs) do l.needs[i] = fit(x, W) end
-    for i, x in ipairs(l.st) do l.st[i] = fit(x, W) end
+    l.ver, l.cat, l.more, l.src = fit(l.ver, W), l.cat and fit(l.cat, W2), l.more and fit(l.more, W), l.src and fit(l.src, W2)
+    l.who = l.who and fit(l.who, W2)
+    for i, x in ipairs(l.needs) do l.needs[i] = { text = fit(x.text, W2), met = x.met } end
+    for i, x in ipairs(l.st) do l.st[i] = fit(x, W2) end
+    if l.lock then l.lock = fit(l.lock, W2) end
     return l
 end
 
@@ -629,6 +849,11 @@ function Manager:fillPanel()
     local it = self.panelKey and self:itemOf(self.panelKey)
     local function txt(key, el, t) if t then self:setText(key, el, t) end self:show("text", key, el, t ~= nil) end
     local l = it and self:panelLines(it) or { desc = {}, needs = {}, st = {} }
+    if p.titleMin ~= self.boxes.titleMin then
+        p.titleMin = self.boxes.titleMin
+        p.titleSpec.style.minWidth, p.titleSpec.text = p.titleMin, self.texts["dp.title"] or ""
+        ui.text.create(p.titleSpec)
+    end
     if it then self:setText("dp.title", p.title, l.title) end
     self:show("text", "dp.title", p.title, it ~= nil)
     -- v2 story 12: the tile or the icon above the title; neither with NO MOD SELECTED
@@ -654,11 +879,41 @@ function Manager:fillPanel()
     for k = 1, Manager.DESC_LINES do txt("dp.d" .. k, p.desc[k], l.desc[k]) end
     txt("dp.cat", p.cat, l.cat)
     txt("dp.who", p.who, l.who)
-    for k = 1, Manager.DEP_LINES do txt("dp.n" .. k, p.needs[k], l.needs[k]) end
+    -- NEEDS: the heading (NEEDS NOTHING ELSE when there is none), then each need with core's checkbox-on (met) or
+    -- warning (not met) icon
+    local nh = it and (#l.needs > 0 and self:str("needsHeading") or self:str("needsNothing")) or nil
+    txt("dp.nh", p.nh, nh)
+    for k = 1, Manager.DEP_LINES do
+        local x = l.needs[k]
+        local id = "dp.n" .. k
+        if x then
+            local icon = x.met and "checkbox-on" or "warning"
+            if p.nspec[k].shows ~= icon then -- (nil at first: the first fill always draws, the tint with it)
+                p.nspec[k].image = { icon = icon }
+                p.nspec[k].style = x.met and nil or { tint = Manager.COLOUR.yellow }
+                ui.image.create(p.nspec[k])
+                p.nspec[k].shows = icon
+            end
+            self:setText(id .. ".t", p.ntext[k], x.text)
+        end
+        self:show("row", id, p.nrow[k], x ~= nil)
+    end
     txt("dp.nmore", p.more, l.more)
     txt("dp.src", p.src, l.src)
     for k = 1, Manager.STATUS_LINES do txt("dp.st" .. k, p.st[k], l.st[k]) end
+    txt("dp.lock", p.lock, l.lock)
     txt("dp.none", p.none, (not it) and self:str("noModSelected") or nil)
+    -- the log: each need line in words, once per item, line and text (at most MAX_NEEDTEXT_LOGS)
+    if it then
+        for i, x in ipairs(l.allNeeds or {}) do
+            local key = Catalog.token(it.logId) .. " " .. i
+            if self.needLogged[key] ~= x.text and (self.needLogged[key] or self.nNeedLogged < Manager.MAX_NEEDTEXT_LOGS) then
+                if not self.needLogged[key] then self.nNeedLogged = self.nNeedLogged + 1 end
+                self.needLogged[key] = x.text
+                info(self, "NEEDTEXT %s %d %s", Catalog.token(it.logId), i, x.text)
+            end
+        end
+    end
     -- the actions
     local pend = self.d.pending
     local act = it and Catalog.action(it.cat, pend)
@@ -680,10 +935,13 @@ function Manager:fillPanel()
     btn("dp.inst", p.instSpec, p.inst, act ~= nil, self:str(act == "update" and "update" or "install"))
     btn("dp.cfg", p.cfgSpec, p.cfg, cfg, self:str("configure"), { dimmed = not (it and it.inv and it.inv.settings) })
     local on = it and it.inv and it.inv.state ~= "off"
-    -- v2 story 11: a paused mod's toggle is disabled (ENABLE MODS turns it back on)
+    -- v2 story 11: a paused mod's toggle is disabled (RESUME MODS turns it back on); v2 story 13: a change staged this
+    -- session (ON / OFF AFTER RESTART) reads UNDO (the toggle goes back to the session's baseline)
     local paused = it ~= nil and it.paused == true
+    local sk = it and it.inv and Rows.stateColumn(it)
+    local label = (sk == "onAfter" or sk == "offAfter") and self:str("undo") or self:str(on and "turnOff" or "turnOn")
     local tip = paused and self:str("pausedTip") or (kind == "fixed" and self:str("pakFixed")) or false
-    btn("dp.tog", p.togSpec, p.tog, tog, self:str(on and "turnOff" or "turnOn"), { tooltip = tip })
+    btn("dp.tog", p.togSpec, p.tog, tog, label, { tooltip = tip })
     btn("dp.un", p.unSpec, p.un, un, self:str("uninstall"))
     -- disabled: INSTALL / UPDATE / UNINSTALL while a job runs; TURN OFF / ON on a pak-fixed row
     local function enable(k, h, e) if p.enabled[k] ~= e then ui.button.setEnabled(h, e); p.enabled[k] = e end end
@@ -715,7 +973,8 @@ function Manager:onRowFocus(row)
     end)
 end
 
--- X: the panel hidden (the list re-created wider, the same id) or shown again; the session remembers it.
+-- X: the panel hidden (the list re-created wider in the panel's box, the same id) or shown again; the session
+-- remembers it. The card keeps its size.
 function Manager:setPanel(on)
     if self.panelShown == on then return end
     self.panelShown = on
@@ -726,39 +985,48 @@ function Manager:setPanel(on)
 end
 function Manager:togglePanel() self:setPanel(not self.panelShown) end
 
--- ---------------------------------------------------------------- the prompt and the footer
-function Manager:applyPrompt()
-    if not self.glyph then return end
+-- ---------------------------------------------------------------- the key hints and the footer
+-- The hint bar's items: A <the focused row's action> (when a row is focused or shown), X HIDE / SHOW DETAILS (a click
+-- toggles), Y SEARCH (a click focuses the search box), LB/RB TABS.
+function Manager:hintItems()
+    local items = {}
     local it = (self.focusKey and self:itemOf(self.focusKey)) or (self.panelKey and self:itemOf(self.panelKey))
-    local a = it and self:str(ACT_KEY[self:actOf(it)]) or ""
-    self:setText("pr.a.t", self.glyph.a, a)
-    self:setText("pr.x.t", self.glyph.x, self:str(self.panelShown and "hideDetails" or "showDetails"))
-    self:setText("pr.y.t", self.glyph.y, self:str("filters"))
-    self:setText("pr.lb.t", self.glyph.lb, self:str("tabs"))
-    self:setText("pr.b.t", self.glyph.b, self:str("back"))
+    if it then items[#items + 1] = { key = "a", label = self:str(ACT_KEY[self:actOf(it)]) } end
+    items[#items + 1] = { key = "x", label = self:str(self.panelShown and "hideDetails" or "showDetails"),
+        onClick = function() later(self, "X", function() if self:isOpen() then self:togglePanel() end end) end }
+    items[#items + 1] = { key = "y", label = self:str("search"),
+        onClick = function() later(self, "Y", function() if self:isOpen() then self:focus(self.q) end end) end }
+    items[#items + 1] = { key = "lbrb", label = self:str("tabs") }
+    return items
+end
+function Manager:applyPrompt()
+    if not self.hints then return end
+    local items = self:hintItems()
+    local parts = {}
+    for _, x in ipairs(items) do parts[#parts + 1] = x.key .. "=" .. x.label end
+    local sig = table.concat(parts, "|")
+    if self.hintSig ~= sig then
+        self.hintSig = sig
+        self.ui.hints.set(self.hints, items)
+    end
 end
 
 function Manager:applyFooter()
-    if not self.built then return end
+    if not self.msg then return end
+    local d = self.d or {}
     local pend = (self.pending or 0) > 0
     local rs = pend and self.restartable == true
-    local rf = self.tab ~= "installed" and self:catalogTabs()
-    -- v2 story 11: DISABLE MODS, or ENABLE MODS while paused (with core.pause); the paused banner while paused
-    local d = self.d or {}
-    local pz = d.pauseOn == true
-    if pz then
-        local label = self:str(d.isPaused and "enableMods" or "disableMods")
-        if self.pauseSpec.label ~= label then self.pauseSpec.label = label; self.ui.button.create(self.pauseSpec) end
-    end
+    local rf = self:catalogTabs()
+    -- v2 story 11 / 13: PAUSE MODS only while nothing is paused (RESUME MODS is the notice slot's, never the footer's)
+    local pz = d.pauseOn == true and d.isPaused ~= true
     self:show("button", "quit", self.quitBtn, pend)
     self:show("button", "restart", self.restartBtn, rs)
     self:show("button", "refresh", self.refreshBtn, rf)
     self:show("button", "pause", self.pauseBtn, pz)
     self:show("row", "foot", self.footRow, pend or rf or pz)
-    self:show("row", "pb", self.pbRow, pz and d.isPaused == true)
-    self:show("text", "banner", self.banner, pend)
-    if self.message then self:setText("msg", self.msg, self.message) end
-    self:show("text", "msg", self.msg, self.message ~= nil)
+    -- the message line always takes its space: the message, else the pending text, else blank
+    local text = self.message or (pend and self:str("banner")) or " "
+    self:setText("msg", self.msg, text)
 end
 function Manager:setPending(count) self.pending = count or 0; self:applyFooter() end
 function Manager:setRestartable(on) self.restartable = on == true; self:applyFooter() end
@@ -766,6 +1034,17 @@ function Manager:setMessage(text) self.message = text and cut(text, Screen.MAX_T
 function Manager:setInstalling(on)
     self.installing = on == true
     if self.built and self:isOpen() then self:fillPanel() end
+end
+
+-- v2 story 13: UPDATE ALL (after core's hook): every installed mod with an update that is on (paused and always-on
+-- included), not staged; the off ones are skipped and named in the log line.
+function Manager:updateAll()
+    if not self:isOpen() then return end
+    local ids, skipped = Rows.updateAll(self.d)
+    local sk = {}
+    for i, id in ipairs(skipped) do sk[i] = Catalog.token(id) end
+    info(self, "UPDATEALL n=%d skipped=%s", #ids, #sk > 0 and table.concat(sk, ",") or "-")
+    if #ids > 0 and self.onUpdateAll then self.onUpdateAll(ids) end
 end
 
 -- ---------------------------------------------------------------- input
@@ -787,7 +1066,8 @@ local function refill(self, what, focus)
     end)
 end
 function Manager:onChoice(k, i)
-    self.filters[k] = FILTER_VALUE[k](i)
+    if k == "show" then self.filters.show = self.showValues and self.showValues[i] or "all"
+    else self.filters[k] = FILTER_VALUE[k](i) end
     refill(self, "the filter")
 end
 function Manager:onSearch(text, commit)
@@ -823,7 +1103,7 @@ end
 
 function Manager:visibleTabs()
     local t = { "installed" }
-    if self:catalogTabs() then t[2], t[3] = "browse", "updates" end
+    if self:catalogTabs() then t[2] = "browse" end
     return t
 end
 function Manager:switchTab(tab, focusFirst)
@@ -832,9 +1112,9 @@ function Manager:switchTab(tab, focusFirst)
     if not ok or not self.built then return false end
     local changed = self.tab ~= tab
     self.tab = tab
-    for _, t in ipairs(Rows.TABS) do
-        local sel = t == tab
-        if self.tabSel[t] ~= sel then self.ui.button.setSelected(self.tabBtn[t], sel); self.tabSel[t] = sel; self.tabSpec[t].selected = sel end
+    if self.tabSel ~= tab then
+        pcall(self.ui.tabs.select, self.tabBar, tab) -- the look only (core's keys and clicks select it already)
+        self.tabSel = tab
     end
     self.panelKey, self.focusKey = nil, nil
     if self.onBeforeTab then
@@ -845,17 +1125,6 @@ function Manager:switchTab(tab, focusFirst)
     if focusFirst ~= false then self:focusFirst() end
     if changed and self.onTab then self.onTab(tab) end
     return true
-end
-function Manager:stepTab(dir)
-    local v = self:visibleTabs()
-    for i, t in ipairs(v) do
-        if t == self.tab then
-            local nt = v[i + dir]
-            if nt then return self:switchTab(nt) end
-            return false
-        end
-    end
-    return false
 end
 
 -- A row's button (after core's hook), by the item's key at the click.
@@ -895,8 +1164,8 @@ end
 -- ---------------------------------------------------------------- open, update
 function Manager:resetFilters()
     local ui = self.ui
-    self.filters = { q = "", cat = nil, scope = nil, ["for"] = "game" }
-    ui.choice.set(self.cat, 1); ui.choice.set(self.scope, 1); ui.choice.set(self.forC, 1)
+    self.filters = { q = "", cat = nil, scope = nil, ["for"] = "game", show = "all" }
+    ui.choice.set(self.showC, 1); ui.choice.set(self.cat, 1); ui.choice.set(self.scope, 1); ui.choice.set(self.forC, 1)
     ui.textbox.set(self.q, "")
 end
 
@@ -904,29 +1173,24 @@ end
 function Manager:relabel()
     local ui = self.ui
     self:setText("title", self.title, self:str("title"))
+    self:setText("f.show.l", self.fl.show, self:str("showFilter"))
     self:setText("f.cat.l", self.fl.cat, self:str("category"))
     self:setText("f.scope.l", self.fl.scope, self:str("scopeFilter"))
     self:setText("f.for.l", self.fl["for"], self:str("forFilter"))
-    self:setText("banner", self.banner, self:str("banner"))
-    -- the search box's hint and tooltip, the prompt's glyphs and captions
+    -- the search box's hint and tooltip
     self.qSpec.hint, self.qSpec.tooltip = self:str("searchHint"), self:str("searchTip")
     self.qSpec.text = self.filters.q or "" -- a re-create sets the text: keep the search
     if self.qLang ~= self.lang then self.qLang = self.lang; self.ui.textbox.create(self.qSpec) end
-    for _, g in ipairs(Manager.GLYPHS) do
-        self:setText("pr." .. g.id, self.glyphTile[g.id], self:str(g.key))
-        if g.caption then self:setText("pr." .. g.id .. ".t", self.glyph[g.id], self:str(g.caption)) end
-    end
-    self:applyPrompt()
     for _, k in ipairs({ "refresh", "restart", "quit" }) do
         local spec = self[k .. "Spec"]
         if spec.label ~= self:str(k) then spec.label = self:str(k); ui.button.create(spec) end
     end
-    -- v2 story 11: the paused banner and its button (DISABLE / ENABLE MODS follows in applyFooter)
-    self:setText("pb.t", self.pbText, self:str("pausedBanner"))
-    if self.pbSpec.label ~= self:str("enableMods") then self.pbSpec.label = self:str("enableMods"); ui.button.create(self.pbSpec) end
+    if self.pauseSpec.label ~= self:str("pauseMods") then self.pauseSpec.label = self:str("pauseMods"); ui.button.create(self.pauseSpec) end
+    self:setText("pz.t", self.pzText, self:str("pausedBanner"))
+    if self.pzSpec.label ~= self:str("resumeMods") then self.pzSpec.label = self:str("resumeMods"); ui.button.create(self.pzSpec) end
     if self.optLang ~= self.lang then
         self.optLang = self.lang
-        for _, k in ipairs({ "cat", "scope", "for" }) do
+        for _, k in ipairs({ "show", "cat", "scope", "for" }) do
             ui.choice.create{ id = "f." .. k, options = self:options(k), selected = 1, place = { row = self.fltRow },
                 onChange = function(_, i) self:onChoice(k, i) end }
         end
@@ -937,9 +1201,18 @@ function Manager:actions()
     return {
         x = function() later(self, "X", function() if self:isOpen() then self:togglePanel() end end) end,
         y = function() later(self, "Y", function() if self:isOpen() then self:focus(self.q) end end) end,
-        lb = function() later(self, "LB", function() if self:isOpen() then self:stepTab(-1) end end) end,
-        rb = function() later(self, "RB", function() if self:isOpen() then self:stepTab(1) end end) end,
     }
+end
+
+-- The boxes for this open (the viewport, whether the notice slot shows): the list again and the panel's place when
+-- they changed. Nothing changes them until the next open.
+function Manager:layout(size)
+    local b = Manager.boxes(size, self.pausedOpen)
+    local old = self.boxes
+    self.boxes = b
+    if not self.built then return end
+    if not old or old.panelTop ~= b.panelTop then self.ui.panel.create{ id = "dp", place = self:panelPlace(), layout = "vertical" } end
+    if not old or old.list.w ~= b.list.w or old.list.h ~= b.list.h or old.wide.w ~= b.wide.w then self:makeList() end
 end
 
 function Manager:open(data, lang, size)
@@ -948,26 +1221,29 @@ function Manager:open(data, lang, size)
     self.d = data or self.d
     self.d.pending = self.d.pending or {}
     self.message = nil
-    size = size or { w = 1920, h = 1080 }
-    self.win = ui.screen.open{ id = "main", close = true, actions = self:actions() }
+    -- v2 story 13: the notice slot shows when the mods were paused at this open (a pause or resume only takes effect at
+    -- a restart, so it never appears or goes while the window is open)
+    self.pausedOpen = self.d.pauseOn == true and self.d.isPaused == true
+    self.win = ui.screen.open{ id = "main", close = true, size = { w = Manager.CARD.w, h = Manager.CARD.h }, actions = self:actions() }
+    self:layout(size)
     if not self.built then
         -- marked built only once build succeeds: a failure partway leaves the next open to build again (the same ids
         -- update what was already made)
         self.tab = "installed"
-        self:build(size)
+        self:build()
         self.optLang = self.lang
         self.built = true
     else
-        if self.size.w ~= size.w or self.size.h ~= size.h then
-            self.size = { w = size.w, h = size.h }
-            self:makeList()
-        end
         self:relabel()
     end
+    self:show("row", "pz", self.pzRow, self.pausedOpen)
     self:resetFilters()
     self.panelKey, self.focusKey, self.focusRow = nil, nil, nil -- core forgets the list's row on a fresh open
     if self.tab ~= "installed" then self:switchTab("installed", false)
     else self:fill() end
+    -- core opens a window that holds a tab bar with the focus on its first tab: the first row takes it, so A acts on
+    -- a mod and DOWN goes on to the next one
+    self:focusFirst()
     return self.win
 end
 

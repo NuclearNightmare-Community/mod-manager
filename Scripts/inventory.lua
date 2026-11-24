@@ -10,7 +10,8 @@
 --              build | nil, paks = { file, ... }, pakDirs = { <folder of paks[i]>, ... },
 --              id | nil (mod.json id, normalized), deps = { { id, need | nil }, ... } (every dependsOn entry whose id
 --              normalizes; bare "nucleus" is core's legacy alias), enabledTxt (Mods/<F>/enabled.txt exists),
---              gameVersion | nil, gameBuild | nil, scope = "host" | "client" | "host-plus" | "both" | "unknown" }
+--              gameVersion | nil, gameBuild | nil, scope = "host" | "client" | "host-plus" | "both" | "unknown",
+--              floor | nil (v2 story 13: mod.json compat.floor as text; core's says the oldest need it still serves) }
 --   (story 12: scope is mod.json's top-level scope on an exact, case-sensitive match, else "unknown"; never warned
 --   about, never shown raw. Pak-only rows and folders without a readable mod.json are "unknown".)
 --   I.gameFs(modsDir) -> fs, paths | nil, err   the adapter (game thread; one IterateGameDirectories per call);
@@ -146,6 +147,8 @@ local function readManifest(fs, modsDir, folder, warn)
     end
     if m.id ~= nil then out.id = coreIdOf(m.id) end
     out.scope = I.scopeOf(m.scope)
+    -- v2 story 13: compat.floor (core's mod.json: the oldest need it still serves), read only, never validated as a need
+    if J.isObject(objects, m.compat) and type(m.compat.floor) == "string" then out.floor = I.dataText(m.compat.floor) end
     if m.game ~= nil then
         if J.isObject(objects, m.game) then
             local parts = {}
@@ -256,7 +259,7 @@ function I.scan(fs, paths)
             local row = { key = lower, folder = folder, name = m.name or m.fallbackName or folder, version = m.version,
                 pakOnly = false, state = state, settings = m.settings == true, need = m.need, build = m.build, paks = {},
                 pakDirs = {}, id = m.id, deps = m.deps or {}, enabledTxt = enabledTxt, gameVersion = m.gameVersion,
-                gameBuild = m.gameBuild, scope = m.scope or "unknown" }
+                gameBuild = m.gameBuild, scope = m.scope or "unknown", floor = m.floor }
             rows[#rows + 1] = row
             byKey[lower] = row
         end

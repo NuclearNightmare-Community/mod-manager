@@ -34,7 +34,8 @@
   HUD Clock 0.3.0 and 0.3.1, WhistleMute and core one patch above its build/package, an index and revoked list signed
   with keys made for this deploy, the fixture server's map and the catalog-test template) goes into the driver's
   fixture/ folder; HUD Clock 0.3.0 (with its old-only file) and WhistleMute are installed in the installer's layout
-  (no installed.txt) with "HudClock : 1" and "WhistleMute : 1". The VM run (run.ps1 -Scenario update) serves the
+  (no installed.txt) with "HudClock : 1" and "WhistleMute : 1" (v2 story 13: "WhistleMute : 0" for the update scenario,
+  whose catalog offers WhistleMute one patch newer: New-UpdateFixture -WhistleUpdate). The VM run (run.ps1 -Scenario update) serves the
   catalog in the VM and writes NucleusData/catalog-test.json; its restore puts the VM copy back. The fixture catalog also
   offers Waypoints (mods/waypoints, not installed).
   Mod Manager v2 story 9, -Scenario layout (VM only: -Staged): the same as update (the layout scenario installs
@@ -188,7 +189,7 @@ if ($usesUpdateFixture) {
     if (-not [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($testDll)).Contains($testMarker)) { Stop-Deploy "$testDll is not core's test flavour (no $testMarker)." }
     . (Join-Path $here 'test\update-fixture.ps1')
     $fixtureTmp = Join-Path ([IO.Path]::GetTempPath()) ("mm-update-fixture-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
-    $updateFixture = New-UpdateFixture -Workspace $ws -Out $fixtureTmp -CoreName $CoreName -Icons:($Scenario -eq 'icons')
+    $updateFixture = New-UpdateFixture -Workspace $ws -Out $fixtureTmp -CoreName $CoreName -Icons:($Scenario -eq 'icons') -WhistleUpdate:($Scenario -eq 'update')
 }
 # v2 story 11: the pause scenario's three mods, each at its own version, from the workspace's mod repos (the update
 # fixture's packaging: mod.json and Scripts/; no catalog). Built before anything is written.
@@ -219,6 +220,9 @@ $dest = Join-Path $modsDir "$name\Scripts"
 New-Item -ItemType Directory -Force $dest | Out-Null
 Copy-Item (Join-Path $here 'mod.json') (Join-Path $modsDir $name) -Force
 foreach ($f in $ModScripts) { Copy-Item (Join-Path $here "Scripts\$f") $dest -Force }
+$imgDest = Join-Path $modsDir "$name\img"
+New-Item -ItemType Directory -Force $imgDest | Out-Null
+foreach ($f in $ModImages) { Copy-Item (Join-Path $here "img\$f") $imgDest -Force }
 
 # mods.txt: below core, above Keybinds. The driver goes between core and the Mod Manager (its old-core mode must run
 # before the Mod Manager's main.lua); the fixture's line is off.
@@ -270,6 +274,8 @@ if ($Test) {
             [IO.File]::WriteAllBytes($to, [byte[]]$updateFixture.Files[$rel])
         }
         $add += $updateMods
+        # v2 story 13: the update scenario's WhistleMute is off (its update offered: UPDATE ALL leaves it out)
+        if ($Scenario -eq 'update') { $add = @($add | Where-Object { $_ -ne 'WhistleMute' }); $off += 'WhistleMute' }
         if ($Scenario -in 'layout', 'icons') {
             # v2 story 9: no Waypoints in the stage (its folder and paks; its mods.txt line went with $mine above): the
             # scenario installs it through core, and the VM restore puts the copy's own back.

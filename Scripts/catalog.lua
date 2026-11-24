@@ -44,6 +44,8 @@
 --   Catalog.revokedInstalled(rows, pending) -> { { id, name, version, reason, action, fix }, ... }   rows: the model's
 --       rows and its orphans
 --   Catalog.dependents(installedRows, staged, id) -> names, ids   who still needs id (installed rows, staged owners)
+--   v2 story 13: Catalog.installSetMany(rows, ids) -> set | nil, reason, info   UPDATE ALL: the union of the ids' install
+--       sets, each package once, with installSet's refusals
 --   v2 story 9: rows gain repo = Catalog.repoText(the package's repo): "<owner>/<name>" of [%w._-] (neither part starting with a dot),
 --   at most MAX_REPO characters, else nil. It is display text only (the details panel's SOURCE line), never a link or a path.
 local CORE = "Nucleus"
@@ -507,6 +509,40 @@ function Catalog.installSet(rows, targetId)
         if c and not SV.satisfies(c.version, m.need) then return nil, "unsatisfiable", { name = m.by, dep = nameOf(m.dep), need = m.need } end
     end
     if #set > Catalog.MAX_SET then return nil, "too-many", { name = target.name } end
+    return set
+end
+
+-- v2 story 13: UPDATE ALL's set: the union of each id's install set (Catalog.installSet), in the ids' order; each
+-- id's own set keeps its order and each package appears once (where the first set that names it places it), with
+-- installSet's refusals (the first id that
+-- is refused refuses the whole set: nil, why, info) and the union's needs checked again (a version another id's set
+-- chose must meet every need on it), at most MAX_SET entries ("too-many"). ids: 1 or more catalog ids.
+function Catalog.installSetMany(rows, ids)
+    if type(ids) ~= "table" or #ids == 0 then return nil, "unsatisfiable", { name = "-" } end
+    local byId = {}
+    for _, r in ipairs(rows or {}) do if type(r) == "table" and type(r.id) == "string" then byId[r.id] = r end end
+    local set, chosen = {}, {}
+    for _, id in ipairs(ids) do
+        local one, why, info = Catalog.installSet(rows, id)
+        if not one then return nil, why, info end
+        for _, e in ipairs(one) do
+            if not chosen[e.id] then
+                chosen[e.id] = e
+                set[#set + 1] = e
+            end
+        end
+    end
+    for _, e in ipairs(set) do
+        local r = byId[e.id]
+        for _, d in ipairs(r and r.offered and r.offered.deps or {}) do
+            local c = chosen[d.id]
+            if c and not SV.satisfies(c.version, d.need) then
+                local dep = byId[d.id]
+                return nil, "unsatisfiable", { name = e.name, dep = dep and dep.name ~= "" and dep.name or token(d.id), need = d.need }
+            end
+        end
+    end
+    if #set > Catalog.MAX_SET then return nil, "too-many", { name = set[#set].name } end
     return set
 end
 

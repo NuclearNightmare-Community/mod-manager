@@ -25,6 +25,9 @@
   package, IconMismatch 0.1.0 (a tiny zip, catalog only), whose icon the index names by a 64x64 PNG of its own
   (SHA-256 and size) while the server answers that PNG with one byte changed (site/icon-mismatch.png): hash-mismatch.
   Core's newer version has no icon (a letter tile).
+  -WhistleUpdate (Mod Manager v2 story 13's update scenario) also offers WhistleMute one patch above its own version
+  (site/whistle-mute-<v + 1>.zip; the installed copy stays at its own version, and the deploy leaves it off), and
+  writes whistle-old.txt (the installed version) for the driver.
   The keys are made with minisign -G -W in a temporary folder and deleted with their secret halves once signed; nothing
   of this is ever committed or packaged (the deploy writes it into the VM run's stage only). Zips are built like
   tools/release/release.ps1's (sorted entries, Deflate, release layout). Returns @{ Core; Files } (the new core
@@ -105,7 +108,7 @@ function Get-UpdateFixtureLuaMod([string] $Repo, [string] $Version) {
 
 function New-UpdateFixture {
     param([Parameter(Mandatory)] [string] $Workspace, [Parameter(Mandatory)] [string] $Out, [Parameter(Mandatory)] [string] $CoreName, [string] $Minisign,
-        [switch] $Icons)
+        [switch] $Icons, [switch] $WhistleUpdate)
     $ErrorActionPreference = 'Stop'
     if (-not $Minisign) {
         $cmd = Get-Command minisign -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -139,6 +142,15 @@ function New-UpdateFixture {
         $rel = $f.FullName.Substring($corePkg.Length + 1) -replace '\\', '/'
         $coreFiles[$rel] = if ($rel -eq "Mods/$CoreName/mod.json") { $utf8.GetBytes((Set-UpdateFixtureVersion ([IO.File]::ReadAllText($f.FullName)) $coreNew)) } else { [IO.File]::ReadAllBytes($f.FullName) }
     }
+    # v2 story 13 (-WhistleUpdate, the update scenario): WhistleMute one patch newer in the catalog too (the installed one
+    # stays at its own version, off: UPDATE ALL leaves it out); whistle-old.txt names the installed version
+    $wmNew = $null
+    if ($WhistleUpdate) {
+        $wv = [string]$wm.Manifest.version
+        if ($wv -notmatch '^(\d+)\.(\d+)\.(\d+)$') { throw "WhistleMute's version '$wv' is not plain semver" }
+        $wmNewV = "$($Matches[1]).$($Matches[2]).$([int]$Matches[3] + 1)"
+        $wmNew = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\whistle-mute') $wmNewV
+    }
     $zips = [ordered]@{
         'hud-clock|0.3.0'                    = @{ Mod = $hc0; Bytes = (New-UpdateFixtureZip $hc0.Files) }
         'hud-clock|0.3.1'                    = @{ Mod = $hc1; Bytes = (New-UpdateFixtureZip $hc1.Files) }
@@ -146,6 +158,7 @@ function New-UpdateFixture {
         "waypoints|$($wp.Manifest.version)"   = @{ Mod = $wp; Bytes = (New-UpdateFixtureZip $wp.Files) }
         "$($CoreName.ToLowerInvariant())|$coreNew"                   = @{ Mod = @{ Manifest = $coreManifest; Name = $coreManifest.name }; Bytes = (New-UpdateFixtureZip $coreFiles) }
     }
+    if ($wmNew) { $zips["whistle-mute|$wmNewV"] = @{ Mod = $wmNew; Bytes = (New-UpdateFixtureZip $wmNew.Files) } }
     # v2 story 12: IconMismatch, a catalog-only package (never installed) whose icon is answered with other bytes
     if ($Icons) {
         $imJson = '{ "id": "nuclearnightmare-community.icon-mismatch", "name": "IconMismatch", "displayName": "Icon Mismatch", "description": "A fixture package whose icon the server answers with other bytes (Mod Manager icons scenario).", "categories": ["tools"], "version": "0.1.0", "scope": "client", "game": ' +
@@ -239,6 +252,7 @@ function New-UpdateFixture {
         [IO.File]::WriteAllText((Join-Path $Out 'catalog-test.template.json'), ($tpl | ConvertTo-Json -Depth 8), $utf8)
     } finally { Remove-Item $keyDir -Recurse -Force -ErrorAction SilentlyContinue }
 
+    [IO.File]::WriteAllText((Join-Path $Out 'whistle-old.txt'), "$($wm.Manifest.version)`r`n", $utf8)
     $installed = [ordered]@{}
     foreach ($src in $hc0.Files, $wm.Files) { foreach ($k in $src.Keys) { $installed[$k] = $src[$k] } }
     @{ Core = $coreNew; Files = $installed; HudClockSha = $hcSha }

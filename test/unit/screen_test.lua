@@ -4,6 +4,7 @@
 -- Run from the repo root:  texlua test/unit/screen_test.lua
 local ROOT = (arg and arg[0] or ""):match("^(.*)[/\\]test[/\\]unit[/\\][^/\\]+$") or "."
 package.path = ROOT .. "/Scripts/?.lua;" .. ROOT .. "/test/unit/?.lua;" .. package.path
+dofile(ROOT .. "/test/unit/nucleus_pkg.lua")(ROOT) -- v2 story 13: Configure's NUCLEUS line (rows.lua) needs core's pure modules
 local Screen = require("screen")
 local S = require("strings")
 local FakeUi = require("fakeui")
@@ -60,7 +61,7 @@ do -- The Configure window: heading and three lines; created once; Close is core
     eq(w.id, "configure", "the Configure window's id")
     ok(U.byId["cfg.title"].text == "ModManagerFixture" and U.byId["cfg.title"].place.screen == w, "heading: the shown name")
     eq(U.byId["cfg.ver"].text, "VERSION 9.9.9", "VERSION line")
-    eq(U.byId["cfg.need"].text, "NUCLEUS >=0.1.0", "NUCLEUS line")
+    eq(U.byId["cfg.need"].text, "NEEDS NUCLEUS 0.1.0 OR LATER · YOU HAVE 0.8.0", "NUCLEUS line: the need in words (v2 story 13)")
     eq(U.byId["cfg.build"].text, "GAME BUILD V0.0.0 1", "GAME BUILD line")
     eq(U.byId["cfg.scope"].text, "RUNS ON: HOST ONLY - ONLY THE HOST NEEDS IT; PLAYERS WHO JOIN DON'T", "story 12: RUNS ON line")
     ok(U.byId["cfg.none"].visible and U.byId["cfg.none"].text == "NO SETTINGS" and not U.byId["cfg.list"].visible, "no settings: NO SETTINGS, the list hidden")
