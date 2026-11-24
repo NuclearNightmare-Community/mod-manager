@@ -316,9 +316,10 @@ try {
             Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.34\.1 offered') 'deploy -Test -Scenario update -Staged: installed' $d.Out
             Ok ([IO.File]::ReadAllText((Join-Path $mods 'Nucleus\dlls\main.dll')).Contains('NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE')) 'deploy -Scenario update: core''s test main.dll in place'
             $fx = Join-Path $mods 'ModManagerDriver\fixture'
-            Eq (Names $fx) 'catalog-test.template.json,index.json,index.json.minisig,map.json,revoked.json,revoked.json.minisig' 'deploy -Scenario update: the fixture catalog''s files'
+            Eq (Names $fx) 'catalog-test.template.json,index.json,index.json.minisig,map.json,revoked.json,revoked.json.minisig,whistle-old.txt' 'deploy -Scenario update: the fixture catalog''s files (v2 story 13: whistle-old.txt)'
+            Eq ([IO.File]::ReadAllText((Join-Path $fx 'whistle-old.txt')).Trim()) '0.2.1' 'deploy -Scenario update: whistle-old.txt names the installed WhistleMute'
             $wpv = (Get-Content (Join-Path $wsMods 'waypoints\mod.json') -Raw | ConvertFrom-Json).version
-            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.34.1.zip,waypoints-$wpv.zip,whistle-mute-0.2.1.zip") 'deploy -Scenario update: the release zips (v2 story 9: Waypoints too)'
+            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.34.1.zip,waypoints-$wpv.zip,whistle-mute-0.2.1.zip,whistle-mute-0.2.2.zip") 'deploy -Scenario update: the release zips (v2 story 9: Waypoints too; v2 story 13: WhistleMute one patch newer)'
             Ok (-not (Test-Path (Join-Path $mods 'Waypoints'))) 'deploy -Scenario update: Waypoints only in the catalog, not installed'
             $ix = Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json
             $hc = @($ix.packages | Where-Object id -eq 'nuclearnightmare-community.hud-clock')[0]
@@ -331,10 +332,10 @@ try {
             Ok ((@($tpl.keys.role) -join ',') -eq 'release,backup,revoke' -and -not ($tpl.PSObject.Properties.Name -contains 'proxy')) 'deploy -Scenario update: the template has the three keys, no proxy'
             Ok (@(Get-ChildItem $fx -Recurse -File | Where-Object { $_.Extension -eq '.key' }).Count -eq 0) 'deploy -Scenario update: no secret key left in the stage'
             Ok ((Test-Path (Join-Path $mods 'HudClock\Scripts\old-0.3.0.txt')) -and (Get-Content (Join-Path $mods 'HudClock\mod.json') -Raw) -match '"version": "0\.3\.0"' -and (Test-Path (Join-Path $mods 'WhistleMute\Scripts\main.lua'))) 'deploy -Scenario update: HudClock 0.3.0 (with its old-only file) and WhistleMute installed'
-            Ok ((Txt) -match "HudClock : 1`r`nWhistleMute : 1`r`n" -and (Txt).IndexOf('WhistleMute : 1') -lt (Txt).IndexOf('Keybinds : 1') -and -not (Test-Path (Join-Path $win64 'ue4ss\NucleusData\installed.txt'))) 'deploy -Scenario update: their mods.txt lines above Keybinds, no installed.txt' (Txt)
+            Ok ((Txt) -match "HudClock : 1`r`n" -and (Txt) -match "WhistleMute : 0`r`n" -and (Txt).IndexOf('WhistleMute : 0') -lt (Txt).IndexOf('Keybinds : 1') -and (Txt).IndexOf('HudClock : 1') -lt (Txt).IndexOf('Keybinds : 1') -and -not (Test-Path (Join-Path $win64 'ue4ss\NucleusData\installed.txt'))) 'deploy -Scenario update: their mods.txt lines above Keybinds (v2 story 13: WhistleMute off), no installed.txt' (Txt)
             # v2 story 9: -Scenario layout deploys the same (the update fixture), with its own scenario.txt
             Remove-Item (Join-Path $mods 'HudClock'), (Join-Path $mods 'WhistleMute') -Recurse -Force
-            [IO.File]::WriteAllText($modsTxt, ((Txt) -replace "HudClock : 1`r`nWhistleMute : 1`r`n", ''))
+            [IO.File]::WriteAllText($modsTxt, ((Txt) -replace "(HudClock|WhistleMute) : [01]`r`n", ''))
             $d = Deploy @('-Test', '-Scenario', 'layout')
             Ok ($d.Code -eq 1 -and $d.Out -match 'the layout scenario runs only in the VM') 'deploy -Scenario layout without -Staged: refused' $d.Out
             $d = Deploy @('-Test', '-Scenario', 'layout', '-Staged')
