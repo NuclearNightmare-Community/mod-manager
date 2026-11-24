@@ -309,5 +309,18 @@ do -- An item's needs: the catalog version's, else the installed mod.json's, aga
     eq(n[3].text, "X.NONE 2.0.0 OR LATER · NOT INSTALLED", "missing: the id"); eq(n[3].met, false, "missing: not met")
     eq(#Rows.needs(items[2], dd), 0, "no needs")
 end
+
+do -- An installed need without a version (on and off), and core's compat floor refusing a need.
+    local list = { inv("Nucleus", { id = "nuclearnightmare-community.nucleus", name = "Nucleus (Mod Core)", version = "0.36.0", state = "locked" }),
+        inv("NoVer", { id = "x.nover" }), inv("NoVerOff", { id = "x.noveroff", state = "off" }), inv("Mine", { id = "x.mine", version = "1.0.0" }) }
+    list[1].floor = "0.5.0"
+    list[4].deps = { { id = "nuclearnightmare-community.nucleus", need = ">=0.1.0" }, { id = "x.nover", need = ">=1.0.0" }, { id = "x.noveroff", need = ">=1.0.0" } }
+    local dd = { inv = list, cat = {}, rev = {} }
+    local items = Rows.tab("installed", dd, {})
+    local n = Rows.needs(items[4], dd)
+    eq(n[1].text, "MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE", "core's floor refuses the need"); eq(n[1].met, false, "the floor: not met")
+    eq(n[2].text, "NOVER 1.0.0 OR LATER · YOU HAVE -", "installed without a version: YOU HAVE -, not NOT INSTALLED")
+    eq(n[3].text, "NOVEROFF · TURNED OFF", "installed without a version and off: TURNED OFF"); eq(n[3].met, false, "off: not met")
+end
 io.stdout:write(("rows_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

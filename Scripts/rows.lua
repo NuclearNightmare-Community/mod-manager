@@ -275,7 +275,7 @@ function Rows.needs(it, d, fmt)
         local id = type(x.id) == "string" and (MID.normalize(x.id) or x.id) or nil
         local r = id and byId[id] or nil
         local floor = (r and r == core and type(r.floor) == "string") and r.floor or nil
-        local text, met = Rows.needText(r and r.name or x.name or Catalog.token(x.id), x.need, r and r.version or nil,
+        local text, met = Rows.needText(r and r.name or x.name or Catalog.token(x.id), x.need, r and (r.version or "-") or nil,
             { off = r ~= nil and r.state == "off", floor = floor, fmt = fmt })
         out[#out + 1] = { text = text, met = met }
     end

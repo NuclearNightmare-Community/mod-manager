@@ -901,6 +901,19 @@ do -- The panel's NEEDS: a heading, each need in words with an icon (met / not m
     eq(count(L, "^NEEDTEXT x%.mine 1 "), 1, "logged once per text")
 end
 
+do -- A met need: core's tick, untinted.
+    local invRows = {
+        inv("Nucleus", { id = "nuclearnightmare-community.nucleus", name = "Nucleus (Mod Core)", version = "0.34.0", state = "locked" }),
+        inv("Mine", { id = "x.mine", version = "1.0.0", deps = { { id = "nuclearnightmare-community.nucleus", need = "^0.31.0" } } }),
+    }
+    local U, m = new()
+    m:open(data(invRows, {}), "en", SIZE)
+    m:focus(U.byId.m2.handle)
+    eq(U.byId["dp.n1.t"].text, "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0", "met, in words")
+    eq(U.byId["dp.n1.i"].image.icon, "checkbox-on", "met: core's tick")
+    ok(U.byId["dp.n1.i"].style == nil or U.byId["dp.n1.i"].style.tint == nil, "met: the tick has no tint")
+end
+
 do -- Long name and description: the row's name in one line with an ellipsis, the panel's description 4 lines, SOURCE
     -- dropped first when the panel runs out of height.
     local long = string.rep("N", 64)
@@ -918,6 +931,10 @@ do -- Long name and description: the row's name in one line with an ellipsis, th
     ok(l.src == nil and #l.desc == 3, "the always-on line counts: SOURCE goes for it")
     l = Manager.panelBudget({ desc = { "1", "2" }, needs = { { text = "a" }, { text = "b" }, { text = "c" } }, st = { "s1", "s2" }, cat = "c", who = "w" }, 5)
     ok(#l.st == 1 and l.cat == nil and #l.needs == 1 and l.more and l.hidden == 2, "then the status lines, CATEGORY, the needs (AND n MORE)")
+    -- the notice slot's budget (n = 5): two needs and a status line still end within n, the description dropped last
+    l = Manager.panelBudget({ desc = { "1", "2" }, needs = { { text = "a" }, { text = "b" } }, st = { "s1" }, who = "w" }, 5)
+    local used = #l.desc + 1 + #l.needs + #l.st + (l.who and 1 or 0) + (l.more and 1 or 0) + (l.cat and 1 or 0)
+    ok(used <= 5 and l.who == nil and #l.needs == 1 and l.more and #l.st == 1, "n = 5: the panel ends within its box (" .. used .. " lines)")
 end
 
 do -- UPDATE ALL: the updates of mods that are on (the off one skipped), its log line, onUpdateAll(ids) after the hook.
