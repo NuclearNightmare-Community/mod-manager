@@ -253,7 +253,7 @@ end
 
 -- The Configure window's detail lines for a row: heading, VERSION, NUCLEUS, GAME BUILD, RUNS ON (story 12). v2 story
 -- 13: the NUCLEUS line says the need in words (rows.lua needText against the installed core in self.data), never the
--- raw need string: "NEEDS NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0"; "NUCLEUS -" without a need.
+-- raw need string: "NEEDS NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0"; NUCLEUS and the unknown mark without a need.
 function Screen:configureLines(row)
     local unknown = self:str("unknown")
     local need = self:str("nucleus") .. " " .. unknown

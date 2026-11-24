@@ -151,5 +151,16 @@ do -- v2 story 6: a revoked installed version is the kind revoked, last, with it
     eq(rs[3].state, "on", "revoked: the row stays on")
 end
 
+do -- v2 story 13: core's compat floor end to end: a need below it is a dependency problem, said in words.
+    local core = row{ folder = "Nucleus", version = "0.36.0", state = "locked", id = CORE }
+    core.floor = "0.5.0"
+    local old = row{ folder = "OldMod", name = "Old Mod", version = "1.0.0", id = "x.old", deps = { { id = CORE, need = ">=0.1.0" } } }
+    local st = Status.compute({ core, old }, { baseline = {}, running = RUN, fmt = fmt })
+    eq(table.concat(st.oldmod.kinds, ","), "dep", "below the floor: kind dep")
+    eq(st.oldmod.tips.dep, "NEEDS MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE", "the floor sentence in the tip")
+    -- Rows.MAX_TIP is a copy of Status.MAX_TIP (status.lua requires rows.lua, so rows.lua can't read it)
+    eq(require("rows").MAX_TIP, Status.MAX_TIP, "Rows.MAX_TIP equals Status.MAX_TIP")
+end
+
 io.stdout:write(("status_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

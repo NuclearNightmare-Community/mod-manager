@@ -512,8 +512,9 @@ function Catalog.installSet(rows, targetId)
     return set
 end
 
--- v2 story 13: UPDATE ALL's set: the union of each id's install set (Catalog.installSet), each id once (the first set
--- that names it places it, so a dependency stays before what needs it), with installSet's refusals (the first id that
+-- v2 story 13: UPDATE ALL's set: the union of each id's install set (Catalog.installSet), in the ids' order; each
+-- id's own set keeps its order and each package appears once (where the first set that names it places it), with
+-- installSet's refusals (the first id that
 -- is refused refuses the whole set: nil, why, info) and the union's needs checked again (a version another id's set
 -- chose must meet every need on it), at most MAX_SET entries ("too-many"). ids: 1 or more catalog ids.
 function Catalog.installSetMany(rows, ids)

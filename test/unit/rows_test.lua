@@ -218,7 +218,7 @@ do -- The flag: one at most, staged > revoked > needs > update; its tooltip is a
     eq(tip, "NEEDS X 1.0.0 OR LATER · NOT INSTALLED", "needs: the status tooltip")
     k, tip = Rows.flag(alpha, st(), {})
     eq(k, "update", "an update alone: update")
-    eq(tip, "UPDATE 1.0.0 → 2.0.0", "update: from → to")
+    eq(tip, "UPDATE AVAILABLE: 1.0.0 → 2.0.0.", "update: the sentence, from → to")
     eq((Rows.flag(beta, st(), { ["x.beta"] = true })), "staged", "staged first, over revoked")
     eq((Rows.flag(alpha, st({ kinds = { "dep" } }), { ["x.alpha"] = true })), "staged", "staged first, over needs")
     eq((Rows.flag({ inv = list[2] }, st({ kinds = { "build", "restart" } }), {})), nil, "a build or restart status alone: no flag")

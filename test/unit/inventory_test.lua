@@ -492,5 +492,14 @@ do -- Story 6: the adapter's write primitives over io and os (writeFile: written
     IterateGameDirectories = nil
 end
 
+do -- v2 story 13: mod.json compat.floor is read as the row's floor (core's: the oldest need it still serves).
+    local F = stockFs()
+    F.folder("Nucleus", manifest{ version = "0.36.0", compat = { floor = "0.5.0" } })
+    F.folder("Plain", manifest{ version = "1.0.0" })
+    local res = I.scan(F, PATHS)
+    eq(rowOf(res, "Nucleus").floor, "0.5.0", "compat.floor -> floor")
+    eq(rowOf(res, "Plain").floor, nil, "no compat: no floor")
+end
+
 io.stdout:write(("inventory_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -546,6 +546,13 @@ do -- v2 story 13: installSetMany, UPDATE ALL's set: the union, each package onc
         row("x.q", { inst = "1.0.0", deps = { { id = "x.p", need = ">=1.0.0" } } }), row("x.p2", { inst = "1.0.0" }) }
     clash[1].offered = { version = "0.5.0", size = 1, deps = {} }
     eq(str(Catalog.installSetMany(clash, { "x.q", "x.p2" })), "x.q@2.0.0:update,x.p2@2.0.0:update", "installSetMany: an installed version that meets the need stays")
+    -- the union's re-check refuses: d's revoked 2.0.0 goes down to its fix 1.5.0, while e (met by the installed 2.0.0
+    -- in its own set) needs d >=2.0.0
+    local down = { row("x.d", { name = "Dee", inst = "2.0.0", v = "1.5.0", revoked = { fix = "1.5.0" } }),
+        row("x.e", { name = "Eee", inst = "1.0.0", deps = { { id = "x.d", need = ">=2.0.0" } } }) }
+    local s3, why3, info3 = Catalog.installSetMany(down, { "x.d", "x.e" })
+    ok(s3 == nil and why3 == "unsatisfiable" and info3.name == "Eee" and info3.dep == "Dee" and info3.need == ">=2.0.0",
+        "installSetMany: a version another set chose that misses a need refuses the whole set", tostring(why3))
 end
 io.stdout:write(("catalog_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

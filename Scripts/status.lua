@@ -74,11 +74,11 @@ local function depLines(row, byId, fmt)
             local t = byId[d.id]
             local floor = t and t.state == "locked" and t.folder and t.folder:lower() == CORE_FOLDER:lower() and t.floor or nil
             if not t then
-                out[#out + 1] = fmt("needsMissing", (Rows.needText(d.id, d.need, nil, { fmt = fmt })))
+                out[#out + 1] = fmt("needsMissing", (Rows.needText(shown(d.id), d.need, nil, { fmt = fmt })))
             elseif not Status.isOn(t) then
-                out[#out + 1] = fmt("needsOff", (Rows.needText(t.name, d.need, t.version or "-", { off = true, fmt = fmt })))
+                out[#out + 1] = fmt("needsOff", (Rows.needText(shown(t.name), d.need, t.version or "-", { off = true, fmt = fmt })))
             elseif d.need and not (t.version and SV.check(t.version, d.need, floor)) then
-                out[#out + 1] = fmt("needsVersion", (Rows.needText(t.name, d.need, t.version or "-", { floor = floor, fmt = fmt })))
+                out[#out + 1] = fmt("needsVersion", (Rows.needText(shown(t.name), d.need, t.version or "-", { floor = floor, fmt = fmt })))
             end
         end
     end

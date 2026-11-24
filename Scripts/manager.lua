@@ -106,7 +106,7 @@ Manager.COLOUR = {
     yellow = { r = 0.807, g = 0.479, b = 0.069, a = 1 }, -- #e8b84a
     red = { r = 0.871, g = 0.216, b = 0.162, a = 1 },    -- #f08070
 }
-Manager.NOTICE_BG = { r = 0.195, g = 0.120, b = 0.018, a = 1 } -- the notice slot's text (#7a6124)
+Manager.NOTICE_BG = { r = 0.195, g = 0.120, b = 0.018, a = 1 } -- the notice slot's text background (#7a6124)
 -- The state column: key -> { mark (an image source), colour, word }.
 Manager.STATE = {
     always = { image = { icon = "lock" }, colour = "light", word = "stateAlways" },
@@ -888,10 +888,11 @@ function Manager:fillPanel()
         local id = "dp.n" .. k
         if x then
             local icon = x.met and "checkbox-on" or "warning"
-            if p.nspec[k].image.icon ~= icon then
+            if p.nspec[k].shows ~= icon then -- (nil at first: the first fill always draws, the tint with it)
                 p.nspec[k].image = { icon = icon }
                 p.nspec[k].style = x.met and nil or { tint = Manager.COLOUR.yellow }
                 ui.image.create(p.nspec[k])
+                p.nspec[k].shows = icon
             end
             self:setText(id .. ".t", p.ntext[k], x.text)
         end

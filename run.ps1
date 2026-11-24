@@ -56,17 +56,21 @@
   driver's folder (HUD Clock 0.3.0 revoked, 0.3.1 and core one patch newer offered). The VM runner is called with
   -RepeatUntilEnd, -DataDirs NucleusData and -FixtureServer (tools/release/tests/https-fixture-server.ps1 serves the
   fixture map inside the VM; the run writes NucleusData/catalog-test.json with its port and certificate, for the test
-  main.dll). Session 1: the title-screen notice, UPDATE TO 0.3.1 from REVIEW, the Nucleus update, WhistleMute's
-  UNINSTALL, RESTART NOW; session 2 checks what core's helper applied, uninstalls HUD Clock 0.3.1 (so a helper starts
+  main.dll; v2 story 13: WhistleMute off, the catalog offering it one patch newer). Session 1: the title-screen notice
+  and REVIEW (LATER), then UPDATE ALL in the window: HUD Clock 0.3.1 and the new core in one confirm and one stage job,
+  the off WhistleMute left out, RESTART NOW; session 2 checks what core's helper applied (WhistleMute kept at its old
+  version, still off), uninstalls HUD Clock 0.3.1 (so a helper starts
   and deletes the self-update's bin\<Core>Restart.<txn>.old; the run stops it before the game closes, so that removal
   is never applied) and ends at the driver's END line. The VM
   restore puts HudClock, WhistleMute, core and NucleusData back as they were.
   The layout scenario (Mod Manager v2 story 9; VM only, the update scenario's fixture catalog and deploy, two game
   sessions in one run): the one window by keys, clicks and hovers (X / Y / Q / E are the keyboard twins of the
-  gamepad's X / Y / LB / RB): Waypoints installed from BROWSE, HUD Clock updated from UPDATES by a click, core updated by
-  keys, WhistleMute turned off and uninstalled from the details panel, Configure opened and closed, RESTART NOW;
-  session 2 checks Waypoints, HUD Clock 0.3.1 and the new core run and WhistleMute is gone. Screenshots sp-d-installed,
-  sp-d-nodetails, sp-d-browse, sp-d-updates and sp-d-session2.
+  gamepad's X / Y / LB / RB; v2 story 13: the fixed card, core's tabs and hints, the state column and flags, SHOW
+  ON / OFF / UPDATES / PROBLEMS / ALL, the needs in words, UNDO, FIXSIZE): Waypoints installed from BROWSE, HUD Clock
+  updated from its INSTALLED row by a click, core updated by keys, the off fixture turned on and back (UNDO),
+  WhistleMute turned off and uninstalled from the details panel, Configure opened and closed, RESTART NOW; session 2
+  checks Waypoints, HUD Clock 0.3.1 and the new core run and WhistleMute is gone. Screenshots sp-p13-installed,
+  sp-p13-panel, sp-p13-nodetails, sp-p13-browse, sp-p13-updates (SHOW UPDATES) and sp-p13-session2.
   The icons scenario (Mod Manager v2 story 12; VM only, the layout scenario's deploy with the fixture catalog's icons,
   one game session at the title screen): INSTALL Waypoints while HUD Clock's (delayed) icon job runs (ICON busy-wait,
   then the stage), then every icon done; screenshots sp-ic-installed, sp-ic-browse, sp-ic-panel-icon and
@@ -74,11 +78,11 @@
   (hash-mismatch) and Nucleus (no icon).
   The pause scenario (Mod Manager v2 story 11; VM only, three game sessions in one run): deploy.ps1 -Test -Scenario
   pause installs HUD Clock (with Content/Paks/HudClock_P.pak), WhistleMute and Waypoints, all on. The VM runner is
-  called with -RepeatUntilEnd and -DataDirs NucleusData. Session 1: DISABLE MODS, RESTART NOW (core's helper applies the
-  pause); session 2: only core, the Mod Manager and the driver load, the notice, the banner and PAUSED rows; the banner's
-  ENABLE MODS, RESTART NOW; session 3: the first set again (mods.txt byte-identical, the pak back, no record), END. The
+  called with -RepeatUntilEnd and -DataDirs NucleusData. Session 1: PAUSE MODS, RESTART NOW (core's helper applies the
+  pause); session 2: only core, the Mod Manager and the driver load, the title notice, the window's notice slot with
+  its one RESUME MODS and PAUSED rows; the slot's RESUME MODS, RESTART NOW; session 3: the first set again (mods.txt byte-identical, the pak back, no record), END. The
   FILES line then compares mods.txt's hash and the pak names before and after the run. Screenshots sp-pz-staged,
-  sp-pz-notice, sp-pz-paused and sp-pz-session3.
+  sp-pz-notice, sp-p13-paused and sp-pz-session3.
   The browse scenario (Mod Manager v2 story 4; VM only) runs against the live catalog: the Mod Manager's startup refresh
   and one REFRESH reach the catalog's endpoints through core's native part; it ends at the driver's END line.
   Keeps the log as <workspace>/dumps/<copy>/mod-manager/<scenario>[.vm].log (ignored by git) and runs check.ps1 on it.

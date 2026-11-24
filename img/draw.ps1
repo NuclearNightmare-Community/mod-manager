@@ -21,7 +21,7 @@ try {
     $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
     $g.Clear([System.Drawing.Color]::Transparent)
     $brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::White)
-    # two bars, 28 wide and 88 high, 24 apart, centred (the mockup's paused mark)
+    # two bars, 28 wide and 88 high, 20 apart, centred (the mockup's paused mark)
     foreach ($x in 26, 74) {
         $p = [System.Drawing.Drawing2D.GraphicsPath]::new()
         $r = 6; $d = 2 * $r; $y = 20; $w = 28; $h = 88

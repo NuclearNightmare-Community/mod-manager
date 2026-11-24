@@ -2333,6 +2333,20 @@ do -- UPDATE ALL: the on mods' updates (the off one skipped) and their missing o
     endSession()
 end
 
+do -- UPDATE ALL whose set can't be met (installSetMany refuses): one log line, CAN'T UPDATE ... NEEDS, nothing staged.
+    local core, U, F = revSession{ stagePoll = stageOk({}) }
+    U = openMainWin(core)
+    local Cat = package.loaded.catalog -- main.lua's instance (boot loads it afresh)
+    local real = Cat.installSetMany
+    Cat.installSetMany = function() return nil, "unsatisfiable", { name = "HUD Clock", dep = "Nucleus (Mod Core)", need = ">=9.0.0" } end
+    U.click("upall") tick()
+    Cat.installSetMany = real
+    eq(#lines("^%[ModManager%] UPDATEALL refuse reason=unsatisfiable$"), 1, "UPDATEALL refuse reason=unsatisfiable")
+    eq(U.byId.msg.text, "CAN'T UPDATE: HUD CLOCK NEEDS NUCLEUS (MOD CORE) >=9.0.0", "the cantUpdateNeeds message")
+    ok(not U.open.install and F.stages == nil, "no confirm, nothing staged")
+    endSession()
+end
+
 do -- UPDATE ALL while a pause is staged: refused with the switch message, nothing staged.
     local core, U, F = revSession{ stagePoll = stageOk({}), before = function(c)
         c.pause = { stage = function() return nil, "no" end, enable = function() return nil, "no" end,

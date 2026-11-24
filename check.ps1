@@ -100,7 +100,7 @@
   steps), RESTART NOW; computed: every TAB line followed by one MROW line per row, and every FIXSIZE line (at least 8)
   naming one card rectangle. Session 2: core's READY, [HudClock] and [Waypoints] lines, the apply result, the LY*
   checks, END result=PASS. The screenshots sp-p13-installed, -panel, -nodetails, -browse, -updates and -session2 exist
-  in -ShotDir (default <copy>m).
+  in -ShotDir (default <copy>\vm).
   icons (Mod Manager v2 story 12; VM, the layout deploy with the fixture catalog's icons, one session): the test
   main.dll's catalog, CATALOG done ok, one ICON fetch each for HUD Clock 0.3.1, Waypoints, WhistleMute and IconMismatch
   (none for core), ICON done ok (cached=0) for the first three and hash-mismatch for IconMismatch, ICON busy-wait install

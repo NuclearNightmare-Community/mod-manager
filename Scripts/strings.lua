@@ -165,6 +165,7 @@ S.TABLES = {
         stateOnAfter = "ON AFTER RESTART", stateOffAfter = "OFF AFTER RESTART",
         flagStaged = "AFTER RESTART", flagRevoked = "REVOKED", flagNeeds = "NEEDS", flagUpdate = "UPDATE",
         flagStagedTip = "A STAGED INSTALL, UPDATE OR UNINSTALL APPLIES AFTER A RESTART.",
+        flagUpdateTip = "UPDATE AVAILABLE: %s → %s.",
         showFilter = "SHOW", showAll = "ALL", showOn = "ON", showOff = "OFF", showUpdates = "UPDATES", showProblems = "PROBLEMS",
         updateAll = "UPDATE ALL (%d)",
         updateAllTitle = "UPDATE %d MODS?",                -- UPDATE ALL's confirm window (id install)

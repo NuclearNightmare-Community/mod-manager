@@ -58,7 +58,9 @@ local Rows = {}
 Rows.CORE = CORE
 Rows.TABS = { "installed", "browse" }
 Rows.SHOW = { "all", "on", "off", "updates", "problems" }
-Rows.MAX_TIP = 512 -- core's tooltip cap (bytes): a need's name is cut to it (Status.MAX_TIP)
+-- core's tooltip cap (bytes): a need's name is cut to it. A copy of Status.MAX_TIP: status.lua requires rows.lua, so
+-- rows.lua can't read it (status_test checks the two are equal)
+Rows.MAX_TIP = 512
 -- six dark tile backgrounds (linear RGB), white letters read on each
 Rows.PALETTE = {
     { r = 0.20, g = 0.05, b = 0.05, a = 1 },
@@ -214,7 +216,7 @@ function Rows.flag(it, st, pending, fmt)
     end
     if Catalog.action(it.cat, pending) == "update" then
         local c = it.cat
-        return "update", cutTip(fmt("stUpdateArrow", Catalog.clean(c.installedVersion ~= "" and c.installedVersion or "-", Catalog.MAX_FIELD),
+        return "update", cutTip(fmt("flagUpdateTip", Catalog.clean(c.installedVersion ~= "" and c.installedVersion or "-", Catalog.MAX_FIELD),
             Catalog.clean(c.offered and c.offered.version or c.version, Catalog.MAX_FIELD)))
     end
     return nil

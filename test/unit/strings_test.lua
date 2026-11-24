@@ -87,7 +87,7 @@ local want = { manage = "MANAGE MODS", title = "MOD MANAGER", version = "VERSION
     stateAlways = "ALWAYS ON", stateOn = "ON", stateOff = "OFF", statePaused = "PAUSED",
     stateOnAfter = "ON AFTER RESTART", stateOffAfter = "OFF AFTER RESTART",
     flagStaged = "AFTER RESTART", flagRevoked = "REVOKED", flagNeeds = "NEEDS", flagUpdate = "UPDATE",
-    flagStagedTip = "A STAGED INSTALL, UPDATE OR UNINSTALL APPLIES AFTER A RESTART.",
+    flagStagedTip = "A STAGED INSTALL, UPDATE OR UNINSTALL APPLIES AFTER A RESTART.", flagUpdateTip = "UPDATE AVAILABLE: %s → %s.",
     showFilter = "SHOW", showAll = "ALL", showOn = "ON", showOff = "OFF", showUpdates = "UPDATES", showProblems = "PROBLEMS",
     updateAll = "UPDATE ALL (%d)", updateAllTitle = "UPDATE %d MODS?", updateAllOnRestart = "%d MODS UPDATE WHEN THE GAME RESTARTS",
     countAll = "%d MODS", countShowing = "SHOWING %d OF %d MODS", needsHeading = "NEEDS",
