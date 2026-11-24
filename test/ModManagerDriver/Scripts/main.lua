@@ -78,7 +78,7 @@
 --             UPNONOTICE, UPPENDING, UPWAIT); RESTART NOW. Session 2: core one patch newer and HUD Clock 0.3.1 run, the
 --             file only 0.3.0 had is gone, WhistleMute keeps its old version and its 0 line (UPWMKEPT, UPWMLINE), no
 --             title notice (UP* checks), the helper's renamed copy bin\<Core>Restart.<txn>.old still there
---             (UPOLDBEFORE), the rows (UPROW2, UPWMROW2); BROWSE, "type clock", HUD Clock's DETAILS, UNINSTALL and its
+--             (UPOLDBEFORE), the rows (UPROW2; UPWMROW2: WhistleMute at its old version, OFF); BROWSE, "type clock", HUD Clock's DETAILS, UNINSTALL and its
 --             confirm (UPUNTITLE2, UPUNDONE2, UPWAIT2: its files from installed.txt; core's helper starts and waits),
 --             the .old deleted by that helper (UPOLD); END. The run stops that helper before the game closes, so the
 --             removal is never applied.
@@ -2046,7 +2046,8 @@ local function buildUpdate()
             end
             check(hc ~= nil and hc.ver == "0.3.1", "UPROW2 %s's row reads 0.3.1 (%s)", HC, hc and hc.ver or "no row")
             local w = readRow(bwRowNamed(WM) or 0) or {}
-            check(w.ver == WM_OLD and w.flag == "UPDATE" and w.state == "OFF", "UPWMROW2 %s %s, OFF, its update still offered (%s, %s)", WM, tostring(w.ver), tostring(w.state), tostring(w.flag))
+            -- (session 2 reads the live catalog, where this version is the newest: no UPDATE flag there)
+            check(w.ver == WM_OLD and w.state == "OFF", "UPWMROW2 %s %s, OFF (%s)", WM, tostring(w.ver), tostring(w.state))
         end)
         away()
         shot("update-session2")
