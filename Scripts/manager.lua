@@ -69,10 +69,11 @@ Manager.SEARCH_W = 300
 -- above it (theme.hints.height 40 + 8), used to work out the inner box as core does (SC._fixed). INSET is a corner
 -- stack's inset and gap ("normal"). HEAD_H: from the inner box's top to the list's top (title, tabs, filter row, info
 -- row and their gaps; measured on the VM's 1280x720 shots), NOTICE_H the notice slot and its gap, FOOT_H the bottom
--- (the footer row or the message line, its inset and the gap above it). PANEL_W the details panel's box.
+-- (the footer row or the message line, its inset, the gap above it and room for a taller row: VM layout run 3 found
+-- the card 5 units short with 82). PANEL_W the details panel's box.
 Manager.CARD = { w = 1500, h = 900 }
 Manager.CARD_PAD, Manager.CARD_MARGIN, Manager.HINT_H, Manager.INSET = 24, 32, 48, 16
-Manager.HEAD_H, Manager.NOTICE_H, Manager.FOOT_H = 236, 72, 82
+Manager.HEAD_H, Manager.NOTICE_H, Manager.FOOT_H = 236, 72, 100
 Manager.PANEL_W = 560
 Manager.PANEL_PAD = 8         -- the panel's own padding (core's "normal")
 Manager.PANEL_WRAP = Manager.PANEL_W - 2 * Manager.PANEL_PAD   -- a panel text's wrap width
