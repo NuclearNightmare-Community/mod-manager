@@ -199,7 +199,7 @@ Manager._weight = weight
 -- The panel's lines cut to a budget of n text lines (a wrapped text counts its lines; the always-on line counts too):
 -- SOURCE first, then the
 -- description down to 2 lines, then the status lines down to 1, then CATEGORY, then the needs down to 1 (with AND n
--- MORE), then WHO NEEDS IT. l as panelLines'; changed in place and returned.
+-- MORE), then WHO NEEDS IT, then the rest of the description. l as panelLines'; changed in place and returned.
 function Manager.panelBudget(l, n)
     local function count()
         local c = #l.desc + 1 -- the NEEDS heading
@@ -218,6 +218,7 @@ function Manager.panelBudget(l, n)
         l.more = true
     end
     if count() > n then l.who = nil end
+    while count() > n and #l.desc > 0 do table.remove(l.desc) end -- the rest of the description last
     return l
 end
 
@@ -890,7 +891,7 @@ function Manager:fillPanel()
             local icon = x.met and "checkbox-on" or "warning"
             if p.nspec[k].shows ~= icon then -- (nil at first: the first fill always draws, the tint with it)
                 p.nspec[k].image = { icon = icon }
-                p.nspec[k].style = x.met and nil or { tint = Manager.COLOUR.yellow }
+                p.nspec[k].style = (not x.met) and { tint = Manager.COLOUR.yellow } or nil
                 ui.image.create(p.nspec[k])
                 p.nspec[k].shows = icon
             end

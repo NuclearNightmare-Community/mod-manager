@@ -53,6 +53,15 @@ do -- Story 6: the confirm and alert windows.
     ok(aw.id == "alert" and U.byId["alert.text"].text:find("^NUCLEUS 1 WAS MADE") ~= nil, "the alert window and its text")
 end
 
+do -- v2 story 13: Configure's NUCLEUS line when core's compat floor refuses the need.
+    local v = Screen.new(FakeUi.new(), S)
+    local core = row{ folder = "Nucleus", name = "Nucleus", version = "0.36.0", state = "locked" }
+    core.floor = "0.5.0"
+    v.data, v.size = { core }, SIZE
+    eq(v:configureLines(row{ folder = "Old", name = "Old", version = "1.0.0", need = ">=0.1.0" }).need,
+        "NEEDS MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE", "the floor refuses it")
+end
+
 do -- The Configure window: heading and three lines; created once; Close is core's.
     local U = FakeUi.new()
     local v = Screen.new(U, S)
