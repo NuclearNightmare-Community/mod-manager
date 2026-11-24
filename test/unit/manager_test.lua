@@ -116,8 +116,10 @@ do -- The window and its elements (v2 story 13: a fixed card, core's tabs and hi
     -- placement: the stacks and the fixed boxes
     local bx = Manager.boxes(SIZE, false)
     eq(U.byId.list.place.corner, "top-left", "the list top-left")
-    eq(U.byId.dp.place.corner, "top-right", "the panel top-right")
-    eq(U.byId.dp.place.offset.y, bx.panelTop, "the panel offset down to the list's top")
+    eq(U.byId.dp.place.absolute.anchor, "top-right", "the panel top-right (absolute: core's hug never adds it to the filter row)")
+    eq(U.byId.dp.place.absolute.y, bx.panelTop + Manager.INSET, "the panel down at the list's top")
+    eq(U.byId.dp.place.absolute.x, -Manager.INSET, "the panel the inset in from the right")
+    eq(U.focused, "m1.act", "the first row has the focus after the open")
     eq(U.byId.list.side, U.byId.dp.handle, "the list's side panel is dp")
     eq(type(U.byId.list.onFocus), "function", "the list has onFocus")
     eq(U.byId.list.size.w, bx.list.w, "the list's box with the panel")
@@ -298,7 +300,7 @@ do -- A refill puts another mod into the row that last held focus: core keeps th
     -- a fresh open forgets the row, as core does
     U.back("main")
     m:open(standard(), "en", SIZE)
-    eq(m.focusRow, nil, "a fresh open forgets the focused row")
+    eq(m.focusRow, 1, "a fresh open forgets the focused row: the first row again")
 end
 
 do -- No core.catalog: BROWSE disabled; LB / RB stay on INSTALLED; no UPDATE ALL.
@@ -783,7 +785,7 @@ do -- v2 story 11, worded by v2 story 13: PAUSE MODS in the footer (only while n
     eq(resumes, 1, "exactly one RESUME MODS button")
     local bp = Manager.boxes(SIZE, true)
     eq(U.byId.list.size.h, bp.list.h, "the notice slot takes its height from the list (fixed at the open)")
-    eq(U.byId.dp.place.offset.y, bp.panelTop, "the panel moves down with the list")
+    eq(U.byId.dp.place.absolute.y, bp.panelTop + Manager.INSET, "the panel moves down with the list")
     U.click("pz.res")
     eq(table.concat(got, ","), "pause,enable", "RESUME MODS: onEnable")
     ok(U.byId["m2.sm"].image.file == Manager.PAUSED_IMAGE and U.byId["m2.sw"].text == "PAUSED", "a paused row: our two bars and PAUSED (not OFF)")
@@ -911,6 +913,8 @@ do -- Long name and description: the row's name in one line with an ellipsis, th
     ok(l.src == nil and #l.desc == 2 and #l.st == 2, "the budget: SOURCE first, then the description down to 2")
     l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" } }, st = {}, cat = "c", who = "w", src = "s" }, 99)
     ok(l.src == "s" and #l.desc == 4, "room: nothing dropped")
+    l = Manager.panelBudget({ desc = { "1", "2", "3" }, needs = {}, st = {}, cat = "c", who = "w", src = "s", lock = "ALWAYS ON" }, 7)
+    ok(l.src == nil and #l.desc == 3, "the always-on line counts: SOURCE goes for it")
     l = Manager.panelBudget({ desc = { "1", "2" }, needs = { { text = "a" }, { text = "b" }, { text = "c" } }, st = { "s1", "s2" }, cat = "c", who = "w" }, 5)
     ok(#l.st == 1 and l.cat == nil and #l.needs == 1 and l.more and l.hidden == 2, "then the status lines, CATEGORY, the needs (AND n MORE)")
 end

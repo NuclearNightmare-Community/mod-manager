@@ -2192,13 +2192,19 @@ local function buildLayout()
         updates = function(r) return r.flag == "UPDATE" or r.flag == "REVOKED" end,
         problems = function(r) return r.flag == "REVOKED" or r.flag == "NEEDS" end,
     }
-    local function showNext(value)
-        clickOn("SHOW's next (" .. value .. ")", function() return prop(fltEl("f.show"), "Next") end)
+    -- SHOW's arrows don't wrap: Next steps ON, OFF, UPDATES, PROBLEMS; Prev four times back to ALL. The rows compared as
+    -- sets (SHOW ALL puts the revoked rows first, the others keep the installed order).
+    local function showNext(value, arrow, times)
+        for k = 1, times or 1 do
+            clickOn("SHOW's " .. (arrow or "Next") .. " (" .. value .. ") " .. k, function() return prop(fltEl("f.show"), arrow or "Next") end)
+        end
         settle(1)
         step("layout: SHOW " .. value, function()
             local want = {}
             for _, r in ipairs(R.all or {}) do if SHOW_OF[value] == nil or SHOW_OF[value](r) then want[#want + 1] = r.name end end
             local got = bwNames()
+            table.sort(want)
+            table.sort(got)
             check(table.concat(got, ",") == table.concat(want, ",") and choiceText(fltEl("f.show")) == value:upper(), "LYSHOW %s lists %s (want %s; SHOW reads %s; count %s)",
                 value, table.concat(got, ", "), table.concat(want, ", "), tostring(choiceText(fltEl("f.show"))), tostring(textOf(fltEl("count"))))
         end)
@@ -2284,7 +2290,7 @@ local function buildLayout()
         away()
         shot("p13-updates")
         showNext("problems")
-        showNext("all")
+        showNext("all", "Prev", 4)
         -- 6. E (RB): BROWSE
         key("E")
         settle(1)

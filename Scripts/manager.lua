@@ -91,7 +91,7 @@ Manager.STATUS_LINES = 3
 -- v2 story 13: the panel's height budget (canvas units): its fixed parts (the tile row, the title, the version line,
 -- the actions or the always-on line, the padding) and one text line with the gap; lines past the box are dropped,
 -- SOURCE first (Manager.panelBudget).
-Manager.PANEL_FIXED, Manager.PANEL_LINE_H = 212, 32
+Manager.PANEL_FIXED, Manager.PANEL_LINE_H = 224, 32
 Manager.MAX_LOG_ROWS = 250
 Manager.MAX_NEEDTEXT_LOGS = 512
 Manager.ICON_PX = 56          -- v2 story 12: a row's and the panel's icon, the tile's size
@@ -195,7 +195,8 @@ local function weight(t)
 end
 Manager._weight = weight
 
--- The panel's lines cut to a budget of n text lines (a wrapped text counts its lines): SOURCE first, then the
+-- The panel's lines cut to a budget of n text lines (a wrapped text counts its lines; the always-on line counts too):
+-- SOURCE first, then the
 -- description down to 2 lines, then the status lines down to 1, then CATEGORY, then the needs down to 1 (with AND n
 -- MORE), then WHO NEEDS IT. l as panelLines'; changed in place and returned.
 function Manager.panelBudget(l, n)
@@ -203,7 +204,7 @@ function Manager.panelBudget(l, n)
         local c = #l.desc + 1 -- the NEEDS heading
         for _, x in ipairs(l.needs) do c = c + weight(x) end
         for _, x in ipairs(l.st) do c = c + weight(x) end
-        for _, k in ipairs({ "cat", "who", "more", "src" }) do if l[k] then c = c + weight(l[k]) end end
+        for _, k in ipairs({ "cat", "who", "more", "src", "lock" }) do if l[k] then c = c + weight(l[k]) end end
         return c
     end
     if count() > n then l.src = nil end
@@ -402,9 +403,11 @@ function Manager:buildPanel()
     self.p = p
 end
 
--- The panel's place: the top-right corner, offset down to the list's top (the notice slot moves it).
+-- The panel's place: at the card's top right, the corner stack's inset in from the right and down at the list's top
+-- (the notice slot moves it). Absolute, not a corner stack: core's hug rule adds a top-right stack's width to the
+-- top-left one's (the filter row), which would count the panel beside the filter row and warn that it is clipped.
 function Manager:panelPlace()
-    return { screen = self.win, corner = "top-right", gap = "normal", offset = { x = 0, y = self.boxes.panelTop } }
+    return { screen = self.win, absolute = { anchor = "top-right", x = -Manager.INSET, y = self.boxes.panelTop + Manager.INSET } }
 end
 
 -- Row n's elements (made once): both tabs' cells; fillRow shows the ones of the row's tab.
@@ -1236,6 +1239,9 @@ function Manager:open(data, lang, size)
     self.panelKey, self.focusKey, self.focusRow = nil, nil, nil -- core forgets the list's row on a fresh open
     if self.tab ~= "installed" then self:switchTab("installed", false)
     else self:fill() end
+    -- core opens a window that holds a tab bar with the focus on its first tab: the first row takes it, so A acts on
+    -- a mod and DOWN goes on to the next one
+    self:focusFirst()
     return self.win
 end
 
