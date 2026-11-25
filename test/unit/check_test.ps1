@@ -140,7 +140,7 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $D 'FIXED end'
     $l += L $D 'OK FIXEDINERT the lock and the pak''s box changed nothing (rows the same: true, mods.txt the same, main window on top)'
     $l += L $M 'CONFIGURE 7 ModManagerFixture'
-    foreach ($ok in 'CFGTOP x') { $l += L $D "OK $ok" }
+    foreach ($ok in 'CFGTOP x', 'CFGDATA fixture: no version, need, build, RUNS ON or problem lines; the note line CHANGES APPLY AT ONCE.') { $l += L $D "OK $ok" }
     foreach ($s in 'flag=true', 'mode=two', 'example=7', 'later=true', 'mode=one') { $l += L $M "SET ModManagerFixture $s" }
     foreach ($ok in $settingOks) { $l += L $D "OK $ok" }
     foreach ($a in $audits) { $l += L $M $a }
@@ -231,6 +231,7 @@ Expect (Screen-Log -audits @('AUDIT mm-main done elements=0 faults=0', 'AUDIT mm
 # Story 6: the fixed rows log nothing; the status lines; the toggle, set and quit lines.
 Expect (Screen-Log -fixed @((L $M 'TOGGLE ModManagerPak on'))) 'screen' 1 'screen: a [ModManager] line during the fixed clicks fails' 'FIXED the lock and the pak box logged'
 Expect (Screen-Log -fixed @((L $M 'WARN hud slow tick 1.4 ms (steady state)'))) 'screen' 0 'vm screen: a slow tick during the fixed clicks is soft' 'soft check' 'vm'
+Expect ($good | Where-Object { $_ -notmatch 'OK CFGDATA fixture: ' }) 'screen' 1 'screen: no CFGDATA fixture line fails (story 4)' 'OK CFGDATA fixture'
 Expect (Screen-Log -fixed @((L $M 'PANEL nuclearnightmare-community.nucleus visible=1'))) 'screen' 0 'screen: the panel following the pointer during the fixed clicks is fine (story 4)' 'All checks passed'
 Expect (Screen-Log -fixed @((L $M 'NEEDTEXT x.dep 1 MOD MANAGER BASE'))) 'screen' 0 'screen: the panel''s need text during the fixed clicks is fine (story 4)' 'All checks passed'
 Expect ($good -replace 'STATUS ModManagerBase none \| ', 'STATUS ModManagerBase dep | NEEDS x') 'screen' 1 'screen: Base not none at first fails' 'STATUS ModManagerBase none'
