@@ -459,7 +459,7 @@ local function readRow(n)
     if not kind and inst and state:find("AFTER RESTART$") then kind, tips[1] = "restart", state end
     return { n = n, name = name, ver = ver, state = state, toggle = OFF_WORDS[state] and "off" or "on", act = labelOf(cell(n, "act")) or "?",
         status = kind and 1 or 0, icons = kind or "-", tips = tips, rect = absR(r), flag = flag, installed = inst,
-        mark = inst and texOf(prop(cell(n, "sm"), "Img")) or nil, desc = shownW(rowText(n, "ds")) }
+        mark = inst and texOf(prop(cell(n, "sm"), "Img")) or nil, desc = shownW(cell(n, "tx")) and shownW(rowText(n, "ds")) }
 end
 local function readRows()
     local rows = {}
