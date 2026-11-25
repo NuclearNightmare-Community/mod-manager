@@ -590,6 +590,19 @@ local function clickAt(label, finder, fx, fy)
     settle(1.5)
 end
 local function shot(label) step("shot " .. label, function() return request("shot " .. label), 30, "screenshot " .. label end) end
+-- UI design system story 3 (Nucleus 0.41.0): a UI audit request for Mod Manager's open windows (core.ui reads the
+-- shared variable on its UI tick and logs AUDIT <label> ... lines with Mod Manager's tag). Report only: check.ps1 doesn't
+-- judge the lines (story 4 makes the audit pass); a core without the audit ignores the variable.
+local auditSeq = 0
+local function auditReq(label)
+    step("audit " .. label, function()
+        auditSeq = auditSeq + 1
+        local v = string.format("%d %s %s", auditSeq, label, MOD)
+        say("AUDITREQ %s", v)
+        ModRef:SetSharedVariable(CORE:lower() .. ".ui.audit", v)
+        return after(1.5), 6, "audit " .. label
+    end)
+end
 
 local function travel(phase, map, options)
     step(phase .. ": travel", function()
@@ -1002,6 +1015,7 @@ local function buildScreen()
     end)
     settle(1)
     shot("mm-main")
+    auditReq("mm-main")
 
     -- 3. Story 6: on/off. Dep off and on (mods.txt read back after each: the value, then the session start's bytes);
     -- Base off through the confirm (BACK first: nothing written; then TURN OFF); the restart and dependency icons, the
@@ -1164,6 +1178,7 @@ local function buildScreen()
         check(rs ~= nil and STATUS_TEX[texOf(rs)] == "restart" and tipOf(rs) == "APPLIES AFTER A RESTART", "SETMARK the restart setting's mark (%s, %s)", tostring(rs and texOf(rs)), tostring(rs and tipOf(rs)))
     end)
     shot("mm-configure")
+    auditReq("mm-configure")
     local function setOf(label) return function() return R.set and R.set[label] end end
     local function settingsHas(pat) return function(t) return t:find(pat) ~= nil end end
     local SETTINGS_REL = "ModManagerFixture\\settings.json"
