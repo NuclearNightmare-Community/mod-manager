@@ -1010,6 +1010,7 @@ local function buildScreen()
         for _, r in ipairs(R.rows or {}) do
             if r.name == "ModManagerFixture" then R.fixture = r.n end
             if r.name == CORE then R.nucleus = r.n end
+            if r.name == BASE then R.base = r.n end -- core 0.41.0: the dimmed-CONFIGURE checks' mod (it declares no settings)
             if r.name == "ModManagerPak" then R.pak = r.n end
         end
         check(R.fixture ~= nil and R.nucleus ~= nil and R.pak ~= nil, "TGROWS the fixture's, Nucleus's and the pak's rows found")
@@ -1123,6 +1124,7 @@ local function buildScreen()
     -- 4. Configure on top of the main window; Close; a dimmed gear opens Configure too.
     local function fixture() return R.fixture end
     local function nucleus() return R.nucleus end
+    local function base() return R.base end
     configureOf(fixture, "fixture")
     step("configure: on top", function()
         local d = R.cfg[R.fixture or 0]
@@ -1198,16 +1200,18 @@ local function buildScreen()
 
     step("configure: closed", function()
         check(screenOf("configure") == nil and visOf(screenOf("main")) == VIS_VISIBLE, "CFGCLOSE Configure's Close closed it; the main window takes input again")
-        local row = R.nucleus and readRow(R.nucleus)
-        check(row ~= nil and row.act == "CONFIGURE", "CFGDIM Nucleus's row button reads CONFIGURE (dimmed: no settings) (%s)", row and row.act or "?")
-        R.cfg[R.nucleus or 0] = nil
+        -- core 0.41.0 declares its Theme setting (its CONFIGURE is lit), so the mod with no settings is Mod Manager Base
+        local row = R.base and readRow(R.base)
+        check(row ~= nil and row.act == "CONFIGURE", "CFGDIM Mod Manager Base's row button reads CONFIGURE (dimmed: no settings) (%s)", row and row.act or "?")
+        R.cfg[R.base or 0] = nil
     end)
-    configureOf(nucleus, "Nucleus (dimmed CONFIGURE)")
+    configureOf(base, "Mod Manager Base (dimmed CONFIGURE)")
     step("configure: dimmed", function()
-        local d = R.cfg[R.nucleus or 0]
-        check(d ~= nil and type(d.title) == "string" and d.title:upper() == CORE:upper() and d.need == "NUCLEUS -", "CFGDIMOPEN the dimmed gear opened Configure like a lit one (%s, %s)", tostring(d and d.title), tostring(d and d.need))
+        local d = R.cfg[R.base or 0]
+        check(d ~= nil and type(d.title) == "string" and d.title:upper() == BASE:upper() and type(d.need) == "string" and d.need:upper():find("NUCLEUS", 1, true) ~= nil,
+            "CFGDIMOPEN the dimmed gear opened Configure like a lit one (%s, %s)", tostring(d and d.title), tostring(d and d.need))
     end)
-    closeConfigure("Nucleus")
+    closeConfigure("Mod Manager Base")
     configureOf(fixture, "fixture again")
     -- 5. The main window under Configure takes no input. Its gears: a click on Nucleus's gear, under Configure's
     -- backdrop, changes nothing. Its Close (core 0.12.0: BACK in the bottom-left of the main window's card): a click
