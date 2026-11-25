@@ -242,7 +242,19 @@ function CHIP.base()
     if okT and type(th) == "table" and th.game and th.game.focusChipColors then b = th.game.focusChipColors.CinematicBaseColor end
     return b
 end
-function CHIP.of(w)
+-- UI design system story 1 (core 0.41.0): Mod Manager's windows name no theme, so they are core's nightmare, which
+-- draws no focus chip (alpha 0): keyboard and pad focus is the control's own focus look, the game's selection material
+-- itself (M_NN_CinematicSelection, not an instance) as Btn's Normal brush, at render scale 1. CHIP.nightmare(): true
+-- when core's default theme is such a theme (an older core: false, the chip as before). Story 4 moves Mod Manager to
+-- nucleus and its chip.
+function CHIP.nightmare()
+    local okT, th = pcall(require, CORE:lower() .. ".ui.theme")
+    if not (okT and type(th) == "table" and type(th.themes) == "table" and th.DEFAULT) then return false end
+    local d = th.themes[th.DEFAULT]
+    return type(d) == "table" and type(d.focusChipSolid) == "table" and d.focusChipSolid.a == 0
+end
+-- The chip as core story 39 draws it (a MaterialInstanceDynamic of the selection in the chip's base colour, Btn scaled up).
+function CHIP.isChip(w)
     local base = CHIP.base()
     local b = prop(w, "Btn")
     local mi = try(function() return b.WidgetStyle.Normal.ResourceObject end)
@@ -256,6 +268,18 @@ function CHIP.of(w)
         and near(cr, base.r) and near(cg, base.g) and near(cb, base.b)
         and type(sb) == "number" and sb > 1.01 and type(sc) == "number" and sc < 0.99
     return on, string.format("%s parent %s base %s,%s,%s scale %s content %s", cls, par, tostring(cr), tostring(cg), tostring(cb), tostring(sb), tostring(sc))
+end
+-- of(w) -> on, what: the focus look a focused row control shows with keys: in nightmare the game's selection material
+-- (no chip: no instance, no scale), else the chip.
+function CHIP.of(w)
+    if not CHIP.nightmare() then return CHIP.isChip(w) end
+    local b = prop(w, "Btn")
+    local mo = try(function() return b.WidgetStyle.Normal.ResourceObject end)
+    local cls, name = cname(mo), (v(mo) and try(function() return mo:GetFName():ToString() end)) or "?"
+    local sb = try(function() return b.RenderTransform.Scale.X end)
+    local chip = CHIP.isChip(w)
+    local on = cls == "Material" and name == "M_NN_CinematicSelection" and not chip and (type(sb) ~= "number" or sb <= 1.01)
+    return on, string.format("nightmare: the selection look %s %s scale %s, chip %s", cls, name, tostring(sb), tostring(chip))
 end
 function CHIP.hasFocus(w) local b = prop(w, "Btn") return b ~= nil and try(function() return b:HasKeyboardFocus() end) == true end
 -- Core story 42 (0.17.1): the dark box behind a chipped checkbox's icon (core's button widget's IconBack). back(w) ->
@@ -748,10 +772,10 @@ local function buildScreen()
         for n = 1, 256 do
             if not rowW(n) then break end
             local w = cell(n, "act")
-            if w and CHIP.of(w) then onAny = "m" .. n .. ".act" end
+            if w and CHIP.isChip(w) then onAny = "m" .. n .. ".act" end
             if w and CHIP.hasFocus(w) then focused = "m" .. n .. ".act" end
         end
-        for _, id in ipairs(PANEL_ACTS) do local w = dpAct(id) if w and CHIP.of(w) then onAny = id end end
+        for _, id in ipairs(PANEL_ACTS) do local w = dpAct(id) if w and CHIP.isChip(w) then onAny = id end end
         check(focused ~= "none" and onAny == nil, "CHIP open after a mouse click on the entry: focus on %s, no focus chip (%s)", focused, tostring(onAny))
     end)
     shot("mm-chip-open")
