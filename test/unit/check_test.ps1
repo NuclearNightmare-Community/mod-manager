@@ -232,6 +232,7 @@ Expect (Screen-Log -audits @('AUDIT mm-main done elements=0 faults=0', 'AUDIT mm
 Expect (Screen-Log -fixed @((L $M 'TOGGLE ModManagerPak on'))) 'screen' 1 'screen: a [ModManager] line during the fixed clicks fails' 'FIXED the lock and the pak box logged'
 Expect (Screen-Log -fixed @((L $M 'WARN hud slow tick 1.4 ms (steady state)'))) 'screen' 0 'vm screen: a slow tick during the fixed clicks is soft' 'soft check' 'vm'
 Expect (Screen-Log -fixed @((L $M 'PANEL nuclearnightmare-community.nucleus visible=1'))) 'screen' 0 'screen: the panel following the pointer during the fixed clicks is fine (story 4)' 'All checks passed'
+Expect (Screen-Log -fixed @((L $M 'NEEDTEXT x.dep 1 MOD MANAGER BASE'))) 'screen' 0 'screen: the panel''s need text during the fixed clicks is fine (story 4)' 'All checks passed'
 Expect ($good -replace 'STATUS ModManagerBase none \| ', 'STATUS ModManagerBase dep | NEEDS x') 'screen' 1 'screen: Base not none at first fails' 'STATUS ModManagerBase none'
 Expect ($good | Where-Object { $_ -notmatch 'STATUS ModManagerFixture build,dep' }) 'screen' 1 'screen: no fixture STATUS fails' 'STATUS ModManagerFixture'
 Expect ($good -replace 'YOU HAVE 1\.0\.0', 'YOU HAVE 2.0.0') 'screen' 1 'screen: the wrong fixture tooltip fails' 'STATUS ModManagerFixture'

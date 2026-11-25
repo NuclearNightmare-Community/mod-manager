@@ -1000,8 +1000,8 @@ if ($Scenario -eq 'screen') {
     # ---- FIXED: nothing from the Mod Manager while the lock and a pak's disabled box are clicked
     $ib, $ie = (IndexOf "\[$D\] FIXED begin"), (IndexOf "\[$D\] FIXED end")
     if ($ib -ge 0 -and $ie -gt $ib) {
-        # (the pointer moving over the rows moves the details panel: its PANEL lines change nothing)
-        $between = @($lines[($ib + 1)..($ie - 1)] | Where-Object { $_ -match "\[$M\] " -and $_ -notmatch "\[$M\] WARN hud slow tick " -and $_ -notmatch "\[$M\] PANEL " })
+        # (the pointer moving over the rows moves the details panel: its PANEL and NEEDTEXT lines change nothing)
+        $between = @($lines[($ib + 1)..($ie - 1)] | Where-Object { $_ -match "\[$M\] " -and $_ -notmatch "\[$M\] WARN hud slow tick " -and $_ -notmatch "\[$M\] (PANEL|NEEDTEXT) " })
         if (-not $between) { Pass 'FIXED the lock and the pak box logged no [ModManager] line' } else { Fail "FIXED the lock and the pak box logged: $($between -join ' / ')" }
     } else { Fail 'FIXED begin/end lines' }
 
