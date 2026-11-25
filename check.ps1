@@ -216,6 +216,7 @@ $expect = @{
         # story 11: the first toggle before any Configure (cold T_Restart): ENTER on Dep's focused checkbox, then a mouse click
         "\[$D\] OK TGFIRSTCOLD ", "\[$D\] OK TGFIRSTFOCUS ", "\[$D\] OK TGFIRST ", "\[$D\] OK TGFIRSTCLICK "
         # core story 39 (0.15.4): no focus chip after the mouse open; the chip on Base's row button, then (RIGHT) on the details panel's CONFIGURE; no chip WARN
+        # (core 0.41.0, UI design system story 1: Mod Manager's windows are nightmare, so "the chip" is the game's selection look, no chip)
         "\[$D\] OK CHIP open ", "\[$D\] OK CHIP tg ", "\[$D\] OK CHIP cfg "
         # core story 42 (0.17.1): the chip stays on the panel's focused TURN OFF / ON after ENTER, Dep off then on
         "\[$D\] OK CHIP enter1 ", "\[$D\] OK CHIP enter2 ", "\[$D\] OK CIPROBE "
