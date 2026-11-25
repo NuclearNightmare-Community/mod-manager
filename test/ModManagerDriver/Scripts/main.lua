@@ -244,15 +244,8 @@ function CHIP.base()
 end
 -- UI design system story 1 (core 0.41.0): Mod Manager's windows name no theme, so they are core's nightmare, which
 -- draws no focus chip (alpha 0): keyboard and pad focus is the control's own focus look, the game's selection material
--- itself (M_NN_CinematicSelection, not an instance) as Btn's Normal brush, at render scale 1. CHIP.nightmare(): true
--- when core's default theme is such a theme (an older core: false, the chip as before). Story 4 moves Mod Manager to
--- nucleus and its chip.
-function CHIP.nightmare()
-    local okT, th = pcall(require, CORE:lower() .. ".ui.theme")
-    if not (okT and type(th) == "table" and type(th.themes) == "table" and th.DEFAULT) then return false end
-    local d = th.themes[th.DEFAULT]
-    return type(d) == "table" and type(d.focusChipSolid) == "table" and d.focusChipSolid.a == 0
-end
+-- itself (M_NN_CinematicSelection, a Material, not an instance) as Btn's Normal brush, at render scale 1 (the driver
+-- reads it from the widget: core's theme module isn't on its package path). Story 4 moves Mod Manager to nucleus.
 -- The chip as core story 39 draws it (a MaterialInstanceDynamic of the selection in the chip's base colour, Btn scaled up).
 function CHIP.isChip(w)
     local base = CHIP.base()
@@ -269,17 +262,17 @@ function CHIP.isChip(w)
         and type(sb) == "number" and sb > 1.01 and type(sc) == "number" and sc < 0.99
     return on, string.format("%s parent %s base %s,%s,%s scale %s content %s", cls, par, tostring(cr), tostring(cg), tostring(cb), tostring(sb), tostring(sc))
 end
--- of(w) -> on, what: the focus look a focused row control shows with keys: in nightmare the game's selection material
--- (no chip: no instance, no scale), else the chip.
+-- of(w) -> on, what: the focus look a focused row control shows with keys: core story 39's chip, or (core 0.41.0's
+-- nightmare) the game's selection material as the face, unscaled.
 function CHIP.of(w)
-    if not CHIP.nightmare() then return CHIP.isChip(w) end
+    local chip, what = CHIP.isChip(w)
+    if chip then return true, what end
     local b = prop(w, "Btn")
     local mo = try(function() return b.WidgetStyle.Normal.ResourceObject end)
     local cls, name = cname(mo), (v(mo) and try(function() return mo:GetFName():ToString() end)) or "?"
     local sb = try(function() return b.RenderTransform.Scale.X end)
-    local chip = CHIP.isChip(w)
-    local on = cls == "Material" and name == "M_NN_CinematicSelection" and not chip and (type(sb) ~= "number" or sb <= 1.01)
-    return on, string.format("nightmare: the selection look %s %s scale %s, chip %s", cls, name, tostring(sb), tostring(chip))
+    local on = cls == "Material" and name == "M_NN_CinematicSelection" and (type(sb) ~= "number" or sb <= 1.01)
+    return on, string.format("the selection look: %s %s scale %s (chip: %s)", cls, name, tostring(sb), what)
 end
 function CHIP.hasFocus(w) local b = prop(w, "Btn") return b ~= nil and try(function() return b:HasKeyboardFocus() end) == true end
 -- Core story 42 (0.17.1): the dark box behind a chipped checkbox's icon (core's button widget's IconBack). back(w) ->
@@ -956,7 +949,8 @@ local function buildScreen()
                     local d, p = R.cfg[r.n], R.panel[r.n] or {}
                     local need = d and d.need and d.need:match("^NUCLEUS (.*)$") or "?"
                     local build = d and d.build and d.build:match("^GAME BUILD (.*)$") or "?"
-                    check(d ~= nil and d.title == r.name and d.ver == "VERSION " .. r.ver, "CFGDATA %d heading %s, %s", r.n, tostring(d and d.title), tostring(d and d.ver))
+                    -- core 0.41.0: the title role draws upper case (nightmare and nucleus), so the heading is compared without case
+                    check(d ~= nil and type(d.title) == "string" and d.title:upper() == tostring(r.name):upper() and d.ver == "VERSION " .. r.ver, "CFGDATA %d heading %s, %s", r.n, tostring(d and d.title), tostring(d and d.ver))
                     local gear = d and d.gear or "?"
                     -- story 12: Configure's RUNS ON line repeats the panel's WHO NEEDS IT words
                     local runs = d and d.scope or "?"
@@ -1134,7 +1128,7 @@ local function buildScreen()
         local d = R.cfg[R.fixture or 0]
         local mainS, cfgS = screenOf("main"), screenOf("configure")
         check(cfgS ~= nil and visOf(cfgS) == VIS_VISIBLE and visOf(mainS) == VIS_HTI, "CFGTOP Configure on top (Visible), the main window below takes no input (%s, %s)", tostring(visOf(cfgS)), tostring(visOf(mainS)))
-        check(d ~= nil and d.title == "ModManagerFixture" and d.ver == "VERSION 9.9.9" and d.need == "NUCLEUS >=0.1.0" and d.build == "GAME BUILD V0.0.0 1",
+        check(d ~= nil and type(d.title) == "string" and d.title:upper() == "MODMANAGERFIXTURE" and d.ver == "VERSION 9.9.9" and d.need == "NUCLEUS >=0.1.0" and d.build == "GAME BUILD V0.0.0 1",
             "CFGFIXTURE heading %s | %s | %s | %s", tostring(d and d.title), tostring(d and d.ver), tostring(d and d.need), tostring(d and d.build))
     end)
     -- Story 6: the fixture's Configure lists its status problems, then one row per declared setting with its control.
@@ -1211,7 +1205,7 @@ local function buildScreen()
     configureOf(nucleus, "Nucleus (dimmed CONFIGURE)")
     step("configure: dimmed", function()
         local d = R.cfg[R.nucleus or 0]
-        check(d ~= nil and d.title == CORE and d.need == "NUCLEUS -", "CFGDIMOPEN the dimmed gear opened Configure like a lit one (%s, %s)", tostring(d and d.title), tostring(d and d.need))
+        check(d ~= nil and type(d.title) == "string" and d.title:upper() == CORE:upper() and d.need == "NUCLEUS -", "CFGDIMOPEN the dimmed gear opened Configure like a lit one (%s, %s)", tostring(d and d.title), tostring(d and d.need))
     end)
     closeConfigure("Nucleus")
     configureOf(fixture, "fixture again")
