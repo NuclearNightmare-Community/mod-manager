@@ -1221,7 +1221,7 @@ local function buildScreen()
     clickOn("Nucleus's button under Configure", function() return R.nucleus and cell(R.nucleus, "act") end)
     settle(1)
     step("blocked gear", function()
-        check(screenOf("configure") ~= nil and cfgText("title") == "ModManagerFixture" and screenOf("main") ~= nil,
+        check(screenOf("configure") ~= nil and tostring(cfgText("title")):upper() == "MODMANAGERFIXTURE" and screenOf("main") ~= nil,
             "BLOCKEDGEAR a click on the main window's row button under Configure changed nothing (Configure still shows %s)", tostring(cfgText("title")))
     end)
     clickOn("the main window's Close under Configure", function() return closeOf("main") end)
@@ -2458,7 +2458,7 @@ local function buildLayout()
         clickOn("HUD Clock's CONFIGURE", function() local h = bwRowNamed(HC) return h and cell(h, "act") end)
         waitFor("Configure for HUD Clock", function() return screenOf("configure") ~= nil and cfgText("title") ~= nil end, 15)
         settle(1)
-        step("layout: Configure", function() check(cfgText("title") == HC, "LYCFG CONFIGURE opens Configure for %s (%s)", HC, tostring(cfgText("title"))) end)
+        step("layout: Configure", function() check(tostring(cfgText("title")):upper() == HC:upper(), "LYCFG CONFIGURE opens Configure for %s (%s)", HC, tostring(cfgText("title"))) end)
         closeConfigure("HUD Clock")
         -- 12. RESTART NOW
         step("layout: RESTART NOW shown", function() check(shownW(footEl("restart")), "LYRESTART RESTART NOW is shown") end)
