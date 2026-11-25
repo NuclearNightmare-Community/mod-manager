@@ -950,7 +950,7 @@ if ($Scenario -eq 'screen') {
     # story 4: a row's name is cut with an ellipsis past 32 characters (Manager.ROW_NAME_CHARS)
     function RowName([string] $n) { if ($n.Length -le 32) { $n } else { $n.Substring(0, 31) + [char]0x2026 } }
     $want = @(
-        (W $CoreName "$($core.version)" 'lock' 'none' $(if ($core) { GearOf $core } else { 'dim' }) $(if ($core) { NeedOf $core } else { '-' }) $(if ($core) { BuildOf $core } else { '-' }) 0 '-' (ScopeOf $core))
+        (W $(if ($core -and $core.displayName) { $core.displayName } else { $CoreName }) "$($core.version)" 'lock' 'none' $(if ($core) { GearOf $core } else { 'dim' }) $(if ($core) { NeedOf $core } else { '-' }) $(if ($core) { BuildOf $core } else { '-' }) 0 '-' (ScopeOf $core))
         (W $manifest.displayName $manifest.version 'lock' 'none' (GearOf $manifest) (NeedOf $manifest) (BuildOf $manifest) 0 '-' (ScopeOf $manifest))
         (W $baseMj.displayName $baseMj.version 'on' 'live' 'dim' (NeedOf $baseMj) (BuildOf $baseMj) 0 '-' 'host')
         (W $depMj.displayName $depMj.version 'on' 'live' 'dim' '-' (BuildOf $depMj) 0 '-' 'both')
@@ -1000,7 +1000,8 @@ if ($Scenario -eq 'screen') {
     # ---- FIXED: nothing from the Mod Manager while the lock and a pak's disabled box are clicked
     $ib, $ie = (IndexOf "\[$D\] FIXED begin"), (IndexOf "\[$D\] FIXED end")
     if ($ib -ge 0 -and $ie -gt $ib) {
-        $between = @($lines[($ib + 1)..($ie - 1)] | Where-Object { $_ -match "\[$M\] " -and $_ -notmatch "\[$M\] WARN hud slow tick " })
+        # (the pointer moving over the rows moves the details panel: its PANEL lines change nothing)
+        $between = @($lines[($ib + 1)..($ie - 1)] | Where-Object { $_ -match "\[$M\] " -and $_ -notmatch "\[$M\] WARN hud slow tick " -and $_ -notmatch "\[$M\] PANEL " })
         if (-not $between) { Pass 'FIXED the lock and the pak box logged no [ModManager] line' } else { Fail "FIXED the lock and the pak box logged: $($between -join ' / ')" }
     } else { Fail 'FIXED begin/end lines' }
 

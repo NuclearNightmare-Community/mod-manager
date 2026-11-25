@@ -229,6 +229,28 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     eq(count(L, "^PANEL nuclearnightmare%-community%.nucleus visible=1$"), 1, "PANEL line")
 end
 
+do -- UI design system story 4: the first row takes the focus again a moment after the open (a panel may still put it
+    -- on its tab bar as it settles); not when another row has it by then, nor after a later open.
+    local U, m = new()
+    local timers = {}
+    m.after = function(ms, _, fn) timers[#timers + 1] = { ms = ms, fn = fn } end
+    m:open(standard(), "en", SIZE)
+    eq(#timers, 1, "one re-focus timer")
+    eq(timers[1].ms, Manager.REFOCUS_MS, "about 300 ms later")
+    U.focused = "tabs"
+    timers[1].fn()
+    eq(U.focused, "m1.act", "the first row has the focus again")
+    m:open(standard(), "en", SIZE)
+    U.hover("m2")
+    timers[2].fn()
+    eq(U.focused, "m2.act", "another row took it meanwhile: left there")
+    U.back("main")
+    m:open(standard(), "en", SIZE)
+    U.focused = "tabs"
+    timers[2].fn()
+    eq(U.focused, "tabs", "an earlier open's timer does nothing")
+end
+
 do -- Tabs: BROWSE (offered rows, SCOPE, FOR); LB / RB with wrap (core's keys); the first row focused after a switch;
     -- filters kept across tabs.
     local U, m, L = new()
@@ -770,7 +792,7 @@ end
 do -- pending, then failed ~600 ms later: read again once (m.after), then the tile.
     local U, m, L = new()
     local timers = {}
-    m.after = function(ms, _, fn) timers[#timers + 1] = { ms = ms, fn = fn } end
+    m.after = function(ms, _, fn) if ms ~= Manager.REFOCUS_MS then timers[#timers + 1] = { ms = ms, fn = fn } end end
     U.iconPending[SHA_HC] = 1
     U.iconFail[SHA_HC] = "the engine could not decode it"
     m:open(iconData{ ready = { [SHA_HC] = true } }, "en", SIZE)
@@ -784,7 +806,7 @@ do -- pending, then failed ~600 ms later: read again once (m.after), then the ti
     -- pending, then ok: nothing changes; pending twice: read only twice in all
     local U2, m2 = new()
     local t2 = {}
-    m2.after = function(_, _, fn) t2[#t2 + 1] = fn end
+    m2.after = function(ms, _, fn) if ms ~= Manager.REFOCUS_MS then t2[#t2 + 1] = fn end end
     U2.iconPending[SHA_HC] = 5
     m2:open(iconData{ ready = { [SHA_HC] = true } }, "en", SIZE)
     for _, f in ipairs(t2) do f() end

@@ -114,6 +114,7 @@ Manager.MAX_LOG_ROWS = 250
 Manager.MAX_NEEDTEXT_LOGS = 512
 Manager.ICON_PX = 56          -- v2 story 12: a row's and the panel's icon, the tile's size
 Manager.ICON_RECHECK_MS = 600 -- v2 story 12: image.status read again once while pending
+Manager.REFOCUS_MS = 300      -- UI design system story 4: the first row's focus again after the panel settles
 Manager.MAX_ICON_LOGS = 512   -- v2 story 12: distinct (where, id) pairs whose ICON show line is logged
 Manager.PAUSED_IMAGE = "img/paused.png" -- v2 story 13: the paused mark (two bars, ours: img/draw.ps1)
 -- v2 story 13: colours (linear RGB) of the state column's marks and the flags' icons; the word always goes with them.
@@ -387,7 +388,7 @@ function Manager:buildPanel()
     p.cat = pair("dp.cat", "category")
     p.who = pair("dp.who", "whoNeedsCaption")
     p.nh = pair("dp.nh", "needsHeading") -- NEEDS NOTHING ELSE
-    p.nrow, p.nicon, p.ntext, p.nspec, p.ncap = {}, {}, {}, {}, {}
+    p.nrow, p.nicon, p.ntext, p.nspec, p.ncap, p.nshows = {}, {}, {}, {}, {}, {}
     for k = 1, Manager.DEP_LINES do
         local r = pair("dp.n" .. k, k == 1 and "needsHeading" or nil, true)
         p.nrow[k], p.nicon[k], p.ntext[k], p.nspec[k], p.ncap[k] = r.row, r.icon, r.val, r.ispec, r.cap
@@ -941,11 +942,11 @@ function Manager:fillPanel()
         local id = "dp.n" .. k
         if x then
             local icon = x.met and "checkbox-on" or "warning"
-            if p.nspec[k].shows ~= icon then -- (nil at first: the first fill always draws, the tint with it)
+            if p.nshows[k] ~= icon then -- (nil at first: the first fill always draws, the tint with it)
                 p.nspec[k].image = { icon = icon }
                 p.nspec[k].style = (not x.met) and { tint = Manager.COLOUR.yellow } or nil
                 ui.image.create(p.nspec[k])
-                p.nspec[k].shows = icon
+                p.nshows[k] = icon -- (kept beside the spec: core.ui refuses unknown keys)
             end
             self:setText(id .. ".v", p.ntext[k], x.text)
         end
@@ -1302,6 +1303,13 @@ function Manager:open(data, lang, size)
     -- core opens a window that holds a tab bar with the focus on its first tab: the first row takes it, so A acts on
     -- a mod and DOWN goes on to the next one
     self:focusFirst()
+    -- UI design system story 4: a panel may still put the focus on its first line (the tab bar in its top bar) as it
+    -- settles; the first row takes it again a moment later, unless a row other than the first has taken it meanwhile
+    local seq = (self.openSeq or 0) + 1
+    self.openSeq = seq
+    after(self, Manager.REFOCUS_MS, "the first row's focus", function()
+        if self.openSeq == seq and self:isOpen() and (self.focusRow == nil or self.focusRow == 1) then self:focusFirst() end
+    end)
     return self.win
 end
 
