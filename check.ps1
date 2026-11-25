@@ -216,7 +216,7 @@ $expect = @{
         # story 11: the first toggle before any Configure (cold T_Restart): ENTER on Dep's focused checkbox, then a mouse click
         "\[$D\] OK TGFIRSTCOLD ", "\[$D\] OK TGFIRSTFOCUS ", "\[$D\] OK TGFIRST ", "\[$D\] OK TGFIRSTCLICK "
         # core story 39 (0.15.4): no focus chip after the mouse open; the chip on Base's row button, then (RIGHT) on the details panel's CONFIGURE; no chip WARN
-        # (core 0.41.0, UI design system story 1: Mod Manager's windows are nightmare, so "the chip" is the game's selection look, no chip)
+        # (UI design system story 4: Mod Manager's windows are nucleus, so "the chip" is nucleus's flat chip in the accent)
         "\[$D\] OK CHIP open ", "\[$D\] OK CHIP tg ", "\[$D\] OK CHIP cfg "
         # core story 42 (0.17.1): the chip stays on the panel's focused TURN OFF / ON after ENTER, Dep off then on
         "\[$D\] OK CHIP enter1 ", "\[$D\] OK CHIP enter2 ", "\[$D\] OK CIPROBE "
@@ -224,19 +224,22 @@ $expect = @{
         "#3|\[$M\] TOGGLE ModManagerDep off\s*$", "#3|\[$M\] TOGGLE ModManagerDep on\s*$", "#1|\[$M\] TOGGLE ModManagerBase off\s*$"
         "#7|\[$M\] TOGGLE "
         "#1|\[$M\] CONFIRM ModManagerBase cancelled \(close\)\s*$"
-        # story 6: Configure's problem lines and settings
-        "\[$D\] OK CFGPROBLEMS ", "\[$D\] OK SETKINDS ", "\[$D\] OK SETBY ", "\[$D\] OK SETRO ", "\[$D\] OK SETMARK ", "\[$D\] OK SETFILE "
-        "\[$D\] OK RESTARTICON ", "\[$D\] OK CFGRESTART ", "\[$D\] OK SETNOMSG "
-        "#1|\[$M\] SET ModManagerFixture flag=true\s*$", "#1|\[$M\] SET ModManagerFixture mode=two\s*$"
+        # story 6: Configure's settings (UI design system story 4: no problem lines; the panel titled with the mod's name,
+        # MOD MANAGER's title hidden under it, its hints, 900 x 660; the custom markers; Y resets Mode to its default)
+        "\[$D\] OK SETKINDS ", "\[$D\] OK SETBY ", "\[$D\] OK SETRO ", "\[$D\] OK SETMARK ", "\[$D\] OK SETFILE "
+        "\[$D\] OK RESTARTICON ", "\[$D\] OK SETNOMSG "
+        "\[$D\] OK CFGTITLE ", "\[$D\] OK CFGTITLE2 ", "\[$D\] OK CFGHINTS ", "\[$D\] OK CFGSIZE ", "\[$D\] OK CFGMARK ", "\[$D\] OK CFGRESET "
+        "#1|\[$M\] SET ModManagerFixture flag=true\s*$", "#1|\[$M\] SET ModManagerFixture mode=two\s*$", "#1|\[$M\] SET ModManagerFixture mode=one\s*$"
         "#1|\[$M\] SET ModManagerFixture example=7\s*$", "#1|\[$M\] SET ModManagerFixture later=true\s*$"
-        "\[$M\] STATUS ModManagerFixture build,dep \| MADE FOR GAME V0\.0\.0 \(BUILD 1\)\. THIS GAME: V\d[^ ]* \(BUILD [-\d]+\)\. / NEEDS nuclearnightmare-community\.mod-manager-missing \(NOT INSTALLED\) / NEEDS Mod Manager Base >=2\.0\.0 \(INSTALLED: 1\.0\.0\)\s*$"
-        "\[$M\] STATUS ModManagerDep dep \| NEEDS Mod Manager Base \(TURNED OFF\)\s*$"
+        "\[$M\] STATUS ModManagerFixture build,dep \| MADE FOR GAME V0\.0\.0 \(BUILD 1\)\. THIS GAME: V\d[^ ]* \(BUILD [-\d]+\)\. / NEEDS NUCLEARNIGHTMARE-COMMUNITY\.MOD-MANAGER-MISSING 1\.0\.0 OR LATER · NOT INSTALLED / NEEDS MOD MANAGER BASE 2\.0\.0 OR LATER · YOU HAVE 1\.0\.0\s*$"
+        "\[$M\] STATUS ModManagerDep dep \| NEEDS MOD MANAGER BASE · TURNED OFF\s*$"
         # story 6: the end: QUIT GAME after END
         "\[$D\] OK QUITUI ", "\[$D\] OK BANNER ", "\[$D\] OK QUITPOINT "
         "#1|\[$M\] QUIT pending=[1-9]\d*\s*$"
         '^\[run\.ps1\] RUN game exited'
         '^\[run\.ps1\] FILES (unchanged|changed: mods\.txt sha256 [0-9A-F]{64} -> [0-9A-F]{64})$'
-        "\[$D\] OK CFGTOP ", "\[$D\] OK CFGFIXTURE ", "\[$D\] OK CFGCLOSE ", "\[$D\] OK CFGDIM ", "\[$D\] OK CFGDIMOPEN "
+        "\[$D\] OK CFGTOP ", "\[$D\] OK CFGCLOSE ", "\[$D\] OK CFGDIM ", "\[$D\] OK CFGDIMOPEN "
+        "!\[$D\] FAIL CFGDATA "
         "\[$D\] OK BLOCKEDGEAR ", "\[$D\] OK BLOCKED ", "\[$D\] OK CFGCLOSE2 ", "\[$D\] OK CLOSEMAIN ", "\[$D\] OK MENUBACK "
         "\[$D\] OK ENTRYUP2 ", "\[$D\] OK OPEN after the match ", "\[$D\] OK SAME "
         # core story 35: no menu-entry pop-in on the first menu and three returns from a match (a per-frame sampler)
@@ -736,6 +739,26 @@ if ($Scenario -eq 'layout') {
 
 function IndexOf([string] $p) { for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match $p) { return $i } } return -1 }
 
+# UI design system story 4 (CAP-4, CAP-5): the UI audit is judged. Every "[ModManager] AUDIT <label> done elements=<n>
+# faults=<f>" line whose label matches one of $want (anchored regexes: mm-main, mm-configure/<window>, mm-paused) must
+# have elements above 0 and faults=0 (a fault's own FAULT lines are named in the failure), and each of $want must have
+# at least one such line.
+function Test-Audits($ls, [string[]] $want) {
+    $rx = "\[$M\] AUDIT (mm-\S+) done elements=(\d+) faults=(\d+)"
+    $done = @($ls | ForEach-Object { if ($_ -match $rx) { [pscustomobject]@{ Label = $Matches[1]; N = [int]$Matches[2]; F = [int]$Matches[3] } } })
+    foreach ($w in $want) {
+        $hits = @($done | Where-Object { $_.Label -match "^$w$" })
+        if (-not $hits) { Fail "AUDIT $w done ... faults=0 (no AUDIT $w done line)"; continue }
+        foreach ($h in $hits) {
+            if ($h.F -eq 0 -and $h.N -gt 0) { Pass "AUDIT $($h.Label) done elements=$($h.N) faults=0" }
+            else {
+                $faults = @($ls | Where-Object { $_ -match "\[$M\] AUDIT $([regex]::Escape($h.Label)) FAULT " } | ForEach-Object { ($_ -replace '^.*? AUDIT ', '').Trim() })
+                Fail "AUDIT $($h.Label) done elements=$($h.N) faults=$($h.F) (want faults=0): $($faults -join ' / ')"
+            }
+        }
+    }
+}
+
 if ($Scenario -eq 'pause') {
     # Mod Manager v2 story 11: session 1 stages DISABLE MODS and restarts; session 2 runs paused and stages ENABLE MODS;
     # session 3 runs the first set again. Split at the runner's SESSION lines.
@@ -791,6 +814,8 @@ if ($Scenario -eq 'pause') {
         "#1|\[$M\] RESTART mode=direct pending=[1-9]\d*\s*$"
         "!\[$D\] END result="
     )) $part[1] 'session 2: '
+    # UI design system story 4: the paused window's UI audit (the notice spanning the card in its banner area)
+    Test-Audits $part[1] @('mm-paused')
     Test-Patterns ($each + $loadedRx + @(
         "#1|\[$D\] PAUSE session 3\s*$"
         # the enable's result (shown and acked at the window's first open, which session 3 doesn't make)
@@ -890,11 +915,12 @@ if ($Scenario -eq 'screen') {
     $opens = @($lines | Where-Object { $_ -match "\[$M\] OPEN rows=\d+ total=\d+ lang=" }).Count
     if ($opens -ge 2) { Pass "the window opened twice or more ($opens OPEN lines)" } else { Fail "the window opened twice or more ($opens OPEN lines)" }
 
-    # ---- ROW lines against the matrix
+    # ---- ROW lines against the matrix (UI design system story 4: Configure shows only the settings, so a row's need,
+    # build and RUNS ON line are no longer read from it; the scope and its words come from the details panel)
     $rows = @($lines | Where-Object { $_ -match "\[$D\] ROW " } | ForEach-Object {
-        if ($_ -match "\[$D\] ROW (.*) \| (.*) \| toggle=(\S+) \| box=(\S+) \| gear=(\S+) \| status=(-?\d+) \| icons=(\S+) \| need=(.*) \| build=(.*?) \| scope=(\S+) \| stip=(.*) \| runs=(.*?)\s*$") {
-            [pscustomobject]@{ Name = $Matches[1]; Ver = $Matches[2]; Toggle = $Matches[3]; Box = $Matches[4]; Gear = $Matches[5]; Status = [int]$Matches[6]; Icons = $Matches[7]; Need = $Matches[8]; Build = $Matches[9]
-                Scope = $Matches[10]; Stip = $Matches[11]; Runs = $Matches[12] }
+        if ($_ -match "\[$D\] ROW (.*) \| (.*) \| toggle=(\S+) \| box=(\S+) \| gear=(\S+) \| status=(-?\d+) \| icons=(\S+) \| scope=(\S+) \| stip=(.*?)\s*$") {
+            [pscustomobject]@{ Name = $Matches[1]; Ver = $Matches[2]; Toggle = $Matches[3]; Box = $Matches[4]; Gear = $Matches[5]; Status = [int]$Matches[6]; Icons = $Matches[7]
+                Scope = $Matches[8]; Stip = $Matches[9] }
         } else { [pscustomobject]@{ Name = "(unparsed) $_"; Status = -1 } }
     })
     function BuildOf($mj) { $parts = @($mj.game.version, $mj.game.build | Where-Object { $_ }); if ($parts) { $parts -join ' ' } else { '-' } }
@@ -917,11 +943,14 @@ if ($Scenario -eq 'screen') {
         'unknown'   = "UNKNOWN - THIS MOD DOESN'T SAY WHERE IT RUNS"
     }
     function W($n, $ver, $tog, $box, $gear, $need, $build, $status = 0, $icons = '-', $scope = 'unknown') {
+        # (need and build stay in the matrix for reading; story 4's ROW line no longer carries them)
         [pscustomobject]@{ Name = $n; Ver = $ver; Toggle = $tog; Box = $box; Gear = $gear; Need = $need; Build = $build; Status = $status; Icons = $icons
-            Scope = $scope; Stip = $scopeWords[$scope]; Runs = "RUNS ON: $($scopeWords[$scope])" }
+            Scope = $scope; Stip = $scopeWords[$scope] }
     }
+    # story 4: a row's name is cut with an ellipsis past 32 characters (Manager.ROW_NAME_CHARS)
+    function RowName([string] $n) { if ($n.Length -le 32) { $n } else { $n.Substring(0, 31) + [char]0x2026 } }
     $want = @(
-        (W $CoreName "$($core.version)" 'lock' 'none' $(if ($core) { GearOf $core } else { 'dim' }) $(if ($core) { NeedOf $core } else { '-' }) $(if ($core) { BuildOf $core } else { '-' }) 0 '-' (ScopeOf $core))
+        (W $(if ($core -and $core.displayName) { $core.displayName } else { $CoreName }) "$($core.version)" 'lock' 'none' $(if ($core) { GearOf $core } else { 'dim' }) $(if ($core) { NeedOf $core } else { '-' }) $(if ($core) { BuildOf $core } else { '-' }) 0 '-' (ScopeOf $core))
         (W $manifest.displayName $manifest.version 'lock' 'none' (GearOf $manifest) (NeedOf $manifest) (BuildOf $manifest) 0 '-' (ScopeOf $manifest))
         (W $baseMj.displayName $baseMj.version 'on' 'live' 'dim' (NeedOf $baseMj) (BuildOf $baseMj) 0 '-' 'host')
         (W $depMj.displayName $depMj.version 'on' 'live' 'dim' '-' (BuildOf $depMj) 0 '-' 'both')
@@ -934,13 +963,14 @@ if ($Scenario -eq 'screen') {
     )
     $last = -1
     foreach ($w in $want) {
-        $hits = @(for ($i = 0; $i -lt $rows.Count; $i++) { if ($rows[$i].Name -ceq $w.Name) { $i } })
-        $label = "ROW $($w.Name) | $($w.Ver) | toggle=$($w.Toggle) | box=$($w.Box) | gear=$($w.Gear) | status=$($w.Status) | icons=$($w.Icons) | need=$($w.Need) | build=$($w.Build) | scope=$($w.Scope) | stip=$($w.Stip) | runs=$($w.Runs)"
+        $wn = RowName $w.Name
+        $hits = @(for ($i = 0; $i -lt $rows.Count; $i++) { if ($rows[$i].Name -ceq $wn) { $i } })
+        $label = "ROW $wn | $($w.Ver) | toggle=$($w.Toggle) | box=$($w.Box) | gear=$($w.Gear) | status=$($w.Status) | icons=$($w.Icons) | scope=$($w.Scope) | stip=$($w.Stip)"
         if ($hits.Count -ne 1) { Fail "$label (found $($hits.Count) rows named so)"; continue }
         $r = $rows[$hits[0]]
-        $same = $r.Ver -ceq $w.Ver -and $r.Toggle -ceq $w.Toggle -and $r.Box -ceq $w.Box -and $r.Gear -ceq $w.Gear -and $r.Status -eq $w.Status -and $r.Icons -ceq $w.Icons -and $r.Need -ceq $w.Need -and $r.Build -ceq $w.Build
-        $same = $same -and $r.Scope -ceq $w.Scope -and $r.Stip -ceq $w.Stip -and $r.Runs -ceq $w.Runs
-        if (-not $same) { Fail "$label (got $($r.Ver) | toggle=$($r.Toggle) | box=$($r.Box) | gear=$($r.Gear) | status=$($r.Status) | icons=$($r.Icons) | need=$($r.Need) | build=$($r.Build) | scope=$($r.Scope) | stip=$($r.Stip) | runs=$($r.Runs))" }
+        $same = $r.Ver -ceq $w.Ver -and $r.Toggle -ceq $w.Toggle -and $r.Box -ceq $w.Box -and $r.Gear -ceq $w.Gear -and $r.Status -eq $w.Status -and $r.Icons -ceq $w.Icons
+        $same = $same -and $r.Scope -ceq $w.Scope -and $r.Stip -ceq $w.Stip
+        if (-not $same) { Fail "$label (got $($r.Ver) | toggle=$($r.Toggle) | box=$($r.Box) | gear=$($r.Gear) | status=$($r.Status) | icons=$($r.Icons) | scope=$($r.Scope) | stip=$($r.Stip))" }
         elseif ($hits[0] -le $last) { Fail "$label (out of order: row $($hits[0] + 1))" }
         else { Pass $label }
         $last = [math]::Max($last, $hits[0])
@@ -954,18 +984,24 @@ if ($Scenario -eq 'screen') {
     $present = @($rows | Where-Object { $_.Name -in $absent })
     if (-not $present) { Pass 'no row for a UE4SS built-in, shared or NuclearNightmare-Windows' } else { Fail "rows that must be absent: $(($present | ForEach-Object Name) -join ', ')" }
 
-    # ---- MEASURE: cut, edge (layout units; v2 story 9: the name in its row's text panel, left of the warning image)
+    # ---- MEASURE: cut, edges (layout units; UI design system story 4: the name cut with an ellipsis, its version right
+    # after it, both left of the row's button)
     $measure = @($lines | Where-Object { $_ -match "\[$D\] MEASURE name width=" })[0]
-    if ($measure -and $measure -match 'width=(-?[\d.]+) desired=(-?[\d.]+) right=(-?[\d.]+) nextLeft=(-?[\d.]+)') {
-        $width, $desired, $right, $nextLeft = [double]$Matches[1], [double]$Matches[2], [double]$Matches[3], [double]$Matches[4]
-        if ($width -gt 0 -and $desired -gt $width) { Pass "MEASURE the long name is cut: desired $desired > allotted $width" } else { Fail "MEASURE the long name is cut: desired $desired > allotted $width" }
-        if ($right -gt 0 -and $right -le $nextLeft + 0.5) { Pass "MEASURE its right edge $right is left of the row's warning image $nextLeft" } else { Fail "MEASURE its right edge $right is left of the row's warning image $nextLeft" }
+    if ($measure -and $measure -match 'width=(-?[\d.]+) cut=(\w+) right=(-?[\d.]+) verLeft=(-?[\d.]+) verRight=(-?[\d.]+) actLeft=(-?[\d.]+)') {
+        $width, $cutName, $right, $verLeft, $verRight, $actLeft = [double]$Matches[1], $Matches[2], [double]$Matches[3], [double]$Matches[4], [double]$Matches[5], [double]$Matches[6]
+        if ($width -gt 0 -and $cutName -eq 'true') { Pass "MEASURE the long name is cut with an ellipsis ($width wide)" } else { Fail "MEASURE the long name is cut with an ellipsis (cut=$cutName, $width wide)" }
+        if ($right -gt 0 -and $right -le $verLeft + 0.5 -and $verRight -le $actLeft + 0.5) { Pass "MEASURE its right edge $right, then the version $verLeft-$verRight, left of the button $actLeft" }
+        else { Fail "MEASURE its right edge $right, then the version $verLeft-$verRight, left of the button $actLeft" }
     } else { Fail 'MEASURE line' }
+
+    # ---- the UI audit (UI design system story 4): the list and the Configure panel (with the main window under it)
+    Test-Audits $lines @('mm-main', 'mm-configure/main', 'mm-configure/configure')
 
     # ---- FIXED: nothing from the Mod Manager while the lock and a pak's disabled box are clicked
     $ib, $ie = (IndexOf "\[$D\] FIXED begin"), (IndexOf "\[$D\] FIXED end")
     if ($ib -ge 0 -and $ie -gt $ib) {
-        $between = @($lines[($ib + 1)..($ie - 1)] | Where-Object { $_ -match "\[$M\] " -and $_ -notmatch "\[$M\] WARN hud slow tick " })
+        # (the pointer moving over the rows moves the details panel: its PANEL and NEEDTEXT lines change nothing)
+        $between = @($lines[($ib + 1)..($ie - 1)] | Where-Object { $_ -match "\[$M\] " -and $_ -notmatch "\[$M\] WARN hud slow tick " -and $_ -notmatch "\[$M\] (PANEL|NEEDTEXT) " })
         if (-not $between) { Pass 'FIXED the lock and the pak box logged no [ModManager] line' } else { Fail "FIXED the lock and the pak box logged: $($between -join ' / ')" }
     } else { Fail 'FIXED begin/end lines' }
 

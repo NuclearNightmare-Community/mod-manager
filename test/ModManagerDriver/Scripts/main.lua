@@ -226,10 +226,34 @@ end
 -- bar "tabs" (its HBox holds a WBP_<Core>Tab per tab tagged "#tab:tabs:<id>", with Label and Badge); the info row
 -- "info" holds age and status; the notice slot "pz" (pz.t, pz.res); core's hint bar is in the screen widget's
 -- HintLeft ("#hint:hints:<i>:<slot>") and HintRight ("#hint:hints:back").
+-- UI design system story 4 (Nucleus 0.41.0): the main window and Configure are core's standard panels in the nucleus
+-- theme: the title is the screen widget's TextBlock "Title" (in "TitleBlock"), the tab bar sits in its "TabRow", the
+-- paused notice "pz" (a WBP_<Core>Notice: its TextBlock "Text", its action button "#notice:pz" in "Action") in its
+-- "BannerArea", the body's elements in "Canvas" (inside the ScrollBox "Body"), the key hints in "HintLeft" /
+-- "HintRight" (core draws no BACK button of its own then). A row's name m<n>.nm and version m<n>.vr are texts of the
+-- row; BROWSE's description and state sit in m<n>.tx.
 local function mainList() local _, c = screenOf("main") return childTagged(c, "list") end
 local function rowW(n) return childTagged(prop(mainList(), "VBox"), "m" .. n) end
 local function cell(n, part) return childTagged(prop(rowW(n), "HBox"), "m" .. n .. "." .. part) end
-local function rowText(n, part) return childTagged(prop(cell(n, "tx"), "VBox"), "m" .. n .. "." .. part) end
+local function rowText(n, part)
+    if part == "nm" or part == "vr" then return cell(n, part) end
+    return childTagged(prop(cell(n, "tx"), "VBox"), "m" .. n .. "." .. part)
+end
+-- A panel window's title (its TitleBlock's Title, as drawn: upper case) and whether its title block is shown.
+local function panelTitle(id) local s = screenOf(id) return s and try(function() return prop(s, "Title"):GetText():ToString() end) end
+local function titleShown(id) local s = screenOf(id) local tb = s and prop(s, "TitleBlock") return tb ~= nil and visOf(tb) ~= VIS_COLLAPSED and visOf(tb) ~= VIS_HIDDEN end
+-- An element in a panel window's area: "tabs" (TabRow) or "banner" (BannerArea).
+local function areaEl(win, area, id) local s = screenOf(win) return childTagged(prop(s, area == "tabs" and "TabRow" or "BannerArea"), id) end
+-- A panel window's B BACK in its hint bar (bar: the hint bar's id).
+local function hintBackOf(win, bar) local s = screenOf(win) return childTagged(prop(s, "HintRight"), "#hint:" .. bar .. ":back") end
+-- Whether a panel window's body scrolls (its content taller than the body: the ScrollBox's end offset above 0).
+local function bodyScrolls(win)
+    local s = screenOf(win)
+    local b = s and prop(s, "Body")
+    local e = b and try(function() return b:GetScrollOffsetOfEnd() end)
+    return type(e) == "number" and e > 0.5, e
+end
+local function choiceText(w) return try(function() return w.Value:GetText():ToString() end) end -- a choice's value
 -- A core button's label (WBP_<Core>Button's TextBlock "Label").
 local function labelOf(w) local l = prop(w, "Label") return l and try(function() return l:GetText():ToString() end) end
 -- Core story 39 (0.15.4): the focus chip on a row control (a core button widget: its Btn). of(w) -> on, what: on when
@@ -262,11 +286,27 @@ function CHIP.isChip(w)
         and type(sb) == "number" and sb > 1.01 and type(sc) == "number" and sc < 0.99
     return on, string.format("%s parent %s base %s,%s,%s scale %s content %s", cls, par, tostring(cr), tostring(cg), tostring(cb), tostring(sb), tostring(sc))
 end
--- of(w) -> on, what: the focus look a focused row control shows with keys: core story 39's chip, or (core 0.41.0's
--- nightmare) the game's selection material as the face, unscaled.
+-- UI design system story 4: Mod Manager's windows are nucleus, whose focus chip is flat: Btn's Normal brush has no
+-- resource and is tinted the nucleus accent (#d0443a; core's SetColors). The accent's linear value, from its hex the
+-- way core's theme.srgb works it out (read from the widget: core's theme module isn't on this state's path).
+local function lin(c) c = c / 255 if c <= 0.04045 then return c / 12.92 end return ((c + 0.055) / 1.055) ^ 2.4 end
+CHIP.ACCENT = { r = lin(0xd0), g = lin(0x44), b = lin(0x3a) }
+function CHIP.isFlat(w)
+    local b = prop(w, "Btn")
+    local mo = try(function() return b.WidgetStyle.Normal.ResourceObject end)
+    local c = try(function() return b.WidgetStyle.Normal.TintColor.SpecifiedColor end)
+    local cr, cg, cb, ca = try(function() return c.R end), try(function() return c.G end), try(function() return c.B end), try(function() return c.A end)
+    local near = function(x, y) return type(x) == "number" and math.abs(x - y) < 0.01 end
+    local on = not v(mo) and near(cr, CHIP.ACCENT.r) and near(cg, CHIP.ACCENT.g) and near(cb, CHIP.ACCENT.b) and near(ca, 1)
+    return on, string.format("flat %s,%s,%s,%s resource %s", tostring(cr), tostring(cg), tostring(cb), tostring(ca), cname(mo))
+end
+-- of(w) -> on, what: the focus look a focused row control shows with keys: core story 39's chip, nucleus's flat chip in
+-- the accent (story 4), or (core 0.41.0's nightmare) the game's selection material as the face, unscaled.
 function CHIP.of(w)
     local chip, what = CHIP.isChip(w)
     if chip then return true, what end
+    local flat, fwhat = CHIP.isFlat(w)
+    if flat then return true, fwhat end
     local b = prop(w, "Btn")
     local mo = try(function() return b.WidgetStyle.Normal.ResourceObject end)
     local cls, name = cname(mo), (v(mo) and try(function() return mo:GetFName():ToString() end)) or "?"
@@ -300,16 +340,33 @@ function CHIP.back(w)
     return ok, string.format("IconBack %s visibility %s colour %s,%s,%s,%s; icon %s,%s,%s,%s", tostring(v(ib)), tostring(vis), tostring(cr), tostring(cg), tostring(cb), tostring(ca),
         tostring(ir), tostring(ig), tostring(ibl), tostring(ia))
 end
-local function cfgText(part) local _, c = screenOf("configure") return textOf(childTagged(c, "cfg." .. part)) end
+local function cfgText(part)
+    if part == "title" then return panelTitle("configure") end -- story 4: the panel's title (the mod's name)
+    local _, c = screenOf("configure")
+    return textOf(childTagged(c, "cfg." .. part))
+end
 -- Story 6: the main window's own elements (banner, msg), Configure's, and its settings rows (s<i>.<part>).
 local function mainEl(id) local _, c = screenOf("main") return childTagged(c, id) end
 -- v2 story 9: an element of a row placed on the main window (tabs, flt, foot, prompt), the details panel's texts and
 -- its actions; QUIT GAME, RESTART NOW and REFRESH are in the footer row.
 local function winRowEl(rowId, id) return childTagged(prop(mainEl(rowId), "HBox"), id) end
-local function dpEl(id) return childTagged(prop(mainEl("dp"), "VBox"), id) end
+-- story 4: the details panel's name and version line sit in dp.hd's vertical panel dp.hx; a caption / value row's
+-- value is dp.<x>.v
+local function dpEl(id)
+    if id == "dp.title" or id == "dp.ver" then
+        local hd = childTagged(prop(mainEl("dp"), "VBox"), "dp.hd")
+        return childTagged(prop(childTagged(prop(hd, "HBox"), "dp.hx"), "VBox"), id)
+    end
+    return childTagged(prop(mainEl("dp"), "VBox"), id)
+end
+local function dpVal(id) return childTagged(prop(dpEl(id), "HBox"), id .. ".v") end
 local function dpAct(id) return childTagged(prop(dpEl("dp.acts"), "HBox"), id) end
 local function footEl(id) return winRowEl("foot", id) end
-local function tabEl(t) return winRowEl("tabs", "#tab:tabs:" .. t) end
+local function tabEl(t) return childTagged(prop(areaEl("main", "tabs", "tabs"), "HBox"), "#tab:tabs:" .. t) end
+-- story 4: the paused notice (core's notice in the banner area), its text and its RESUME MODS
+local function pzEl() return areaEl("main", "banner", "pz") end
+local function pzText() return textOf(pzEl()) end
+local function pzAction() return childTagged(prop(pzEl(), "Action"), "#notice:pz") end
 -- v2 story 13: a tab's badge text, the info row's texts, the hint bar's items, the card's rectangle.
 local function tabBadge(t)
     local b = prop(tabEl(t), "Badge")
@@ -317,9 +374,9 @@ local function tabBadge(t)
     if not b or vis == VIS_COLLAPSED or vis == VIS_HIDDEN then return "" end
     return try(function() return b:GetText():ToString() end) or ""
 end
-local function infoEl(id) return winRowEl("info", id) end
 local function hintEl(i, slot) local s = screenOf("main") return childTagged(prop(s, "HintLeft"), string.format("#hint:hints:%d:%d", i, slot or 1)) end
-local function hintBack() local s = screenOf("main") return childTagged(prop(s, "HintRight"), "#hint:hints:back") end
+local function hintBack() return hintBackOf("main", "hints") end
+local function cfgHintBack() return hintBackOf("configure", "cfg.hints") end
 local function cardRect() local s = screenOf("main") return absR(prop(s, "Card")) end
 local function sameRect(a, b) return a ~= nil and b ~= nil and math.abs(a.l - b.l) <= 1 and math.abs(a.t - b.t) <= 1 and math.abs(a.r - b.r) <= 1 and math.abs(a.b - b.b) <= 1 end
 -- The pending text on the message line (v2 story 13: no banner of its own).
@@ -363,6 +420,9 @@ local function logCount(plain)
     return n
 end
 local function texOf(img) return try(function() local o = img.Brush.ResourceObject if v(o) then return fname(o) end return "none" end) or "?" end
+-- UI design system story 4: Configure's custom-value marker on setting row i: our texture drawn (not none, not core's
+-- warning placeholder for a file it could not show)
+local function markShown(img) local t = texOf(img) return t ~= "none" and t ~= "?" and t ~= "T_Warning" end
 local function shownW(w) local s = visOf(w) return v(w) and s ~= VIS_COLLAPSED and s ~= VIS_HIDDEN end
 local function tipOf(w) return try(function() return w.ToolTipText:ToString() end) end
 local function near4(c, want) return c ~= nil and math.abs(c.R - want[1]) < 0.01 and math.abs(c.G - want[2]) < 0.01 and math.abs(c.B - want[3]) < 0.01 and math.abs(c.A - want[4]) < 0.01 end
@@ -372,12 +432,14 @@ local function near4(c, want) return c ~= nil and math.abs(c.R - want[1]) < 0.01
 -- many warning images show (0 or 1: one per row now).
 -- v2 story 13: on INSTALLED the state is the state column's word (m<n>.sw), flag the flag's word (m<n>.ft) and icons its
 -- icon (m<n>.fi); on BROWSE the state is m<n>.sub's and icons the warning image's (m<n>.w). desc: m<n>.ds shows.
+-- UI design system story 4: the name (m<n>.nm, cut with an ellipsis past 32 characters) and the version (m<n>.vr) are
+-- two texts; a change waiting for a restart (ON / OFF AFTER RESTART: the state column, no flag) reads as the restart
+-- icon, its tip the state word.
 local OFF_WORDS = { OFF = true, ["OFF AFTER RESTART"] = true, PAUSED = true }
 local function readRow(n)
     local r = rowW(n)
     if not r or visOf(r) == VIS_COLLAPSED or visOf(r) == VIS_HIDDEN then return nil end
-    local nm = textOf(rowText(n, "nm")) or "?"
-    local name, ver = nm:match("^(.-)  (.*)$")
+    local name, ver = textOf(rowText(n, "nm")) or "?", textOf(rowText(n, "vr")) or "?"
     local sw, ft = cell(n, "sw"), cell(n, "ft")
     local inst = shownW(sw)
     local state, flag, img
@@ -394,9 +456,10 @@ local function readRow(n)
     local kind = img and STATUS_TEX[texOf(img)] or nil
     local tips = {}
     if kind then tips[1] = tipOf(img) or "" end
-    return { n = n, name = name or nm, ver = ver or "?", state = state, toggle = OFF_WORDS[state] and "off" or "on", act = labelOf(cell(n, "act")) or "?",
+    if not kind and inst and state:find("AFTER RESTART$") then kind, tips[1] = "restart", state end
+    return { n = n, name = name, ver = ver, state = state, toggle = OFF_WORDS[state] and "off" or "on", act = labelOf(cell(n, "act")) or "?",
         status = kind and 1 or 0, icons = kind or "-", tips = tips, rect = absR(r), flag = flag, installed = inst,
-        mark = inst and texOf(prop(cell(n, "sm"), "Img")) or nil, desc = shownW(rowText(n, "ds")) }
+        mark = inst and texOf(prop(cell(n, "sm"), "Img")) or nil, desc = shownW(cell(n, "tx")) and shownW(rowText(n, "ds")) }
 end
 local function readRows()
     local rows = {}
@@ -433,7 +496,7 @@ local function panelOf()
         local op = try(function() return tog:GetRenderOpacity() end) or 1
         box = (en == false or op < 0.9) and "fixed" or "live"
     end
-    local who = (textOf(dpEl("dp.who")) or ""):match("^WHO NEEDS IT: (.*)$") or "?"
+    local who = shownW(dpEl("dp.who")) and textOf(dpVal("dp.who")) or "?" -- story 4: WHO NEEDS IT's value, its own text
     return { title = textOf(dpEl("dp.title")), toggle = toggle, box = box, who = who, scope = SCOPE_OF_WORDS[who] or "?",
         cfg = shownW(dpAct("dp.cfg")), inst = shownW(dpAct("dp.inst")) and labelOf(dpAct("dp.inst")) or nil, un = shownW(dpAct("dp.un")),
         none = shownW(dpEl("dp.none")), shown = shownW(mainEl("dp")) }
@@ -673,7 +736,9 @@ local function openMain(phase)
     step("opened " .. phase, function()
         local _, c = screenOf("main")
         check(c ~= nil and rowW(1) ~= nil, "OPEN %s the MOD MANAGER window opened from the entry", phase)
-        check(textOf(childTagged(c, "title")) == "MOD MANAGER", "TITLE %s the window's title reads MOD MANAGER (%s)", phase, tostring(textOf(childTagged(c, "title"))))
+        -- UI design system story 4: the panel's title (its TitleBlock, outside the card) and no title text in the body
+        check(panelTitle("main") == "MOD MANAGER" and titleShown("main") and childTagged(c, "title") == nil,
+            "TITLE %s the panel's title reads MOD MANAGER (%s), shown, none in the body", phase, tostring(panelTitle("main")))
     end)
 end
 
@@ -715,17 +780,20 @@ local function configureOf(nOf, label)
     clickOn("CONFIGURE " .. label, function() return dpAct("dp.cfg") end)
     waitFor("Configure for " .. label, function() return screenOf("configure") ~= nil and cfgText("title") ~= nil end, 10)
     settle(0.5)
+    -- UI design system story 4: Configure is a panel titled with the mod's name (no version, need, build or RUNS ON lines:
+    -- the details panel's); the main window's title block is collapsed under it
     step("read Configure " .. label, function()
         local n = nOf()
         if n then
-            R.cfg[n] = screenOf("configure") and { title = cfgText("title"), ver = cfgText("ver"), need = cfgText("need"), build = cfgText("build"),
-                scope = cfgText("scope"), -- story 12: the RUNS ON line
+            R.cfg[n] = screenOf("configure") and { title = cfgText("title"), mainTitle = titleShown("main"),
+                gone = cfgEl("ver") == nil and cfgEl("need") == nil and cfgEl("build") == nil and cfgEl("scope") == nil and cfgEl("p1") == nil,
                 gear = shownW(cfgEl("none")) and "dim" or (shownW(cfgEl("list")) and "lit" or "?") } or nil
         end
     end)
 end
+-- Configure's B BACK (its hint bar's; story 4: a panel has no BACK button of core's own).
 local function closeConfigure(label)
-    clickOn("Configure's Close " .. label, function() return closeOf("configure") end)
+    clickOn("Configure's BACK " .. label, cfgHintBack)
     waitFor("Configure closed " .. label, function() return screenOf("configure") == nil end, 10)
 end
 
@@ -740,7 +808,9 @@ local function buildScreen()
     shot("mm-menu")
 
     -- (story 6 helpers, used from the first toggle on)
-    local function rowNamed(name) for _, r in ipairs(readRows()) do if r.name == name then return r end end end
+    -- (core's row reads its mod.json name, "Nucleus (Mod Core)": CORE names it)
+    local function isCore(nm) return nm == CORE or tostring(nm):find("^" .. CORE .. " %(") ~= nil end
+    local function rowNamed(name) for _, r in ipairs(readRows()) do if r.name == name or (name == CORE and isCore(r.name)) then return r end end end
     local function nOf(name) return function() local r = rowNamed(name) return r and r.n end end
     local function viewRow(nOfF, label)
         step("view " .. label, function() local n = nOfF() if n then nested(function() intoView(n) end) end end)
@@ -807,7 +877,7 @@ local function buildScreen()
     end
     step("focus: where", function()
         local at = focusRow()
-        say("FOCUS after DOWN: %s (panel %s)", at and ("m" .. at .. ".act") or tostring(focusPanel() or (hasKeyFocus(closeOf("main")) and "BACK") or "none"),
+        say("FOCUS after DOWN: %s (panel %s)", at and ("m" .. at .. ".act") or tostring(focusPanel() or (hasKeyFocus(hintBack()) and "BACK") or "none"),
             tostring(textOf(dpEl("dp.title"))))
     end)
     shot("mm-focus")
@@ -960,58 +1030,64 @@ local function buildScreen()
                 configureOf(function() return r.n end, r.name)
                 step("ROW " .. r.n, function()
                     local d, p = R.cfg[r.n], R.panel[r.n] or {}
-                    local need = d and d.need and d.need:match("^NUCLEUS (.*)$") or "?"
-                    local build = d and d.build and d.build:match("^GAME BUILD (.*)$") or "?"
-                    -- core 0.41.0: the title role draws upper case (nightmare and nucleus), so the heading is compared without case
-                    check(d ~= nil and type(d.title) == "string" and d.title:upper() == tostring(r.name):upper() and d.ver == "VERSION " .. r.ver, "CFGDATA %d heading %s, %s", r.n, tostring(d and d.title), tostring(d and d.ver))
+                    -- core 0.41.0: the panel's title draws upper case, so it is compared without case; UI design system
+                    -- story 4: the title is the mod's name (it starts with the row's name, which the row cuts with an
+                    -- ellipsis), only the settings in the body, MOD MANAGER's title hidden under it
+                    local prefix = tostring(r.name):gsub("\u{2026}$", ""):upper()
+                    check(d ~= nil and type(d.title) == "string" and d.title:upper():sub(1, #prefix) == prefix and #d.title <= 64 and d.gone and d.mainTitle == false,
+                        "CFGDATA %d Configure titled %s (the row's %s), no detail lines %s, MOD MANAGER's title hidden %s", r.n, tostring(d and d.title), tostring(r.name),
+                        tostring(d and d.gone), tostring(d and d.mainTitle == false))
                     local gear = d and d.gear or "?"
-                    -- story 12: Configure's RUNS ON line repeats the panel's WHO NEEDS IT words
-                    local runs = d and d.scope or "?"
-                    check(runs == "RUNS ON: " .. tostring(p.who), "CFGSCOPE %d %s: Configure's line %q is RUNS ON: and the panel's WHO NEEDS IT %q", r.n, r.name, runs, tostring(p.who))
-                    say("ROW %s | %s | toggle=%s | box=%s | gear=%s | status=%d | icons=%s | need=%s | build=%s | scope=%s | stip=%s | runs=%s", r.name, r.ver,
-                        tostring(p.toggle), tostring(p.box), gear, r.status, r.icons, need, build, tostring(p.scope), tostring(p.who), runs)
+                    say("ROW %s | %s | toggle=%s | box=%s | gear=%s | status=%d | icons=%s | scope=%s | stip=%s", r.name, r.ver,
+                        tostring(p.toggle), tostring(p.box), gear, r.status, r.icons, tostring(p.scope), tostring(p.who))
                 end)
                 closeConfigure(r.name)
             end
         end)
     end)
-    -- MEASURE: the long name is cut inside its row's text panel, left of the row's warning image.
+    -- MEASURE (UI design system story 4, MM 2): the long name is cut with an ellipsis (it hugs), its version follows it
+    -- and both end left of the row's button.
     step("measure", function()
         local long
         for _, r in ipairs(R.rows or {}) do if r.name:sub(1, 14) == "ModManagerLong" then long = r end end
         if not check(long ~= nil, "LONG the ModManagerLong row is listed") then return end
         local sc = scale()
-        local nameW, nextW = rowText(long.n, "nm"), cell(long.n, "w")
-        pcall(function() nameW.Text:ForceLayoutPrepass() end)
-        local nr, wr = absR(nameW), absR(nextW)
-        local desired = try(function() return nameW.Text:GetDesiredSize().X end) or -1
+        local nameW, verW, actW = rowText(long.n, "nm"), rowText(long.n, "vr"), cell(long.n, "act")
+        local nr, vr, ar = absR(nameW), absR(verW), absR(actW)
         local function u(x) return x and x / sc or -1 end
-        local width = nr and (nr.r - nr.l) / sc or -1
-        say("MEASURE name width=%.1f desired=%.1f right=%.1f nextLeft=%.1f", width, desired, u(nr and nr.r), u(wr and wr.l))
-        check(desired > width and width > 0, "MEASURECUT the long name's desired width %.1f is over its panel's %.1f (cut with an ellipsis)", desired, width)
-        check(nr ~= nil and wr ~= nil and nr.r <= wr.l + 0.5, "MEASUREEDGE the name's right edge %s is left of the row's warning image %s (desktop px)", rs(nr), rs(wr))
+        local cut = (textOf(nameW) or ""):find("\u{2026}$") ~= nil
+        say("MEASURE name width=%.1f cut=%s right=%.1f verLeft=%.1f verRight=%.1f actLeft=%.1f ver=%s", nr and (nr.r - nr.l) / sc or -1, tostring(cut),
+            u(nr and nr.r), u(vr and vr.l), u(vr and vr.r), u(ar and ar.l), tostring(textOf(verW)))
+        check(cut, "MEASURECUT the long name is cut with an ellipsis (%s)", tostring(textOf(nameW)))
+        check(nr ~= nil and vr ~= nil and ar ~= nil and nr.r <= vr.l + 0.5 and vr.r <= ar.l + 0.5 and textOf(verW) == long.ver,
+            "MEASUREEDGE the name %s, then its version %s (%s), left of the button %s (desktop px)", rs(nr), rs(vr), tostring(textOf(verW)), rs(ar))
         return request("move 5 5"), 30, "cursor away" -- for the screenshot
     end)
-    -- CARDFIT: the title, the tab row, the filter row and the list lie inside the main window's card (its Canvas, the
-    -- card's inner area) within 1 unit, and BACK's top is at or below the list's bottom (no overlap). Core logs a WARN
-    -- when the content is larger than the card may be; check.ps1 fails on it by name.
+    -- CARDFIT (UI design system story 4): the panel's title block sits outside the card, above it; the tab bar is in the
+    -- card's top bar (centred); the filter row, the list and the details panel lie inside the body (its Canvas) within 1
+    -- unit; the list ends above the message line and the footer row; the body doesn't scroll.
     step("card fit", function()
         local sc = scale()
-        local _, c = screenOf("main")
-        local cr = absR(c)
+        local s, c = screenOf("main")
+        local cr, card = absR(c), absR(prop(s, "Card"))
+        local tb, tabs = absR(prop(s, "TitleBlock")), absR(areaEl("main", "tabs", "tabs"))
         local rects, okIn = {}, cr ~= nil
-        for _, id in ipairs({ "title", "tabs", "flt", "list", "dp" }) do
+        for _, id in ipairs({ "flt", "list", "dp", "msg", "foot" }) do
             local r = absR(childTagged(c, id))
             rects[id] = r
             local inside = r ~= nil and cr ~= nil and (cr.l - r.l) / sc <= 1 and (cr.t - r.t) / sc <= 1 and (r.r - cr.r) / sc <= 1 and (r.b - cr.b) / sc <= 1
             if not inside then okIn = false end
         end
-        local br, lr = absR(closeOf("main")), rects.list
-        local clear = br ~= nil and lr ~= nil and br.t >= lr.b - 0.5
-        say("CARDFIT canvas=%s title=%s tabs=%s filters=%s list=%s panel=%s back=%s scale=%.3f", rs(cr), rs(rects.title), rs(rects.tabs), rs(rects.flt), rs(lr), rs(rects.dp), rs(br), sc)
-        local function u(a, b) return (a and b) and (a - b) / sc or -1 end
-        check(okIn and clear, "CARDFIT the title, tabs, filters, list and panel are inside the card (%s) and the list ends %.1f units above BACK's top",
-            tostring(okIn), u(br and br.t, lr and lr.b))
+        local lr = rects.list
+        local clear = lr ~= nil and rects.msg ~= nil and rects.foot ~= nil and rects.msg.t >= lr.b - 0.5 and rects.foot.t >= lr.b - 0.5
+        local outside = tb ~= nil and card ~= nil and tb.b <= card.t + 0.5
+        local centred = tabs ~= nil and card ~= nil and math.abs((tabs.l + tabs.r) / 2 - (card.l + card.r) / 2) / sc <= 2 and tabs.t >= card.t and tabs.b <= cr.t + 0.5
+        local scrolls, endOff = bodyScrolls("main")
+        say("CARDFIT card=%s body=%s title=%s tabs=%s filters=%s list=%s panel=%s msg=%s foot=%s scrollEnd=%s scale=%.3f", rs(card), rs(cr), rs(tb), rs(tabs), rs(rects.flt),
+            rs(lr), rs(rects.dp), rs(rects.msg), rs(rects.foot), tostring(endOff), sc)
+        check(okIn and clear and outside and centred and not scrolls,
+            "CARDFIT the title above the card (%s), the tabs centred in its top bar (%s), the filters, list, panel, message line and footer in the body (%s), the list above the bottom (%s), no scrollbar (%s)",
+            tostring(outside), tostring(centred), tostring(okIn), tostring(clear), tostring(not scrolls))
     end)
     settle(1)
     shot("mm-main")
@@ -1023,7 +1099,7 @@ local function buildScreen()
     step("toggle: begin", function()
         for _, r in ipairs(R.rows or {}) do
             if r.name == "ModManagerFixture" then R.fixture = r.n end
-            if r.name == CORE then R.nucleus = r.n end
+            if isCore(r.name) then R.nucleus = r.n end
             if r.name == BASE then R.base = r.n end -- core 0.41.0: the dimmed-CONFIGURE checks' mod (it declares no settings)
             if r.name == "ModManagerPak" then R.pak = r.n end
         end
@@ -1048,24 +1124,26 @@ local function buildScreen()
         check(t ~= nil and t == (R.txt0:gsub("ModManagerDep : 1", "ModManagerDep : 0")), "TGDEPOFF mods.txt: Dep's value is 0, every other byte as at the start")
         check(screenOf("confirm") == nil, "TGNOCONFIRM no confirm for a mod nothing needs")
         local d = rowNamed(DEP)
-        check(d ~= nil and d.toggle == "off" and d.icons == "restart" and d.tips[1] == "TURNS OFF AFTER A RESTART",
-            "TGDEPICON Dep: box off, the restart icon (%s, %s, %s)", tostring(d and d.toggle), tostring(d and d.icons), tostring(d and d.tips[1]))
+        check(d ~= nil and d.toggle == "off" and d.icons == "restart" and d.state == "OFF AFTER RESTART",
+            "TGDEPICON Dep: off, OFF AFTER RESTART (%s, %s, %s)", tostring(d and d.toggle), tostring(d and d.icons), tostring(d and d.state))
         check(pendingShown(), "PENDINGUI the banner and QUIT GAME are shown")
         local st = readFile(STATE_REL)
         check(st == '{"version":1,"off":["ModManagerDep"],"seen":[]}', "STATEOFF state.json lists Dep (%s)", tostring(st))
     end)
-    -- CARDFIT2: with the bottom-right stack shown, the card still holds everything (core logs a WARN when clamped).
+    -- CARDFIT2: with QUIT GAME and RESTART NOW in the footer row and the pending text on the message line, the body still
+    -- holds everything, below the list, and doesn't scroll.
     step("card fit pending", function()
         local sc = scale()
         local _, c = screenOf("main")
         local cr = absR(c)
         local ok2 = cr ~= nil
-        for _, id in ipairs({ "title", "tabs", "flt", "list", "foot", "banner" }) do
+        for _, id in ipairs({ "flt", "list", "foot", "msg" }) do
             local r = absR(childTagged(c, id))
             if not (r and cr and (cr.l - r.l) / sc <= 1 and (cr.t - r.t) / sc <= 1 and (r.r - cr.r) / sc <= 1 and (r.b - cr.b) / sc <= 1) then ok2 = false end
         end
-        local qr, lr = absR(childTagged(c, "banner")), absR(childTagged(c, "list"))
-        check(ok2 and qr ~= nil and lr ~= nil and qr.t >= lr.b - 0.5, "CARDFIT2 with changes pending, the banner and QUIT GAME sit inside the card, below the list")
+        local qr, mr, lr = absR(childTagged(c, "foot")), absR(childTagged(c, "msg")), absR(childTagged(c, "list"))
+        check(ok2 and qr ~= nil and mr ~= nil and lr ~= nil and qr.t >= lr.b - 0.5 and mr.t >= lr.b - 0.5 and textOf(mainEl("msg")) == BANNER and not bodyScrolls("main"),
+            "CARDFIT2 with changes pending, the pending text and QUIT GAME sit in the body, below the list, no scrollbar")
     end)
     step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
     shot("mm-pending")
@@ -1108,8 +1186,9 @@ local function buildScreen()
         check(readFile("mods.txt") == (R.txt0:gsub("ModManagerBase : 1", "ModManagerBase : 0")), "CONFIRMOFF mods.txt: Base's value is 0, every other byte as at the start")
         local b, d = rowNamed(BASE), rowNamed(DEP)
         check(b ~= nil and b.toggle == "off" and b.icons == "restart", "TGBASEICON Base: off, the restart icon (%s)", tostring(b and b.icons))
-        check(d ~= nil and d.toggle == "on" and d.icons == "warning" and d.tips[1] == "NEEDS Mod Manager Base (TURNED OFF)",
-            "DEPICON Dep: still on, the dependency icon NEEDS Mod Manager Base (TURNED OFF) (%s, %s)", tostring(d and d.icons), tostring(d and d.tips[1]))
+        check(d ~= nil and d.toggle == "on" and d.icons == "warning" and d.flag == "NEEDS" and tostring(d.tips[1]):find("MOD MANAGER BASE", 1, true) ~= nil
+            and tostring(d.tips[1]):find("TURNED OFF", 1, true) ~= nil,
+            "DEPICON Dep: still on, the NEEDS flag, its tooltip naming Mod Manager Base TURNED OFF (%s, %s)", tostring(d and d.icons), tostring(d and d.tips[1]))
         check(pendingShown(), "PENDINGUI2 the banner and QUIT GAME are shown")
         check(readFile(STATE_REL) == '{"version":1,"off":["ModManagerBase"],"seen":[]}', "STATEBASE state.json lists exactly Base (%s)", tostring(readFile(STATE_REL)))
     end)
@@ -1144,16 +1223,24 @@ local function buildScreen()
         local d = R.cfg[R.fixture or 0]
         local mainS, cfgS = screenOf("main"), screenOf("configure")
         check(cfgS ~= nil and visOf(cfgS) == VIS_VISIBLE and visOf(mainS) == VIS_HTI, "CFGTOP Configure on top (Visible), the main window below takes no input (%s, %s)", tostring(visOf(cfgS)), tostring(visOf(mainS)))
-        check(d ~= nil and type(d.title) == "string" and d.title:upper() == "MODMANAGERFIXTURE" and d.ver == "VERSION 9.9.9" and d.need == "NUCLEUS >=0.1.0" and d.build == "GAME BUILD V0.0.0 1",
-            "CFGFIXTURE heading %s | %s | %s | %s", tostring(d and d.title), tostring(d and d.ver), tostring(d and d.need), tostring(d and d.build))
+        -- UI design system story 4 (MM 7): the panel's title is the mod's name under CONFIGURE, MOD MANAGER's title
+        -- block is collapsed while it shows; only the settings, the note line and the key hints (A, Y, X, B BACK)
+        local eb = try(function() return prop(cfgS, "Eyebrow"):GetText():ToString() end)
+        check(d ~= nil and d.title == "MODMANAGERFIXTURE" and eb == "CONFIGURE" and not titleShown("main") and titleShown("configure"),
+            "CFGTITLE Configure titled %s under %s; MOD MANAGER's title block hidden (%s)", tostring(d and d.title), tostring(eb), tostring(not titleShown("main")))
+        check(d ~= nil and d.gone and textOf(cfgEl("note")) == "CHANGES APPLY AT ONCE." and shownW(cfgEl("note")),
+            "CFGDATA fixture: no version, need, build, RUNS ON or problem lines; the note line %s", tostring(textOf(cfgEl("note"))))
+        local hs = {}
+        for i = 1, 3 do hs[i] = tostring(labelOf(childTagged(prop(cfgS, "HintLeft"), string.format("#hint:cfg.hints:%d:1", i)))) end
+        check(table.concat(hs, ",") == "CHANGE,RESET ROW,RESET ALL" and shownW(cfgHintBack()), "CFGHINTS Configure's hints %s and B BACK", table.concat(hs, ","))
+        local card = absR(prop(cfgS, "Card"))
+        local sc = scale()
+        check(card ~= nil and math.abs((card.r - card.l) / sc - 900) <= 2 and math.abs((card.b - card.t) / sc - 660) <= 2 and not bodyScrolls("configure"),
+            "CFGSIZE Configure's card 900 x 660 (%s), no scrollbar", rs(card))
     end)
-    -- Story 6: the fixture's Configure lists its status problems, then one row per declared setting with its control.
-    -- (Base is off by now, so the base line reads TURNED OFF.)
-    step("configure: problems", function()
-        local p1, p2, p3, p4 = cfgText("p1"), cfgText("p2"), cfgText("p3"), cfgText("p4")
-        check(p1 == "MADE FOR GAME V0.0.0 (BUILD 1). THIS GAME: V8.2.3 (BUILD -)." and p2 == "NEEDS nuclearnightmare-community.mod-manager-missing (NOT INSTALLED)"
-            and p3 == "NEEDS Mod Manager Base (TURNED OFF)" and not shownW(cfgEl("p4")),
-            "CFGPROBLEMS %s / %s / %s (4th shown: %s)", tostring(p1), tostring(p2), tostring(p3), tostring(shownW(cfgEl("p4"))))
+    -- Story 6: the fixture's Configure lists one row per declared setting with its control (UI design system story 4:
+    -- no problem lines; the details panel shows them).
+    step("configure: settings", function()
         R.set = {}
         for i = 1, 64 do
             if not setRow(i) then break end
@@ -1177,8 +1264,6 @@ local function buildScreen()
         local rs = R.set["Restart flag"] and prop(setCell(R.set["Restart flag"], "rs"), "Img")
         check(rs ~= nil and STATUS_TEX[texOf(rs)] == "restart" and tipOf(rs) == "APPLIES AFTER A RESTART", "SETMARK the restart setting's mark (%s, %s)", tostring(rs and texOf(rs)), tostring(rs and tipOf(rs)))
     end)
-    shot("mm-configure")
-    auditReq("mm-configure")
     local function setOf(label) return function() return R.set and R.set[label] end end
     local function settingsHas(pat) return function(t) return t:find(pat) ~= nil end end
     local SETTINGS_REL = "ModManagerFixture\\settings.json"
@@ -1204,17 +1289,49 @@ local function buildScreen()
         local n = logCount("[" .. MOD .. "] STATUS ModManagerFixture build,dep,restart | ")
         check(f ~= nil and f.icons == "warning" and (n or 0) >= 1,
             "RESTARTICON the restart setting adds the restart to the fixture's status (%s, STATUS lines %s)", tostring(f and f.icons), tostring(n))
-        check(cfgText("p4") == "A SETTING APPLIES AFTER A RESTART", "CFGRESTART Configure lists it (%s)", tostring(cfgText("p4")))
         local mark = R.set["Restart flag"] and prop(setCell(R.set["Restart flag"], "rs"), "Img")
         check(not shownW(cfgEl("msg")), "SETNOMSG no NOT SAVED line")
         say("SETMARK after %s", tostring(mark and texOf(mark)))
+        -- UI design system story 4: the custom-value marker beside each setting off its default (flag, mode, example,
+        -- the restart flag), none beside the others
+        local marked = {}
+        for label, i in pairs(R.set) do if markShown(prop(setCell(i, "mk"), "Img")) then marked[#marked + 1] = label end end
+        table.sort(marked)
+        check(table.concat(marked, ",") == "Example,Flag,Mode,Restart flag", "CFGMARK the custom markers: %s", table.concat(marked, ","))
     end)
     step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
     shot("mm-settings")
+    -- UI design system story 4: Y (RESET ROW) on Mode, focused by the pointer: one SET to its default, its marker gone
+    step("reset: hover Mode", function()
+        local i = R.set and R.set.Mode
+        local r = i and absR(setCell(i, "ch"))
+        if not check(r ~= nil, "POINT Mode's choice has a point to hover") then return end
+        R.setsBefore = logCount("[" .. MOD .. "] SET ModManagerFixture ") or 0
+        local x, y = center(r)
+        return request(string.format("move %d %d", x, y)), 30, "hover Mode"
+    end)
+    settle(1)
+    step("reset: Y", function() say("KEY Y (RESET ROW on Mode)") return request("key Y"), 30, "key Y" end)
+    -- (core keeps no default value in settings.json: the SET line says the reset was saved)
+    waitFor("SET mode=one", function() return (logCount("[" .. MOD .. "] SET ModManagerFixture mode=one") or 0) >= 1 end, 10)
+    settle(1)
+    step("reset: judged", function()
+        local i = R.set and R.set.Mode
+        local n = (logCount("[" .. MOD .. "] SET ModManagerFixture ") or 0) - (R.setsBefore or 0)
+        local mk = i and texOf(prop(setCell(i, "mk"), "Img"))
+        local gone = i ~= nil and not markShown(prop(setCell(i, "mk"), "Img"))
+        check(n == 1 and (logCount("[" .. MOD .. "] SET ModManagerFixture mode=one") or 0) == 1 and gone and choiceText(setCell(i, "ch")) == "one",
+            "CFGRESET Y on Mode: one SET (%d), mode=one, the marker gone (%s), the choice reads %s", n, tostring(mk), tostring(i and choiceText(setCell(i, "ch"))))
+    end)
+    step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
+    settle(0.5)
+    shot("mm-configure")
+    auditReq("mm-configure")
     closeConfigure("fixture")
 
     step("configure: closed", function()
-        check(screenOf("configure") == nil and visOf(screenOf("main")) == VIS_VISIBLE, "CFGCLOSE Configure's Close closed it; the main window takes input again")
+        check(screenOf("configure") == nil and visOf(screenOf("main")) == VIS_VISIBLE, "CFGCLOSE Configure's BACK closed it; the main window takes input again")
+        check(titleShown("main") and panelTitle("main") == "MOD MANAGER", "CFGTITLE2 MOD MANAGER's title block shown again")
         -- core 0.41.0 declares its Theme setting (its CONFIGURE is lit), so the mod with no settings is Mod Manager Base
         local row = R.base and readRow(R.base)
         check(row ~= nil and row.act == "CONFIGURE", "CFGDIM Mod Manager Base's row button reads CONFIGURE (dimmed: no settings) (%s)", row and row.act or "?")
@@ -1223,8 +1340,8 @@ local function buildScreen()
     configureOf(base, "Mod Manager Base (dimmed CONFIGURE)")
     step("configure: dimmed", function()
         local d = R.cfg[R.base or 0]
-        check(d ~= nil and type(d.title) == "string" and d.title:upper() == BASE:upper() and type(d.need) == "string" and d.need:upper():find("NUCLEUS", 1, true) ~= nil,
-            "CFGDIMOPEN the dimmed gear opened Configure like a lit one (%s, %s)", tostring(d and d.title), tostring(d and d.need))
+        check(d ~= nil and type(d.title) == "string" and d.title:upper() == BASE:upper() and d.gear == "dim" and shownW(cfgEl("none")),
+            "CFGDIMOPEN the dimmed gear opened Configure like a lit one: %s, NO SETTINGS (%s)", tostring(d and d.title), tostring(d and d.gear))
     end)
     closeConfigure("Mod Manager Base")
     configureOf(fixture, "fixture again")
@@ -1236,10 +1353,10 @@ local function buildScreen()
     clickOn("Nucleus's button under Configure", function() return R.nucleus and cell(R.nucleus, "act") end)
     settle(1)
     step("blocked gear", function()
-        check(screenOf("configure") ~= nil and tostring(cfgText("title")):upper() == "MODMANAGERFIXTURE" and screenOf("main") ~= nil,
+        check(screenOf("configure") ~= nil and tostring(cfgText("title")) == "MODMANAGERFIXTURE" and screenOf("main") ~= nil,
             "BLOCKEDGEAR a click on the main window's row button under Configure changed nothing (Configure still shows %s)", tostring(cfgText("title")))
     end)
-    clickOn("the main window's Close under Configure", function() return closeOf("main") end)
+    clickOn("the main window's BACK under Configure", hintBack)
     settle(1)
     step("blocked", function()
         local cfgOpen = screenOf("configure") ~= nil
@@ -1255,7 +1372,7 @@ local function buildScreen()
         check(screenOf("configure") == nil and visOf(screenOf("main")) == VIS_VISIBLE, "CFGCLOSE2 Configure closed; the main window takes input again")
         R.sig2 = sig(readRows()) -- the rows before the match (story 6: Base off, the fixture's restart setting pending)
     end)
-    clickOn("the main window's Close", function() return closeOf("main") end)
+    clickOn("the main window's BACK", hintBack)
     waitFor("main window closed", function() return screenOf("main") == nil end, 10)
     settle(1)
     step("menu back", function()
@@ -1632,7 +1749,6 @@ end
 -- The Mod Manager's own log lines (CATALOG done) are read back from UE4SS.log (logCount); v2 story 9: BROWSE is a tab.
 local DONE_LINE = "[" .. MOD .. "] CATALOG done "
 -- v2 story 9: BROWSE and UPDATES are tabs of the one window; its list rows are the same m<n> rows.
-local function choiceText(w) return try(function() return w.Value:GetText():ToString() end) end
 -- The names of the list's visible rows, in order.
 local function bwNames()
     local t = {}
@@ -1700,7 +1816,7 @@ local function buildBrowse()
         local names = bwNames()
         check(#names >= 5, "BWLIST %d package rows (at least the five for this build): %s", #names, table.concat(names, ", "))
         say("BROWSE rows %s", table.concat(names, " | "))
-        say("BROWSE age %s", tostring(textOf(infoEl("age"))))
+        say("BROWSE age %s", tostring(textOf(mainEl("msg")))) -- story 4: the age line is the message line's
         say("BROWSE count %s", tostring(textOf(fltEl("count"))))
     end)
     step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
@@ -1718,7 +1834,7 @@ local function buildBrowse()
         check(t == "JUST YOU", "BWSCOPE SCOPE reads %s after one click (want JUST YOU)", tostring(t))
     end)
     -- 4. Reset: BACK, then MANAGE MODS and BROWSE again (filters reset on open); the search box clicked, "clock", ENTER.
-    clickOn("the window's BACK", function() return closeOf("main") end)
+    clickOn("the window's BACK", hintBack)
     waitFor("the window closed", function() return screenOf("main") == nil end, 10)
     openMain("again")
     openTab("browse", "again")
@@ -2305,10 +2421,17 @@ local function buildLayout()
         -- the panel on HUD Clock (its NEEDS in words): shot p13-panel
         hoverRow(HC, function() return bwRowNamed(HC) end)
         step("layout: the panel's needs", function()
-            local nh, n1 = textOf(dpEl("dp.nh")), textOf(childTagged(prop(dpEl("dp.n1"), "HBox"), "dp.n1.t"))
-            check(nh == "NEEDS" and n1 ~= nil and n1:find(" OR LATER \u{B7} YOU HAVE ", 1, true) ~= nil, "LYNEEDS the panel's NEEDS: %s / %s", tostring(nh), tostring(n1))
+            -- UI design system story 4 (MM 3): the NEEDS caption and the need in words, separate texts; the version line
+            -- starts with the version itself (no VERSION)
+            local nc = textOf(childTagged(prop(dpEl("dp.n1"), "HBox"), "dp.n1.c"))
+            local n1 = textOf(dpVal("dp.n1"))
+            check(nc == "NEEDS" and n1 ~= nil and n1:find(" OR LATER \u{B7} YOU HAVE ", 1, true) ~= nil and not shownW(dpEl("dp.nh")),
+                "LYNEEDS the panel's NEEDS caption %s, its value %s", tostring(nc), tostring(n1))
             local v = textOf(dpEl("dp.ver")) or ""
-            check(v:find("^VERSION ") ~= nil and v:find(" \u{B7} OFF$") == nil, "LYVERLINE the version line: %s", v)
+            check(v:find("^%d+%.%d+%.%d+ \u{B7} FOR GAME ") ~= nil and v:find("VERSION", 1, true) == nil and v:find(" \u{B7} OFF$") == nil, "LYVERLINE the version line: %s", v)
+            local cc, cv = textOf(childTagged(prop(dpEl("dp.cat"), "HBox"), "dp.cat.c")), textOf(dpVal("dp.cat"))
+            check(cc == "CATEGORY" and cv ~= nil and cv ~= "" and textOf(dpVal("dp.who")) ~= nil, "LYCAPTIONS CATEGORY's caption %s and value %s, WHO NEEDS IT's value %s",
+                tostring(cc), tostring(cv), tostring(textOf(dpVal("dp.who"))))
         end)
         away()
         shot("p13-panel")
@@ -2609,7 +2732,7 @@ local function buildPause()
         openMain("pause")
         step("pause: PAUSE MODS shown", function()
             check(shownW(footEl("pause")) and labelOf(footEl("pause")) == "PAUSE MODS", "PZBUTTON the footer shows PAUSE MODS (%s)", tostring(labelOf(footEl("pause"))))
-            check(not shownW(mainEl("pz")), "PZNOSLOT1 no notice slot while nothing is paused")
+            check(not shownW(pzEl()), "PZNOSLOT1 no paused notice while nothing is paused")
         end)
         clickOn("PAUSE MODS", function() return footEl("pause") end)
         waitLogN(L("PAUSE stage n="), 1, "PAUSE stage", 30)
@@ -2665,8 +2788,16 @@ local function buildPause()
                 local r = k and readRow(k)
                 check(r ~= nil and r.state == "ALWAYS ON", "PZROWCORE %s reads %s", nm, r and r.state or "no row")
             end
-            check(shownW(mainEl("pz")) and textOf(winRowEl("pz", "pz.t")) == "MODS PAUSED: ONLY NUCLEUS AND MOD MANAGER RUN."
-                and shownW(winRowEl("pz", "pz.res")) and labelOf(winRowEl("pz", "pz.res")) == "RESUME MODS", "PZBANNER the notice slot with its RESUME MODS (%s)", tostring(textOf(winRowEl("pz", "pz.t"))))
+            -- UI design system story 4 (MM 6): core's warn notice in the panel's banner area, as wide as the card's inner
+            -- width, its action RESUME MODS; the body still fits (no scrollbar)
+            local s = screenOf("main")
+            local nr, card = absR(pzEl()), absR(prop(s, "Card"))
+            local sc = scale()
+            local innerW = card and (card.r - card.l) / sc - 48 or -1
+            local nw = nr and (nr.r - nr.l) / sc or -1
+            check(shownW(pzEl()) and pzText() == "MODS PAUSED: ONLY NUCLEUS AND MOD MANAGER RUN." and shownW(pzAction()) and labelOf(pzAction()) == "RESUME MODS"
+                and math.abs(nw - innerW) <= 2 and not bodyScrolls("main"),
+                "PZBANNER the notice %s with its RESUME MODS, %.0f wide (the card's inner %.0f), no scrollbar", tostring(pzText()), nw, innerW)
             check(not shownW(footEl("pause")), "PZBUTTON2 no PAUSE MODS in the footer while paused")
             local n0 = 0
             for _, id in ipairs({ "refresh", "pause", "restart", "quit" }) do
@@ -2677,7 +2808,8 @@ local function buildPause()
         end)
         away()
         shot("p13-paused")
-        clickOn("the notice slot's RESUME MODS", function() return winRowEl("pz", "pz.res") end)
+        auditReq("mm-paused")
+        clickOn("the notice's RESUME MODS", pzAction)
         waitLogN(L("ENABLE stage n="), 1, "ENABLE stage", 30)
         settle(2)
         step("pause: enable staged", function()

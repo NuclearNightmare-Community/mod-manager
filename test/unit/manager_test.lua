@@ -82,20 +82,23 @@ local function standard(o)
     return data(invRows, pkgs, o)
 end
 
-do -- The window and its elements (v2 story 13: a fixed card, core's tabs and hints, the state column and the flag).
+do -- The window and its elements (v2 story 13: core's tabs and hints, the state column and the flag; UI design system
+    -- story 4: core's standard panel in the nucleus theme).
     local U, m, L = new()
     local w = m:open(standard(), "en", SIZE)
     eq(w.id, "main", "the window's id")
     local open = U.calls[1]
     ok(open.name == "screen.open" and open.args[1].close == true, "screen.open{ id = 'main', close = true }")
-    ok(open.args[1].size and open.args[1].size.w == 1500 and open.args[1].size.h == 900, "a fixed card: size 1500 x 900")
+    ok(open.args[1].size == nil, "story 4: no size (the panel's default card, 1500 x 876)")
+    ok(open.args[1].theme == "nucleus" and open.args[1].title == "MOD MANAGER" and open.args[1].eyebrow == "FIELD TERMINAL MODIFICATIONS",
+        "story 4: a panel in nucleus, titled MOD MANAGER under FIELD TERMINAL MODIFICATIONS")
     local acts = U.actions.main
     ok(acts and type(acts.x) == "function" and type(acts.y) == "function" and acts.lb == nil and acts.rb == nil, "actions x, y (LB/RB are core's tab keys)")
-    eq(U.byId.title.text, "MOD MANAGER", "the title")
+    ok(U.byId.title == nil, "story 4: no title text in the body (the panel's title block)")
     -- tabs: core's tab bar
     local bar = U.byId.tabs
     eq(bar.kind, "tabbar", "the tabs: core's tab bar")
-    eq(bar.place.corner, "top-left", "the tabs top-left")
+    ok(bar.place.screen.id == "main" and bar.place.area == "tabs" and bar.place.corner == nil, "story 4: the tabs in the panel's top bar (area tabs)")
     ok(#bar.tabs == 2 and bar.tabs[1].id == "installed" and bar.tabs[1].label == "INSTALLED" and bar.tabs[2].id == "browse" and bar.tabs[2].label == "BROWSE", "INSTALLED, BROWSE")
     eq(bar.tabs[1].badge, "(1)", "INSTALLED (n): Nucleus's update")
     ok(not bar.tabs[2].disabled, "BROWSE enabled with core.catalog")
@@ -117,19 +120,36 @@ do -- The window and its elements (v2 story 13: a fixed card, core's tabs and hi
     local bx = Manager.boxes(SIZE, false)
     eq(U.byId.list.place.corner, "top-left", "the list top-left")
     eq(U.byId.dp.place.absolute.anchor, "top-right", "the panel top-right (absolute: core's hug never adds it to the filter row)")
-    eq(U.byId.dp.place.absolute.y, bx.panelTop + Manager.INSET, "the panel down at the list's top")
+    eq(U.byId.dp.place.absolute.y, bx.panelTop, "the panel down at the list's top")
+    eq(bx.panelTop, Manager.INSET + Manager.FLT_H + Manager.GAP, "the list's top: the filter row's inset, its height and the list's gap")
+    eq(U.byId.flt.place.gap, "normal", "the filter row: the body's normal inset")
+    eq(U.byId.list.place.gap, "tight", "the list: a tight gap under the filter row")
     eq(U.byId.dp.place.absolute.x, -Manager.INSET, "the panel the inset in from the right")
     eq(U.focused, "m1.act", "the first row has the focus after the open")
     eq(U.byId.list.side, U.byId.dp.handle, "the list's side panel is dp")
     eq(type(U.byId.list.onFocus), "function", "the list has onFocus")
     eq(U.byId.list.size.w, bx.list.w, "the list's box with the panel")
     eq(U.byId.list.size.h, bx.list.h, "the list's height")
-    eq(bx.list.w, 1452 - 32 - Manager.PANEL_W - 16, "the list's width: the card's inner width less the panel's box")
+    eq(bx.list.w, 1452 - 48 - Manager.PANEL_W - 24, "the list's width: the body's width less the insets and the panel's box")
+    eq(bx.inner.w, 1500 - 48, "story 4: the body's width: the card less its padding")
+    eq(bx.inner.h, 876 - 48 - 79 - 52, "story 4: the body's height: the card less its padding, the top bar and the footer")
+    eq(bx.list.h, 876 - 48 - 79 - 52 - Manager.HEAD_H - Manager.FOOT_H, "the list's height: the body less the filter row and the bottom")
     eq(U.byId.msg.place.corner, "bottom-left", "the message line bottom-left")
     eq(U.byId.foot.place.corner, "bottom-right", "the footer bottom-right")
     ok(U.byId.msg.visible and U.byId.msg.text == " ", "the message line always takes its space")
-    ok(U.byId.info.place.corner == "top-left" and U.byId.age.visible, "the info row: a blank line on INSTALLED")
-    ok(not U.byId.pz.visible, "not paused: no notice slot")
+    ok(U.byId.info == nil and U.byId.age == nil and U.byId.status == nil, "story 4: no info row (no strip under the search box)")
+    ok(U.byId.pz.kind == "notice" and not U.byId.pz.visible, "not paused: the notice hidden")
+    ok(U.byId.pz.place.area == "banner" and U.byId.pz.level == "warn" and U.byId.pz.text == "MODS PAUSED: ONLY NUCLEUS AND MOD MANAGER RUN."
+        and U.byId.pz.action.label == "RESUME MODS", "story 4: the paused notice: warn, in the banner area, its action RESUME MODS")
+    -- story 4 (MM 4, 5): button groups are plain rows (no like, label or background); the search box is core's text box
+    for _, id in ipairs({ "flt", "foot", "dp.acts" }) do
+        local r = U.byId[id]
+        ok(r.kind == "row" and r.like == nil and r.label == nil and (r.style == nil or r.style.background == nil), id .. ": a plain row")
+    end
+    eq(U.byId.q.kind, "textbox", "the search box: core's text box")
+    -- story 4: every text on a type-scale role
+    eq(U.byId.count.style.font, "meta", "the count: meta")
+    eq(U.byId.msg.style.font, "body", "the message line: body")
     for _, id in ipairs({ "prompt", "pr.a", "pr.count", "banner", "pb", "tab.installed" }) do ok(U.byId[id] == nil, "gone: " .. id) end
     -- the key hints: core's bar, A <action>, X, Y SEARCH, LB/RB TABS, B BACK by core
     local hb = U.byId.hints
@@ -144,25 +164,32 @@ do -- The window and its elements (v2 story 13: a fixed card, core's tabs and hi
     eq(U.byId["m1.ic"].text, "N", "tile: the first letter")
     eq(U.byId["m1.ic"].style.minWidth, 56, "tile: minWidth 56")
     eq(U.byId["m1.tx"].place.fill, 1, "m1.tx fill 1")
-    eq(U.byId["m1.nm"].text, "Nucleus  0.1.0", "name and version")
-    ok(not U.byId["m1.ds"].visible and not U.byId["m1.sub"].visible and not U.byId["m1.w"].visible, "INSTALLED: no description, no state line, no warning image")
+    eq(U.byId["m1.sp"].place.fill, 1, "story 4: the spacer fills")
+    eq(U.byId["m1.nm"].text, "Nucleus", "story 4: the name, its own text")
+    eq(U.byId["m1.vr"].text, "0.1.0", "story 4: the version, its own text")
+    ok(U.byId["m1.nm"].style.font == "heading" and U.byId["m1.vr"].style.font == "meta" and U.byId["m1.nm"].place.fill == nil,
+        "story 4 (MM 2): the name rowTitle and hugging, the version meta")
+    ok(not U.byId["m1.tx"].visible and U.byId["m1.sp"].visible and not U.byId["m1.w"].visible, "INSTALLED: no description panel (the spacer), no warning image")
     ok(U.byId["m1.sm"].visible and U.byId["m1.sm"].image.icon == "lock", "Nucleus: the lock")
     eq(U.byId["m1.sw"].text, "ALWAYS ON", "Nucleus: ALWAYS ON")
-    eq(U.byId["m1.sw"].style.minWidth, Manager.STATE_W, "the state word: a fixed width")
+    eq(U.byId["m1.sw"].style.minWidth, 108, "story 4 (MM 1): the state word: 108 units")
+    eq(U.byId["m1.sw"].style.font, "caption", "story 4: the state word a caption")
+    eq(U.byId["m1.ft"].style.font, "caption", "story 4: the flag's word a caption")
     eq(U.byId["m1.sm"].tooltip, "ALWAYS ON: OTHER MODS NEED IT. REMOVE IT WITH THE INSTALLER.", "the lock's tooltip")
     ok(U.byId["m1.fi"].visible and U.byId["m1.fi"].image.icon == "restart" and U.byId["m1.ft"].text == "UPDATE", "Nucleus: the UPDATE flag")
     eq(U.byId["m1.fi"].tooltip, "UPDATE AVAILABLE: 0.1.0 → 0.2.0.", "the flag's tooltip: the sentence")
     ok(U.byId["m2.sm"].image.icon == "checkbox-off" and U.byId["m2.sw"].text == "OFF", "HudClock: OFF")
     ok(not U.byId["m2.fi"].visible and not U.byId["m2.ft"].visible, "HudClock: no flag")
     ok(U.byId["m3.sm"].image.icon == "checkbox-on" and U.byId["m3.sw"].text == "ON", "the pak: ON")
-    eq(U.byId["m3.nm"].text, "ModManagerPak  UNMANAGED", "the pak: UNMANAGED")
+    ok(U.byId["m3.nm"].text == "ModManagerPak" and U.byId["m3.vr"].text == "UNMANAGED", "the pak: UNMANAGED")
     -- the row's children, in order
     local order, seen = {}, {}
     for _, c in ipairs(U.calls) do
         local id = c.args[1] and type(c.args[1]) == "table" and c.args[1].id
         if c.name:find("%.create$") and c.args[1].place and c.args[1].place.row == r1.handle and not seen[id] then seen[id] = true order[#order + 1] = id end
     end
-    eq(table.concat(order, ","), "m1.sm,m1.sw,m1.ic,m1.im,m1.tx,m1.fi,m1.ft,m1.w,m1.act", "the row: state column, tile, name, flag, button")
+    eq(table.concat(order, ","), "m1.sm,m1.sw,m1.ic,m1.im,m1.nm,m1.vr,m1.sp,m1.tx,m1.fi,m1.ft,m1.w,m1.act",
+        "the row: state column, tile, name, version, spacer, flag, button")
     -- exactly one button per row
     local buttons = 0
     for _, e in pairs(U.byId) do if e.kind == "button" and e.place and e.place.row == r1.handle then buttons = buttons + 1 end end
@@ -175,8 +202,19 @@ do -- The window and its elements (v2 story 13: a fixed card, core's tabs and hi
     for n = 1, 3 do ok(U.byId["m" .. n .. ".act"].enabled ~= false and U.byId["m" .. n .. ".act"].visible, "row " .. n .. ": an enabled button") end
     -- the panel: the first row
     eq(U.byId["dp.title"].text, "Nucleus", "the panel shows row 1")
-    eq(U.byId["dp.title"].style.minWidth, Manager.PANEL_W - 16, "the panel title's minWidth fixes its box")
-    eq(U.byId["dp.ver"].text, "VERSION 0.1.0 · FOR GAME V8.2.3 · ALWAYS ON", "VERSION · FOR GAME · the state word")
+    eq(U.byId["dp.title"].style.minWidth, Manager.PANEL_W - 24 - Manager.ICON_PX - Manager.GAP, "the panel title's minWidth fixes its box")
+    eq(U.byId["dp.ver"].text, "0.1.0 · FOR GAME V8.2.3 · ALWAYS ON", "story 4: <version> · FOR GAME · the state word (no VERSION)")
+    -- story 4 (MM 3): the hierarchy: the name rowTitle and the version line meta beside the tile, the description body,
+    -- caption / value pairs (separate texts), the actions a plain row
+    ok(U.byId["dp.title"].style.font == "heading" and U.byId["dp.ver"].style.font == "meta" and U.byId["dp.title"].place.panel == U.byId["dp.hx"].handle
+        and U.byId["dp.ver"].place.panel == U.byId["dp.hx"].handle and U.byId["dp.hx"].place.row == U.byId["dp.hd"].handle, "story 4: the head: tile, then the name over the version line")
+    ok(U.byId["dp.d1"].style.font == "body", "story 4: the description body")
+    ok(U.byId["dp.cat.c"].text == "CATEGORY" and U.byId["dp.cat.c"].style.font == "caption" and U.byId["dp.cat.c"].style.minWidth == 144
+        and U.byId["dp.cat.v"].text == "LIBRARIES & FRAMEWORKS" and U.byId["dp.cat.v"].style.font == "body", "story 4: CATEGORY caption (144) and its value")
+    ok(U.byId["dp.who.c"].text == "WHO NEEDS IT" and U.byId["dp.who.v"].text == "JUST YOU - WORKS ON ITS OWN, WHETHER YOU HOST OR JOIN", "story 4: WHO NEEDS IT caption and its value")
+    ok(U.byId["dp.nh"].visible and U.byId["dp.nh.c"].text == "NEEDS" and U.byId["dp.nh.v"].text == "NOTHING ELSE" and not U.byId["dp.n1"].visible,
+        "story 4: NEEDS caption, NOTHING ELSE")
+    for _, id in ipairs({ "dp.src", "dp.st1", "dp.lock", "dp.none" }) do eq(U.byId[id].style.font, "body", "story 4: " .. id .. " body") end
     eq(U.byId["dp.lock"].text, "ALWAYS ON: OTHER MODS NEED IT. REMOVE IT WITH THE INSTALLER.", "Nucleus: the always-on line")
     ok(not U.byId["dp.tog"].visible and not U.byId["dp.un"].visible, "Nucleus: no TURN OFF, no UNINSTALL")
     ok(not U.byId["dp.none"].visible, "no NO MOD SELECTED")
@@ -191,6 +229,28 @@ do -- The window and its elements (v2 story 13: a fixed card, core's tabs and hi
     eq(count(L, "^PANEL nuclearnightmare%-community%.nucleus visible=1$"), 1, "PANEL line")
 end
 
+do -- UI design system story 4: the first row takes the focus again a moment after the open (a panel may still put it
+    -- on its tab bar as it settles); not when another row has it by then, nor after a later open.
+    local U, m = new()
+    local timers = {}
+    m.after = function(ms, _, fn) timers[#timers + 1] = { ms = ms, fn = fn } end
+    m:open(standard(), "en", SIZE)
+    eq(#timers, 1, "one re-focus timer")
+    eq(timers[1].ms, Manager.REFOCUS_MS, "about 300 ms later")
+    U.focused = "tabs"
+    timers[1].fn()
+    eq(U.focused, "m1.act", "the first row has the focus again")
+    m:open(standard(), "en", SIZE)
+    U.hover("m2")
+    timers[2].fn()
+    eq(U.focused, "m2.act", "another row took it meanwhile: left there")
+    U.back("main")
+    m:open(standard(), "en", SIZE)
+    U.focused = "tabs"
+    timers[2].fn()
+    eq(U.focused, "tabs", "an earlier open's timer does nothing")
+end
+
 do -- Tabs: BROWSE (offered rows, SCOPE, FOR); LB / RB with wrap (core's keys); the first row focused after a switch;
     -- filters kept across tabs.
     local U, m, L = new()
@@ -203,13 +263,15 @@ do -- Tabs: BROWSE (offered rows, SCOPE, FOR); LB / RB with wrap (core's keys); 
     ok(U.byId["f.for"].visible and U.byId["f.for.l"].visible and U.byId["f.scope"].visible, "SCOPE and FOR shown on BROWSE")
     ok(not U.byId["f.show"].visible and not U.byId["f.show.l"].visible and not U.byId.upall.visible, "no SHOW, no UPDATE ALL on BROWSE")
     eq(visibleRows(U), 3, "BROWSE: the offered rows (Old is another build)")
-    eq(U.byId["m1.nm"].text, "HUD Clock  0.2.0", "sorted by name")
+    ok(U.byId["m1.nm"].text == "HUD Clock" and U.byId["m1.vr"].text == "0.2.0", "sorted by name (story 4: the name and the version split)")
     eq(U.byId["m3.act"].label, "INSTALL", "Waypoints: INSTALL")
     eq(U.byId["m3.sub"].text, "NOT INSTALLED · QUALITY OF LIFE", "NOT INSTALLED")
-    ok(U.byId["m3.ds"].visible and U.byId["m3.sub"].visible and not U.byId["m3.sm"].visible and not U.byId["m3.sw"].visible and not U.byId["m3.fi"].visible, "BROWSE: the description and state line, no state column, no flag")
+    ok(U.byId["m3.tx"].visible and not U.byId["m3.sp"].visible and not U.byId["m3.sm"].visible and not U.byId["m3.sw"].visible and not U.byId["m3.fi"].visible,
+        "BROWSE: the description and state line in the spacer's place, no state column, no flag")
+    ok(U.byId["m3.ds"].style.font == "meta" and U.byId["m3.sub"].style.font == "meta", "story 4: BROWSE's description and state line meta")
     eq(U.focused, "m1.act", "focus on the first row after a switch")
     ok(U.byId.refresh.visible and U.byId.foot.visible, "REFRESH on BROWSE")
-    ok(U.byId.age.visible and U.byId.age.text:find("^CATALOG UPDATED 2 HOURS AGO"), "the age line on BROWSE")
+    ok(U.byId.msg.text:find("^CATALOG UPDATED 2 HOURS AGO"), "story 4: the age line on BROWSE, on the message line", U.byId.msg.text)
     eq(U.byId.count.text, "SHOWING 3 OF 4 MODS", "the count: FOR hides one")
     eq(count(L, "^TAB browse shown=3 total=4$"), 1, "TAB browse")
     eq(count(L, "^MROW browse x%.waypoints state=available flag=none act=install$"), 1, "MROW Waypoints")
@@ -259,7 +321,7 @@ do -- SHOW: ON / OFF / UPDATES / PROBLEMS, the count, the SHOW log line; revoked
     eq(count(L, "^SHOW updates shown=1 total=3$"), 1, "SHOW updates line")
     U.pick("f.show", 5)
     eq(names(), "", "SHOW PROBLEMS: none")
-    eq(U.byId.status.text, "NO MODS MATCH", "PROBLEMS, none: NO MODS MATCH")
+    eq(U.byId.msg.text, "NO MODS MATCH", "PROBLEMS, none: NO MODS MATCH (story 4: on the message line)")
     U.pick("f.show", 1)
     eq(names(), "Nucleus,HUD Clock,ModManagerPak", "SHOW ALL")
     -- without the catalog SHOW has no UPDATES
@@ -278,7 +340,7 @@ do -- Focus already on row m1: a tab switch fires no onFocus (the same row), and
     local before = U.byId["dp.title"].text
     ok(U.tabKey("rb"), "E (RB)")
     eq(U.focused, "m1.act", "still on m1 (no onFocus)")
-    eq(U.byId["dp.title"].text, U.byId["m1.nm"].text:match("^(.-)  "), "the panel shows BROWSE's first mod")
+    eq(U.byId["dp.title"].text, U.byId["m1.nm"].text, "the panel shows BROWSE's first mod")
     ok(U.byId["dp.title"].text ~= before and m.panelKey == m.shown[1].key, "the panel moved with the tab", before)
 end
 
@@ -293,7 +355,7 @@ do -- A refill puts another mod into the row that last held focus: core keeps th
     eq(m.focusRow, 2, "the focused row recorded")
     U.typeText("q", "k") -- drops Nucleus: m1 HUD Clock, m2 ModManagerPak
     drain(m)
-    eq(U.byId["m2.nm"].text:match("^(.-)  ") or U.byId["m2.nm"].text, "ModManagerPak", "m2 now holds the pak")
+    eq(U.byId["m2.nm"].text, "ModManagerPak", "m2 now holds the pak")
     eq(U.byId["dp.title"].text, "ModManagerPak", "the panel follows row m2's new mod")
     eq(U.hints.items(U.byId.hints.handle)[1].label, "CONFIGURE", "A's caption follows it")
     eq(m.panelKey, m.shown[2].key, "panelKey is m2's item")
@@ -361,7 +423,7 @@ do -- X: the panel hidden, the list wider in the panel's box (the same id, the s
     ok(U.key("x"), "X")
     ok(not U.byId.dp.visible, "the panel hidden")
     eq(U.byId.list.size.w, bx.wide.w, "the list takes the panel's box")
-    eq(U.byId.list.size.w, 1452 - 32, "the card's inner width")
+    eq(U.byId.list.size.w, 1452 - 48, "the body's width less the insets")
     eq(U.byId.list.size.h, bx.list.h, "the same height")
     eq(U.count("list.create"), lists + 1, "the list re-created (same id)")
     eq(U.hints.items(U.byId.hints.handle)[2].label, "SHOW DETAILS", "X's caption")
@@ -395,7 +457,7 @@ do -- Y focuses the search box; typing filters; a commit focuses the first row; 
     eq(U.focused, "q", "Y: the search box")
     U.typeText("q", "zzz")
     eq(visibleRows(U), 0, "no match: no rows")
-    ok(U.byId.status.visible and U.byId.status.text == "NO MODS MATCH", "the noMatch line")
+    eq(U.byId.msg.text, "NO MODS MATCH", "the noMatch line (story 4: the message line)")
     ok(U.byId["dp.none"].visible and U.byId["dp.none"].text == "NO MOD SELECTED", "NO MOD SELECTED")
     ok(not U.byId["dp.title"].visible and not U.byId["dp.acts"].visible and not U.byId["dp.cat"].visible, "nothing else in the panel")
     eq(U.byId.count.text, "SHOWING 0 OF 3 MODS", "SHOWING 0 OF n MODS")
@@ -417,10 +479,10 @@ do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, l
     -- Nucleus (locked): no TURN OFF; no UNINSTALL but the always-on line; UPDATE
     ok(not U.byId["dp.tog"].visible and not U.byId["dp.un"].visible and U.byId["dp.inst"].visible, "Nucleus: UPDATE, no toggle, no uninstall")
     ok(U.byId["dp.lock"].visible, "Nucleus: the always-on line")
-    eq(U.byId["dp.ver"].text, "VERSION 0.1.0 · FOR GAME V8.2.3 · ALWAYS ON", "the version line")
-    eq(U.byId["dp.cat"].text, "CATEGORY: LIBRARIES & FRAMEWORKS", "CATEGORY")
-    eq(U.byId["dp.who"].text, "WHO NEEDS IT: JUST YOU - WORKS ON ITS OWN, WHETHER YOU HOST OR JOIN", "WHO NEEDS IT")
-    eq(U.byId["dp.nh"].text, "NEEDS NOTHING ELSE", "NEEDS nothing")
+    eq(U.byId["dp.ver"].text, "0.1.0 · FOR GAME V8.2.3 · ALWAYS ON", "the version line")
+    eq(U.byId["dp.cat.v"].text, "LIBRARIES & FRAMEWORKS", "CATEGORY")
+    eq(U.byId["dp.who.v"].text, "JUST YOU - WORKS ON ITS OWN, WHETHER YOU HOST OR JOIN", "WHO NEEDS IT")
+    ok(U.byId["dp.nh"].visible and U.byId["dp.nh.v"].text == "NOTHING ELSE", "NEEDS nothing")
     ok(not U.byId["dp.n1"].visible, "no need lines")
     U.click("dp.inst")
     eq(got[1], "in:nuclearnightmare-community.nucleus", "the panel's UPDATE")
@@ -432,8 +494,8 @@ do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, l
     ok(U.byId["dp.un"].visible, "UNINSTALL")
     ok(not U.byId["dp.inst"].visible, "no INSTALL")
     ok(not U.byId["dp.lock"].visible, "HudClock: no always-on line")
-    eq(U.byId["dp.nh"].text, "NEEDS", "the NEEDS heading")
-    eq(U.byId["dp.n1.t"].text, "NUCLEUS 0.1.0 OR LATER · YOU HAVE 0.1.0", "a need in words")
+    ok(not U.byId["dp.nh"].visible and U.byId["dp.n1.c"].text == "NEEDS", "the NEEDS caption on the first need's row")
+    eq(U.byId["dp.n1.v"].text, "NUCLEUS 0.1.0 OR LATER · YOU HAVE 0.1.0", "a need in words")
     eq(U.byId["dp.n1.i"].image.icon, "checkbox-on", "met: core's checkbox-on")
     ok(not U.byId["dp.src"].visible, "no repo: no SOURCE")
     eq(U.byId["dp.d1"].text, "About hud-clock.", "the description")
@@ -538,15 +600,22 @@ do -- Catalog states on BROWSE and UPDATES (INSTALLED unaffected); checking, ref
     for _, c in ipairs(cases) do
         local U, m = new()
         m:open(standard(c[1]), "en", SIZE)
-        ok(not U.byId.status.visible, c[2] .. ": not on INSTALLED")
+        ok(U.byId.msg.text ~= c[2], c[2] .. ": not on INSTALLED")
         m:switchTab("browse")
-        ok(U.byId.status.visible and U.byId.status.text == c[2], c[2] .. ": on BROWSE", U.byId.status.text)
+        eq(U.byId.msg.text, c[2], c[2] .. ": on BROWSE (story 4: the message line)")
     end
     local U, m = new()
     m:open(standard{ state = "copy" }, "en", SIZE)
     m:switchTab("browse")
-    ok(U.byId.age.visible and U.byId.age.text:find("^OFFLINE: SAVED CATALOG %- CATALOG UPDATED"), "copy: OFFLINE and the ages")
-    ok(not U.byId.status.visible, "copy: no status line")
+    ok(U.byId.msg.text:find("^OFFLINE: SAVED CATALOG %- CATALOG UPDATED"), "copy: OFFLINE and the ages")
+    -- story 4: the message line: a message first, then the pending text, then the status, then the age
+    m:setPending(1)
+    eq(U.byId.msg.text, "CHANGES APPLY AFTER A RESTART.", "story 4: the pending text over the age")
+    m:setMessage("HELLO")
+    eq(U.byId.msg.text, "HELLO", "story 4: a message over the pending text")
+    m:setMessage(nil)
+    m:setPending(0)
+    ok(U.byId.msg.text:find("^OFFLINE"), "story 4: the age again")
 end
 
 do -- 200 installed and 300 catalog packages: 200 rows; BROWSE capped at 120 with its count line.
@@ -637,10 +706,11 @@ do -- The elements: m<n>.im next to the tile (hidden), dp.tile and dp.im above d
         local id = c.args[1] and c.args[1].id
         if c.name:find("%.create$") and c.args[1].place and c.args[1].place.row == U.byId.m1.handle and not seen[id] then seen[id] = true order[#order + 1] = id end
     end
-    eq(table.concat(order, ","), "m1.sm,m1.sw,m1.ic,m1.im,m1.tx,m1.fi,m1.ft,m1.w,m1.act", "the row's children: the tile, then the icon")
+    eq(table.concat(order, ","), "m1.sm,m1.sw,m1.ic,m1.im,m1.nm,m1.vr,m1.sp,m1.tx,m1.fi,m1.ft,m1.w,m1.act", "the row's children: the tile, then the icon")
     local pOrder = {}
     for _, c in ipairs(U.calls) do if c.name:find("%.create$") and c.args[1].place and c.args[1].place.panel == U.byId.dp.handle then pOrder[#pOrder + 1] = c.args[1].id end end
-    eq(table.concat(pOrder, ",", 1, 2), "dp.hd,dp.title", "the panel: a row dp.hd above dp.title")
+    eq(table.concat(pOrder, ",", 1, 2), "dp.hd,dp.d1", "the panel: a row dp.hd above the description")
+    ok(U.byId["dp.hx"].place.row == U.byId["dp.hd"].handle and U.byId["dp.title"].place.panel == U.byId["dp.hx"].handle, "story 4: the name beside the tile, in dp.hd")
     ok(U.byId["dp.tile"].place.row == U.byId["dp.hd"].handle and U.byId["dp.im"].place.row == U.byId["dp.hd"].handle, "dp.tile and dp.im in dp.hd (they keep their size)")
     eq(U.byId["dp.tile"].style.minWidth, Manager.TILE, "dp.tile: the row tile's style")
     eq(U.byId["dp.tile"].text, "N", "dp.tile: the panel mod's letter")
@@ -722,7 +792,7 @@ end
 do -- pending, then failed ~600 ms later: read again once (m.after), then the tile.
     local U, m, L = new()
     local timers = {}
-    m.after = function(ms, _, fn) timers[#timers + 1] = { ms = ms, fn = fn } end
+    m.after = function(ms, _, fn) if ms ~= Manager.REFOCUS_MS then timers[#timers + 1] = { ms = ms, fn = fn } end end
     U.iconPending[SHA_HC] = 1
     U.iconFail[SHA_HC] = "the engine could not decode it"
     m:open(iconData{ ready = { [SHA_HC] = true } }, "en", SIZE)
@@ -736,7 +806,7 @@ do -- pending, then failed ~600 ms later: read again once (m.after), then the ti
     -- pending, then ok: nothing changes; pending twice: read only twice in all
     local U2, m2 = new()
     local t2 = {}
-    m2.after = function(_, _, fn) t2[#t2 + 1] = fn end
+    m2.after = function(ms, _, fn) if ms ~= Manager.REFOCUS_MS then t2[#t2 + 1] = fn end end
     U2.iconPending[SHA_HC] = 5
     m2:open(iconData{ ready = { [SHA_HC] = true } }, "en", SIZE)
     for _, f in ipairs(t2) do f() end
@@ -752,8 +822,9 @@ do -- An older core: no image.status: an icon may be set (images says true) but 
 end
 
 
-do -- v2 story 11, worded by v2 story 13: PAUSE MODS in the footer (only while nothing is paused); the notice slot with the
-    -- one RESUME MODS (only when paused at the open, fixed while open); paused rows (PAUSED, TURN ON disabled).
+do -- v2 story 11, worded by v2 story 13: PAUSE MODS in the footer (only while nothing is paused); the notice with the
+    -- one RESUME MODS (only when paused at the open, fixed while open; UI design system story 4: core's notice in the
+    -- panel's banner area, level warn); paused rows (PAUSED, TURN ON disabled).
     local U, m = new()
     local got = {}
     m.onPause = function() got[#got + 1] = "pause" end
@@ -775,18 +846,21 @@ do -- v2 story 11, worded by v2 story 13: PAUSE MODS in the footer (only while n
     -- paused at the open: HudClock and the pak in the record
     U.back("main")
     m:open(d, "en", SIZE)
-    ok(U.byId.pz.visible and U.byId["pz.t"].text == "MODS PAUSED: ONLY NUCLEUS AND MOD MANAGER RUN." and U.byId["pz.res"].label == "RESUME MODS",
-        "paused at the open: the notice slot and its RESUME MODS")
-    eq(U.byId["pz.t"].style.background, Manager.NOTICE_BG, "the slot's yellow")
-    eq(U.byId.pz.place.corner, "top-left", "the slot under the filter row")
+    ok(U.byId.pz.visible and U.byId.pz.text == "MODS PAUSED: ONLY NUCLEUS AND MOD MANAGER RUN." and U.byId.pz.action.label == "RESUME MODS",
+        "paused at the open: the notice and its RESUME MODS")
+    ok(U.byId.pz.kind == "notice" and U.byId.pz.level == "warn" and U.byId.pz.place.area == "banner" and U.byId.pz.place.screen.id == "main",
+        "story 4 (MM 6): core's warn notice in the panel's banner area (it spans the card)")
     ok(not U.byId.pause.visible, "paused: no PAUSE MODS")
     local resumes = 0
     for _, e in pairs(U.byId) do if e.kind == "button" and e.visible and not e.removed and (e.label == "RESUME MODS" or e.label == "ENABLE MODS") then resumes = resumes + 1 end end
-    eq(resumes, 1, "exactly one RESUME MODS button")
+    eq(resumes, 0, "no RESUME MODS button of our own (the notice's action)")
     local bp = Manager.boxes(SIZE, true)
-    eq(U.byId.list.size.h, bp.list.h, "the notice slot takes its height from the list (fixed at the open)")
-    eq(U.byId.dp.place.absolute.y, bp.panelTop + Manager.INSET, "the panel moves down with the list")
-    U.click("pz.res")
+    eq(U.byId.list.size.h, bp.list.h, "the banner takes its height from the list (fixed at the open)")
+    eq(bp.list.h, Manager.boxes(SIZE, false).list.h - 40, "story 4: the banner area: 40 units off the body")
+    eq(U.byId.dp.place.absolute.y, bp.panelTop, "the panel at the list's top (the banner sits above the body)")
+    U.hookCalls = {}
+    ok(U.noticeClick("pz"), "RESUME MODS clicked")
+    eq(#U.hookCalls, 0, "no ui work inside the notice's hook")
     eq(table.concat(got, ","), "pause,enable", "RESUME MODS: onEnable")
     ok(U.byId["m2.sm"].image.file == Manager.PAUSED_IMAGE and U.byId["m2.sw"].text == "PAUSED", "a paused row: our two bars and PAUSED (not OFF)")
     eq(U.byId["m2.sm"].style.tint, Manager.COLOUR.yellow, "the paused mark in yellow")
@@ -806,15 +880,23 @@ do -- v2 story 11, worded by v2 story 13: PAUSE MODS in the footer (only while n
 end
 
 -- ---------------------------------------------------------------- v2 story 13
-do -- The boxes: the card's inner box as core works it out, clamped on a small viewport; the list and the panel side by side.
+do -- The boxes (UI design system story 4): the panel's body as core works it out (the card less its padding, the top bar,
+    -- the footer and the banner), clamped across on a narrow viewport; the list and the panel side by side.
     local inner = Manager.cardInner({ w = 1920, h = 1080 })
-    ok(inner.w == 1452 and inner.h == 804, "1500 x 900 less the padding and the hint bar", inner.w .. "x" .. inner.h)
-    local small = Manager.cardInner({ w = 1280, h = 720 })
-    ok(small.w == 1280 - 64 - 48 and small.h == 720 - 64 - 48 - 48, "clamped to the viewport less the margin", small.w .. "x" .. small.h)
+    ok(inner.w == 1452 and inner.h == 697, "1500 x 876 less the padding, the top bar (79) and the footer (52)", inner.w .. "x" .. inner.h)
+    eq(Manager.cardInner({ w = 1920, h = 1080 }, true).h, 657, "with the banner: 40 less")
+    local narrow = Manager.cardInner({ w = 1280, h = 1080 })
+    ok(narrow.w == 1280 - 64 - 48 and narrow.h == 697, "clamped across to the viewport less the margin", narrow.w .. "x" .. narrow.h)
     eq(Manager.cardInner(nil).w, 1452, "no viewport: 1920 x 1080")
     local b, bn = Manager.boxes({ w = 1920, h = 1080 }, false), Manager.boxes({ w = 1920, h = 1080 }, true)
-    eq(b.list.h - bn.list.h, Manager.NOTICE_H, "the notice slot takes its height from the list")
-    eq(bn.panelTop - b.panelTop, Manager.NOTICE_H, "and moves the panel down")
+    eq(b.list.h - bn.list.h, Manager.BANNER_H, "the banner takes its height from the list")
+    eq(bn.panelTop, b.panelTop, "the panel stays at the list's top")
+    -- the body's content fits it (no scrollbar): the top stack (inset, filter row, gap, list) and the bottom one
+    -- (core's stack gap, the footer row, its inset) within the body, with and without the banner
+    for _, x in ipairs({ { b, false }, { bn, true } }) do
+        local bx = x[1]
+        ok(Manager.HEAD_H + bx.list.h + Manager.FOOT_H <= bx.inner.h, "the body holds the filter row, the list and the footer row (banner " .. tostring(x[2]) .. ")")
+    end
     eq(b.list.w + Manager.PANEL_W + Manager.INSET, b.wide.w, "the list and the panel's box fill the width")
     ok(b.lines >= 4, "the panel fits a few lines", b.lines)
     local tiny = Manager.boxes({ w = 640, h = 480 }, true)
@@ -864,7 +946,7 @@ do -- State words in the window: ON AFTER RESTART (yellow), OFF AFTER RESTART; U
     eq(U.byId["dp.lock"].text, "ALWAYS ON: IT RUNS THIS WINDOW. REMOVE IT WITH THE INSTALLER.", "the Mod Manager's always-on line")
     m:focus(U.byId.m3.handle)
     eq(U.byId["dp.tog"].label, "UNDO", "ON AFTER RESTART: UNDO")
-    eq(U.byId["dp.ver"].text, "VERSION 1.0.0 · ON AFTER RESTART", "the panel's state word")
+    eq(U.byId["dp.ver"].text, "1.0.0 · ON AFTER RESTART", "the panel's state word")
     U.click("dp.tog")
     eq(got[1], "later", "UNDO toggles back")
     m:focus(U.byId.m4.handle)
@@ -886,11 +968,12 @@ do -- The panel's NEEDS: a heading, each need in words with an icon (met / not m
     local U, m, L = new()
     m:open(data(invRows, {}), "en", SIZE)
     m:focus(U.byId.m2.handle)
-    eq(U.byId["dp.nh"].text, "NEEDS", "the heading")
-    eq(U.byId["dp.n1.t"].text, "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.28.0", "too old, in words")
+    ok(not U.byId["dp.nh"].visible and U.byId["dp.n1.c"].text == "NEEDS" and U.byId["dp.n2.c"].text == " ", "the caption on the first need's row only")
+    ok(U.byId["dp.n1.c"].style.minWidth == 144 and U.byId["dp.n2.c"].style.minWidth == 144, "story 4: every need's caption column 144 (the values line up)")
+    eq(U.byId["dp.n1.v"].text, "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.28.0", "too old, in words")
     eq(U.byId["dp.n1.i"].image.icon, "warning", "not met: core's warning icon")
     eq(U.byId["dp.n1.i"].style and U.byId["dp.n1.i"].style.tint, Manager.COLOUR.yellow, "not met at the first fill: the warning tinted yellow")
-    eq(U.byId["dp.n2.t"].text, "X.GONE 1.0.0 OR LATER · NOT INSTALLED", "missing")
+    eq(U.byId["dp.n2.v"].text, "X.GONE 1.0.0 OR LATER · NOT INSTALLED", "missing")
     ok(not U.byId["dp.n3"].visible, "two lines only")
     eq(count(L, "^NEEDTEXT x%.mine 1 NUCLEUS %(MOD CORE%) 0%.31%.0 OR LATER · YOU HAVE 0%.28%.0$"), 1, "NEEDTEXT line 1")
     eq(count(L, "^NEEDTEXT x%.mine 2 "), 1, "NEEDTEXT line 2")
@@ -909,7 +992,7 @@ do -- A met need: core's tick, untinted.
     local U, m = new()
     m:open(data(invRows, {}), "en", SIZE)
     m:focus(U.byId.m2.handle)
-    eq(U.byId["dp.n1.t"].text, "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0", "met, in words")
+    eq(U.byId["dp.n1.v"].text, "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0", "met, in words")
     eq(U.byId["dp.n1.i"].image.icon, "checkbox-on", "met: core's tick")
     ok(U.byId["dp.n1.i"].style == nil or U.byId["dp.n1.i"].style.tint == nil, "met: the tick has no tint")
 end
@@ -921,9 +1004,10 @@ do -- Long name and description: the row's name in one line with an ellipsis, th
     local d = data({ inv("Long", { id = "x.long", name = long, version = "1.0.0" }) },
         { pkg("long", { fullId = "x.long", folder = "Long", displayName = long, description = string.rep("word ", 800), repo = "o/r", version = "1.0.0" }) })
     m:open(d, "en", SIZE)
-    eq(U.byId["m1.nm"].style.overflow, "ellipsis", "the name: one line with an ellipsis")
+    eq(U.byId["m1.nm"].text, string.rep("N", Manager.ROW_NAME_CHARS - 1) .. "\u{2026}", "story 4: the row's name cut with an ellipsis")
+    eq(U.byId["m1.vr"].text, "1.0.0", "story 4: the version still shows")
     ok(U.byId["dp.d4"].visible and U.byId["dp.d4"].text:find("%.%.%.$") and U.byId["dp.d5"] == nil, "the description: 4 lines, the last ends in ...")
-    local l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" }, { text = "b" } }, st = { "s1", "s2" }, cat = "c", who = "w", src = "s" }, 9)
+    local l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" }, { text = "b" } }, st = { "s1", "s2" }, cat = "c", who = "w", src = "s" }, 8) -- (story 4: the needs' rows hold the NEEDS caption)
     ok(l.src == nil and #l.desc == 2 and #l.st == 2, "the budget: SOURCE first, then the description down to 2")
     l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" } }, st = {}, cat = "c", who = "w", src = "s" }, 99)
     ok(l.src == "s" and #l.desc == 4, "room: nothing dropped")
@@ -933,7 +1017,7 @@ do -- Long name and description: the row's name in one line with an ellipsis, th
     ok(#l.st == 1 and l.cat == nil and #l.needs == 1 and l.more and l.hidden == 2, "then the status lines, CATEGORY, the needs (AND n MORE)")
     -- the notice slot's budget (n = 5): two needs and a status line still end within n, the description dropped last
     l = Manager.panelBudget({ desc = { "1", "2" }, needs = { { text = "a" }, { text = "b" } }, st = { "s1" }, who = "w" }, 5)
-    local used = #l.desc + 1 + #l.needs + #l.st + (l.who and 1 or 0) + (l.more and 1 or 0) + (l.cat and 1 or 0)
+    local used = #l.desc + (#l.needs == 0 and 1 or 0) + #l.needs + #l.st + (l.who and 1 or 0) + (l.more and 1 or 0) + (l.cat and 1 or 0)
     ok(used <= 5 and l.who == nil and #l.needs == 1 and l.more and #l.st == 1, "n = 5: the panel ends within its box (" .. used .. " lines)")
 end
 

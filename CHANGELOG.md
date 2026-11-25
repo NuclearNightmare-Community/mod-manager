@@ -4,9 +4,9 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased] - 0.12.0
 
-Game: Nuclear Nightmare V8.2.3 (build 26601774). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.36.0.
+Game: Nuclear Nightmare V8.2.3 (build 26601774). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.41.0.
 
-For players: the MOD MANAGER window keeps one size, says for every installed mod whether it is on, off, paused or always on, has an UPDATE ALL button and says what a mod needs in plain words.
+For players: the MOD MANAGER window keeps one size, says for every installed mod whether it is on, off, paused or always on, has an UPDATE ALL button and says what a mod needs in plain words. It now uses Nucleus's standard window (the title above it, the tabs centred, a clean flat look) with a clearer details panel, and the CONFIGURE window shows only the settings, marks the ones you changed, and resets one (Y) or all (X).
 
 ### Added
 
@@ -19,15 +19,17 @@ For players: the MOD MANAGER window keeps one size, says for every installed mod
 
 ### Changed
 
-- The window is a fixed card (1500 x 900, Nucleus's `screen.open{ size }`): focus moves, the details panel, filters and the refresh tick never resize or move it. The list and the details panel are fixed boxes; the panel's text wraps at its width, the description stops at 4 lines, and SOURCE is the first line dropped when the panel runs out of height.
+- UI design system story 4 (user notes MM 1-8): the window is Nucleus's standard panel in the nucleus theme: the title MOD MANAGER under FIELD TERMINAL MODIFICATIONS outside the card, the tab bar centred in the card's top bar, the paused notice as Nucleus's warn notice with its RESUME MODS across the card, the body sized from the panel (no scrollbar at 1280x720 or 1920x1080). Every text has a type-scale role: a row's name (row title, cut with an ellipsis) and its version (meta, its own text after the name); the state word (a caption, 108 units, centred on its mark, 12 units before the tile); the details panel's name and version line (`<version> · FOR GAME <v> · <state>`, no VERSION) beside the tile, the description, and CATEGORY, WHO NEEDS IT and NEEDS as captions with their values. Button groups are plain rows (only the focused button highlights), the info row (a strip under the search box) is gone: the catalog's status and age lines are the message line's. Configure is a 900 x 660 panel titled with the mod's name under CONFIGURE: only the settings (each with a custom-value marker, `img/custom.png`, while it differs from its default), the note line `CHANGES APPLY AT ONCE.` (or NOT SAVED), and the hints A CHANGE, Y RESET ROW, X RESET ALL, B BACK; the version, needs, game build, RUNS ON and problem lines are gone from it (the details panel has them). The confirm, alert, revoked, install and uninstall windows use the nucleus theme.
+- The window was a fixed card (1500 x 900, Nucleus's `screen.open{ size }`): focus moves, the details panel, filters and the refresh tick never resize or move it. The list and the details panel are fixed boxes; the panel's text wraps at its width, the description stops at 4 lines, and SOURCE is the first line dropped when the panel runs out of height.
 - Tabs are Nucleus's tab bar: INSTALLED (with the update count) and BROWSE (disabled without the catalog); LB/RB and Q/E wrap. The UPDATES tab is INSTALLED's SHOW UPDATES. SCOPE is on BROWSE only.
 - Key hints are Nucleus's hint bar (A, X HIDE / SHOW DETAILS, Y SEARCH, LB/RB TABS, B BACK at the right, the last-used device's glyphs); the coloured glyph tiles and the separate BACK button are gone.
 - The message line always keeps its space and shows `CHANGES APPLY AFTER A RESTART.` while changes are pending (no banner of its own).
 - Needs in words everywhere (the panel, the status tooltips, Configure's NUCLEUS line): `NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0`, `... · NOT INSTALLED`, `<NAME> · TURNED OFF`, `<NAME> · UNKNOWN VERSION NEED`, `MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE`. MET and NOT MET are gone.
 - Pausing is worded PAUSE MODS (the footer, only while nothing is paused) and RESUME MODS (only in the window's notice slot, present when the mods were paused at the open, and the title-screen notice `MODS PAUSED (<n>) · RESUME`): `MODS PAUSED: ONLY NUCLEUS AND MOD MANAGER RUN.`, `<n> MODS PAUSE WHEN THE GAME RESTARTS.`, `<n> MODS RESUME WHEN THE GAME RESTARTS.`. The log keeps its `PAUSE` / `ENABLE` tags.
 - `MROW <tab> <id> state=<key> flag=<key|none> act=<act>` (was `MROW <tab> <n> id=<id> act=<act> state=<s>`).
-- The package ships `Mods/ModManager/img/paused.png`.
-- Needs Nucleus 0.36.0 or newer, to install and to run (`dependsOn` and the connect need `>=0.36.0`).
+- The package ships `Mods/ModManager/img/paused.png` and (UI design system story 4) `img/custom.png`.
+- Needs Nucleus 0.41.0 or newer, to install and to run (`dependsOn` and the connect need `>=0.41.0`; UI design system story 4: the standard panel and the nucleus theme).
+- Tests (UI design system story 4): `check.ps1` judges the UI audits (`AUDIT mm-main`, `mm-configure/*`, `mm-paused` need `faults=0`); the screen scenario checks Configure's title, hints, size, markers and RESET ROW (`CFGTITLE`, `CFGHINTS`, `CFGSIZE`, `CFGMARK`, `CFGRESET`); its `ROW` lines no longer carry need, build or RUNS ON.
 - Tests: the `layout` scenario drives the fixed card (`FIXSIZE`), the state words, SHOW, the flags, the needs, UNDO and the always-on line (screenshots `sp-p13-*`); `update` drives UPDATE ALL with WhistleMute off (the fixture offers it one patch newer); `pause` checks the notice slot's single RESUME MODS.
 
 ## [0.11.0] - not released on its own (ships with 0.12.0)

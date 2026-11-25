@@ -1,9 +1,12 @@
 <#
 .SYNOPSIS
-  Draws the Mod Manager's own paused mark (v2 story 13): img/paused.png, two white bars on transparent, 128x128.
+  Draws the Mod Manager's own images: the paused mark (v2 story 13), img/paused.png, two white bars on transparent,
+  128x128; and Configure's custom-value marker (UI design system story 4), img/custom.png, a white disc on
+  transparent, 32x32, tinted #e8b84a at runtime.
 .DESCRIPTION
-  The INSTALLED tab's state column shows it for a paused mod, tinted yellow by core.ui.image (so it stays white here),
-  through { file = "img/paused.png" } (core story 50: core checks the PNG and imports a copy). Our own work: plain
+  The INSTALLED tab's state column shows the paused mark for a paused mod, tinted yellow by core.ui.image (so it stays
+  white here), through { file = "img/paused.png" } (core story 50: core checks the PNG and imports a copy); Configure
+  shows the marker through { file = "img/custom.png", minPx = 32 } beside a setting that differs from its default. Our own work: plain
   shapes drawn with System.Drawing, as core's art/icons/draw.ps1 draws its icons. deploy.ps1 and build.ps1 copy the
   folder's PNGs ($ModImages in deploy-lib.ps1). Re-running it rewrites the file.
 .EXAMPLE
@@ -36,6 +39,23 @@ try {
     $brush.Dispose()
 } finally { $g.Dispose() }
 $file = Join-Path $Out 'paused.png'
+$bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Dispose()
+Write-Host "wrote $file"
+
+# UI design system story 4: the custom-value marker, a white disc filling 32x32 (drawn as an 8-unit dot)
+$N = 32
+$bmp = [System.Drawing.Bitmap]::new($N, $N, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+try {
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+    $g.Clear([System.Drawing.Color]::Transparent)
+    $brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::White)
+    $g.FillEllipse($brush, 1, 1, $N - 2, $N - 2)
+    $brush.Dispose()
+} finally { $g.Dispose() }
+$file = Join-Path $Out 'custom.png'
 $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
 $bmp.Dispose()
 Write-Host "wrote $file"
