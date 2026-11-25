@@ -41,7 +41,8 @@ function Start-Log { @(
     (U "Starting Lua mod 'Nucleus'"), (L 'Nucleus' 'READY version=0.8.0 native=0.8.0 ue4ss=v3.0.1-1181-g83330635 boot=1'),
     (U "Starting Lua mod '$D'"), (U "Starting Lua mod '$M'")) }
 $MV = (Get-Content (Join-Path $repo 'mod.json') -Raw | ConvertFrom-Json).version # check.ps1 expects the Mod Manager's own version
-# Story 12: each ROW ends with the scope (from the icon's texture), its tooltip and Configure's RUNS ON line.
+# Story 12: each ROW ends with the scope (from the icon's texture) and its tooltip (UI design system story 4: no
+# Configure RUNS ON line, need or build any more: Configure shows only the settings).
 $SW = @{
     'host'      = "HOST ONLY - ONLY THE HOST NEEDS IT; PLAYERS WHO JOIN DON'T"
     'client'    = 'JUST YOU - WORKS ON ITS OWN, WHETHER YOU HOST OR JOIN'
@@ -49,28 +50,35 @@ $SW = @{
     'both'      = 'HOST AND PLAYERS - THE HOST AND EVERY PLAYER NEED IT'
     'unknown'   = "UNKNOWN - THIS MOD DOESN'T SAY WHERE IT RUNS"
 }
-function Sc([string] $s) { " | scope=$s | stip=$($SW[$s]) | runs=RUNS ON: $($SW[$s])" }
+function Sc([string] $s) { " | scope=$s | stip=$($SW[$s])" }
+# story 4: a row's name is cut with an ellipsis past 32 characters
+$LONGROW = $LONG.Substring(0, 31) + [char]0x2026
 $rowLines = @(
-    ("ROW Nucleus | 0.8.0 | toggle=lock | box=none | gear=dim | status=0 | icons=- | need=- | build=V8.2.3 26601774" + (Sc 'client'))
-    ("ROW Mod Manager | $MV | toggle=lock | box=none | gear=dim | status=0 | icons=- | need=$((Get-Content (Join-Path $repo 'mod.json') -Raw | ConvertFrom-Json).dependsOn[0].version) | build=V8.2.3 26601774" + (Sc 'client'))
-    ("ROW Mod Manager Base | 1.0.0 | toggle=on | box=live | gear=dim | status=0 | icons=- | need=>=0.12.0 | build=V8.2.3 26601774" + (Sc 'host'))
-    ("ROW Mod Manager Dep | 1.0.0 | toggle=on | box=live | gear=dim | status=0 | icons=- | need=- | build=V8.2.3 26601774" + (Sc 'both'))
-    ("ROW ModManagerBare | - | toggle=off | box=live | gear=dim | status=0 | icons=- | need=- | build=-" + (Sc 'unknown'))
-    ("ROW ModManagerDriver | - | toggle=on | box=live | gear=dim | status=0 | icons=- | need=- | build=-" + (Sc 'unknown'))
-    ("ROW ModManagerFixture | 9.9.9 | toggle=off | box=live | gear=lit | status=1 | icons=warning | need=>=0.1.0 | build=V0.0.0 1" + (Sc 'unknown'))
-    ("ROW $LONG | 1.0.0 | toggle=off | box=live | gear=dim | status=0 | icons=- | need=>=0.2.0 | build=V8.2.3 26601774" + (Sc 'host-plus'))
-    ("ROW ModManagerPak | UNMANAGED | toggle=on | box=fixed | gear=dim | status=0 | icons=- | need=- | build=-" + (Sc 'unknown'))
-    ("ROW ModManagerPakOff | UNMANAGED | toggle=off | box=fixed | gear=dim | status=0 | icons=- | need=- | build=-" + (Sc 'unknown'))
+    ("ROW Nucleus | 0.8.0 | toggle=lock | box=none | gear=dim | status=0 | icons=-" + (Sc 'client'))
+    ("ROW Mod Manager | $MV | toggle=lock | box=none | gear=dim | status=0 | icons=-" + (Sc 'client'))
+    ("ROW Mod Manager Base | 1.0.0 | toggle=on | box=live | gear=dim | status=0 | icons=-" + (Sc 'host'))
+    ("ROW Mod Manager Dep | 1.0.0 | toggle=on | box=live | gear=dim | status=0 | icons=-" + (Sc 'both'))
+    ("ROW ModManagerBare | - | toggle=off | box=live | gear=dim | status=0 | icons=-" + (Sc 'unknown'))
+    ("ROW ModManagerDriver | - | toggle=on | box=live | gear=dim | status=0 | icons=-" + (Sc 'unknown'))
+    ("ROW ModManagerFixture | 9.9.9 | toggle=off | box=live | gear=lit | status=1 | icons=warning" + (Sc 'unknown'))
+    ("ROW $LONGROW | 1.0.0 | toggle=off | box=live | gear=dim | status=0 | icons=-" + (Sc 'host-plus'))
+    ("ROW ModManagerPak | UNMANAGED | toggle=on | box=fixed | gear=dim | status=0 | icons=-" + (Sc 'unknown'))
+    ("ROW ModManagerPakOff | UNMANAGED | toggle=off | box=fixed | gear=dim | status=0 | icons=-" + (Sc 'unknown'))
 )
+$DOT = [char]0xB7
 $statusLines = @(
     'STATUS Nucleus none | ', 'STATUS ModManager none | ', 'STATUS ModManagerBase none | ', 'STATUS ModManagerDep none | ', 'STATUS ModManagerBare none | ',
-    'STATUS ModManagerFixture build,dep | MADE FOR GAME V0.0.0 (BUILD 1). THIS GAME: V8.2.3 (BUILD -). / NEEDS nuclearnightmare-community.mod-manager-missing (NOT INSTALLED) / NEEDS Mod Manager Base >=2.0.0 (INSTALLED: 1.0.0)'
+    "STATUS ModManagerFixture build,dep | MADE FOR GAME V0.0.0 (BUILD 1). THIS GAME: V8.2.3 (BUILD -). / NEEDS NUCLEARNIGHTMARE-COMMUNITY.MOD-MANAGER-MISSING 1.0.0 OR LATER $DOT NOT INSTALLED / NEEDS MOD MANAGER BASE 2.0.0 OR LATER $DOT YOU HAVE 1.0.0"
 )
+# UI design system story 4: the audits the screen scenario asks for, each with faults=0
+$auditLines = @('AUDIT mm-main done elements=96 faults=0', 'AUDIT mm-configure/main done elements=96 faults=0', 'AUDIT mm-configure/configure done elements=40 faults=0')
 $toggleOks = @('TGROWS x', 'TXT0 x', 'TGLIVE x', 'TGSTART x', 'TGDEPOFF x', 'TGNOCONFIRM x', 'TGDEPICON x', 'PENDINGUI x', 'STATEOFF x', 'CARDFIT2 x', 'TGDEPON x',
     'TGDEPON2 x', 'PENDINGOFF x', 'STATEON x', 'CONFIRMTEXT x', 'CONFIRMWAIT x', 'CONFIRMBACK x', 'CONFIRMCLOSED x', 'CONFIRMOFF x', 'TGBASEICON x', 'DEPICON x',
     'PENDINGUI2 x', 'STATEBASE x', 'PAKFIXED x', 'LOCKPANEL x')
-$settingOks = @('CFGPROBLEMS x', 'SETKINDS x', 'SETBY x', 'SETRO x', 'SETMARK x', 'SETFILE x', 'RESTARTICON x', 'CFGRESTART x', 'SETNOMSG x')
-function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE name width=680.0 desired=820.5 right=1225.0 nextLeft=1233.0',
+$settingOks = @('SETKINDS x', 'SETBY x', 'SETRO x', 'SETMARK x', 'SETFILE x', 'RESTARTICON x', 'SETNOMSG x', 'CFGTITLE x', 'CFGTITLE2 x', 'CFGHINTS x', 'CFGSIZE x',
+    'CFGMARK x', 'CFGRESET x')
+function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE name width=300.0 cut=true right=700.0 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0',
+    [string[]] $audits = $auditLines,
     [string[]] $fixed = @(), [string] $files = '[run.ps1] FILES changed: mods.txt sha256 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA -> BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB', [string] $cardfit = 'OK CARDFIT the title, header and list are inside the card (true) and the list ends 72.0 units above BACK''s top',
     [string] $run = '[run.ps1] RUN game exited (crash?)', [switch] $quitBeforeEnd,
     [string] $gearlook = 'OK GEARLOOK 1 Nucleus looks dim (offers dim)', [int[]] $popin = @(1, 2, 3, 4), [int[]] $hiddenFirst = @(2, 3, 4)) {
@@ -125,16 +133,17 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $M 'CONFIRM ModManagerBase needed by 1'
     $l += L $M 'TOGGLE ModManagerBase off'
     $l += L $M 'STATUS ModManagerBase restart | TURNS OFF AFTER A RESTART'
-    $l += L $M 'STATUS ModManagerDep dep | NEEDS Mod Manager Base (TURNED OFF)'
+    $l += L $M "STATUS ModManagerDep dep | NEEDS MOD MANAGER BASE $DOT TURNED OFF"
     foreach ($ok in $toggleOks) { $l += L $D "OK $ok" }
     $l += L $D 'FIXED begin'
     foreach ($i in $fixed) { $l += $i }
     $l += L $D 'FIXED end'
     $l += L $D 'OK FIXEDINERT the lock and the pak''s box changed nothing (rows the same: true, mods.txt the same, main window on top)'
     $l += L $M 'CONFIGURE 7 ModManagerFixture'
-    foreach ($ok in 'CFGTOP x', 'CFGFIXTURE x') { $l += L $D "OK $ok" }
-    foreach ($s in 'flag=true', 'mode=two', 'example=7', 'later=true') { $l += L $M "SET ModManagerFixture $s" }
+    foreach ($ok in 'CFGTOP x') { $l += L $D "OK $ok" }
+    foreach ($s in 'flag=true', 'mode=two', 'example=7', 'later=true', 'mode=one') { $l += L $M "SET ModManagerFixture $s" }
     foreach ($ok in $settingOks) { $l += L $D "OK $ok" }
+    foreach ($a in $audits) { $l += L $M $a }
     # core story 35: the pop-in sampler's checks and the two extra round trips
     foreach ($k in $popin) { $l += L $D "OK NOPOPIN menu$k no frame drew the column without the MANAGE MODS entry (0 of 40 visible frames did, 0 unreadable; entry in a drawn column: true)" }
     foreach ($k in $hiddenFirst) { $l += L $D "OK HIDDENFIRST menu$k the column was hidden (frame 2) on or before Overlay_0 was first drawn (frame 15)" }
@@ -175,7 +184,7 @@ Expect ($good + $capWarn) 'screen' 1 'vm screen: the column cap WARN fails by na
 Expect ($good + (L $D 'FAIL GEARLOOK 1 Nucleus looks lit (offers dim)')) 'screen' 1 'screen: a failed GEARLOOK fails' 'FAIL: !.*FAIL '
 Expect (Screen-Log -cardfit 'FAIL CARDFIT the title, header and list are inside the card (false) and the list ends -20.0 units above BACK''s top') 'screen' 1 'screen: a failed CARDFIT fails' 'FAIL: .*OK CARDFIT'
 # Other installed mods may sit between the expected rows.
-Expect (Screen-Log -rows (@($rowLines[0], $rowLines[1], ('ROW Clock | 0.1.0 | toggle=on | box=live | gear=lit | status=0 | icons=- | need=>=0.2.0 | build=V8.2.3 26601774' + (Sc 'client'))) + $rowLines[2..9])) 'screen' 0 'screen: another mod between them is fine' 'All checks passed'
+Expect (Screen-Log -rows (@($rowLines[0], $rowLines[1], ('ROW Clock | 0.1.0 | toggle=on | box=live | gear=lit | status=0 | icons=-' + (Sc 'client'))) + $rowLines[2..9])) 'screen' 0 'screen: another mod between them is fine' 'All checks passed'
 Expect (Screen-Log -rows $rowLines[0..8]) 'screen' 1 'screen: a missing row (PakOff) fails' 'ModManagerPakOff .*found 0'
 Expect (Screen-Log -rows ($rowLines + $rowLines[4])) 'screen' 1 'screen: a row twice fails' 'found 2'
 Expect (Screen-Log -rows (@($rowLines[1], $rowLines[0]) + $rowLines[2..9])) 'screen' 1 'screen: Nucleus after Mod Manager fails' 'out of order'
@@ -183,7 +192,7 @@ function Swap([int] $i, [string] $from, [string] $to) { $r = @($rowLines); $r[$i
 Expect (Screen-Log -rows (Swap 6 'toggle=off' 'toggle=on')) 'screen' 1 'screen: the fixture on fails' 'got 9.9.9 \| toggle=on'
 Expect (Screen-Log -rows (Swap 6 'gear=lit' 'gear=dim')) 'screen' 1 'screen: the fixture gear dimmed fails'
 Expect (Screen-Log -rows (Swap 1 'gear=dim' 'gear=?')) 'screen' 1 'screen: an unknown gear (Configure showed neither line) fails' 'FAIL: ROW Mod Manager \| .*got .*gear=\?'
-Expect (Screen-Log -rows (Swap 7 'need=>=0\.2\.0' 'need=-')) 'screen' 1 'screen: the Long need missing fails'
+Expect (Screen-Log -rows (Swap 7 ([regex]::Escape($LONGROW)) $LONG)) 'screen' 1 'screen: the Long name not cut fails (story 4)' 'found 0'
 Expect (Screen-Log -rows (Swap 8 'status=0 \| icons=-' 'status=1 | icons=warning')) 'screen' 1 'screen: a status icon on the pak fails' 'ModManagerPak \|'
 Expect (Screen-Log -rows (Swap 6 'status=1 \| icons=warning' 'status=0 | icons=-')) 'screen' 1 'screen: the fixture without its icons fails' 'ModManagerFixture'
 Expect (Screen-Log -rows (Swap 2 'status=0 \| icons=-' 'status=1 | icons=warning')) 'screen' 1 'screen: an icon on Base fails' 'Mod Manager Base'
@@ -205,20 +214,26 @@ Expect (Screen-Log -rows (Swap 0 ([regex]::Escape((Sc 'client'))) (Sc 'unknown')
 $coreManifest = $keepCore
 Expect (Screen-Log -rows (Swap 7 'scope=host-plus' 'scope=host')) 'screen' 1 'screen: Long as host fails' 'ModManagerLong'
 Expect (Screen-Log -rows (Swap 3 'stip=HOST AND PLAYERS' 'stip=HOST ONLY')) 'screen' 1 "screen: Dep's tooltip wrong fails" 'Mod Manager Dep'
-Expect (Screen-Log -rows (Swap 4 'runs=RUNS ON: UNKNOWN - .*$' 'runs=?')) 'screen' 1 "screen: Bare's Configure without RUNS ON fails" 'ModManagerBare'
+Expect (Screen-Log -rows (Swap 4 'stip=UNKNOWN - .*$' 'stip=?')) 'screen' 1 "screen: Bare's WHO NEEDS IT words wrong fails" 'ModManagerBare'
 Expect (Screen-Log -rows (Swap 0 ' \| scope=.*$' '')) 'screen' 1 'screen: a ROW without the scope fields fails' 'ROW Nucleus .*found 0'
-Expect (Screen-Log -rows ($rowLines + ('ROW Keybinds | - | toggle=on | box=live | gear=dim | status=0 | icons=- | need=- | build=-' + (Sc 'unknown')))) 'screen' 1 'screen: a built-in row fails' 'must be absent: Keybinds'
-Expect (Screen-Log -rows ($rowLines + ('ROW NuclearNightmare-Windows | UNMANAGED | toggle=on | box=fixed | gear=dim | status=0 | icons=- | need=- | build=-' + (Sc 'unknown')))) 'screen' 1 'screen: the base pak row fails' 'must be absent'
+Expect (Screen-Log -rows ($rowLines + ('ROW Keybinds | - | toggle=on | box=live | gear=dim | status=0 | icons=-' + (Sc 'unknown')))) 'screen' 1 'screen: a built-in row fails' 'must be absent: Keybinds'
+Expect (Screen-Log -rows ($rowLines + ('ROW NuclearNightmare-Windows | UNMANAGED | toggle=on | box=fixed | gear=dim | status=0 | icons=-' + (Sc 'unknown')))) 'screen' 1 'screen: the base pak row fails' 'must be absent'
 Expect (Screen-Log -rows (Swap 1 ([regex]::Escape("| $MV |")) '| 9.8.7 |')) 'screen' 1 "screen: Mod Manager's version from its mod.json"
-Expect (Screen-Log -measure 'MEASURE name width=900.0 desired=820.5 right=1225.0 nextLeft=1233.0') 'screen' 1 'screen: a long name not cut fails' 'is cut'
-Expect (Screen-Log -measure 'MEASURE name width=680.0 desired=820.5 right=1240.0 nextLeft=1233.0') 'screen' 1 'screen: an overlap fails' 'right edge'
-Expect (Screen-Log -measure 'MEASURE name width=680.0 desired=820.5 right=1233.3 nextLeft=1233.0') 'screen' 0 'screen: within half a unit passes'
+Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=false right=700.0 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0') 'screen' 1 'screen: a long name not cut fails' 'is cut'
+Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=720.0 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0') 'screen' 1 'screen: the version over the name fails' 'right edge'
+Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=700.0 verLeft=712.0 verRight=1110.0 actLeft=1100.0 ver=1.0.0') 'screen' 1 'screen: the version under the button fails' 'right edge'
+Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=712.3 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0') 'screen' 0 'screen: within half a unit passes'
+# UI design system story 4: the audits judged: a fault fails (its FAULT line named), a missing audit fails
+Expect (Screen-Log -audits @('AUDIT mm-main done elements=96 faults=1', 'AUDIT mm-configure/main done elements=96 faults=0', 'AUDIT mm-configure/configure done elements=40 faults=0')) 'screen' 1 'screen: an audit fault fails' 'AUDIT mm-main done elements=96 faults=1'
+Expect ((Screen-Log -audits @('AUDIT mm-main done elements=96 faults=1', 'AUDIT mm-configure/main done elements=96 faults=0', 'AUDIT mm-configure/configure done elements=40 faults=0')) + (L $M 'AUDIT mm-main FAULT R2 el=m1.vr detail=meta 16 smaller vs rowTitle 22 not dimmer')) 'screen' 1 'screen: an audit fault names its FAULT line' 'R2 el=m1\.vr'
+Expect (Screen-Log -audits @('AUDIT mm-main done elements=96 faults=0', 'AUDIT mm-configure/main done elements=96 faults=0')) 'screen' 1 'screen: no configure audit fails' 'mm-configure/configure'
+Expect (Screen-Log -audits @('AUDIT mm-main done elements=0 faults=0', 'AUDIT mm-configure/main done elements=96 faults=0', 'AUDIT mm-configure/configure done elements=40 faults=0')) 'screen' 1 'screen: an empty audit fails' 'mm-main'
 # Story 6: the fixed rows log nothing; the status lines; the toggle, set and quit lines.
 Expect (Screen-Log -fixed @((L $M 'TOGGLE ModManagerPak on'))) 'screen' 1 'screen: a [ModManager] line during the fixed clicks fails' 'FIXED the lock and the pak box logged'
 Expect (Screen-Log -fixed @((L $M 'WARN hud slow tick 1.4 ms (steady state)'))) 'screen' 0 'vm screen: a slow tick during the fixed clicks is soft' 'soft check' 'vm'
 Expect ($good -replace 'STATUS ModManagerBase none \| ', 'STATUS ModManagerBase dep | NEEDS x') 'screen' 1 'screen: Base not none at first fails' 'STATUS ModManagerBase none'
 Expect ($good | Where-Object { $_ -notmatch 'STATUS ModManagerFixture build,dep' }) 'screen' 1 'screen: no fixture STATUS fails' 'STATUS ModManagerFixture'
-Expect ($good -replace 'INSTALLED: 1\.0\.0', 'INSTALLED: 2.0.0') 'screen' 1 'screen: the wrong fixture tooltip fails' 'STATUS ModManagerFixture'
+Expect ($good -replace 'YOU HAVE 1\.0\.0', 'YOU HAVE 2.0.0') 'screen' 1 'screen: the wrong fixture tooltip fails' 'STATUS ModManagerFixture'
 Expect ($good | Where-Object { $_ -notmatch 'STATUS ModManagerDep dep \|' }) 'screen' 1 'screen: no Dep dependency icon after Base off fails' 'STATUS ModManagerDep dep'
 Expect ($good | Where-Object { $_ -notmatch 'TOGGLE ModManagerDep on' }) 'screen' 1 'screen: no TOGGLE Dep on fails' 'TOGGLE ModManagerDep on'
 Expect ($good + (L $M 'TOGGLE ModManagerFixture on')) 'screen' 1 'screen: an extra TOGGLE fails' '#7'
@@ -756,6 +771,7 @@ function PauseSession([int] $n) {
         $l += L $M 'APPLY start ok'
         foreach ($k in 'PZOFF2', 'PZCORE2', 'PZPAK2', 'PZOFFPAK', 'PZLINE2', 'PZKEEPON2', 'PZREC', 'PZRECOFF', 'PZSETTINGS2', 'PZNOTICE', 'PZNOTICELOG', 'PZSTATE2',
             'PZROW', 'PZBANNER', 'PZBUTTON2', 'PZENABLE', 'PZWAIT2', 'PZRESTART2', 'PZROWOFF', 'PZROWCORE', 'PZONERESUME') { $l += L $D "OK $k x" }
+        $l += L $M 'AUDIT mm-paused done elements=90 faults=0' # UI design system story 4
         $l += L $D 'CLICK RESTART NOW at (10,10)'
         $l += L $M 'RESTART mode=direct pending=1'
     } else {
@@ -798,6 +814,8 @@ ExpectPause (PauseLog -tl ($ztail -replace 'FILES unchanged', ('FILES changed: m
 ExpectPause (PauseLog -p1 ($z1 + (L $M 'PAUSE refuse restart-first pending=1 staged=none'))) 1 'pause: a refused switch fails' 'refuse'
 ExpectPause (PauseLog -p1 ($z1 + (L 'Nucleus' 'ERROR boom'))) 1 'pause: an ERROR line fails' ''
 ExpectPause (PauseLog -tl ($ztail | Select-Object -Skip 1)) 1 'pause: one RELAUNCH only fails' 'RELAUNCH'
+ExpectPause (PauseLog -p2 ($z2 -replace 'AUDIT mm-paused done elements=90 faults=0', 'AUDIT mm-paused done elements=90 faults=2')) 1 'pause: an audit fault fails (story 4)' 'AUDIT mm-paused'
+ExpectPause (PauseLog -p2 ($z2 | Where-Object { $_ -notmatch 'AUDIT mm-paused' })) 1 'pause: no paused audit fails (story 4)' 'AUDIT mm-paused'
 Remove-Item (Join-Path $pzShots 'sp-p13-paused.png')
 ExpectPause (PauseLog) 1 'pause: a missing screenshot fails' 'sp-p13-paused'
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
