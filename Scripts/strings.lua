@@ -9,7 +9,12 @@ local S = {}
 S.TABLES = {
     en = {
         manage = "MANAGE MODS",       -- the title-screen menu entry
-        title = "MOD MANAGER",        -- the main window's title
+        title = "MOD MANAGER",        -- the main window's title (the panel's, UI design system story 4)
+        -- UI design system story 4: the panel's eyebrow, Configure's eyebrow, note line and key hints
+        eyebrow = "FIELD TERMINAL MODIFICATIONS",
+        configureEyebrow = "CONFIGURE",
+        cfgNote = "CHANGES APPLY AT ONCE.",
+        change = "CHANGE", resetRow = "RESET ROW", resetAll = "RESET ALL",
         version = "VERSION",          -- header, and the Configure window's version line
         on = "ON",                    -- the toggle box's tooltips
         off = "OFF",
@@ -85,7 +90,7 @@ S.TABLES = {
         buildUnknown = "GAME BUILD UNKNOWN",
         noMatch = "NO MODS MATCH",
         capped = "SHOWING THE FIRST %d",
-        needsNothing = "NEEDS NOTHING ELSE",
+        needsNone = "NOTHING ELSE",                  -- the NEEDS caption's value when a mod needs nothing (UI design system story 4)
         andMoreNeeds = "AND %d MORE",
         -- v2 story 5: INSTALL (a Browse row's button and Details'), its confirm window and the results
         install = "INSTALL",                         -- the buttons
@@ -134,9 +139,9 @@ S.TABLES = {
         tabInstalled = "INSTALLED", tabBrowse = "BROWSE",
         stUpdateArrow = "UPDATE %s → %s",              -- a row's state: an update from the installed version
         stOff = "OFF",
-        dpVersion = "VERSION %s", dpFor = "FOR GAME %s", -- the panel's version line, joined by " · " with the state word
-        categoryLine = "CATEGORY: %s",
-        whoNeeds = "WHO NEEDS IT: %s",                 -- story 12's scope words
+        dpFor = "FOR GAME %s",                         -- the panel's version line, joined by " · " with the state word
+        -- UI design system story 4: the panel's captions (CATEGORY is category's), each beside its value
+        whoNeedsCaption = "WHO NEEDS IT",              -- its value: story 12's scope words
         source = "SOURCE: %s",                         -- the catalog's repo, text only
         noModSelected = "NO MOD SELECTED",
         modListChanged = "MOD LIST CHANGED",           -- a click on a mod the list no longer shows

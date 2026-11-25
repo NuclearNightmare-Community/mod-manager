@@ -45,6 +45,13 @@ function F.new()
         end
         -- UI-18: a vertical panel in a row holds only text and images, at most 8; a list's onFocus and side; selected
         local pl = opts.place
+        -- UI design system story 4 (Nucleus 0.41.0, story 3): place.area ("tabs" | "banner") goes only with screen, on
+        -- a window opened with a title (a panel), never with corner or absolute
+        if type(pl) == "table" and pl.area ~= nil then
+            assert(pl.area == "tabs" or pl.area == "banner", kind .. ".create: area must be one of tabs, banner")
+            assert(pl.screen and U.titled[pl.screen.id], kind .. ".create: area needs a panel window")
+            assert(pl.corner == nil and pl.absolute == nil, kind .. ".create: area and corner are exclusive")
+        end
         if type(pl) == "table" and pl.panel then
             local pe = U.els[pl.panel]
             assert(pe and pe.kind == "panel", kind .. ".create: place.panel is not a panel")
@@ -306,6 +313,36 @@ function F.new()
         return false
     end
     U.list = { create = function(o) return create("list", o) end, setVisible = vis("list") }
+    -- UI design system story 4: core.ui.notice (Nucleus 0.37.0; core story 59): level info | warn | error, text at most
+    -- 160 bytes, an action { label 1-32 bytes, onClick }; set changes only the keys given ({} raises). U.noticeClick(id)
+    -- is a click on its action.
+    local function validNotice(o, what)
+        assert(o.level == nil or o.level == "info" or o.level == "warn" or o.level == "error", what .. ": level")
+        assert(o.text == nil or (type(o.text) == "string" and #o.text <= 160), what .. ": text")
+        if o.action ~= nil and o.action ~= false then
+            assert(type(o.action) == "table" and type(o.action.label) == "string" and #o.action.label >= 1 and #o.action.label <= 32
+                and type(o.action.onClick) == "function", what .. ": action")
+        end
+    end
+    U.notice = {
+        create = function(o)
+            validNotice(o, "notice.create")
+            assert(type(o.place) == "table" and o.place.row == nil and o.place.list == nil, "notice.create: never in a row or a list")
+            return create("notice", o)
+        end,
+        set = function(h, c) rec("notice.set", h, c) assert(type(c) == "table" and next(c) ~= nil, "notice.set: empty") validNotice(c, "notice.set")
+            local el = elOf(h)
+            for k, v in pairs(c) do if v == false then el[k] = nil else el[k] = v end end end,
+        setVisible = vis("notice"),
+        isShown = function(h) return elOf(h).visible == true end,
+    }
+    function U.noticeClick(id)
+        local el = U.byId[id]
+        assert(el and el.kind == "notice", "no notice " .. id)
+        if not el.visible or not el.action then return false end
+        inHook(el.action.onClick, el.handle)
+        return true
+    end
     local function dispatch(info) for _, w in ipairs(U.watchers) do w(U.windows[info.id], info) end end
     local function closeOne(id, reason)
         U.open[id] = nil
@@ -321,9 +358,30 @@ function F.new()
     end
     U.actions = {}
     U.sizes = {}
+    U.titled, U.titles, U.themes = {}, {}, {}
+    local function validLabel(v, what)
+        if type(v) == "table" then
+            assert(type(v.en) == "string", what .. " needs an en string")
+            for _, s in pairs(v) do assert(type(s) == "string" and #s >= 1 and #s <= 64, what .. ": 1 to 64 bytes") end
+        else
+            assert(type(v) == "string" and #v >= 1 and #v <= 64 and not v:find("[%z\1-\31\127]"), what .. " must be a string of 1 to 64 bytes, got " .. tostring(v))
+        end
+    end
     U.screen = {
         open = function(o)
             rec("screen.open", o)
+            -- UI design system story 1 / 3 (Nucleus 0.41.0): theme nightmare | nucleus; title and eyebrow (1-64 bytes or
+            -- a table by language with en; eyebrow needs title) make the window a panel (applied at a fresh open)
+            for k in pairs(o) do
+                assert(({ id = true, close = true, actions = true, over = true, returnTo = true, size = true, dismiss = true, theme = true,
+                    title = true, eyebrow = true })[k], "screen.open: unknown key " .. tostring(k))
+            end
+            assert(o.theme == nil or o.theme == "nightmare" or o.theme == "nucleus", "screen.open: theme must be nightmare or nucleus")
+            if o.title ~= nil then validLabel(o.title, "screen.open: title") end
+            if o.eyebrow ~= nil then
+                assert(o.title ~= nil, "screen.open: eyebrow needs title")
+                validLabel(o.eyebrow, "screen.open: eyebrow")
+            end
             -- core story 55: size = { w = 320..3840, h = 240..2160 } (integers)
             if o.size ~= nil then
                 assert(type(o.size) == "table" and math.type(o.size.w) == "integer" and o.size.w >= 320 and o.size.w <= 3840
@@ -346,6 +404,9 @@ function F.new()
             local w = U.windows[o.id]
             if not w then w = handle("window", o.id) U.windows[o.id] = w end
             if not U.open[o.id] then
+                U.titled[o.id] = o.title ~= nil or nil
+                U.titles[o.id] = { title = o.title, eyebrow = o.eyebrow }
+                U.themes[o.id] = o.theme
                 U.open[o.id] = true
                 U.order[#U.order + 1] = o.id
                 dispatch({ event = "opened", id = o.id, reason = "screen.open" })

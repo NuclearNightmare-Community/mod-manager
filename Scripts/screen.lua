@@ -9,9 +9,10 @@
 --   view:openConfigure(n, settings)   the Configure window for row n of view.data, on top; settings = describe's list
 --                                     ({} for none)
 --   view:fillSettings(settings)       new values into the open Configure window's controls
---   view:setConfigureProblems(lines)  the Configure window's problem lines
 --   view:setControl(i, value)         sets setting i's control back without a callback
---   view:setCfgMessage(text | nil)    Configure's message line
+--   view:setCfgMessage(text | nil)    Configure's note line: NOT SAVED (...) in place of CHANGES APPLY AT ONCE.
+--   view:resetRow() / resetAll()      UI design system story 4: Y and X on Configure (the focused setting, or every
+--                                     one that differs, back to its default through onSetting)
 --   view:openRevoked(list) / fillRevoked(list) / closeRevoked() / isRevokedOpen() / setRevokedMessage(text): the
 --                                     revoked window, id "revoked" (v2 story 6)
 -- Callbacks the caller sets (main.lua wraps each in pcall): onConfirm(), onSetting(i, value), onRevokedUpdate(id),
@@ -19,11 +20,10 @@
 --
 -- Elements are created once per session and reused on every open: a window's elements stay created across closes and
 -- attach again on the next open of the same id (core's screen host). Rows are made as they are first needed; rows above
--- the current count are hidden, never removed. The Configure window stacks its heading, its detail lines, its problem
--- lines, its settings list (or NO SETTINGS) and its message line in its top-left corner.
+-- the current count are hidden, never removed. UI design system story 4: every window opens in the nucleus theme;
+-- Configure is a standard panel titled with the mod's name (its settings list, or NO SETTINGS, and its note line).
 local Screen = {}
 Screen.__index = Screen
-local CORE_FOLDER = "Nucleus"
 
 Screen.ICON = 28           -- icons and icon buttons, square, canvas units
 -- Layout budget of the dialogs' lists (layout units): LIST_RESERVE from the height, SIDE_RESERVE from the width.
@@ -35,13 +35,17 @@ Screen.REVOKED_REASON = 120  -- characters of a reason shown
 Screen.REVOKED_LIST_H = 420
 Screen.REVOKED_FILL = { name = 3, ver = 1 }
 Screen.RED = { r = 0.85, g = 0.1, b = 0.1, a = 1 } -- the revoked badge's tint
--- Configure: its settings list's height is the layout height less CFG_RESERVE (heading, four detail lines, the message
--- line, BACK, the card's chrome) and PROBLEM_H per problem line shown; at least CFG_LIST_MIN. Story 12's RUNS ON line is
--- the fourth detail line: one more body line, so PROBLEM_H (a body line and its gap) more than the 540 for three.
-Screen.CFG_RESERVE = 540 + 46
-Screen.PROBLEM_H = 46
-Screen.CFG_LIST_MIN = 96
-Screen.MAX_PROBLEM_LINES = 8
+-- UI design system story 4: Configure, a standard panel (nucleus) of CFG_SIZE: its body CFG_BODY is the card less its
+-- padding (2 x 24) and the footer (the hint bar 40 + its gap 12); CFG_NOTE_H the note line under the list (its 12-unit
+-- inset, the line, room to spare). TITLE_MAX: a panel title's bytes (core's limit). The custom-value marker: our own
+-- img/custom.png (a white disc, img/draw.ps1) MARKER units square, tinted CUSTOM (#e8b84a, linear).
+Screen.CFG_SIZE = { w = 900, h = 660 }
+Screen.CFG_BODY = { w = 900 - 2 * 24, h = 660 - 2 * 24 - 52 }
+Screen.CFG_NOTE_H = 48
+Screen.TITLE_MAX = 64
+Screen.MARKER = 8
+Screen.CUSTOM_IMAGE = { file = "img/custom.png", minPx = 32 }
+Screen.CUSTOM = { r = 0.807, g = 0.479, b = 0.069, a = 1 }
 Screen.MAX_SETTINGS = 64
 Screen.SETTING_FILL = { label = 3, control = 2 }
 Screen.MAX_TEXT = 256      -- core's text cap (characters); longer texts are cut here, so core never warns
@@ -113,7 +117,7 @@ end
 function Screen:openConfirm(text)
     local ui = self.ui
     text = cut(text, Screen.MAX_TEXT)
-    self.confirmWin = ui.screen.open{ id = "confirm" }
+    self.confirmWin = ui.screen.open{ id = "confirm", theme = "nucleus" }
     if not self.confirmMade then
         local function at() return { screen = self.confirmWin, corner = "top-left", gap = "normal" } end
         self.confirmText = ui.text.create{ id = "confirm.text", text = text, place = at(), style = { font = "body" } }
@@ -137,7 +141,7 @@ end
 function Screen:openAlert(text)
     local ui = self.ui
     text = cut(text, Screen.MAX_TEXT)
-    self.alertWin = ui.screen.open{ id = "alert" }
+    self.alertWin = ui.screen.open{ id = "alert", theme = "nucleus" }
     if not self.alertText then
         self.alertText = ui.text.create{ id = "alert.text", text = text,
             place = { screen = self.alertWin, corner = "top-left", gap = "normal" }, style = { font = "body" } }
@@ -228,7 +232,7 @@ end
 
 function Screen:openRevoked(list)
     local ui = self.ui
-    self.revWin = ui.screen.open{ id = "revoked" }
+    self.revWin = ui.screen.open{ id = "revoked", theme = "nucleus" }
     if not self.rv then self:buildRevoked() else ui.text.set(self.rv.title, self:str("revokedTitle")) end
     self:setRevokedMessage(nil)
     self:fillRevoked(list)
@@ -251,81 +255,46 @@ end
 
 -- ---------------------------------------------------------------- Configure
 
--- The Configure window's detail lines for a row: heading, VERSION, NUCLEUS, GAME BUILD, RUNS ON (story 12). v2 story
--- 13: the NUCLEUS line says the need in words (rows.lua needText against the installed core in self.data), never the
--- raw need string: "NEEDS NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0"; NUCLEUS and the unknown mark without a need.
-function Screen:configureLines(row)
-    local unknown = self:str("unknown")
-    local need = self:str("nucleus") .. " " .. unknown
-    if row.need then
-        local core
-        for _, r in ipairs(self.data or {}) do
-            if r.state == "locked" and type(r.folder) == "string" and r.folder:lower() == CORE_FOLDER:lower() then core = r end
-        end
-        local function f(key, ...) return self:fmt(key, ...) end
-        local Rows = require("rows") -- (loaded on use: rows.lua needs core's pure modules)
-        need = self:fmt("needsVersion", (Rows.needText(core and core.name or self:str("nucleus"), row.need, core and (core.version or unknown) or nil,
-            { off = false, floor = core and core.floor, fmt = f })))
-    end
-    return {
-        title = row.name,
-        ver = self:str("version") .. " " .. self:versionText(row),
-        need = need,
-        build = self:str("gameBuild") .. " " .. (row.build or unknown),
-        scope = self:scopeLine(row),
-    }
-end
-
-function Screen:cfgListSize(nProblems)
-    local size = self.size or { w = 1920, h = 1080 }
-    local h = size.h - Screen.CFG_RESERVE - Screen.PROBLEM_H * (nProblems or 0)
-    return { w = size.w - Screen.SIDE_RESERVE, h = math.max(Screen.CFG_LIST_MIN, h) }
-end
-
--- Configure's elements, once: heading, VERSION, NUCLEUS, GAME BUILD, RUNS ON, the problem lines, NO SETTINGS, the settings
--- list and the message line, in that corner-stack order (all hidden that have nothing to show).
-function Screen:buildConfigure(l)
+-- UI design system story 4 (MM 7, the mockup DS_ModConfigure): Configure is a smaller standard panel in the nucleus
+-- theme, CFG_SIZE, titled with the mod's name under the eyebrow CONFIGURE. Its body (CFG_BODY: the card less its
+-- padding and the footer; no tab bar) holds only the settings list (at the body's top left, the body's width, its
+-- height less the note line), NO SETTINGS when there are none, and one note line under the list: CHANGES APPLY AT ONCE.,
+-- or the NOT SAVED message while one stands. The version, the needs, the game build, where it runs and the problems are
+-- the details panel's. Its key hints: A CHANGE, Y RESET ROW, X RESET ALL and B BACK.
+function Screen:buildConfigure()
     local ui = self.ui
-    local function at() return { screen = self.cfgWin, corner = "top-left", gap = "normal" } end
-    local cfg = { problems = {}, problemText = {}, problemShown = {} }
-    cfg.title = ui.text.create{ id = "cfg.title", text = l.title, place = at(), style = { font = "title" } }
-    cfg.ver = ui.text.create{ id = "cfg.ver", text = l.ver, place = at(), style = { font = "body" } }
-    cfg.need = ui.text.create{ id = "cfg.need", text = l.need, place = at(), style = { font = "body" } }
-    cfg.build = ui.text.create{ id = "cfg.build", text = l.build, place = at(), style = { font = "body" } }
-    cfg.scope = ui.text.create{ id = "cfg.scope", text = l.scope, place = at(), style = { font = "body" } }
-    for k = 1, Screen.MAX_PROBLEM_LINES do
-        cfg.problems[k] = ui.text.create{ id = "cfg.p" .. k, text = "", place = at(), style = { font = "body" } }
-        ui.text.setVisible(cfg.problems[k], false)
-        cfg.problemText[k], cfg.problemShown[k] = "", false
-    end
-    cfg.none = ui.text.create{ id = "cfg.none", text = self:str("noSettings"), place = at(), style = { font = "body" } }
+    local win = self.cfgWin
+    local cfg = {}
+    cfg.none = ui.text.create{ id = "cfg.none", text = self:str("noSettings"), place = { screen = win, corner = "top-left", gap = "normal" }, style = { font = "body" } }
     cfg.noneShown = true
-    cfg.listSize = self:cfgListSize(0)
-    cfg.list = ui.list.create{ id = "cfg.list", size = cfg.listSize, place = at() }
+    cfg.list = ui.list.create{ id = "cfg.list", size = Screen.cfgListSize(), place = { screen = win, absolute = { anchor = "top-left", x = 0, y = 0 } },
+        onFocus = function(_, row) self:onSettingFocus(row) end }
     cfg.listShown = true
-    cfg.msg = ui.text.create{ id = "cfg.msg", text = "", place = at(), style = { font = "body" } }
+    cfg.note = ui.text.create{ id = "cfg.note", text = self:str("cfgNote"), place = { screen = win, corner = "bottom-left", gap = "tight" }, style = { font = "meta" } }
+    cfg.noteText, cfg.noteShown = self:str("cfgNote"), true
+    cfg.msg = ui.text.create{ id = "cfg.msg", text = "", place = { screen = win, corner = "bottom-left", gap = "tight" }, style = { font = "meta" } }
     ui.text.setVisible(cfg.msg, false)
     cfg.msgShown, cfg.msgText = false, ""
+    cfg.hintSig = nil
+    cfg.hints = ui.hints.create{ id = "cfg.hints", place = { screen = win }, items = self:cfgHintItems(), back = true }
     self.cfg = cfg
 end
 
-function Screen:setConfigureProblems(lines)
-    local cfg = self.cfg
-    if not cfg then return end
-    local ui = self.ui
-    local n = math.min(#(lines or {}), Screen.MAX_PROBLEM_LINES)
-    for k = 1, Screen.MAX_PROBLEM_LINES do
-        local t = k <= n and cut(lines[k], Screen.MAX_TEXT) or nil
-        if t and cfg.problemText[k] ~= t then ui.text.set(cfg.problems[k], t); cfg.problemText[k] = t end
-        if cfg.problemShown[k] ~= (t ~= nil) then ui.text.setVisible(cfg.problems[k], t ~= nil); cfg.problemShown[k] = t ~= nil end
-    end
-    local size = self:cfgListSize(n)
-    if cfg.listSize.w ~= size.w or cfg.listSize.h ~= size.h then
-        cfg.listSize = size
-        cfg.list = ui.list.create{ id = "cfg.list", size = size, place = { screen = self.cfgWin, corner = "top-left", gap = "normal" } }
-    end
+-- The settings list's box: the body's width, its height less the note line.
+function Screen.cfgListSize()
+    return { w = Screen.CFG_BODY.w, h = Screen.CFG_BODY.h - Screen.CFG_NOTE_H }
 end
 
+-- Configure's key hints: A CHANGE, Y RESET ROW, X RESET ALL (a click runs it too); core draws B BACK at the right.
+function Screen:cfgHintItems()
+    return {
+        { key = "a", label = self:str("change") },
+        { key = "y", label = self:str("resetRow"), onClick = function() self:resetRow() end },
+        { key = "x", label = self:str("resetAll"), onClick = function() self:resetAll() end },
+    }
+end
+
+-- The note line, or the NOT SAVED message in its place while one stands (nil: the note again).
 function Screen:setCfgMessage(text)
     local cfg = self.cfg
     if not cfg then return end
@@ -335,6 +304,48 @@ function Screen:setCfgMessage(text)
         if cfg.msgText ~= text then ui.text.set(cfg.msg, text); cfg.msgText = text end
     end
     if cfg.msgShown ~= (text ~= nil) then ui.text.setVisible(cfg.msg, text ~= nil); cfg.msgShown = text ~= nil end
+    if cfg.noteShown ~= (text == nil) then ui.text.setVisible(cfg.note, text == nil); cfg.noteShown = text == nil end
+end
+
+-- A list row got the focus (core's onFocus, inside its hook): the focused setting, for RESET ROW.
+function Screen:onSettingFocus(row)
+    local id = row and row.id
+    self.cfgFocus = type(id) == "string" and tonumber(id:match("^s(%d+)$")) or nil
+end
+
+-- UI design system story 4: a setting's value as the player set it (a restart setting's saved value while its change
+-- waits for the restart, else its value), whether it can be reset (a control the player changes, not lobby-only, with a
+-- declared default) and whether it differs from its default (the custom marker).
+function Screen.currentOf(e)
+    if e.saved ~= nil then return e.saved end
+    return e.value
+end
+function Screen.resettable(e)
+    return type(e) == "table" and not e.readOnly and e.changeable ~= "lobby" and e.default ~= nil and Screen.controlOf(e) ~= "ro"
+end
+function Screen.isCustom(e)
+    if type(e) ~= "table" or e.readOnly or e.default == nil then return false end
+    local v = Screen.currentOf(e)
+    return v ~= nil and v ~= e.default
+end
+
+-- Y (RESET ROW): the focused setting back to its default, through onSetting (a changed control's path); nothing for a
+-- setting that can't be reset or already is its default. X (RESET ALL): every such setting that differs, no confirm.
+-- Each returns how many it asked to set.
+function Screen:resetRow()
+    local i = self.cfgFocus
+    local e = i and self.settings and self.settings[i]
+    if not (Screen.resettable(e) and Screen.isCustom(e)) then return 0 end
+    self:onSettingChange(i, e.default)
+    return 1
+end
+function Screen:resetAll()
+    local n = 0
+    for i, e in ipairs(self.settings or {}) do
+        if i > Screen.MAX_SETTINGS then break end
+        if Screen.resettable(e) and Screen.isCustom(e) then self:onSettingChange(i, e.default); n = n + 1 end
+    end
+    return n
 end
 
 -- What control a declared setting gets: "cb" (bool), "ch" (enum), "sl" (bounded int/number), else "ro" (a text: the
@@ -363,12 +374,15 @@ end
 
 local CONTROL_KINDS = { "cb", "ch", "sl", "ro" }
 
--- Setting row i (made once).
+-- Setting row i (made once): the custom-value marker (an image cell that keeps its size: empty while the setting is its
+-- default), the label (rowTitle), the controls, the restart mark.
 function Screen:makeSettingRow(i)
     local ui = self.ui
     local p = "s" .. i
     local sc = { row = ui.row.create{ id = p, place = { list = self.cfg.list } }, visible = true, controls = {}, shown = {} }
-    sc.lbl = ui.text.create{ id = p .. ".lbl", text = "", place = { row = sc.row, fill = Screen.SETTING_FILL.label }, style = { font = "body", overflow = "ellipsis" } }
+    sc.mk = ui.image.create{ id = p .. ".mk", place = { row = sc.row }, size = Screen.MARKER, style = { tint = Screen.CUSTOM } }
+    sc.custom = false
+    sc.lbl = ui.text.create{ id = p .. ".lbl", text = "", place = { row = sc.row, fill = Screen.SETTING_FILL.label }, style = { font = "heading", overflow = "ellipsis" } }
     sc.lblText = ""
     self.sCells[i] = sc
     self.sMade = i
@@ -472,6 +486,12 @@ function Screen:fillSettings(settings)
         end
         local rsTip = e.restart and self:str("appliesAfterRestart") or nil
         if sc.rsTip ~= rsTip then ui.image.setTooltip(sc.rs, rsTip); sc.rsTip = rsTip end
+        -- UI design system story 4: the custom marker while the value differs from the default
+        local custom = Screen.isCustom(e)
+        if sc.custom ~= custom then
+            ui.image.set(sc.mk, { image = custom and { file = Screen.CUSTOM_IMAGE.file, minPx = Screen.CUSTOM_IMAGE.minPx } or false })
+            sc.custom = custom
+        end
         if not sc.visible then ui.row.setVisible(sc.row, true); sc.visible = true end
     end
     for i = count + 1, self.sMade do
@@ -494,26 +514,36 @@ function Screen:setControl(i, value)
     end
 end
 
+-- Configure's panel title: the mod's name (control bytes as spaces), cut to TITLE_MAX bytes; - when it has none.
+function Screen.cfgTitle(row)
+    local t = Screen.clean(row and row.name, Screen.TITLE_MAX)
+    if t:match("^%s*$") then t = Screen.clean(row and (row.folder or row.key), Screen.TITLE_MAX) end
+    if t:match("^%s*$") then t = "-" end
+    return t
+end
+
 function Screen:openConfigure(n, settings)
     local row = self.data[n]
     if not row then return nil end
     local ui = self.ui
-    local l = self:configureLines(row)
     self.cfgRow = n
-    if self.cfgMade then
-        ui.text.set(self.cfg.title, l.title)
-        ui.text.set(self.cfg.ver, l.ver)
-        ui.text.set(self.cfg.need, l.need)
-        ui.text.set(self.cfg.build, l.build)
-        ui.text.set(self.cfg.scope, l.scope)
-        self.cfgWin = ui.screen.open{ id = "configure" }
-    else
-        self.cfgWin = ui.screen.open{ id = "configure" }
-        self:buildConfigure(l)
+    self.cfgWin = ui.screen.open{ id = "configure", theme = "nucleus", title = Screen.cfgTitle(row), eyebrow = self:str("configureEyebrow"),
+        size = { w = Screen.CFG_SIZE.w, h = Screen.CFG_SIZE.h }, actions = { x = function() self:resetAll() end, y = function() self:resetRow() end } }
+    if not self.cfgMade then
+        self:buildConfigure()
         self.cfgMade = true
+    else
+        local cfg = self.cfg
+        if cfg.noteText ~= self:str("cfgNote") then ui.text.set(cfg.note, self:str("cfgNote")); cfg.noteText = self:str("cfgNote") end
     end
+    local items = self:cfgHintItems()
+    local sig = items[1].label .. "|" .. items[2].label .. "|" .. items[3].label
+    if self.cfg.hintSig ~= sig then
+        if self.cfg.hintSig ~= nil then ui.hints.set(self.cfg.hints, items) end
+        self.cfg.hintSig = sig
+    end
+    self.cfgFocus = nil
     self:setCfgMessage(nil)
-    self:setConfigureProblems(row.st and row.st.lines or {})
     self:fillSettings(settings or {})
     return self.cfgWin
 end

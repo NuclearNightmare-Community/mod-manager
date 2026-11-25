@@ -13,7 +13,7 @@
 # build.ps1 both use this list).
 $ModScripts = 'main.lua', 'json.lua', 'inventory.lua', 'strings.lua', 'screen.lua', 'status.lua', 'modstxt.lua', 'files.lua', 'state.lua', 'catalog.lua', 'browse.lua', 'rows.lua', 'manager.lua'
 # v2 story 13: the img/ files a deploy installs and a release ships under ue4ss/Mods/<name>/img/ (our own art: img/draw.ps1).
-$ModImages = 'paused.png'
+$ModImages = 'paused.png', 'custom.png'
 
 # Core's id (distribution story 13, mod-ids.md).
 $CoreId = 'nuclearnightmare-community.nucleus'

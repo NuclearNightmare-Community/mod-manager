@@ -49,7 +49,7 @@
 -- for every update of a mod that is on, with the missing or too old dependencies (Catalog.installSetMany). Pausing is
 -- worded PAUSE MODS / RESUME MODS (the user, 2026-11-23): PAUSE MODS in the footer, RESUME MODS only in the window's
 -- notice slot and the title-screen notice "MODS PAUSED (<n>) · RESUME".
-local CORE, NEED, ME = "Nucleus", ">=0.36.0", "ModManager"
+local CORE, NEED, ME = "Nucleus", ">=0.41.0", "ModManager"
 local ENTRY = "manage"
 local MAX_WARN_KEYS = 64     -- distinct warnings logged per session; then one line says the rest are dropped
 local MAX_LOGGED_ROWS = 512  -- distinct mods whose data is logged per session
@@ -666,7 +666,8 @@ local function start(core)
         end)
     end
     -- A control's change arrives inside its hook too: saved and redrawn through soon. Nothing is saved if Configure
-    -- shows another mod by then, or setting i is another key.
+    -- shows another mod by then, or setting i is another key. UI design system story 4: Y (RESET ROW) and X (RESET ALL)
+    -- come this way too, with the setting's default as the value.
     view.onSetting = function(i, value)
         local e0 = view.settings and view.settings[i]
         local key0, cfg0 = e0 and e0.key, cfgKey
@@ -687,10 +688,7 @@ local function start(core)
                 session.settingsPending[cfgKey] = anyPending(list) or nil
                 view:fillSettings(list)
                 view:setCfgMessage(nil)
-                refresh()
-                local n = view.cfgRow
-                local row = n and view.data[n]
-                if row and row.key == cfgKey then view:setConfigureProblems(row.st and row.st.lines or {}) end
+                refresh() -- (UI design system story 4: Configure shows no problem lines; the details panel does)
             else
                 local why = okC and tostring(reason) or tostring(res)
                 local code = okC and (why:match("^([%w%-]+)") or "refused") or "error"

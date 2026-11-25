@@ -217,14 +217,16 @@ local function fakeRestart(core, o)
 end
 local function connect(core) W.connects[1].onReady(core) end
 local function lines(pat) local r = {} for _, l in ipairs(W.printed) do if l:find(pat) then r[#r + 1] = l end end return r end
--- v2 story 9: the one window's row m<n> whose name line starts with name (the name, two spaces, the version).
+-- v2 story 9: the one window's row m<n> whose name is name (UI design system story 4: the name m<n>.nm and the version
+-- m<n>.vr are two texts).
 local function rowOf(U, name)
     for n = 1, 256 do
         local el = U.byId["m" .. n .. ".nm"]
         if not el then return nil end
-        if U.byId["m" .. n].visible and el.text:sub(1, #name + 2) == name .. "  " then return n end
+        if U.byId["m" .. n].visible and el.text == name then return n end
     end
 end
+local function nameVer(U, n) return U.byId["m" .. n .. ".nm"].text .. "  " .. U.byId["m" .. n .. ".vr"].text end
 -- v2 story 13: row n's flag icon (needs, revoked: "warning"; staged, update: "restart"), else "restart" for a change
 -- waiting for a restart (the state column's ON / OFF AFTER RESTART), else "".
 local function icons(U, n)
@@ -277,24 +279,25 @@ do -- Nucleus missing: exactly one [ModManager] line, the bootstrap's own.
     eq(#W.connects, 0, "no core: no connect")
     restore()
 end
-do -- Nucleus present: connect{ mod = "ModManager", need = ">=0.36.0" }, nothing logged before it answers.
+do -- Nucleus present: connect{ mod = "ModManager", need = ">=0.41.0" }, nothing logged before it answers.
     boot()
     eq(#W.connects, 1, "connect called once")
     local c = W.connects[1]
-    ok(c.mod == "ModManager" and c.need == ">=0.36.0", "connect{ mod = 'ModManager', need = '>=0.36.0' }", tostring(c.mod) .. " " .. tostring(c.need))
+    ok(c.mod == "ModManager" and c.need == ">=0.41.0", "connect{ mod = 'ModManager', need = '>=0.41.0' }", tostring(c.mod) .. " " .. tostring(c.need))
     eq(#W.printed, 0, "nothing printed during main.lua")
-    c.onFail("Nucleus 0.20.0 is older than ModManager needs (>=0.36.0). Update Nucleus.")
+    c.onFail("Nucleus 0.20.0 is older than ModManager needs (>=0.41.0). Update Nucleus.")
     eq(#W.printed, 0, "onFail adds no line (connect's is the only one)")
     eq(W.iterations, 0, "onFail scans nothing")
     eq(#W.writes, 0, "onFail writes nothing")
     restore()
 end
-do -- mod.json and main.lua: 0.12.0 (v2 story 13) installs with and needs Nucleus 0.36.0 (core story 55's shared UI pieces).
+do -- mod.json and main.lua: 0.12.0 installs with and needs Nucleus 0.41.0 (UI design system story 4: the standard panel,
+    -- the nucleus theme, a lower panel's title hidden under Configure).
     local mj = assert(realOpen(ROOT .. "/mod.json", "rb")):read("a")
-    ok(mj:find('"version": ">=0.36.0"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.36.0")
+    ok(mj:find('"version": ">=0.41.0"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.41.0")
     ok(mj:find('"version": "0.12.0"', 1, true), "mod.json version 0.12.0")
     local src = assert(realOpen(MAIN, "rb")):read("a")
-    ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.36.0", "ModManager"', 1, true), "main.lua NEED >=0.36.0 (the new Nucleus: tabs, hints, a fixed card)")
+    ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.41.0", "ModManager"', 1, true), "main.lua NEED >=0.41.0 (the standard panel and the nucleus theme)")
 end
 
 -- ---------------------------------------------------------------- start
@@ -323,7 +326,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(#U.entries, 1, "one menu entry")
     local e = U.entries[1]
     ok(e.id == "manage" and e.style == "options" and e.label.en == "MANAGE MODS" and type(e.onClick) == "function", "entry{ id = 'manage', label = { en = 'MANAGE MODS' }, style = 'options' }")
-    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.36%.0$"), 1, "one READY line after onReady")
+    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.41%.0$"), 1, "one READY line after onReady")
     eq(W.iterations, 1, "onReady scans once (the session baseline)")
     eq(U.count("screen.open"), 0, "no window before a click")
     eq(#W.writes, 0, "onReady writes nothing")
@@ -332,9 +335,9 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(W.iterations, 2, "a click reads the game folder once (the running game and the rows)")
     eq(U.count("screen.open"), 1, "and opens the main window")
     eq(#lines("^%[ModManager%] OPEN rows=7 total=7 lang=en game=V8%.2%.3 build=%- us=0$"), 1, "OPEN line: rows, the running game (build unknown on a dev copy)")
-    eq(U.byId["m1.nm"].text, "Nucleus  0.12.1", "row 1 Nucleus")
-    eq(U.byId["m2.nm"].text, "Mod Manager  0.2.0", "row 2 Mod Manager")
-    eq(U.byId.list.size.w, 1452 - 32 - 560 - 16, "1280x720 lays out at 1920 layout units: the fixed card's list box")
+    eq(nameVer(U, 1), "Nucleus  0.12.1", "row 1 Nucleus")
+    eq(nameVer(U, 2), "Mod Manager  0.2.0", "row 2 Mod Manager")
+    eq(U.byId.list.size.w, 1452 - 48 - 560 - 24, "1280x720 lays out at 1920 layout units: the panel body's list box")
     eq(#lines("^%[ModManager%] TAB installed shown=7 total=7$"), 1, "TAB installed")
     eq(#lines("^%[ModManager%] MROW installed %S+ state=%a+ flag=%a+ act=%a+$"), 7, "one MROW per row")
     eq(#lines("^%[ModManager%] MOD %d "), 7, "each mod's data logged")
@@ -374,12 +377,11 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(#lines("^%[ModManager%] CONFIGURE 1 Nucleus$"), 1, "Nucleus's dimmed CONFIGURE opens Configure")
     eq(#lines("^%[ModManager%] ACTION configure nuclearnightmare%-community%.nucleus$"), 1, "ACTION configure")
     eq(W.delayed, d0 + 1, "Configure is built on the next game-thread tick (outside the click hook)")
-    ok(U.byId["cfg.need"].text == "NUCLEUS -" and U.byId["cfg.none"].visible, "Nucleus: NUCLEUS -, NO SETTINGS")
+    ok(U.titles.configure.title == "Nucleus" and U.byId["cfg.none"].visible, "Nucleus: its Configure panel, NO SETTINGS")
     U.back("configure")
     configure(U, "ModManagerFixture")
-    eq(U.byId["cfg.need"].text, "NEEDS NUCLEUS 0.1.0 OR LATER · YOU HAVE 0.12.1", "the fixture's NUCLEUS line, in words")
-    eq(U.byId["cfg.build"].text, "GAME BUILD V0.0.0 1", "the fixture's Configure lines")
-    ok(U.byId["cfg.p1"].text:find("^MADE FOR GAME V0%.0%.0") and U.byId["cfg.p3"].text == "NEEDS MOD MANAGER BASE 2.0.0 OR LATER · YOU HAVE 1.0.0" and not U.byId["cfg.p4"].visible, "Configure: one line per status problem")
+    ok(U.titles.configure.title == "ModManagerFixture" and U.titles.configure.eyebrow == "CONFIGURE", "the fixture's Configure panel: its name under CONFIGURE")
+    ok(U.byId["cfg.need"] == nil and U.byId["cfg.build"] == nil and U.byId["cfg.p1"] == nil, "story 4: no need, build or problem lines in Configure (the details panel's)")
 
     -- A fault in a click: one WARN with context; the next click still works.
     U.noMenu = true
@@ -910,13 +912,45 @@ do -- Configure's controls; SET; a refusal; a raise; a restart setting.
     eq(#lines("^%[ModManager%] STATUS ModManagerFixture build,dep,restart | "), 1, "the fixture: build, dependency, restart")
     ok(U.byId["dp.st1"].visible and not U.byId["dp.st4"], "the panel: its first status lines (of four), as many as its box holds")
     ok(bannerOn(U) and U.byId.quit.visible, "banner and QUIT GAME")
-    ok(U.byId["cfg.p4"].visible and U.byId["cfg.p4"].text == "A SETTING APPLIES AFTER A RESTART", "Configure's problem lines refreshed")
+
     ok(not U.byId["s4.rs"].dimmed, "the restart mark undimmed")
     -- a later open still sees it pending (describe at the open)
     U.back("configure"); U.open.main = nil; U.entries[1].onClick()
     eq(#lines("^%[ModManager%] STATUS ModManagerFixture build,dep,restart | "), 1, "pending after reopening (no new STATUS line)")
     ok(bannerOn(U), "pending after reopening: the banner")
     eq(#W.writes, 0, "settings never write a file of the Mod Manager's own (only through core.settings)")
+    restore()
+end
+
+do -- UI design system story 4: Configure's custom markers, RESET ROW (Y) and RESET ALL (X) through the SET path; nothing
+    -- for a setting without a default or a read-only one; a refused reset: NOT SAVED and the control back.
+    local core, U = session()
+    local fx = rowOf(U, "ModManagerFixture")
+    cfgN(U, fx)
+    ok(U.byId["s1.mk"].image == nil and U.byId["s3.mk"].image == nil, "every setting at its default: no marker")
+    U.toggle("s1.cb"); U.pick("s3.ch", 2)
+    ok(U.byId["s1.mk"].image and U.byId["s3.mk"].image, "two settings off their defaults: two markers")
+    U.setFocus("configure", "s1.cb")
+    ok(U.key("y"), "Y")
+    eq(#lines("^%[ModManager%] SET ModManagerFixture flag=false$"), 1, "Y: SET flag=false (its default)")
+    ok(U.byId["s1.mk"].image == nil and U.byId["s1.cb"].checked == false and U.byId["s3.mk"].image ~= nil, "Y: its marker gone, its box back; the other stays")
+    U.toggle("s1.cb")
+    local n0 = #core.settings.sets
+    U.key("x")
+    eq(#core.settings.sets - n0, 2, "X: two sets (RESET ALL, no confirm)")
+    ok(#lines("^%[ModManager%] SET ModManagerFixture flag=false$") == 2 and #lines("^%[ModManager%] SET ModManagerFixture mode=one$") == 1, "X: SET flag=false and mode=one")
+    ok(U.byId["s1.mk"].image == nil and U.byId["s3.mk"].image == nil, "X: every marker gone")
+    n0 = #core.settings.sets
+    U.setFocus("configure", "s5.ro"); U.key("y")
+    U.setFocus("configure", "s2.sl"); U.key("y")
+    U.key("x")
+    eq(#core.settings.sets, n0, "nothing for a read-only setting, one at its default, or nothing custom")
+    -- a refused reset
+    U.pick("s3.ch", 3)
+    core.settings.refuse = "write-failed disk full"
+    U.setFocus("configure", "s3.ch"); U.key("y")
+    ok(U.byId["cfg.msg"].visible and U.byId["cfg.msg"].text == "NOT SAVED (write-failed)" and not U.byId["cfg.note"].visible, "refused: NOT SAVED (write-failed) in the note's place")
+    ok(U.byId["s3.ch"].index == 3 and U.byId["s3.mk"].image ~= nil, "refused: the control put back, the marker stays")
     restore()
 end
 
@@ -1231,7 +1265,7 @@ do -- German: the entry label table carries every language; the window follows t
     W.lang = "de-AT"
     core.ui.entries[1].onClick()
     eq(#lines("OPEN rows=%d+ total=%d+ lang=de%-AT"), 1, "the language read at the click")
-    eq(core.ui.byId.title.text, "MOD MANAGER", "no de table shipped: English")
+    eq(core.ui.titles.main.title, "MOD MANAGER", "no de table shipped: English (the panel's title)")
     restore()
 end
 
@@ -1306,7 +1340,7 @@ local function names(U)
     for n = 1, 256 do
         local el = U.byId["m" .. n]
         if not el then break end
-        if el.visible then t[#t + 1] = U.byId["m" .. n .. ".nm"].text:match("^(.-)  ") end
+        if el.visible then t[#t + 1] = U.byId["m" .. n .. ".nm"].text end
     end
     return table.concat(t, ",")
 end
@@ -1338,8 +1372,8 @@ do -- Online: the startup refresh, polled every 250 ms from the game thread, the
     eq(#lines("^%[ModManager%] BROWSE open shown=5 total=5 state=ok$"), 1, "online: BROWSE open")
     eq(#lines("^%[ModManager%] BROWSE filter cat=all show=all scope=all for=game q= shown=5 ids=nuclearnightmare%-community%.hud%-clock,nuclearnightmare%-community%.waypoints,nuclearnightmare%-community%.mod%-manager,nuclearnightmare%-community%.nucleus,nuclearnightmare%-community%.whistle%-mute$"), 1, "online: the filter line, sorted by name")
     eq(names(U), "HUD Clock,Map Waypoints+,Mod Manager,Nucleus (Mod Core),Whistle Emote Mute", "online: the rows")
-    eq(U.byId["age"].text, "CATALOG UPDATED 3 HOURS AGO - REVOCATIONS CHECKED 21 DAYS AGO", "online: the age line")
-    ok(U.byId["age"].visible and not U.byId["status"].visible, "online: no status line")
+    eq(U.byId.msg.text, "CATALOG UPDATED 3 HOURS AGO - REVOCATIONS CHECKED 21 DAYS AGO", "online: the age line")
+    ok(U.byId.msg.text:find("^CATALOG UPDATED"), "online: no status line (story 4: the age on the message line)")
     eq(U.byId.count.text, "5 MODS", "online: the count line")
     -- a filter (inside core's hook: nothing done there), then after the hook
     local h0 = #U.hookCalls
@@ -1350,7 +1384,7 @@ do -- Online: the startup refresh, polled every 250 ms from the game thread, the
     U.pick("f.cat", 15) -- MAPS
     tick()
     eq(#lines("^%[ModManager%] BROWSE filter cat=maps show=all scope=all for=game q= shown=0 ids=%-$"), 1, "CATEGORY maps: none")
-    eq(U.byId["status"].text, "NO MODS MATCH", "no match: the status line says so")
+    eq(U.byId.msg.text, "NO MODS MATCH", "no match: the status line says so")
     ok(U.byId["dp.none"].visible, "no match: NO MOD SELECTED")
     eq(U.byId.count.text, "SHOWING 0 OF 5 MODS", "no match: SHOWING 0 OF 5")
     U.pick("f.cat", 1); U.pick("f.for", 2) -- ALL; READY TO RUN: not Mod Manager (needs Nucleus 0.21.0)
@@ -1374,13 +1408,13 @@ do -- Online: the startup refresh, polled every 250 ms from the game thread, the
     eq(stateOf(U, 1), "UPDATE 0.2.0 → 0.4.0", "state text: update")
     -- the details panel follows the focused row
     eq(U.byId["dp.title"].text, "Mod Manager", "the panel: the title")
-    eq(U.byId["dp.n1.t"].text, "NUCLEUS 0.21.0 OR LATER · YOU HAVE 0.12.1", "the panel: the need in words, against the installed Nucleus")
+    eq(U.byId["dp.n1.v"].text, "NUCLEUS 0.21.0 OR LATER · YOU HAVE 0.12.1", "the panel: the need in words, against the installed Nucleus")
     eq(U.byId["dp.n1.i"].image.icon, "warning", "the panel: not met")
-    ok(U.byId["dp.ver"].text:find("^VERSION 0%.2%.0 · "), "the panel: the installed version", U.byId["dp.ver"].text)
+    ok(U.byId["dp.ver"].text:find("^0%.2%.0 · "), "the panel: the installed version", U.byId["dp.ver"].text)
     -- REFRESH: a second job, a second done
     U.click("refresh") tick()
     eq(#lines("^%[ModManager%] CATALOG refresh job=2$"), 1, "REFRESH: a second job")
-    eq(U.byId["status"].text, "CHECKING CATALOG...", "REFRESH: checking")
+    eq(U.byId.msg.text, "CHECKING CATALOG...", "REFRESH: checking")
     tick()
     eq(#lines("CATALOG done outcome=ok"), 2, "REFRESH: a second done")
     eq(#lines("^%[ModManager%] BROWSE pkg "), 5, "REFRESH: unchanged packages are not logged again")
@@ -1395,7 +1429,7 @@ do -- Still running when Browse opens: CHECKING; the list fills in when done arr
     tick()
     U = openBrowse(core)
     eq(#lines("^%[ModManager%] BROWSE open shown=0 total=0 state=checking$"), 1, "running: BROWSE open state=checking")
-    eq(U.byId["status"].text, "CHECKING CATALOG...", "running: CHECKING CATALOG...")
+    eq(U.byId.msg.text, "CHECKING CATALOG...", "running: CHECKING CATALOG...")
     U.click("refresh") tick()
     eq(F.refreshes, 1, "busy: no second job")
     eq(#lines("^%[ModManager%] CATALOG refresh busy$"), 1, "busy: logged")
@@ -1426,7 +1460,7 @@ do -- Offline with a verified copy: the same list, OFFLINE: SAVED CATALOG and th
     eq(#lines("^%[ModManager%] CATALOG done outcome=ok source=copy packages=5 "), 1, "copy: CATALOG done source=copy")
     U = openBrowse(core)
     eq(#lines("BROWSE open shown=5 total=5 state=copy$"), 1, "copy: state=copy")
-    eq(U.byId["age"].text, "OFFLINE: SAVED CATALOG - CATALOG UPDATED 3 HOURS AGO - REVOCATIONS CHECKED 21 DAYS AGO", "copy: OFFLINE and the ages")
+    eq(U.byId.msg.text, "OFFLINE: SAVED CATALOG - CATALOG UPDATED 3 HOURS AGO - REVOCATIONS CHECKED 21 DAYS AGO", "copy: OFFLINE and the ages")
     endSession()
 end
 
@@ -1436,8 +1470,8 @@ do -- Offline without a copy: an empty list and the REFRESH hint.
     eq(#lines("^%[ModManager%] CATALOG done outcome=error source=%- packages=0 index_issued=%-$"), 1, "unavailable: CATALOG done")
     U = openBrowse(core)
     eq(#lines("BROWSE open shown=0 total=0 state=unavailable$"), 1, "unavailable: state")
-    eq(U.byId["status"].text, "CATALOG UNAVAILABLE. CHECK YOUR CONNECTION AND PRESS REFRESH.", "unavailable: the hint")
-    ok(not U.byId["age"].visible, "unavailable: no age line")
+    eq(U.byId.msg.text, "CATALOG UNAVAILABLE. CHECK YOUR CONNECTION AND PRESS REFRESH.", "unavailable: the hint")
+    ok(not U.byId.msg.text:find("CATALOG UPDATED", 1, true), "unavailable: no age line")
     eq(U.byId.count.text, "0 MODS", "unavailable: empty")
     endSession()
 end
@@ -1448,7 +1482,7 @@ do -- A rejection: the refusal only, never the copy; logged with its message.
     eq(#lines("^%[ModManager%] CATALOG message bad%-signature: index%.json: the signature does not verify$"), 1, "refused: logged with the message")
     U = openBrowse(core)
     eq(#lines("BROWSE open shown=0 total=0 state=refused$"), 1, "refused: state")
-    eq(U.byId["status"].text, "CATALOG REFUSED (bad-signature)", "refused: the text")
+    eq(U.byId.msg.text, "CATALOG REFUSED (bad-signature)", "refused: the text")
     endSession()
 end
 
@@ -1457,7 +1491,7 @@ do -- Too new: CATALOG NEEDS A NEWER MOD MANAGER.
     tick()
     U = openBrowse(core)
     eq(#lines("BROWSE open shown=0 total=0 state=refused$"), 1, "too new: state=refused")
-    eq(U.byId["status"].text, "CATALOG NEEDS A NEWER MOD MANAGER", "too new: the text")
+    eq(U.byId.msg.text, "CATALOG NEEDS A NEWER MOD MANAGER", "too new: the text")
     endSession()
 end
 
@@ -1466,7 +1500,7 @@ do -- A payload that won't decode or has the wrong types: CATALOG ERROR, one WAR
     tick()
     U = openBrowse(core)
     eq(#lines("BROWSE open shown=0 total=0 state=error$"), 1, "bad payload: state=error")
-    eq(U.byId["status"].text, "CATALOG ERROR", "bad payload: CATALOG ERROR")
+    eq(U.byId.msg.text, "CATALOG ERROR", "bad payload: CATALOG ERROR")
     eq(#lines("^%[ModManager%] WARN the catalog could not be read %(payload: index%.packages must be an array%)"), 1, "bad payload: one WARN")
     eq(#lines("WARN"), 1, "bad payload: only that WARN")
     U.click("refresh") tick() tick()
@@ -1475,7 +1509,7 @@ do -- A payload that won't decode or has the wrong types: CATALOG ERROR, one WAR
     local core2, U2 = browseSession{ poll = function() return "done", { outcome = "ok", message = "", payloadError = "1:1 unexpected" } end }
     tick()
     U2 = openBrowse(core2)
-    eq(U2.byId.status.text, "CATALOG ERROR", "undecodable payload: CATALOG ERROR")
+    eq(U2.byId.msg.text, "CATALOG ERROR", "undecodable payload: CATALOG ERROR")
     eq(#lines("WARN the catalog could not be read"), 1, "undecodable payload: one WARN")
     endSession()
 end
@@ -1485,7 +1519,7 @@ do -- Build unknown: no manifest, the footer's version not in game_builds.
     tick()
     eq(#lines("^%[ModManager%] BUILD %- from=none$"), 1, "build unknown: BUILD - from=none")
     U = openBrowse(core)
-    eq(U.byId["status"].text, "GAME BUILD UNKNOWN", "build unknown: the status line")
+    eq(U.byId.msg.text, "GAME BUILD UNKNOWN", "build unknown: the status line")
     eq(#lines("BROWSE open shown=0 total=5 state=ok$"), 1, "build unknown: FOR THIS GAME is empty")
     U.pick("f.for", 3) tick()
     eq(#lines("for=all q= shown=5 "), 1, "build unknown: ALL BUILDS shows them")
@@ -1545,7 +1579,7 @@ do -- core answers "busy" to the startup refresh: never CHECKING forever, Browse
     local U = openBrowse(core)
     eq(#lines("^%[ModManager%] CATALOG refresh busy$"), 1, "startup busy: logged")
     eq(#lines("BROWSE open shown=0 total=0 state=error$"), 1, "startup busy: BROWSE open state=error")
-    eq(U.byId["status"].text, "CATALOG ERROR", "startup busy: the status line")
+    eq(U.byId.msg.text, "CATALOG ERROR", "startup busy: the status line")
     endSession()
 end
 
@@ -1553,7 +1587,7 @@ do -- A row's button acts on the mod its row showed at the click, even when a re
     local core = browseSession{ poll = done("ok", fixture("catalog-ok.json")) }
     tick()
     local U = openBrowse(core)
-    local second = U.byId["m2.nm"].text
+    local second = nameVer(U, 2)
     U.typeText("q", "waypoints") -- the refill is queued first
     U.click("m2.act")              -- row 2 is still Map Waypoints+ at the click (INSTALL)
     tick()
@@ -2372,7 +2406,7 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     local panels = #lines("^%[ModManager%] PANEL ")
     P.down() tick()
     eq(#lines("^%[ModManager%] PANEL ") - panels, 1, "pad: DOWN, one PANEL line")
-    eq(U.byId["dp.title"].text, U.byId["m2.nm"].text:match("^(.-)  "), "pad: the panel shows row 2 (the revoked HudClock sorts first)")
+    eq(U.byId["dp.title"].text, U.byId["m2.nm"].text, "pad: the panel shows row 2 (the revoked HudClock sorts first)")
     U.focusRow = U.focusRow -- (no change)
     U.hover("m3") tick()
     eq(#lines("^%[ModManager%] PANEL ") - panels, 2, "pad: a hover, one more PANEL line")
@@ -2391,7 +2425,7 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     U.typeText("q", "way") tick()
     U.commit("q") tick()
     eq(U.focused, "m1.act", "Enter: the first row")
-    eq(U.byId["m1.nm"].text, "Map Waypoints+  0.3.1", "the search: Waypoints")
+    eq(nameVer(U, 1), "Map Waypoints+  0.3.1", "the search: Waypoints")
     P = U.pad("main")
     eq(P.at(), "m1.act", "pad: on Waypoints' INSTALL")
     P.accept() tick()
@@ -2905,15 +2939,16 @@ do -- Paused: the title-screen notice MODS PAUSED (3) · RESUME, the notice slot
     eq(#lines("^%[ModManager%] ENABLE stage n=3 missing=0$"), 1, "ENABLE stage n=3 missing=0")
     eq(A.calls.start, 1, "the helper started")
     eq(U.byId.msg.text, "3 MODS RESUME WHEN THE GAME RESTARTS.", "the message line")
-    ok(U.byId.pz.visible and U.byId["pz.res"].label == "RESUME MODS" and not U.byId.pause.visible and U.byId.restart.visible,
-        "the notice slot with RESUME MODS, no PAUSE MODS, RESTART NOW")
+    ok(U.byId.pz.visible and U.byId.pz.action.label == "RESUME MODS" and not U.byId.pause.visible and U.byId.restart.visible,
+        "the notice with RESUME MODS, no PAUSE MODS, RESTART NOW")
+    ok(U.byId.pz.kind == "notice" and U.byId.pz.level == "warn" and U.byId.pz.place.area == "banner", "story 4: core's warn notice in the panel's banner area")
     local resumes = 0
     for _, e in pairs(U.byId) do if e.kind == "button" and e.visible and (e.label == "RESUME MODS" or e.label == "ENABLE MODS") then resumes = resumes + 1 end end
-    eq(resumes, 1, "one RESUME MODS in the window (no second one in the footer)")
+    eq(resumes, 0, "no RESUME MODS button in the window (the notice's action; none in the footer)")
     local n = rowOf(U, "Mod Manager Base")
     ok(n and U.byId["m" .. n .. ".sw"].text == "PAUSED", "a paused row: PAUSED")
     eq(U.byId["m" .. rowOf(U, "Nucleus") .. ".sw"].text, "ALWAYS ON", "Nucleus: ALWAYS ON")
-    U.click("pz.res")
+    U.noticeClick("pz")
     eq(P.calls.enable, 1, "ENABLE again while it is staged: refused")
     eq(#lines("^%[ModManager%] ENABLE refuse switch%-staged$"), 1, "ENABLE refuse switch-staged")
     restore()
@@ -2923,7 +2958,7 @@ do -- Paused: RESUME refused while another change waits (RESTART FIRST); a pause
     local mods = { "ModManagerBase" }
     local core, U, P = pauseSession{ status = { paused = true, count = 1, mods = mods }, apply = { staged = "pending", txn = TXN, changes = 1 } }
     core.ui.entries[1].onClick()
-    U.click("pz.res")
+    U.noticeClick("pz")
     eq(P.calls.enable, 0, "a staged change: RESUME MODS refused")
     eq(U.byId.msg.text, "RESTART FIRST: OTHER CHANGES WAIT FOR A RESTART.", "ENABLE: RESTART FIRST")
     restore()

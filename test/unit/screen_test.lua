@@ -51,42 +51,51 @@ do -- Story 6: the confirm and alert windows.
     eq(#U.byId["confirm.text"].text, 256, "a long text is cut at 256 (core never warns)")
     local aw = v:openAlert("NUCLEUS 1 WAS MADE FOR GAME V1. THIS GAME IS V2. MODS MAY NOT WORK UNTIL NUCLEUS IS UPDATED.")
     ok(aw.id == "alert" and U.byId["alert.text"].text:find("^NUCLEUS 1 WAS MADE") ~= nil, "the alert window and its text")
+    -- UI design system story 4: the dialogs open in the nucleus theme and stay plain windows (no title)
+    for _, id in ipairs({ "confirm", "alert" }) do
+        ok(U.themes[id] == "nucleus" and not U.titled[id], id .. ": nucleus, a plain window")
+    end
 end
 
-do -- v2 story 13: Configure's NUCLEUS line when core's compat floor refuses the need.
-    local v = Screen.new(FakeUi.new(), S)
-    local core = row{ folder = "Nucleus", name = "Nucleus", version = "0.36.0", state = "locked" }
-    core.floor = "0.5.0"
-    v.data, v.size = { core }, SIZE
-    eq(v:configureLines(row{ folder = "Old", name = "Old", version = "1.0.0", need = ">=0.1.0" }).need,
-        "NEEDS MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE", "the floor refuses it")
-end
-
-do -- The Configure window: heading and three lines; created once; Close is core's.
+do -- UI design system story 4 (MM 7): the Configure panel: titled with the mod's name under CONFIGURE, 900 x 660, the
+    -- nucleus theme; no detail or problem lines; NO SETTINGS; the note line; the key hints; created once.
     local U = FakeUi.new()
     local v = Screen.new(U, S)
     v.data, v.size = ROWS, SIZE
     local w = v:openConfigure(3, {})
     eq(w.id, "configure", "the Configure window's id")
-    ok(U.byId["cfg.title"].text == "ModManagerFixture" and U.byId["cfg.title"].place.screen == w, "heading: the shown name")
-    eq(U.byId["cfg.ver"].text, "VERSION 9.9.9", "VERSION line")
-    eq(U.byId["cfg.need"].text, "NEEDS NUCLEUS 0.1.0 OR LATER · YOU HAVE 0.8.0", "NUCLEUS line: the need in words (v2 story 13)")
-    eq(U.byId["cfg.build"].text, "GAME BUILD V0.0.0 1", "GAME BUILD line")
-    eq(U.byId["cfg.scope"].text, "RUNS ON: HOST ONLY - ONLY THE HOST NEEDS IT; PLAYERS WHO JOIN DON'T", "story 12: RUNS ON line")
+    local o = U.calls[1].args[1]
+    ok(U.calls[1].name == "screen.open" and o.theme == "nucleus" and o.title == "ModManagerFixture" and o.eyebrow == "CONFIGURE"
+        and o.size.w == 900 and o.size.h == 660, "a 900 x 660 nucleus panel titled with the mod's name under CONFIGURE")
+    ok(type(o.actions.x) == "function" and type(o.actions.y) == "function", "X and Y: RESET ALL and RESET ROW")
+    for _, id in ipairs({ "cfg.title", "cfg.ver", "cfg.need", "cfg.build", "cfg.scope", "cfg.p1" }) do ok(U.byId[id] == nil, "no " .. id .. " (the details panel's)") end
     ok(U.byId["cfg.none"].visible and U.byId["cfg.none"].text == "NO SETTINGS" and not U.byId["cfg.list"].visible, "no settings: NO SETTINGS, the list hidden")
+    ok(U.byId["cfg.note"].visible and U.byId["cfg.note"].text == "CHANGES APPLY AT ONCE." and U.byId["cfg.note"].style.font == "meta"
+        and U.byId["cfg.note"].place.corner == "bottom-left" and not U.byId["cfg.msg"].visible, "the note line (meta), under the list")
+    local hb = U.byId["cfg.hints"]
+    local hs = {}
+    for _, x in ipairs(hb.items) do hs[#hs + 1] = x.key .. "=" .. x.label end
+    ok(hb.back == true and hb.place.screen == w and table.concat(hs, ",") == "a=CHANGE,y=RESET ROW,x=RESET ALL", "the hints: A CHANGE, Y RESET ROW, X RESET ALL, B BACK", table.concat(hs, ","))
+    -- no settings: Y and X do nothing
+    local got = {}
+    v.onSetting = function(i, val) got[#got + 1] = i .. "=" .. tostring(val) end
+    ok(U.key("y") and U.key("x") and #got == 0, "no settings: Y and X set nothing")
     local creates = U.count("text.create")
+    U.back("configure")
     v:openConfigure(1, {})
     eq(U.count("text.create"), creates, "a second Configure creates nothing")
-    ok(U.byId["cfg.title"].text == "Nucleus" and U.byId["cfg.need"].text == "NUCLEUS -" and U.byId["cfg.build"].text == "GAME BUILD V8.2.3 26601774", "Nucleus: NUCLEUS -")
-    eq(U.byId["cfg.scope"].text, "RUNS ON: JUST YOU - WORKS ON ITS OWN, WHETHER YOU HOST OR JOIN", "story 12: Nucleus's RUNS ON line (client)")
+    eq(U.titles.configure.title, "Nucleus", "the title follows the mod (a fresh open)")
     v:openConfigure(5, {})
-    ok(U.byId["cfg.ver"].text == "VERSION UNMANAGED" and U.byId["cfg.need"].text == "NUCLEUS -" and U.byId["cfg.build"].text == "GAME BUILD -", "a pak-only mod: UNMANAGED, -, -")
-    eq(U.byId["cfg.scope"].text, "RUNS ON: UNKNOWN - THIS MOD DOESN'T SAY WHERE IT RUNS", "story 12: a pak-only mod's RUNS ON line")
     eq(v:openConfigure(99, {}), nil, "no such row: nothing opens")
-    -- the Configure window has no button of its own (BACK is core's)
-    for id, el in pairs(U.byId) do
-        if el.onClick then ok(false, "no button in a Configure without settings: " .. id) end
-    end
+    -- a long name: the title cut to 64 bytes; a nameless row: its folder
+    U.back("configure")
+    v.data = { row{ folder = "Longish", name = string.rep("\u{e9}", 45) }, row{ folder = "Bare", name = "" } }
+    v:openConfigure(1, {})
+    ok(#U.titles.configure.title <= 64 and #U.titles.configure.title == 64 and utf8.len(U.titles.configure.title) == 32, "a long name: the title cut to 64 bytes on a character boundary")
+    U.back("configure")
+    v:openConfigure(2, {})
+    eq(U.titles.configure.title, "Bare", "no name: the folder")
+    eq(Screen.cfgTitle({ name = string.rep("A", 90) }), string.rep("A", 64), "a 90-character name: 64 bytes")
 end
 
 do -- Story 6: Configure's problem lines and settings controls.
@@ -107,10 +116,11 @@ do -- Story 6: Configure's problem lines and settings controls.
         { key = "many", type = "int", value = 0, default = 0, min = 0, max = 20001, label = "Many", changeable = "anytime" },
     }
     local w = v:openConfigure(1, SET)
-    for k = 1, 3 do ok(U.byId["cfg.p" .. k].visible and U.byId["cfg.p" .. k].text == fx.st.lines[k], "problem line " .. k) end
-    ok(not U.byId["cfg.p4"].visible, "unused problem lines hidden")
-    eq(U.byId["cfg.list"].size.h, 1080 - Screen.CFG_RESERVE - 3 * Screen.PROBLEM_H, "the settings list leaves room for the problem lines")
-    eq(U.byId["cfg.list"].size.w, 1920 - Screen.SIDE_RESERVE, "the settings list as wide as the main list")
+    ok(U.byId["cfg.p1"] == nil, "story 4: no problem lines (the details panel's)")
+    eq(U.byId["cfg.list"].size.w, 852, "story 4: the settings list the body's width (900 - 2 x 24)")
+    eq(U.byId["cfg.list"].size.h, 660 - 48 - 52 - Screen.CFG_NOTE_H, "story 4: the body's height less the note line")
+    ok(U.byId["cfg.list"].place.absolute and U.byId["cfg.list"].place.absolute.x == 0 and U.byId["cfg.list"].place.absolute.y == 0, "story 4: at the body's top left")
+    eq(type(U.byId["cfg.list"].onFocus), "function", "story 4: the list tracks the focused setting")
     ok(U.byId["cfg.list"].visible and not U.byId["cfg.none"].visible, "settings: the list, no NO SETTINGS")
     eq(U.byId["cfg.list"].place.screen, w, "the list on the Configure window")
     local function shown(i)
@@ -121,6 +131,15 @@ do -- Story 6: Configure's problem lines and settings controls.
     eq(shown(1), "cb", "bool: a checkbox"); eq(U.byId["s1.cb"].checked, false, "bool: its value")
     eq(U.byId["s1.lbl"].text, "Flag", "label"); eq(U.byId["s1.lbl"].tooltip, "A test switch.", "help as the label's tooltip (control characters as spaces)")
     eq(U.byId["s1.lbl"].place.fill, 3, "label fill 3"); eq(U.byId["s1.cb"].place.fill, 2, "control fill 2")
+    eq(U.byId["s1.lbl"].style.font, "heading", "story 4: the label rowTitle")
+    -- story 4: the custom marker: first in the row, 8 units, tinted custom; drawn only while the value differs
+    local first
+    for _, c in ipairs(U.calls) do if c.name:find("%.create$") and c.args[1].place and c.args[1].place.row == U.byId.s4.handle then first = c.args[1].id break end end
+    eq(first, "s4.mk", "story 4: the marker first in the row")
+    ok(U.byId["s4.mk"].size == 8 and U.byId["s4.mk"].style.tint == Screen.CUSTOM, "story 4: an 8-unit marker, tinted custom")
+    ok(U.byId["s4.mk"].image and U.byId["s4.mk"].image.file == "img/custom.png", "story 4: Mode (two, default one): the marker")
+    ok(U.byId["s1.mk"].image == nil and U.byId["s1.mk"].visible, "story 4: Flag at its default: no dot, the cell keeps its size")
+    ok(U.byId["s6.mk"].image == nil and U.byId["s7.mk"].image == nil, "story 4: read-only and at-default settings: no dot")
     eq(shown(2), "sl", "int 1-9: a slider")
     ok(U.byId["s2.sl"].min == 1 and U.byId["s2.sl"].max == 9 and U.byId["s2.sl"].step == 1 and U.byId["s2.sl"].value == 1 and U.byId["s2.sl"].defaultValue == 1, "int slider: range, step 1, value, default")
     eq(shown(3), "sl", "number 0-1 step 0.1: a slider"); eq(U.byId["s3.sl"].step, 0.1, "its declared step")
@@ -148,30 +167,64 @@ do -- Story 6: Configure's problem lines and settings controls.
     got = {}
     v:setControl(1, false); v:setControl(4, "two"); v:setControl(2, 1)
     ok(#got == 0 and U.byId["s1.cb"].checked == false and U.byId["s4.ch"].index == 2 and U.byId["s2.sl"].value == 1, "setControl: back, no callback")
-    -- the message line; new values with a pending restart: the mark undimmed
+    -- the message line in the note's place; new values with a pending restart: the mark undimmed
     v:setCfgMessage("NOT SAVED (write-failed)")
-    ok(U.byId["cfg.msg"].visible and U.byId["cfg.msg"].text == "NOT SAVED (write-failed)", "Configure's message line")
+    ok(U.byId["cfg.msg"].visible and U.byId["cfg.msg"].text == "NOT SAVED (write-failed)" and not U.byId["cfg.note"].visible, "NOT SAVED in the note's place")
+    v:setCfgMessage(nil)
+    ok(not U.byId["cfg.msg"].visible and U.byId["cfg.note"].visible, "the note back")
     SET[5].pendingRestart = true; SET[5].saved = true
     v:fillSettings(SET)
     ok(not U.byId["s5.rs"].dimmed, "a pending restart setting: its mark undimmed")
-    v:setConfigureProblems({ "A SETTING APPLIES AFTER A RESTART" })
-    ok(U.byId["cfg.p1"].text == "A SETTING APPLIES AFTER A RESTART" and not U.byId["cfg.p2"].visible, "problem lines refreshed")
-    eq(U.byId["cfg.list"].size.h, 1080 - Screen.CFG_RESERVE - Screen.PROBLEM_H, "the list grows back")
+    ok(U.byId["s5.mk"].image and U.byId["s5.mk"].image.file == "img/custom.png", "story 4: a restart setting saved off its default: the marker")
+    -- story 4: RESET ROW (Y) on the focused setting; nothing for a setting at its default, read-only, lobby-only, without
+    -- a default or with a text control; RESET ALL (X): every setting that differs, no confirm
+    got = {}
+    U.setFocus("configure", "s4.ch")
+    eq(v.cfgFocus, 4, "the focused setting tracked (onFocus)")
+    ok(U.key("y"), "Y")
+    eq(table.concat(got, " "), "4=one", "RESET ROW: Mode back to its default, through onSetting")
+    for _, c in ipairs({ { "s1.cb", "at its default" }, { "s8.cb", "lobby" } }) do
+        got = {}
+        U.setFocus("configure", c[1])
+        U.key("y")
+        eq(#got, 0, "RESET ROW: nothing for a setting " .. c[2])
+    end
+    SET[8].value = false -- a lobby setting off its default
+    SET[6].value = 3     -- a read-only one (no default)
+    v:fillSettings(SET)
+    got = {}
+    U.setFocus("configure", "s8.cb"); U.key("y")
+    U.setFocus("configure", "s6.ro"); U.key("y")
+    eq(#got, 0, "RESET ROW: nothing for a lobby or read-only setting")
+    ok(U.byId["s8.mk"].image ~= nil, "a lobby setting off its default still shows the marker")
+    got = {}
+    U.key("x")
+    eq(table.concat(got, " "), "4=one 5=false", "RESET ALL: Mode and the restart flag (saved true), nothing else")
+    U.hintClick("x")
+    eq(#got, 4, "the X hint's click is RESET ALL too")
+    -- a reset set through: the marker goes on the next fill
+    SET[4].value = "one"; SET[5].saved = nil; SET[5].pendingRestart = false
+    v:fillSettings(SET)
+    ok(U.byId["s4.mk"].image == nil and U.byId["s5.mk"].image == nil, "at the default again: the marker gone")
+    ok(Screen.resettable({ type = "int", value = 2, default = 1, min = 0, max = 5, changeable = "anytime" }) and not Screen.resettable({ type = "int", value = 2, min = 0, max = 5 }),
+        "resettable: needs a default")
+    ok(not Screen.resettable({ type = "int", value = 5, default = 1, changeable = "anytime" }), "resettable: not a text control (no bounds)")
     -- another mod with fewer settings: rows past the count hidden; a mod with none: NO SETTINGS
+    v:setCfgMessage("NOT SAVED (x)")
     v:openConfigure(1, { SET[2] })
     ok(U.byId.s1.visible and not U.byId.s2.visible and not U.byId.s9.visible, "one setting: rows 2-9 hidden")
-    ok(shown(1) == "sl" and not U.byId["cfg.msg"].visible, "row 1 now a slider; the message cleared on open")
+    ok(shown(1) == "sl" and not U.byId["cfg.msg"].visible and U.byId["cfg.note"].visible, "row 1 now a slider; the message cleared on open")
+    eq(v.cfgFocus, nil, "a fresh open forgets the focused setting")
     v:openConfigure(1, {})
     ok(U.byId["cfg.none"].visible and not U.byId["cfg.list"].visible, "none: NO SETTINGS")
-    -- at most 64 settings, 8 problem lines
-    local many, lines = {}, {}
-    for i = 1, 70 do many[i] = { key = "k" .. i, type = "bool", value = false, label = "K" .. i, changeable = "anytime" } end
-    for i = 1, 12 do lines[i] = "L" .. i end
-    fx.st.lines = lines
+    -- at most 64 settings
+    local many = {}
+    for i = 1, 70 do many[i] = { key = "k" .. i, type = "bool", value = true, default = false, label = "K" .. i, changeable = "anytime" } end
     v:openConfigure(1, many)
     ok(U.byId.s64 ~= nil and U.byId.s65 == nil, "at most 64 setting rows")
-    ok(U.byId["cfg.p8"].visible and U.byId["cfg.p9"] == nil, "at most 8 problem lines")
-    ok(U.byId["cfg.list"].size.h >= Screen.CFG_LIST_MIN, "the list never below its minimum")
+    got = {}
+    U.key("x")
+    eq(#got, 64, "RESET ALL: at most the 64 shown")
 end
 
 do -- toggleKind and controlOf (pure).

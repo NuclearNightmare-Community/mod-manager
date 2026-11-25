@@ -49,7 +49,7 @@ local want = { manage = "MANAGE MODS", title = "MOD MANAGER", version = "VERSION
     refused = "CATALOG REFUSED (%s)", tooNew = "CATALOG NEEDS A NEWER MOD MANAGER", catalogError = "CATALOG ERROR",
     busy = "CATALOG BUSY", buildUnknown = "GAME BUILD UNKNOWN", noMatch = "NO MODS MATCH",
     capped = "SHOWING THE FIRST %d",
- needsNothing = "NEEDS NOTHING ELSE", andMoreNeeds = "AND %d MORE",
+ needsNone = "NOTHING ELSE", andMoreNeeds = "AND %d MORE",
 
     ["cat.gameplay"] = "GAMEPLAY", ["cat.content"] = "CONTENT", ["cat.visuals"] = "VISUALS", ["cat.audio"] = "AUDIO",
     ["cat.ui"] = "USER INTERFACE", ["cat.qol"] = "QUALITY OF LIFE", ["cat.tools"] = "UTILITIES & TOOLS",
@@ -74,7 +74,10 @@ local want = { manage = "MANAGE MODS", title = "MOD MANAGER", version = "VERSION
     uninstallRefused = "UNINSTALL REFUSED (%s)", uninstallFailed = "UNINSTALL FAILED", removing = "REMOVING %s...",
     -- v2 story 9: the one window (layout D)
     tabInstalled = "INSTALLED", tabBrowse = "BROWSE", stUpdateArrow = "UPDATE %s → %s", stOff = "OFF",
-    dpVersion = "VERSION %s", dpFor = "FOR GAME %s", categoryLine = "CATEGORY: %s", whoNeeds = "WHO NEEDS IT: %s",
+    dpFor = "FOR GAME %s", whoNeedsCaption = "WHO NEEDS IT",
+    -- UI design system story 4: the panel's eyebrow, Configure's eyebrow, note line and key hints
+    eyebrow = "FIELD TERMINAL MODIFICATIONS", configureEyebrow = "CONFIGURE", cfgNote = "CHANGES APPLY AT ONCE.",
+    change = "CHANGE", resetRow = "RESET ROW", resetAll = "RESET ALL",
     source = "SOURCE: %s", noModSelected = "NO MOD SELECTED", modListChanged = "MOD LIST CHANGED", turnOn = "TURN ON",
     hideDetails = "HIDE DETAILS", showDetails = "SHOW DETAILS", search = "SEARCH", tabs = "TABS",
     -- v2 story 11, worded by v2 story 13: pausing mods
