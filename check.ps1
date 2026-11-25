@@ -239,7 +239,7 @@ $expect = @{
         '^\[run\.ps1\] RUN game exited'
         '^\[run\.ps1\] FILES (unchanged|changed: mods\.txt sha256 [0-9A-F]{64} -> [0-9A-F]{64})$'
         "\[$D\] OK CFGTOP ", "\[$D\] OK CFGCLOSE ", "\[$D\] OK CFGDIM ", "\[$D\] OK CFGDIMOPEN "
-        "!\[$D\] FAIL CFGDATA "
+        "!\[$D\] FAIL CFGDATA ", "\[$D\] OK CFGDATA fixture: "
         "\[$D\] OK BLOCKEDGEAR ", "\[$D\] OK BLOCKED ", "\[$D\] OK CFGCLOSE2 ", "\[$D\] OK CLOSEMAIN ", "\[$D\] OK MENUBACK "
         "\[$D\] OK ENTRYUP2 ", "\[$D\] OK OPEN after the match ", "\[$D\] OK SAME "
         # core story 35: no menu-entry pop-in on the first menu and three returns from a match (a per-frame sampler)
