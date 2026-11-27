@@ -17,7 +17,7 @@ For players: the filters are drop-down lists that show how many mods each choice
 
 - SHOW, CATEGORY, SCOPE and FOR are Nucleus's drop-downs (`core.ui.dropdown`) instead of prev/next pickers; each choice carries its count (faceted: every other filter and the search as they are; before BROWSE's 120-row cap), refreshed on every fill. The search box is 240 units wide so each tab's controls fit one row at 1280x720.
 - A tab applies only its own filters: INSTALLED the search, SHOW and CATEGORY; BROWSE the search, CATEGORY, SCOPE and FOR. A SCOPE chosen on BROWSE no longer narrows INSTALLED.
-- Game update V8.3 story 7: made for V8.3 (build 26967657), and the test fixtures with it (`ModManagerFixture` keeps its old build on purpose). The test driver finds MANAGE MODS in V8.3's grouped title-menu column too (Nucleus's `columnButtons` rule) and reads its neighbours in the entry's own box.
+- Game update V8.3 story 7: made for V8.3 (build 26967657), and the test fixtures with it (`ModManagerFixture` keeps V0.0.0 / 1: the `screen` scenario checks its build warning). The test driver finds MANAGE MODS in V8.3's grouped title-menu column too (Nucleus's `columnButtons` rule) and reads its neighbours in the entry's own box.
 - Needs Nucleus `>=0.45.1`; with a Nucleus that lacks `ui.dropdown` or `ui.filterline` (`core.has`) the window logs one WARN and shows the search box without drop-downs or filter line.
 
 ### Removed
