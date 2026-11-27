@@ -48,8 +48,7 @@ local want = { manage = "MANAGE MODS", title = "MOD MANAGER", version = "VERSION
     checking = "CHECKING CATALOG...", unavailable = "CATALOG UNAVAILABLE. CHECK YOUR CONNECTION AND PRESS REFRESH.",
     refused = "CATALOG REFUSED (%s)", tooNew = "CATALOG NEEDS A NEWER MOD MANAGER", catalogError = "CATALOG ERROR",
     busy = "CATALOG BUSY", buildUnknown = "GAME BUILD UNKNOWN", noMatch = "NO MODS MATCH",
-    capped = "SHOWING THE FIRST %d",
- needsNone = "NOTHING ELSE", andMoreNeeds = "AND %d MORE",
+    needsNone = "NOTHING ELSE", andMoreNeeds = "AND %d MORE",
 
     ["cat.gameplay"] = "GAMEPLAY", ["cat.content"] = "CONTENT", ["cat.visuals"] = "VISUALS", ["cat.audio"] = "AUDIO",
     ["cat.ui"] = "USER INTERFACE", ["cat.qol"] = "QUALITY OF LIFE", ["cat.tools"] = "UTILITIES & TOOLS",
@@ -93,7 +92,7 @@ local want = { manage = "MANAGE MODS", title = "MOD MANAGER", version = "VERSION
     flagStagedTip = "A STAGED INSTALL, UPDATE OR UNINSTALL APPLIES AFTER A RESTART.", flagUpdateTip = "UPDATE AVAILABLE: %s → %s.",
     showFilter = "SHOW", showAll = "ALL", showOn = "ON", showOff = "OFF", showUpdates = "UPDATES", showProblems = "PROBLEMS",
     updateAll = "UPDATE ALL (%d)", updateAllTitle = "UPDATE %d MODS?", updateAllOnRestart = "%d MODS UPDATE WHEN THE GAME RESTARTS",
-    countAll = "%d MODS", countShowing = "SHOWING %d OF %d MODS", needsHeading = "NEEDS",
+    countAll = "%d MODS", plate = "%s: %s", needsHeading = "NEEDS",
     needOrLater = "%s %s OR LATER", needHave = "%s · YOU HAVE %s", needMissing = "%s · NOT INSTALLED",
     needOff = "%s · TURNED OFF", needUnknown = "%s · UNKNOWN VERSION NEED",
     needFloor = "MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE",

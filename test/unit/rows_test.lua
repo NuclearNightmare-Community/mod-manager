@@ -1,5 +1,6 @@
 -- Unit tests for Scripts/rows.lua (v2 story 9): what each tab lists, the joins (by id, else by folder), the filters
--- (search, category, scope on every tab; FOR on BROWSE only; a row without categories matches only ALL), UPDATES and its
+-- (v2 story 14: each tab only its own: the search, SHOW and category on INSTALLED; the search, category, scope and FOR
+-- on BROWSE; a row without categories matches only ALL; the faceted counts and the base), UPDATES and its
 -- count, the row's one action (INSTALL, UPDATE, CONFIGURE, DETAILS: the first that applies), the state (PENDING RESTART,
 -- REVOKED, UPDATE a -> b, OFF, INSTALLED, NOT INSTALLED, OTHER BUILD, CONFLICT), the tile letter and colour.
 -- Run from the repo root:  texlua test/unit/rows_test.lua
@@ -59,11 +60,12 @@ do -- INSTALLED: every inventory row in its order, joined by id, else by folder.
     eq(items[4].desc, "", "not in the catalog: no description")
 end
 
-do -- Filters on INSTALLED: search, category (a row without categories matches only ALL), scope.
+do -- Filters on INSTALLED: search, category (a row without categories matches only ALL); v2 story 14: never SCOPE or FOR.
     eq(ids(Rows.tab("installed", d, { q = "SOUND" })), "x.alpha", "search on the description, without case")
     eq(ids(Rows.tab("installed", d, { cat = "audio" })), "x.alpha", "category")
     eq(ids(Rows.tab("installed", d, { cat = "ui" })), "x.gamma", "a row without categories (Lone) matches only ALL")
-    eq(ids(Rows.tab("installed", d, { scope = "host" })), "x.beta", "scope: the catalog's when the installed is unknown")
+    eq(ids(Rows.tab("installed", d, { scope = "host" })), "x.alpha,x.beta,x.gamma,Lone,x.other", "v2 story 14: SCOPE doesn't apply on INSTALLED (a SCOPE picked on BROWSE no longer filters it)")
+    eq(Rows.tab("installed", d, { scope = "host" })[2].scope, "host", "the item's scope is still the catalog's when the installed is unknown (the panel's WHO NEEDS IT)")
     eq(ids(Rows.tab("installed", d, { ["for"] = "all" })), "x.alpha,x.beta,x.gamma,Lone,x.other", "FOR doesn't apply on INSTALLED")
 end
 
@@ -74,6 +76,30 @@ do -- BROWSE: the offered rows (Catalog.filter), FOR, joined to the installed ro
     ok(items[1].inv and items[1].inv.folder == "Alpha", "joined to the installed row")
     eq(ids(Rows.tab("browse", d, { ["for"] = "all" })), "x.alpha,x.beta,x.far,x.gamma,x.new,x.taken", "ALL BUILDS")
     eq(ids(Rows.tab("browse", d, { cat = "maps" })), "x.new", "category on BROWSE")
+    eq(ids(Rows.tab("browse", d, { scope = "host" })), "x.beta", "scope on BROWSE")
+    eq(ids(Rows.tab("browse", d, { show = "updates" })), "x.alpha,x.beta,x.gamma,x.new,x.taken", "v2 story 14: SHOW doesn't apply on BROWSE")
+end
+
+do -- v2 story 14: faceted counts (each value with every other filter and the search unchanged) and the base.
+    eq(table.concat(Rows.FILTERS.installed, ","), "show,cat", "INSTALLED's filters")
+    eq(table.concat(Rows.FILTERS.browse, ","), "cat,scope,for", "BROWSE's filters")
+    local cats = { false, "audio", "qol", "ui", "maps" }
+    eq(table.concat(Rows.counts("installed", d, {}, "cat", cats), ","), "5,1,1,1,0", "INSTALLED CATEGORY: ALL 5, audio 1, qol 1, ui 1, maps 0")
+    eq(table.concat(Rows.counts("installed", d, { q = "sound" }, "cat", cats), ","), "1,1,0,0,0", "with the search: within it")
+    eq(table.concat(Rows.counts("installed", d, { cat = "qol" }, "cat", cats), ","), "5,1,1,1,0", "a key's own value doesn't narrow its counts")
+    eq(table.concat(Rows.counts("installed", d, { cat = "qol", scope = "host" }, "show", Rows.SHOW), ","), "1,1,0,1,0",
+        "SHOW within CATEGORY qol (SCOPE ignored): all 1, on 1, off 0, updates 1, problems 0")
+    eq(table.concat(Rows.counts("browse", d, {}, "for", { "game", "ready", "all" }), ","), "5,5,6", "BROWSE FOR: this game 5, ready 5, all builds 6")
+    eq(table.concat(Rows.counts("browse", d, { ["for"] = "all" }, "cat", cats), ","), "6,1,1,3,1", "BROWSE CATEGORY under ALL BUILDS (three without categories of their own: ui)")
+    eq(table.concat(Rows.counts("browse", d, { show = "updates" }, "scope", { false, "host" }), ","), "5,1", "BROWSE SCOPE (SHOW ignored)")
+    eq(Rows.base("installed", d, { cat = "audio", q = "x" }), 5, "INSTALLED base: every installed item")
+    eq(Rows.base("browse", d, { cat = "audio", q = "x" }), 5, "BROWSE base: the rows THIS GAME admits")
+    eq(Rows.base("browse", d, { ["for"] = "all" }), 6, "BROWSE base under ALL BUILDS: every package")
+    local many = {}
+    for i = 1, 130 do many[i] = pkg(("x.m%03d"):format(i), { folder = ("M%03d"):format(i), displayName = ("M%03d"):format(i) }) end
+    local dm = { inv = {}, cat = Catalog.model({ packages = many }, nil, {}, "1.0.0", B), rev = {} }
+    eq(#Rows.tab("browse", dm, {}), 120, "BROWSE lists at most 120")
+    eq(Rows.counts("browse", dm, {}, "cat", { false })[1], 130, "a count is before the 120-row cap")
 end
 
 do -- SHOW UPDATES (v2 story 13: the UPDATES tab's rule) and the badge's count; actions and states.

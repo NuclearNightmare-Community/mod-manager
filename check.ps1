@@ -231,8 +231,8 @@ $expect = @{
         "\[$D\] OK CFGTITLE ", "\[$D\] OK CFGTITLE2 ", "\[$D\] OK CFGHINTS ", "\[$D\] OK CFGSIZE ", "\[$D\] OK CFGMARK ", "\[$D\] OK CFGRESET "
         "#1|\[$M\] SET ModManagerFixture flag=true\s*$", "#1|\[$M\] SET ModManagerFixture mode=two\s*$", "#1|\[$M\] SET ModManagerFixture mode=one\s*$"
         "#1|\[$M\] SET ModManagerFixture example=7\s*$", "#1|\[$M\] SET ModManagerFixture later=true\s*$"
-        "\[$M\] STATUS ModManagerFixture build,dep \| MADE FOR GAME V0\.0\.0 \(BUILD 1\)\. THIS GAME: V\d[^ ]* \(BUILD [-\d]+\)\. / NEEDS NUCLEARNIGHTMARE-COMMUNITY\.MOD-MANAGER-MISSING 1\.0\.0 OR LATER · NOT INSTALLED / NEEDS MOD MANAGER BASE 2\.0\.0 OR LATER · YOU HAVE 1\.0\.0\s*$"
-        "\[$M\] STATUS ModManagerDep dep \| NEEDS MOD MANAGER BASE · TURNED OFF\s*$"
+        "\[$M\] STATUS ModManagerFixture build,dep \| MADE FOR GAME V0\.0\.0 \(BUILD 1\)\. THIS GAME: V\d[^ ]* \(BUILD [-\d]+\)\. / NEEDS NUCLEARNIGHTMARE-COMMUNITY\.MOD-MANAGER-MISSING 1\.0\.0 OR LATER \u00B7 NOT INSTALLED / NEEDS MOD MANAGER BASE 2\.0\.0 OR LATER \u00B7 YOU HAVE 1\.0\.0\s*$"
+        "\[$M\] STATUS ModManagerDep dep \| NEEDS MOD MANAGER BASE \u00B7 TURNED OFF\s*$"
         # story 6: the end: QUIT GAME after END
         "\[$D\] OK QUITUI ", "\[$D\] OK BANNER ", "\[$D\] OK QUITPOINT "
         "#1|\[$M\] QUIT pending=[1-9]\d*\s*$"
@@ -271,6 +271,13 @@ $expect = @{
         "\[$M\] PANEL nuclearnightmare-community\.hud-clock visible=1\s*$"
         "\[$D\] OK BWDONE startup ", "\[$D\] OK BWROWS ", "\[$D\] OK BWOPEN ", "\[$D\] OK BWLIST ", "\[$D\] OK BWCAT ", "\[$D\] OK BWSCOPE "
         "\[$D\] OK BWRESET ", "\[$D\] OK BWSEARCH ", "\[$D\] OK BWDETAILS ", "\[$D\] OK BWDONE after REFRESH "
+        # v2 story 14: the drop-downs (each list judged: options, counts, the tick, dimmed empties, nothing clipped), the
+        # counts against the rows, the filter line, the row on one line; the Mod Manager's FILTERS and COUNTS lines
+        "\[$D\] OK BWLINE0 ", "\[$D\] OK BWFIT ", "\[$D\] OK BWDDCAT ", "\[$D\] OK BWDDSCOPE ", "\[$D\] OK BWDDFOR ", "\[$D\] OK BWCOUNTCAT "
+        "\[$D\] OK BWCOUNTSCOPE ", "\[$D\] OK BWLINE ", "\[$D\] OK BWFOR ", "#3|\[$D\] OK DDFIT ", "#3|\[$D\] OK DDCLIP "
+        "\[$M\] FILTERS tab=browse shown=\d+ total=\d+ active=-\s*$"
+        "\[$M\] FILTERS tab=browse shown=\d+ total=\d+ active=CATEGORY: AUDIO \| SCOPE: JUST YOU\s*$"
+        "\[$M\] COUNTS cat \d+(,\d+){14}\s*$", "\[$M\] COUNTS scope \d+(,\d+){4}\s*$", "\[$M\] COUNTS for \d+,\d+,\d+\s*$"
         '^\[run\.ps1\] FILES unchanged$'
     )
     # Mod Manager v2 story 5: the patterns of the whole log (each session below is checked on its own part).
@@ -677,7 +684,13 @@ if ($Scenario -eq 'layout') {
         "\[$D\] OK LYINSTALLED ", "\[$D\] OK LYUPDCOUNT ", "\[$D\] OK LYPANEL ", "\[$D\] OK LYPANELDOWN ", "\[$D\] OK LYPANELHOVER "
         "\[$D\] OK LYTABS ", "\[$D\] OK LYSTATECOL ", "\[$D\] OK LYNODESC ", "\[$D\] OK LYALWAYS ", "\[$D\] OK LYFLAGS ", "\[$D\] OK LYREVFIRST "
         "\[$D\] OK LYCOUNT ", "\[$D\] OK LYHINTS ", "\[$D\] OK LYBACKRIGHT ", "\[$D\] OK LYNOBACK ", "\[$D\] OK LYNEEDS ", "\[$D\] OK LYVERLINE "
-        "#5|\[$D\] OK LYSHOW ", "\[$D\] OK LYFIXSIZE open ", "\[$D\] OK LYFIXSIZE focus ", "\[$D\] OK LYFIXSIZE x again ", "\[$D\] OK LYFIXSIZE show all "
+        "#5|\[$D\] OK LYSHOW ", "#5|\[$D\] OK LYCOUNTSHOW ", "#5|\[$D\] OK LYDDSHOW ", "\[$D\] OK LYDDSHOW2 ", "#6|\[$D\] OK DDFIT ", "#6|\[$D\] OK DDCLIP "
+        # v2 story 14: the row on one line, CATEGORY's list, the line with two plates, R: cleared, focus kept, nothing else
+        "\[$D\] OK LYFIT ", "\[$D\] OK LYDDCAT ", "\[$D\] OK LYLINE ", "\[$D\] OK LYCLEAR ", "\[$D\] OK LYRFOCUS ", "\[$D\] OK LYRNOOP "
+        "#1|\[$M\] CLEAR tab=installed\s*$"
+        "\[$M\] FILTERS tab=installed shown=\d+ total=\d+ active=SHOW: ON \| CATEGORY: [A-Z][A-Z &]+\s*$"
+        "\[$M\] COUNTS show \d+,\d+,\d+,\d+,\d+\s*$", "\[$M\] COUNTS cat \d+(,\d+){14}\s*$"
+        "\[$D\] OK LYFIXSIZE open ", "\[$D\] OK LYFIXSIZE focus ", "\[$D\] OK LYFIXSIZE x again ", "\[$D\] OK LYFIXSIZE show all "
         "\[$D\] OK LYLOCKLINE ", "\[$D\] OK LYFXON ", "\[$D\] OK LYONAFTER ", "\[$D\] OK LYUNDOFOCUS ", "\[$D\] OK LYUNDO ", "\[$D\] OK LYOFFAFTER "
         "\[$D\] OK LYXHIDE ", "\[$D\] OK LYXSHOW ", "\[$D\] OK LYBROWSE ", "\[$D\] OK LYSEARCH ", "\[$D\] OK LYWPINSTALL ", "\[$D\] OK LYINTITLE "
         "\[$D\] OK LYINDONE ", "\[$D\] OK LYUPDROWS ", "\[$D\] OK LYHCUPDATE ", "\[$D\] OK LYUPD1 ", "\[$D\] OK LYCOREFOCUS ", "\[$D\] OK LYCORETITLE "
@@ -719,9 +732,21 @@ if ($Scenario -eq 'layout') {
     $distinct = @($rects | Sort-Object -Unique)
     if ($rects.Count -ge 8 -and $distinct.Count -eq 1) { Pass "the $($rects.Count) FIXSIZE lines name one card rectangle $($distinct[0])" }
     else { Fail "FIXSIZE: $($rects.Count) line(s), $($distinct.Count) rectangle(s) ($($distinct -join ', ')); want at least 8 lines, one rectangle" }
-    # ---- the screenshots (VM): sp-p13-installed, -panel, -nodetails, -browse, -updates, -session2
+    # ---- v2 story 14: R (the filter line's CLEAR on the keyboard) reached nothing else: from the driver's KEY R to its
+    # LYCLEAR check, only the Mod Manager's clear and refill lines (no ERROR, no WARN, no other mod's or the game's line)
+    $ir = -1
+    for ($i = 0; $i -lt $s1.Count; $i++) { if ($s1[$i] -match "\[$D\] KEY R\s*$") { $ir = $i; break } }
+    $ic = -1
+    if ($ir -ge 0) { for ($i = $ir + 1; $i -lt $s1.Count; $i++) { if ($s1[$i] -match "\[$D\] (OK|FAIL) LYCLEAR ") { $ic = $i; break } } }
+    if ($ir -ge 0 -and $ic -gt $ir) {
+        $ok = "\[$M\] (CLEAR|FILTERS|COUNTS|TAB|SHOW|MROW|PANEL|NEEDTEXT|ICON) |\[$D\] |\[$M\] WARN hud slow tick "
+        $other = @($s1[($ir + 1)..($ic - 1)] | Where-Object { $_ -notmatch $ok -and $_ -match '\S' })
+        if (-not $other) { Pass 'R: only the Mod Manager''s clear and refill lines between KEY R and LYCLEAR' } else { Fail "R reached something else: $($other -join ' / ')" }
+    } else { Fail "R: KEY R and its LYCLEAR check (lines $ir, $ic)" }
+    # ---- the screenshots (VM): sp-p13-installed, -panel, -nodetails, -browse, -updates, -session2; v2 story 14's
+    # sp-f14-show-open, -cat-open, -line-installed, -cleared
     if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
-    $shots = 'p13-installed', 'p13-panel', 'p13-nodetails', 'p13-browse', 'p13-updates', 'p13-session2'
+    $shots = 'p13-installed', 'p13-panel', 'p13-nodetails', 'p13-browse', 'p13-updates', 'p13-session2', 'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared'
     # A screenshot from an earlier run fails like a missing one: older than two hours before the kept log was written
     # (the end of the run; a layout run takes about 15 minutes). The log's own timestamps are the VM's wall clock in
     # its time zone (VM layout run 2: Europe/Bucharest), so they can't be compared with the host's file times.
@@ -1015,6 +1040,17 @@ if ($Scenario -eq 'screen') {
 }
 
 if ($Scenario -eq 'browse') {
+    # ---- v2 story 14: the screenshots (VM): sp-f14-bcat-open, -scope-open, -for-open, -line-browse, not older than two
+    # hours before the kept log was written (an earlier run's fail like missing ones)
+    if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
+    $logStart = (Get-Item -LiteralPath $Log).LastWriteTime.AddHours(-2)
+    foreach ($sh in 'f14-bcat-open', 'f14-scope-open', 'f14-for-open', 'f14-line-browse') {
+        $f = Join-Path $ShotDir "sp-$sh.png"
+        $it = if (Test-Path -LiteralPath $f) { Get-Item -LiteralPath $f } else { $null }
+        if (-not $it -or $it.Length -le 0) { Fail "screenshot sp-$sh.png in $ShotDir" }
+        elseif ($it.LastWriteTime -lt $logStart) { Fail "screenshot sp-$sh.png is older than the log ($($it.LastWriteTime.ToString('s'))): an earlier run's" }
+        else { Pass "screenshot sp-$sh.png" }
+    }
     # ---- BROWSE pkg lines: the run's own model (the last line per id before each point of the log)
     $pkgRx = "\[$M\] BROWSE pkg (\S+) v=(\S+) cat=(\S+) scope=(\S+) state=(\S+) core=(ok|needs)\s*$"
     $filterRx = "\[$M\] BROWSE filter cat=(\S+) show=(\S+) scope=(\S+) for=(\S+) q=(.*) shown=(\d+) ids=(\S+)\s*$"

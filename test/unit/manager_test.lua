@@ -105,23 +105,41 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     eq(bar.sel, "installed", "INSTALLED selected")
     ok(bar.keysOn, "LB/RB and Q/E on")
     ok(U.byId["tab.updates"] == nil and U.byId["tab.installed"] == nil, "no tab buttons")
-    -- the filter row: one line, the search box, SHOW, CATEGORY, UPDATE ALL, the count; SCOPE and FOR hidden on INSTALLED
-    for _, id in ipairs({ "q", "f.show", "f.show.l", "f.cat", "f.scope", "f.for", "f.cat.l", "f.scope.l", "f.for.l", "upall", "count" }) do ok(U.byId[id].place.row == U.byId.flt.handle, id .. " in the filter row") end
-    eq(table.concat(U.byId["f.show"].options, "|"), "ALL|ON|OFF|UPDATES|PROBLEMS", "SHOW")
+    -- the filter row: one line, the search box, SHOW, CATEGORY, UPDATE ALL; SCOPE and FOR hidden on INSTALLED (v2 story
+    -- 14: core's drop-downs, each option with its count; no count text: the filter line under the row says it)
+    for _, id in ipairs({ "q", "f.show", "f.show.l", "f.cat", "f.scope", "f.for", "f.cat.l", "f.scope.l", "f.for.l", "upall" }) do ok(U.byId[id].place.row == U.byId.flt.handle, id .. " in the filter row") end
+    for _, k in ipairs({ "show", "cat", "scope", "for" }) do
+        eq(U.byId["f." .. k].kind, "dropdown", "v2 story 14: " .. k .. " is core's drop-down")
+        eq(U.byId["f." .. k].width, Manager.DD_W[k], k .. "'s width")
+    end
+    eq(table.concat(U.optTexts("f.show"), "|"), "ALL|ON|OFF|UPDATES|PROBLEMS", "SHOW")
+    eq(table.concat(U.optCounts("f.show"), ","), "3,2,1,1,0", "SHOW's counts: ALL 3, ON 2 (Nucleus always on, the pak), OFF 1, UPDATES 1, PROBLEMS 0")
     eq(U.byId["f.show.l"].text, "SHOW", "SHOW's label")
     eq(#U.byId["f.cat"].options, 15, "CATEGORY: ALL + 14")
-    eq(table.concat(U.byId["f.scope"].options, "|"), "ALL|JUST YOU|HOST ONLY|HOST, PLAYERS OPTIONAL|HOST AND PLAYERS", "SCOPE: ALL + 4")
-    eq(table.concat(U.byId["f.for"].options, "|"), "THIS GAME|READY TO RUN|ALL BUILDS", "FOR")
+    eq(U.optCounts("f.cat")[1], 3, "CATEGORY ALL: 3")
+    eq(U.optCounts("f.cat")[9], 1, "CATEGORY LIBRARIES & FRAMEWORKS: Nucleus")
+    eq(U.optCounts("f.cat")[15], 0, "CATEGORY MAPS: 0 (core dims it)")
+    eq(table.concat(U.optTexts("f.scope"), "|"), "ALL|JUST YOU|HOST ONLY|HOST, PLAYERS OPTIONAL|HOST AND PLAYERS", "SCOPE: ALL + 4")
+    eq(table.concat(U.optTexts("f.for"), "|"), "THIS GAME|READY TO RUN|ALL BUILDS", "FOR")
     ok(not U.byId["f.for"].visible and not U.byId["f.for.l"].visible and not U.byId["f.scope"].visible and not U.byId["f.scope.l"].visible, "SCOPE and FOR hidden on INSTALLED")
     ok(U.byId["f.show"].visible and U.byId["f.cat"].visible, "SHOW and CATEGORY on INSTALLED")
     ok(U.byId.upall.visible and U.byId.upall.label == "UPDATE ALL (1)", "UPDATE ALL (n)")
-    eq(U.byId.count.text, "3 MODS", "the count: <total> MODS")
+    ok(U.byId.count == nil, "v2 story 14: no count text")
+    -- v2 story 14: core's filter line under the row: SHOWING 3 OF 3, no plate (so no CLEAR)
+    local fl = U.byId.fline
+    ok(fl and fl.kind == "filterline" and fl.place.screen.id == "main" and fl.place.corner == "top-left" and fl.place.gap == "tight", "the filter line under the row (the top-left stack)")
+    ok(fl.shown == 3 and fl.total == 3 and #fl.filters == 0 and type(fl.onClear) == "function", "SHOWING 3 OF 3, no plate")
+    eq(count(L, "^FILTERS tab=installed shown=3 total=3 active=%-$"), 1, "FILTERS tab=installed shown=3 total=3 active=-")
+    eq(count(L, "^COUNTS show 3,2,1,1,0$"), 1, "COUNTS show")
+    eq(count(L, "^COUNTS cat 3,"), 1, "COUNTS cat")
+    eq(count(L, "^COUNTS scope "), 0, "no COUNTS for BROWSE's drop-downs on INSTALLED")
     -- placement: the stacks and the fixed boxes
     local bx = Manager.boxes(SIZE, false)
     eq(U.byId.list.place.corner, "top-left", "the list top-left")
     eq(U.byId.dp.place.absolute.anchor, "top-right", "the panel top-right (absolute: core's hug never adds it to the filter row)")
     eq(U.byId.dp.place.absolute.y, bx.panelTop, "the panel down at the list's top")
-    eq(bx.panelTop, Manager.INSET + Manager.FLT_H + Manager.GAP, "the list's top: the filter row's inset, its height and the list's gap")
+    eq(bx.panelTop, Manager.INSET + Manager.FLT_H + Manager.GAP + Manager.LINE_H + Manager.GAP, "the list's top: the filter row's inset, its height, the filter line and the list's gap")
+    eq(Manager.boxes(SIZE, false, true).panelTop, Manager.INSET + Manager.FLT_H + Manager.GAP, "no filter line (an older core): the list starts higher")
     eq(U.byId.flt.place.gap, "normal", "the filter row: the body's normal inset")
     eq(U.byId.list.place.gap, "tight", "the list: a tight gap under the filter row")
     eq(U.byId.dp.place.absolute.x, -Manager.INSET, "the panel the inset in from the right")
@@ -148,7 +166,6 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     end
     eq(U.byId.q.kind, "textbox", "the search box: core's text box")
     -- story 4: every text on a type-scale role
-    eq(U.byId.count.style.font, "meta", "the count: meta")
     eq(U.byId.msg.style.font, "body", "the message line: body")
     for _, id in ipairs({ "prompt", "pr.a", "pr.count", "banner", "pb", "tab.installed" }) do ok(U.byId[id] == nil, "gone: " .. id) end
     -- the key hints: core's bar, A <action>, X, Y SEARCH, LB/RB TABS, B BACK by core
@@ -272,7 +289,10 @@ do -- Tabs: BROWSE (offered rows, SCOPE, FOR); LB / RB with wrap (core's keys); 
     eq(U.focused, "m1.act", "focus on the first row after a switch")
     ok(U.byId.refresh.visible and U.byId.foot.visible, "REFRESH on BROWSE")
     ok(U.byId.msg.text:find("^CATALOG UPDATED 2 HOURS AGO"), "story 4: the age line on BROWSE, on the message line", U.byId.msg.text)
-    eq(U.byId.count.text, "SHOWING 3 OF 4 MODS", "the count: FOR hides one")
+    local fl = U.byId.fline
+    ok(fl.shown == 3 and fl.total == 3 and #fl.filters == 0, "v2 story 14: FOR THIS GAME is the base set: SHOWING 3 OF 3, no plate (Old another build)")
+    eq(table.concat(U.optCounts("f.for"), ","), "3,3,4", "FOR's counts: THIS GAME 3, READY TO RUN 3, ALL BUILDS 4")
+    eq(count(L, "^FILTERS tab=browse shown=3 total=3 active=%-$"), 1, "FILTERS on BROWSE")
     eq(count(L, "^TAB browse shown=3 total=4$"), 1, "TAB browse")
     eq(count(L, "^MROW browse x%.waypoints state=available flag=none act=install$"), 1, "MROW Waypoints")
     ok(U.tabKey("rb"), "RB again")
@@ -286,14 +306,18 @@ do -- Tabs: BROWSE (offered rows, SCOPE, FOR); LB / RB with wrap (core's keys); 
     m:switchTab("browse")
     U.pick("f.for", 3)
     eq(visibleRows(U), 4, "ALL BUILDS: Old too")
+    ok(U.byId.fline.shown == 4 and U.byId.fline.total == 4 and table.concat(U.byId.fline.filters, "|") == "FOR: ALL BUILDS",
+        "ALL BUILDS: SHOWING 4 OF 4, the plate FOR: ALL BUILDS")
     eq(U.byId["m3.sub"].text, "OTHER BUILD · USER INTERFACE", "OTHER BUILD")
     eq(U.byId["m3.act"].label, "DETAILS", "other build: DETAILS")
     U.tabClick(U.byId.tabs.handle, "installed")
     eq(visibleRows(U), 3, "FOR doesn't apply on INSTALLED")
+    eq(#U.byId.fline.filters, 0, "nor gets a plate there (only the current tab's filters)")
     -- search and category persist across tabs
     U.pick("f.cat", 7) -- QUALITY OF LIFE
     eq(visibleRows(U), 1, "INSTALLED, QUALITY OF LIFE: HUD Clock (a row without categories matches only ALL)")
-    eq(U.byId.count.text, "SHOWING 1 OF 3 MODS", "the count while a filter hides some")
+    ok(U.byId.fline.shown == 1 and U.byId.fline.total == 3 and table.concat(U.byId.fline.filters, "|") == "CATEGORY: QUALITY OF LIFE",
+        "the line while a filter hides some: SHOWING 1 OF 3, CATEGORY: QUALITY OF LIFE")
     U.tabClick(U.byId.tabs.handle, "browse")
     eq(m.filters.cat, "qol", "the category kept across tabs")
     eq(visibleRows(U), 2, "BROWSE, QUALITY OF LIFE: HUD Clock and Waypoints")
@@ -312,7 +336,8 @@ do -- SHOW: ON / OFF / UPDATES / PROBLEMS, the count, the SHOW log line; revoked
     local function names() local t = {} for _, it in ipairs(m.shown) do t[#t + 1] = it.name end return table.concat(t, ",") end
     U.pick("f.show", 2)
     eq(names(), "Nucleus,ModManagerPak", "SHOW ON: always and on")
-    eq(U.byId.count.text, "SHOWING 2 OF 3 MODS", "SHOWING n OF m MODS")
+    ok(U.byId.fline.shown == 2 and U.byId.fline.total == 3 and table.concat(U.byId.fline.filters, "|") == "SHOW: ON", "SHOWING 2 OF 3, SHOW: ON")
+    eq(table.concat(U.optCounts("f.cat"), ","):sub(1, 6), "2,0,0,", "CATEGORY's counts within SHOW ON (ALL 2)")
     eq(count(L, "^SHOW on shown=2 total=3$"), 1, "SHOW on line")
     U.pick("f.show", 3)
     eq(names(), "HUD Clock", "SHOW OFF")
@@ -327,7 +352,8 @@ do -- SHOW: ON / OFF / UPDATES / PROBLEMS, the count, the SHOW log line; revoked
     -- without the catalog SHOW has no UPDATES
     local U2, m2 = new()
     m2:open(standard{ catalog = false }, "en", SIZE)
-    eq(table.concat(U2.byId["f.show"].options, "|"), "ALL|ON|OFF|PROBLEMS", "no catalog: SHOW keeps ALL, ON, OFF, PROBLEMS")
+    eq(table.concat(U2.optTexts("f.show"), "|"), "ALL|ON|OFF|PROBLEMS", "no catalog: SHOW keeps ALL, ON, OFF, PROBLEMS")
+    ok(U2.byId.tabs.tabs[2].disabled, "no catalog: BROWSE disabled")
     U2.pick("f.show", 4)
     eq(m2.filters.show, "problems", "the 4th value is PROBLEMS")
 end
@@ -460,7 +486,8 @@ do -- Y focuses the search box; typing filters; a commit focuses the first row; 
     eq(U.byId.msg.text, "NO MODS MATCH", "the noMatch line (story 4: the message line)")
     ok(U.byId["dp.none"].visible and U.byId["dp.none"].text == "NO MOD SELECTED", "NO MOD SELECTED")
     ok(not U.byId["dp.title"].visible and not U.byId["dp.acts"].visible and not U.byId["dp.cat"].visible, "nothing else in the panel")
-    eq(U.byId.count.text, "SHOWING 0 OF 3 MODS", "SHOWING 0 OF n MODS")
+    ok(U.byId.fline.shown == 0 and U.byId.fline.total == 3 and table.concat(U.byId.fline.filters, "|") == "SEARCH: zzz", "SHOWING 0 OF 3, the plate SEARCH: zzz")
+    eq(table.concat(U.optCounts("f.show"), ","), "0,0,0,0,0", "v2 story 14: the counts follow the search (setOptions on the fill)")
     U.typeText("q", "clock")
     U.commit("q")
     eq(visibleRows(U), 1, "clock: HUD Clock")
@@ -627,7 +654,8 @@ do -- 200 installed and 300 catalog packages: 200 rows; BROWSE capped at 120 wit
     eq(visibleRows(U), 200, "200 rows")
     m:switchTab("browse")
     eq(visibleRows(U), 120, "BROWSE: 120 shown")
-    eq(U.byId.count.text, "300 MODS - SHOWING THE FIRST 120", "the count says so")
+    ok(U.byId.fline.shown == 120 and U.byId.fline.total == 300, "v2 story 14: SHOWING 120 OF 300 (the rows listed)")
+    eq(U.optCounts("f.cat")[1], 300, "a count is before the 120-row cap")
     m:switchTab("installed")
     eq(visibleRows(U), 200, "back: 200 rows (never removed, shown again)")
     ok(U.byId.m201 == nil, "no row past the largest count")
@@ -1006,7 +1034,15 @@ do -- Long name and description: the row's name in one line with an ellipsis, th
     m:open(d, "en", SIZE)
     eq(U.byId["m1.nm"].text, string.rep("N", Manager.ROW_NAME_CHARS - 1) .. "\u{2026}", "story 4: the row's name cut with an ellipsis")
     eq(U.byId["m1.vr"].text, "1.0.0", "story 4: the version still shows")
-    ok(U.byId["dp.d4"].visible and U.byId["dp.d4"].text:find("%.%.%.$") and U.byId["dp.d5"] == nil, "the description: 4 lines, the last ends in ...")
+    eq(m.boxes.lines, 7, "v2 story 14: the filter line takes LINE_H and a gap: 7 panel lines")
+    ok(U.byId["dp.d3"].visible and not U.byId["dp.d4"].visible and not U.byId["dp.src"].visible and U.byId["dp.d5"] == nil,
+        "7 lines (WHO NEEDS IT wraps to 2): SOURCE dropped, the description down to 3")
+    -- an older core (no filter line): 9 lines, the description's 4
+    local U2, m2 = new()
+    m2.hasFilterKinds = false
+    m2:open(d, "en", SIZE)
+    eq(m2.boxes.lines, 9, "no filter line: 9 panel lines")
+    ok(U2.byId["dp.d4"].visible and U2.byId["dp.d4"].text:find("%.%.%.$") and U2.byId["dp.d5"] == nil, "the description: 4 lines, the last ends in ...")
     local l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" }, { text = "b" } }, st = { "s1", "s2" }, cat = "c", who = "w", src = "s" }, 8) -- (story 4: the needs' rows hold the NEEDS caption)
     ok(l.src == nil and #l.desc == 2 and #l.st == 2, "the budget: SOURCE first, then the description down to 2")
     l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" } }, st = {}, cat = "c", who = "w", src = "s" }, 99)
@@ -1051,5 +1087,222 @@ do -- UPDATE ALL: the updates of mods that are on (the off one skipped), its log
     m:update(d)
     ok(not U.byId.upall.visible, "nothing to update: no UPDATE ALL")
 end
+-- ---------------------------------------------------------------- v2 story 14: drop-downs, counts, the filter line
+-- Six installed mods, two in ui (the matrix's set): Nucleus (library), HUD Clock (ui, qol), Ui2 (ui), Way (qol, host),
+-- Snd (audio, off) and Lone (no catalog row, no category).
+local function six()
+    local invRows = {
+        inv("Nucleus", { id = "nuclearnightmare-community.nucleus", version = "0.2.0", state = "locked" }),
+        inv("HudClock", { id = "x.hud-clock", name = "HUD Clock", version = "0.2.0" }),
+        inv("Ui2", { id = "x.ui2", version = "0.2.0" }),
+        inv("Way", { id = "x.way", version = "0.2.0" }),
+        inv("Snd", { id = "x.snd", version = "0.2.0", state = "off" }),
+        inv("Lone", { version = "1.0.0" }),
+    }
+    local pkgs = {
+        pkg("nucleus", { fullId = "nuclearnightmare-community.nucleus", folder = "Nucleus", version = "0.2.0", categories = { "library" } }),
+        pkg("hud-clock", { folder = "HudClock", displayName = "HUD Clock", version = "0.2.0", categories = { "ui", "qol" } }),
+        pkg("ui2", { folder = "Ui2", version = "0.2.0", categories = { "ui" } }),
+        pkg("way", { folder = "Way", version = "0.2.0", categories = { "qol" }, scope = "host" }),
+        pkg("snd", { folder = "Snd", version = "0.2.0", categories = { "audio" } }),
+    }
+    return data(invRows, pkgs)
+end
+local CAT_UI, CAT_MAPS = 6, 15 -- ALL, then Catalog.CATEGORIES (ui the 5th, maps the 14th)
+
+do -- Pick a category: 2 rows, SHOWING 2 OF 6, the plate, SHOW's counts within it; the empty choice (MAPS, 0, still choosable).
+    local U, m, L = new()
+    m:open(six(), "en", SIZE)
+    eq(table.concat(U.optCounts("f.show"), ","), "6,5,1,0,0", "SHOW: ALL 6, ON 5, OFF 1, UPDATES 0, PROBLEMS 0")
+    eq(U.optCounts("f.cat")[CAT_UI], 2, "CATEGORY USER INTERFACE: 2")
+    eq(U.optCounts("f.cat")[CAT_MAPS], 0, "CATEGORY MAPS: 0 (core dims it)")
+    local opts0 = U.count("dropdown.setOptions")
+    U.pickDropdown("f.cat", CAT_UI)
+    eq(m.filters.cat, "ui", "CATEGORY: ui")
+    eq(visibleRows(U), 2, "2 rows listed")
+    local fl = U.byId.fline
+    ok(fl.shown == 2 and fl.total == 6 and table.concat(fl.filters, "|") == "CATEGORY: USER INTERFACE", "SHOWING 2 OF 6, the plate CATEGORY: USER INTERFACE (CLEAR shows: a filter)")
+    eq(table.concat(U.optCounts("f.show"), ","), "2,2,0,0,0", "SHOW's counts recomputed within USER INTERFACE")
+    eq(U.optCounts("f.cat")[CAT_UI], 2, "CATEGORY's own counts don't narrow by its own choice")
+    eq(U.byId["f.cat"].index, CAT_UI, "setOptions kept the selection")
+    ok(U.count("dropdown.setOptions") > opts0, "the counts set again through setOptions")
+    eq(count(L, "^FILTERS tab=installed shown=2 total=6 active=CATEGORY: USER INTERFACE$"), 1, "FILTERS line with the plate")
+    eq(count(L, "^COUNTS show 2,2,0,0,0$"), 1, "COUNTS show changed")
+    -- the empty choice
+    U.pickDropdown("f.cat", CAT_MAPS)
+    eq(m.filters.cat, "maps", "MAPS (count 0) is still choosable")
+    eq(visibleRows(U), 0, "it lists 0 rows")
+    ok(U.byId.fline.shown == 0 and U.byId.fline.total == 6 and U.byId.fline.filters[1] == "CATEGORY: MAPS", "SHOWING 0 OF 6")
+    -- a choice that leaves a drop-down's counts as they were logs no COUNTS line for it
+    local nCat = count(L, "^COUNTS cat ")
+    U.pickDropdown("f.cat", 1)
+    eq(count(L, "^COUNTS cat "), nCat, "CATEGORY's counts unchanged: no COUNTS cat line")
+end
+
+do -- setOptions after a search: the counts follow the search; two filters and a search on the line, in order.
+    local U, m, L = new()
+    m:open(six(), "en", SIZE)
+    U.typeText("q", "clock")
+    eq(table.concat(U.optCounts("f.show"), ","), "1,1,0,0,0", "SHOW's counts within the search")
+    eq(U.optCounts("f.cat")[CAT_UI], 1, "CATEGORY UI within the search")
+    U.pick("f.show", 2)
+    U.pick("f.cat", CAT_UI)
+    eq(table.concat(U.byId.fline.filters, "|"), "SEARCH: clock|SHOW: ON|CATEGORY: USER INTERFACE", "the plates: the search, then the tab's drop-downs")
+    eq(count(L, "^FILTERS tab=installed shown=1 total=6 active=SEARCH: clock | SHOW: ON | CATEGORY: USER INTERFACE$"), 1, "FILTERS joins the plates with ' | '")
+end
+
+do -- Clear by R: two filters and the search, focus on a row; R resets all, SHOWING 6 OF 6, no plate, focus stays.
+    local U, m, L = new()
+    m.focusedId = function() return U.focused end
+    m:open(six(), "en", SIZE)
+    U.pick("f.show", 2)
+    U.pick("f.cat", CAT_UI)
+    U.typeText("q", "u")
+    eq(#U.byId.fline.filters, 3, "three plates")
+    m:focus(U.byId.m2.handle)
+    eq(U.focused, "m2.act", "focus on row 2")
+    ok(U.clearKey(), "R: core's NavKey 5 runs CLEAR")
+    ok(m.filters.show == "all" and m.filters.cat == nil and m.filters.q == "" and m.filters["for"] == "game", "every filter and the search back to its default")
+    ok(U.byId["f.show"].index == 1 and U.byId["f.cat"].index == 1 and U.byId.q.text == "", "the drop-downs and the box show it")
+    ok(U.byId.fline.shown == 6 and U.byId.fline.total == 6 and #U.byId.fline.filters == 0, "SHOWING 6 OF 6, no plates (so no CLEAR)")
+    eq(U.focused, "m2.act", "focus stays on its row")
+    eq(count(L, "^CLEAR tab=installed$"), 1, "CLEAR logged")
+    ok(count(L, "^FILTERS tab=installed shown=6 total=6 active=%-$") >= 1, "FILTERS after the clear: active=-")
+    ok(not U.clearKey(), "R with no filter: nothing (core shows no CLEAR)")
+end
+
+do -- CLEAR focused (a click or A on it): focus to the first row; the list empty: the search box. No focus query: stays.
+    local U, m = new()
+    m.focusedId = function() return U.focused end
+    m:open(six(), "en", SIZE)
+    U.pick("f.cat", CAT_UI)
+    ok(U.clear("fline"), "a click on CLEAR")
+    eq(m.filters.cat, nil, "cleared")
+    eq(U.focused, "m1.act", "focus was on CLEAR: the first row")
+    -- an empty list after the clear: the search box
+    local U2, m2 = new()
+    m2.focusedId = function() return U2.focused end
+    m2:open(data({}, {}), "en", SIZE)
+    U2.typeText("q", "x")
+    ok(U2.clear("fline"), "CLEAR with an empty list")
+    eq(U2.focused, "q", "the list empty: the search box")
+    -- without focusedId (core has no focus query): focus left alone
+    local U3, m3 = new()
+    m3:open(six(), "en", SIZE)
+    U3.pick("f.cat", CAT_UI)
+    local f0 = U3.count("focus")
+    U3.clear("fline")
+    eq(U3.count("focus"), f0, "no focusedId: the Mod Manager moves no focus")
+end
+
+do -- FOR base: 7 packages, 5 for this build: SHOWING 5 OF 5, no plate; ALL BUILDS: 7 OF 7 and the plate FOR: ALL BUILDS.
+    local pkgs = {}
+    for i = 1, 7 do
+        local id = "p" .. i
+        if i <= 5 then pkgs[i] = pkg(id) else pkgs[i] = pkg(id, { versions = { { version = "1.0.0", game = { version = "V1", build = "1" }, sha256 = string.rep("b", 64) } } }) end
+    end
+    local U, m, L = new()
+    m:open(data({}, pkgs), "en", SIZE)
+    m:switchTab("browse")
+    ok(U.byId.fline.shown == 5 and U.byId.fline.total == 5 and #U.byId.fline.filters == 0, "SHOWING 5 OF 5, no plate")
+    U.pick("f.for", 3)
+    ok(U.byId.fline.shown == 7 and U.byId.fline.total == 7 and table.concat(U.byId.fline.filters, "|") == "FOR: ALL BUILDS", "ALL BUILDS: SHOWING 7 OF 7, FOR: ALL BUILDS")
+    eq(count(L, "^COUNTS for 5,5,7$"), 1, "COUNTS for")
+    -- the quirk: a SCOPE picked on BROWSE no longer filters INSTALLED, and gets no plate there
+    local U2, m2 = new()
+    m2:open(six(), "en", SIZE)
+    m2:switchTab("browse")
+    U2.pick("f.scope", 3) -- HOST ONLY
+    eq(visibleRows(U2), 1, "BROWSE, HOST ONLY: Way")
+    eq(table.concat(U2.byId.fline.filters, "|"), "SCOPE: HOST ONLY", "the plate SCOPE: HOST ONLY")
+    m2:switchTab("installed")
+    eq(visibleRows(U2), 6, "INSTALLED ignores SCOPE (the old quirk filtered it)")
+    eq(#U2.byId.fline.filters, 0, "and shows no SCOPE plate")
+    eq(m2.filters.scope, "host", "the value persists across tabs")
+    m2:switchTab("browse")
+    eq(visibleRows(U2), 1, "back on BROWSE: HOST ONLY still applies")
+end
+
+do -- Long search: the plate is cut to 64 characters ending in an ellipsis.
+    local U, m = new()
+    m:open(six(), "en", SIZE)
+    U.typeText("q", string.rep("q", 64))
+    local p = U.byId.fline.filters[1]
+    eq(utf8.len(p), 64, "the plate: 64 characters")
+    eq(p, "SEARCH: " .. string.rep("q", 55) .. "\u{2026}", "SEARCH: then the text, cut, ending in the ellipsis")
+    eq(m:plate("SEARCH", "a\tb"), "SEARCH: a b", "a control character as a space")
+end
+
+do -- No catalog: SHOW has no UPDATES option, BROWSE disabled.
+    local U, m = new()
+    m:open(data({ inv("A", { version = "1.0.0" }) }, {}, { catalog = false }), "en", SIZE)
+    eq(table.concat(U.optTexts("f.show"), "|"), "ALL|ON|OFF|PROBLEMS", "SHOW without UPDATES")
+    ok(U.byId.tabs.tabs[2].disabled, "BROWSE disabled")
+end
+
+do -- An older core (no ui.dropdown / ui.filterline): one WARN, no drop-downs, no labels, no line; the list and the search work.
+    local U, m, L = new()
+    local W = {}
+    m.warn = function(f, ...) W[#W + 1] = string.format(f, ...) end
+    m.hasFilterKinds = false
+    m:open(six(), "en", SIZE)
+    eq(#W, 1, "one WARN")
+    ok(W[1] and W[1]:find("no filter drop-downs and no filter line", 1, true), "it says so", W[1])
+    for _, id in ipairs({ "f.show", "f.cat", "f.scope", "f.for", "f.show.l", "f.cat.l", "fline", "count" }) do ok(U.byId[id] == nil, "none: " .. id) end
+    eq(U.count("dropdown.setOptions") + U.count("filterline.set"), 0, "no drop-down or line call")
+    eq(visibleRows(U), 6, "the list")
+    U.typeText("q", "clock")
+    eq(visibleRows(U), 1, "the search works")
+    eq(count(L, "^FILTERS tab=installed shown=1 total=6 active=SEARCH: clock$"), 1, "FILTERS still logged")
+    U.back("main")
+    m:open(six(), "en", SIZE)
+    eq(#W, 1, "still one WARN after another open")
+    m:switchTab("browse")
+    eq(m.tab, "browse", "BROWSE works without the filters")
+    -- core.ui without the modules and no answer from main.lua: the same
+    local U2, m2 = new()
+    U2.dropdown, U2.filterline = nil, nil
+    m2:open(six(), "en", SIZE)
+    ok(U2.byId["f.cat"] == nil and U2.byId.fline == nil, "no modules: no drop-downs, no line")
+end
+
+do -- A stale window: a choice or CLEAR after the window closed does nothing; inside the hook no ui work.
+    local U, m = new{ queue = true }
+    m:open(six(), "en", SIZE)
+    drain(m)
+    U.hookCalls = {}
+    U.pickDropdown("f.cat", CAT_UI)
+    eq(#U.hookCalls, 0, "a drop-down's onChange does no ui work inside the hook")
+    local fills = U.count("filterline.set")
+    U.back("main")
+    drain(m)
+    eq(U.count("filterline.set"), fills, "closed before the run: no fill")
+    m:open(six(), "en", SIZE)
+    drain(m)
+    U.pickDropdown("f.cat", CAT_UI)
+    drain(m)
+    eq(m.filters.cat, "ui", "open: the choice applies after the hook")
+    U.hookCalls = {}
+    U.clearKey()
+    eq(#U.hookCalls, 0, "CLEAR does no ui work inside the hook")
+    U.back("main")
+    local sets = U.count("filterline.set")
+    drain(m)
+    eq(U.count("filterline.set"), sets, "closed before the run: CLEAR did nothing")
+    eq(m.filters.cat, "ui", "and the filter is as it was")
+end
+
+do -- Language change: the labels relabel at the next open, the options with the next fill (their texts change).
+    local U, m = new()
+    S.TABLES.xx = { showFilter = "ZEIGE", category = "KATEGORIE", all = "ALLE" }
+    m:open(six(), "en", SIZE)
+    U.back("main")
+    m:open(six(), "xx", SIZE)
+    eq(U.byId["f.show.l"].text, "ZEIGE", "SHOW's label relabelled")
+    eq(U.byId["f.cat.l"].text, "KATEGORIE", "CATEGORY's label relabelled")
+    eq(U.optTexts("f.cat")[1], "ALLE", "CATEGORY's options in the language")
+    S.TABLES.xx = nil
+end
+
 io.stdout:write(("manager_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

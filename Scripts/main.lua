@@ -49,7 +49,7 @@
 -- for every update of a mod that is on, with the missing or too old dependencies (Catalog.installSetMany). Pausing is
 -- worded PAUSE MODS / RESUME MODS (the user, 2026-11-23): PAUSE MODS in the footer, RESUME MODS only in the window's
 -- notice slot and the title-screen notice "MODS PAUSED (<n>) · RESUME".
-local CORE, NEED, ME = "Nucleus", ">=0.41.0", "ModManager"
+local CORE, NEED, ME = "Nucleus", ">=0.45.1", "ModManager"
 local ENTRY = "manage"
 local MAX_WARN_KEYS = 64     -- distinct warnings logged per session; then one line says the rest are dropped
 local MAX_LOGGED_ROWS = 512  -- distinct mods whose data is logged per session
@@ -211,6 +211,15 @@ local function start(core)
     local view = Screen.new(ui, S) -- the dialogs: Configure, the confirm and alert windows, the revoked window
     local mgr = Manager.new(ui, S) -- v2 story 9: the one window, id main
     mgr.log = function(f, ...) log.info(f, ...) end
+    -- v2 story 14: the filter drop-downs and the filter line need core's ui.dropdown and ui.filterline (an older core:
+    -- one WARN, the search only)
+    mgr.warn = function(f, ...) warnOnce("filter kinds", f, ...) end
+    do
+        local okK, has = pcall(function()
+            return type(core.has) == "function" and core.has("ui.dropdown.create") == true and core.has("ui.filterline.create") == true
+        end)
+        mgr.hasFilterKinds = okK and has == true and type(ui.dropdown) == "table" and type(ui.filterline) == "table"
+    end
     local function fmt(key, ...) return S.fmt(key, view.lang, ...) end
     local session = { baseline = nil, state = State.empty(), settingsPending = {}, running = {}, status = {}, pending = 0,
         statusLogged = {}, nStatusLogged = 0, restartMode = nil, restartAsked = false,

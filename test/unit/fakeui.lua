@@ -87,7 +87,7 @@ function F.new()
             U.els[el.handle] = el
         end
         for k, v in pairs(opts) do el[k] = v end
-        if opts.enabled == nil and (kind == "checkbox" or kind == "choice" or kind == "slider" or kind == "button" or kind == "textbox") then el.enabled = true end
+        if opts.enabled == nil and (kind == "checkbox" or kind == "choice" or kind == "slider" or kind == "button" or kind == "textbox" or kind == "dropdown") then el.enabled = true end
         if kind == "text" then
             assert(opts.text == nil or #tostring(opts.text) <= 256, "text.create: over 256 characters (core would WARN)")
         end
@@ -180,6 +180,119 @@ function F.new()
         setTooltip = function(h, t) rec("choice.setTooltip", h, t) elOf(h).tooltip = tip(t) end,
         setVisible = vis("choice"),
     }
+    -- Mod Manager v2 story 14 (UI design system story 9): core.ui.dropdown. options 1-64, each a string or { text,
+    -- count } (text 1-64 characters, count an integer 0..999999 or nil); selected in range; onChange(h, i, text) only
+    -- on a real choice (U.pickDropdown, U.pick); set and setOptions never call it; setOptions keeps the selection while
+    -- in range, else 1, or takes selected. U.optTexts(id) / U.optCounts(id) read the options.
+    local function validOptions(opts, what)
+        assert(type(opts) == "table" and #opts >= 1 and #opts <= 64, what .. ": options 1..64")
+        for _, o in ipairs(opts) do
+            local t, c = o, nil
+            if type(o) == "table" then
+                for k in pairs(o) do assert(k == "text" or k == "count", what .. ": option key " .. tostring(k)) end
+                t, c = o.text, o.count
+            end
+            assert(type(t) == "string" and #t >= 1 and utf8.len(t) and utf8.len(t) <= 64 and not t:find("[%z\1-\31\127]"), what .. ": option text " .. tostring(t))
+            assert(c == nil or (math.type(c) == "integer" and c >= 0 and c <= 999999), what .. ": option count " .. tostring(c))
+        end
+    end
+    local function optText(o) return type(o) == "table" and o.text or o end
+    U.dropdown = {
+        create = function(o)
+            validOptions(o.options, "dropdown.create")
+            assert(o.selected == nil or (math.type(o.selected) == "integer" and o.selected >= 1 and o.selected <= #o.options), "dropdown.create: selected")
+            assert(type(o.onChange) == "function", "dropdown.create: onChange")
+            assert(o.width == nil or (math.type(o.width) == "integer" and o.width >= 96 and o.width <= 1024), "dropdown.create: width 96..1024")
+            assert(type(o.place) == "table", "dropdown.create: drop-downs need a host with a cursor")
+            local h = create("dropdown", o)
+            elOf(h).index = o.selected or 1
+            return h
+        end,
+        setOptions = function(h, opts, sel, ...)
+            assert(select("#", ...) == 0, "dropdown.setOptions: at most 3 arguments")
+            rec("dropdown.setOptions", h, opts, sel)
+            validOptions(opts, "dropdown.setOptions")
+            assert(sel == nil or (math.type(sel) == "integer" and sel >= 1 and sel <= #opts), "dropdown.setOptions: selected")
+            local el = elOf(h)
+            el.options = opts
+            if sel then el.index = sel elseif el.index > #opts then el.index = 1 end
+        end,
+        set = function(h, i) rec("dropdown.set", h, i) local el = elOf(h)
+            assert(math.type(i) == "integer" and i >= 1 and i <= #el.options, "dropdown.set: index") el.index = i end,
+        get = function(h) local el = elOf(h) local o = el.options[el.index] return el.index, optText(o), type(o) == "table" and o.count or nil end,
+        setEnabled = function(h, e) rec("dropdown.setEnabled", h, e) elOf(h).enabled = e end,
+        setVisible = vis("dropdown"),
+        isShown = function(h) return elOf(h).visible == true end,
+        isOpen = function() return false end,
+        close = function(h) rec("dropdown.close", h) end,
+        remove = function(h) rec("dropdown.remove", h) local el = elOf(h) el.removed, el.visible = true, false end,
+    }
+    function U.optTexts(id) local out = {} for i, o in ipairs(U.byId[id].options) do out[i] = optText(o) end return out end
+    function U.optCounts(id) local out = {} for i, o in ipairs(U.byId[id].options) do out[i] = type(o) == "table" and o.count or false end return out end
+    -- core.ui.filterline: shown / total integers 0..999999 with shown <= total, filters 0-64 strings of 1-64 characters
+    -- on one line; set changes only the keys given ({} raises). U.clear(id) is a click on its CLEAR (focus moves onto it,
+    -- U.focused = "#clear:<id>"), U.clearKey() R or the right stick on the top window (its first line showing CLEAR;
+    -- focus stays). CLEAR shows only with a filter.
+    local function validLine(o, what)
+        for _, k in ipairs({ "shown", "total" }) do
+            if o[k] ~= nil then assert(math.type(o[k]) == "integer" and o[k] >= 0 and o[k] <= 999999, what .. ": " .. k) end
+        end
+        if o.filters ~= nil then
+            assert(type(o.filters) == "table" and #o.filters <= 64, what .. ": filters")
+            for _, s in ipairs(o.filters) do
+                assert(type(s) == "string" and #s >= 1 and utf8.len(s) and utf8.len(s) <= 64 and not s:find("[%z\1-\31\127]"), what .. ": filter '" .. tostring(s) .. "'")
+            end
+        end
+    end
+    U.filterline = {
+        create = function(o)
+            validLine(o, "filterline.create")
+            assert(o.onClear == nil or type(o.onClear) == "function", "filterline.create: onClear")
+            assert(type(o.place) == "table" and o.place.list == nil and o.place.row == nil, "filterline.create: a filter line goes on a host or in a panel")
+            assert((o.shown or 0) <= (o.total or 0), "filterline.create: shown > total")
+            local h = create("filterline", o)
+            local el = elOf(h)
+            el.filters = o.filters or {}
+            return h
+        end,
+        set = function(h, c, ...)
+            assert(select("#", ...) == 0, "filterline.set: 2 arguments")
+            rec("filterline.set", h, c)
+            assert(type(c) == "table" and next(c) ~= nil, "filterline.set: changes is empty")
+            for k in pairs(c) do assert(k == "shown" or k == "total" or k == "filters", "filterline.set: unknown key " .. tostring(k)) end
+            validLine(c, "filterline.set")
+            local el = elOf(h)
+            local shown, total = c.shown or el.shown, c.total or el.total
+            assert(shown <= total, "filterline.set: shown (" .. shown .. ") is greater than total (" .. total .. ")")
+            el.shown, el.total = shown, total
+            if c.filters then el.filters = c.filters end
+        end,
+        setVisible = vis("filterline"),
+        isShown = function(h) return elOf(h).visible == true end,
+        remove = function(h) rec("filterline.remove", h) local el = elOf(h) el.removed, el.visible = true, false end,
+    }
+    local function clears(el) return el and el.kind == "filterline" and not el.removed and el.visible and #(el.filters or {}) > 0 end
+    function U.clear(id)
+        local el = U.byId[id]
+        assert(el and el.kind == "filterline", "no filter line " .. id)
+        if not clears(el) then return false end
+        U.focused, U.focusRow = "#clear:" .. id, nil
+        if el.onClear then inHook(el.onClear, el.handle) end
+        return true
+    end
+    function U.clearKey()
+        local win = U.order[#U.order]
+        for _, c in ipairs(U.calls) do
+            if c.name == "filterline.create" then
+                local el = U.byId[c.args[1].id]
+                if clears(el) and type(el.place) == "table" and el.place.screen and el.place.screen.id == win then
+                    if el.onClear then inHook(el.onClear, el.handle) end
+                    return true
+                end
+            end
+        end
+        return false
+    end
     U.slider = {
         create = function(o)
             assert(type(o.min) == "number" and type(o.max) == "number" and o.min < o.max and o.step > 0, "slider: range")
@@ -439,10 +552,23 @@ function F.new()
     end
     function U.pick(id, index)
         local el = U.byId[id]
-        assert(el and el.kind == "choice", "no choice " .. id)
+        assert(el and (el.kind == "choice" or el.kind == "dropdown"), "no choice " .. id)
+        if el.kind == "dropdown" then return U.pickDropdown(id, index) end
         if not el.enabled or index == el.index then return false end
         el.index = index
         inHook(el.onChange, el.handle, index, el.options[index])
+        return true
+    end
+    -- v2 story 14: a choice in a drop-down's open list (a click on the control, then on option index): onChange once
+    -- when it differs from the current one; refused when hidden, disabled or out of range.
+    function U.pickDropdown(id, index)
+        local el = U.byId[id]
+        assert(el and el.kind == "dropdown", "no drop-down " .. id)
+        if not el.enabled or not el.visible or el.removed or index == el.index then return false end
+        assert(math.type(index) == "integer" and index >= 1 and index <= #el.options, "pickDropdown: index out of range")
+        el.index = index
+        local o = el.options[index]
+        inHook(el.onChange, el.handle, index, type(o) == "table" and o.text or o)
         return true
     end
     function U.slide(id, value)
@@ -477,7 +603,7 @@ function F.new()
         return true
     end
     -- ---------------------------------------------------------------- focus (core's focus model, simplified)
-    local FOCUSABLE = { button = true, textbox = true, choice = true, checkbox = true, slider = true }
+    local FOCUSABLE = { button = true, textbox = true, choice = true, checkbox = true, slider = true, dropdown = true }
     -- The element's containers up to its window: row, list, panels; nil when hidden on the way or not on winId.
     local function chain(el, winId)
         local c = { panels = {} }

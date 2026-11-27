@@ -89,7 +89,6 @@ S.TABLES = {
         busy = "CATALOG BUSY",
         buildUnknown = "GAME BUILD UNKNOWN",
         noMatch = "NO MODS MATCH",
-        capped = "SHOWING THE FIRST %d",
         needsNone = "NOTHING ELSE",                  -- the NEEDS caption's value when a mod needs nothing (UI design system story 4)
         andMoreNeeds = "AND %d MORE",
         -- v2 story 5: INSTALL (a Browse row's button and Details'), its confirm window and the results
@@ -175,7 +174,8 @@ S.TABLES = {
         updateAll = "UPDATE ALL (%d)",
         updateAllTitle = "UPDATE %d MODS?",                -- UPDATE ALL's confirm window (id install)
         updateAllOnRestart = "%d MODS UPDATE WHEN THE GAME RESTARTS",
-        countAll = "%d MODS", countShowing = "SHOWING %d OF %d MODS",
+        countAll = "%d MODS",                              -- UPDATE ALL's confirm (the filter line's SHOWING X OF Y is core's)
+        plate = "%s: %s",                                  -- v2 story 14: an active filter's plate, <FILTER>: <CHOICE>
         needsHeading = "NEEDS",
         needOrLater = "%s %s OR LATER", needHave = "%s · YOU HAVE %s", needMissing = "%s · NOT INSTALLED",
         needOff = "%s · TURNED OFF", needUnknown = "%s · UNKNOWN VERSION NEED",
