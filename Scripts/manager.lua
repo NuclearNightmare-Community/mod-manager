@@ -20,7 +20,7 @@
 --   m.tab, m.shown, m.matched, m.total, m.filters, m.panelShown, m.panelKey, m.boxes   the window's state now
 --   m.base, m.plates, m.counts   v2 story 14: the filter line's total (SHOWING X OF Y's Y), its plates and each shown
 --                              drop-down's counts ({ [k] = { n, ... } })
---   m.clearFilters(focusMove)  v2 story 14: CLEAR (the filter line's onClear, after core's hook)
+--   m:clearFilters(focusMove)  v2 story 14: CLEAR (the filter line's onClear, after core's hook)
 -- data = { inv = <inventory rows>, cat = <Catalog.model rows>, rev = <revoked rows>, state = "checking" | "ok" | "copy" |
 --          "unavailable" | "refused" | "error" | "none", outcome, buildKnown, indexIssued, revokedIssued, now,
 --          pending = { [id] = true }, catalog = <boolean: core.catalog exists>, canUninstall = <boolean>,
@@ -336,7 +336,8 @@ end
 function Manager:platesNow()
     local out = {}
     local q = self.filters.q or ""
-    if q ~= "" then out[#out + 1] = self:plate(self:str("search"), q) end
+    -- only a search that filters (a searchable term), its text trimmed
+    if #Catalog.terms(q) > 0 then out[#out + 1] = self:plate(self:str("search"), (q:gsub("^%s+", ""):gsub("%s+$", ""))) end
     for _, k in ipairs(Rows.FILTERS[self.tab] or {}) do
         if self:filterActive(k) then out[#out + 1] = self:plate(self:str(Manager.FILTER_LABEL[k]), self:options(k)[self:filterIndex(k)] or "?") end
     end

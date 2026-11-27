@@ -1223,6 +1223,16 @@ do -- FOR base: 7 packages, 5 for this build: SHOWING 5 OF 5, no plate; ALL BUIL
     eq(visibleRows(U2), 1, "back on BROWSE: HOST ONLY still applies")
 end
 
+do -- A search of spaces only filters nothing: no SEARCH plate, no CLEAR; a padded one's plate is trimmed.
+    local U, m = new()
+    m:open(six(), "en", SIZE)
+    U.typeText("q", "   ")
+    ok(U.byId.fline.shown == 6 and U.byId.fline.total == 6 and #U.byId.fline.filters == 0, "spaces only: SHOWING 6 OF 6, no plate (so no CLEAR)")
+    ok(not U.clearKey(), "spaces only: R finds no CLEAR")
+    U.typeText("q", "  clock  ")
+    eq(table.concat(U.byId.fline.filters, "|"), "SEARCH: clock", "a padded search: the plate trimmed")
+end
+
 do -- Long search: the plate is cut to 64 characters ending in an ellipsis.
     local U, m = new()
     m:open(six(), "en", SIZE)
