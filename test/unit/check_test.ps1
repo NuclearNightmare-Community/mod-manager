@@ -26,7 +26,9 @@ function U([string] $msg) { $script:t++; "[2026-11-14 01:00:00.{0:D7}] $msg" -f 
 function Run([string[]] $log, [string] $scenario, [string] $target = 'host') {
     $p = Join-Path $tmp "$scenario-$([guid]::NewGuid().ToString('N').Substring(0, 6)).log"
     Set-Content $p $log
-    $out = & pwsh -NoProfile -NonInteractive -File $check -Log $p -Scenario $scenario -Target $target -CoreManifest $coreManifest -CatalogIndex $catalogIndex 2>&1 | Out-String
+    # v2 story 14: browse judges its screenshots too ($script:browseShots, set before the browse cases)
+    $extra = if ($scenario -eq 'browse' -and $script:browseShots) { @('-ShotDir', $script:browseShots) } else { @() }
+    $out = & pwsh -NoProfile -NonInteractive -File $check -Log $p -Scenario $scenario -Target $target -CoreManifest $coreManifest -CatalogIndex $catalogIndex @extra 2>&1 | Out-String
     return @{ Code = $LASTEXITCODE; Out = $out }
 }
 function Expect([string[]] $log, [string] $scenario, [int] $code, [string] $name, [string] $mustSay, [string] $target = 'host') {
@@ -84,7 +86,7 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     [string] $gearlook = 'OK GEARLOOK 1 Nucleus looks dim (offers dim)', [int[]] $popin = @(1, 2, 3, 4), [int[]] $hiddenFirst = @(2, 3, 4)) {
     $l = (Start-Log) + @(
         (L $D 'SCENARIO screen'), (L $D 'LOADED 7 steps'),
-        (L $M 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'), (L $M 'READY entry=manage need=>=0.41.0'),
+        (L $M 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'), (L $M 'READY entry=manage need=>=0.45.1'),
         (L $D 'ENTRY menu1 text=MANAGE MODS above=OPTIONS below=QUIT'),
         (L $D 'OK ENTRYPOS menu1 between OPTIONS (UI_Button_Master_2) and QUIT (UI_Button_Master_3)'), (L $D 'OK ENTRYLOOK menu1 style x / x font y / y (the options style)'),
         (L $M 'MOD 1 Nucleus | Nucleus | 0.8.0 | locked | settings=no | need=- | build=V8.2.3 26601774'))
@@ -283,7 +285,7 @@ Expect ($good | Where-Object { $_ -notmatch 'OK BLOCKEDGEAR' }) 'screen' 1 'scre
 Expect ($good | Where-Object { $_ -notmatch 'OK CFGDIMOPEN' }) 'screen' 1 'screen: no dimmed-gear Configure fails'
 Expect ($good | Where-Object { $_ -notmatch 'OK SAME' }) 'screen' 1 'screen: no SAME (DW-59) fails'
 Expect ($good | Where-Object { $_ -notmatch 'ENTRY menu1 text=' }) 'screen' 1 'screen: no entry text fails'
-Expect ($good + (L $M 'READY entry=manage need=>=0.41.0')) 'screen' 1 'screen: two READY lines fail'
+Expect ($good + (L $M 'READY entry=manage need=>=0.45.1')) 'screen' 1 'screen: two READY lines fail'
 Expect (($good | Where-Object { $_ -notmatch "\[$M\] OPEN rows" }) + (L $M 'OPEN rows=8 total=8 lang=en')) 'screen' 1 'screen: one OPEN fails' 'opened twice'
 $swapped = [Collections.Generic.List[string]]::new([string[]]$good)
 $ic = $swapped.FindIndex({ param($l) $l -match '\[ModManager\] CONNECT ok' }); $ir = $swapped.FindIndex({ param($l) $l -match '\[ModManager\] READY ' })
@@ -295,21 +297,21 @@ $noCore = @((U "Starting Lua mod '$D'"), (L $D 'SCENARIO no-core'), (U "Starting
     (L $M 'Nucleus is not installed. ModManager will not run.'), (L $D 'OK NOENTRY no MANAGE MODS entry in the menu for 15 s'),
     (L $D 'END result=PASS checks=2 failures=0'), '[run.ps1] FILES unchanged')
 Expect $noCore 'no-core' 0 'no-core: passes' 'All checks passed'
-Expect ($noCore + (L $M 'READY entry=manage need=>=0.41.0')) 'no-core' 1 'no-core: a second [ModManager] line fails'
+Expect ($noCore + (L $M 'READY entry=manage need=>=0.45.1')) 'no-core' 1 'no-core: a second [ModManager] line fails'
 Expect ($noCore | Where-Object { $_ -notmatch 'NOENTRY' }) 'no-core' 1 'no-core: no NOENTRY fails'
 $oldCore = (Start-Log) + @((L $D "OLDCORE published nucleus.version=0.1.0 (from Nucleus's installed mod.json)"),
-    (L $M 'ERROR Nucleus 0.1.0 is older than ModManager needs (>=0.41.0). Update Nucleus. ModManager will not run.'),
+    (L $M 'ERROR Nucleus 0.1.0 is older than ModManager needs (>=0.45.1). Update Nucleus. ModManager will not run.'),
     (L $D 'OK NOENTRY no MANAGE MODS entry in the menu for 15 s'), (L $D 'END result=PASS checks=2 failures=0'), '[run.ps1] FILES unchanged')
 Expect $oldCore 'old-core' 0 'old-core: passes' 'All checks passed'
 Expect ($oldCore + (L $M 'ERROR start failed: x')) 'old-core' 1 'old-core: a second [ModManager] line fails'
-Expect ($oldCore -replace 'needs \(>=0.41.0\)', 'needs (>=0.7.0)') 'old-core' 1 'old-core: the wrong need fails'
+Expect ($oldCore -replace 'needs \(>=0.45.1\)', 'needs (>=0.7.0)') 'old-core' 1 'old-core: the wrong need fails'
 
 # ---------------------------------------------------------------- restart (story 8): two sessions in one log
 $R = 'ModManagerRestart'
 function Session([int] $n) {
     (Start-Log) + @((L $R 'loaded') | Where-Object { $n -eq 1 }) + @(
         (L $D 'SCENARIO restart'), (L $D "RESTART session $n"), (L $D 'LOADED 20 steps'),
-        (L $M 'CONNECT ok Nucleus 0.21.0 (pong 0.21.0 boot=1)'), (L $M 'READY entry=manage need=>=0.41.0'),
+        (L $M 'CONNECT ok Nucleus 0.21.0 (pong 0.21.0 boot=1)'), (L $M 'READY entry=manage need=>=0.45.1'),
         (L $M 'OPEN rows=10 total=10 lang=en game=V8.2.3 build=- us=4000'), (L $M 'RESTARTMODE direct'))
 }
 $s1 = (Session 1) + @(
@@ -351,7 +353,7 @@ $lockRel = "NuclearNightmare\Binaries\Win64\ue4ss\Mods\$AA\Scripts\main.lua"
 function ApplySession([int] $n, [string] $status, [string[]] $loaded) {
     (Start-Log) + @($loaded | ForEach-Object { L $_ 'loaded' }) + @(
         (L $D 'SCENARIO apply'), (L $D "APPLY session $n"), (L $D 'LOADED 20 steps'),
-        (L $M 'CONNECT ok Nucleus 0.24.0 (pong 0.24.0 boot=1)'), (L $M 'READY entry=manage need=>=0.41.0'), (L $M "APPLY status $status"))
+        (L $M 'CONNECT ok Nucleus 0.24.0 (pong 0.24.0 boot=1)'), (L $M 'READY entry=manage need=>=0.45.1'), (L $M "APPLY status $status"))
 }
 $a1 = (ApplySession 1 'staged=pending result=none changes=3 attempts=0' @()) + @(
     (L $M 'APPLY start ok'), (L $D 'OK APWAIT1 x'), (L $D 'OK APRESULT1 x'), (L $D 'OK APNOTLOADED1 x'),
@@ -417,7 +419,7 @@ Expect ($agood -replace 'FILES changed: mods\.txt.*', 'FILES changed: Paks added
 $NN = 'nuclearnightmare-community'
 function BrowseLog([string[]] $pkgs, [string[]] $filters, [string[]] $rows = @('ROW Nucleus | 0.25.0', 'ROW Mod Manager | 0.6.0', 'ROW ModManagerDriver | -'), [int] $dones = 2) {
     $l = (Start-Log) + @((L $D 'SCENARIO browse'), (L $D 'LOADED 60 steps'),
-        (L $M 'CONNECT ok Nucleus 0.25.0 (pong 0.25.0 boot=1)'), (L $M 'CATALOG refresh job=1'), (L $M 'READY entry=manage need=>=0.41.0'),
+        (L $M 'CONNECT ok Nucleus 0.25.0 (pong 0.25.0 boot=1)'), (L $M 'CATALOG refresh job=1'), (L $M 'READY entry=manage need=>=0.45.1'),
         (L $M 'BUILD 26601774 from=index'))
     foreach ($p in $pkgs) { $l += L $M "BROWSE pkg $p" }
     $l += L $M "CATALOG done outcome=ok source=network packages=$($pkgs.Count) index_issued=2026-11-21T00:59:08Z"
@@ -428,6 +430,14 @@ function BrowseLog([string[]] $pkgs, [string[]] $filters, [string[]] $rows = @('
     foreach ($f in $filters) { $l += L $M "BROWSE filter $f" }
     $l += L $M "BROWSE open shown=5 total=5 state=ok"
     foreach ($ok in 'BWOPEN x', 'BWLIST x', 'BWCAT x', 'BWSCOPE x', 'BWRESET x', 'BWSEARCH x', 'BWDETAILS x') { $l += L $D "OK $ok" }
+    # v2 story 14: the drop-downs, the counts against the rows, the filter line; FILTERS and COUNTS
+    foreach ($ok in 'BWLINE0 x', 'BWFIT x', 'BWDDCAT x', 'BWDDSCOPE x', 'BWDDFOR x', 'BWCOUNTCAT x', 'BWCOUNTSCOPE x', 'BWLINE x', 'BWFOR x') { $l += L $D "OK $ok" }
+    foreach ($k in 'CATEGORY', 'SCOPE', 'FOR') { $l += L $D "OK DDFIT $k x"; $l += L $D "OK DDCLIP $k x" }
+    $l += L $M 'COUNTS cat 5,0,0,0,1,2,3,1,1,0,0,0,0,0,0'
+    $l += L $M 'COUNTS scope 5,5,0,0,0'
+    $l += L $M 'COUNTS for 5,4,5'
+    $l += L $M 'FILTERS tab=browse shown=5 total=5 active=-'
+    $l += L $M 'FILTERS tab=browse shown=1 total=5 active=CATEGORY: AUDIO | SCOPE: JUST YOU'
     $l += L $M "PANEL $NN.hud-clock visible=1"
     if ($dones -ge 2) {
         $l += L $M 'CATALOG refresh job=2'
@@ -446,8 +456,18 @@ $all5 = "$NN.hud-clock,$NN.waypoints,$NN.mod-manager,$NN.nucleus,$NN.whistle-mut
 $bFilters = @("cat=all show=all scope=all for=game q= shown=5 ids=$all5", "cat=audio show=all scope=all for=game q= shown=1 ids=$NN.whistle-mute",
     "cat=audio show=all scope=client for=game q= shown=1 ids=$NN.whistle-mute", "cat=all show=all scope=all for=game q= shown=5 ids=$all5",
     "cat=all show=all scope=all for=game q=c shown=1 ids=$NN.hud-clock", "cat=all show=all scope=all for=game q=clock shown=1 ids=$NN.hud-clock")
+$script:browseShots = Join-Path $tmp 'bshots'
+New-Item -ItemType Directory -Force $script:browseShots | Out-Null
+foreach ($sh in 'f14-bcat-open', 'f14-scope-open', 'f14-for-open', 'f14-line-browse') { [IO.File]::WriteAllBytes((Join-Path $script:browseShots "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
 $bgood = BrowseLog $bPkgs $bFilters
 Expect $bgood 'browse' 0 'browse: passes' 'All checks passed' 'vm'
+# v2 story 14
+Expect ($bgood | Where-Object { $_ -notmatch 'active=CATEGORY: AUDIO' }) 'browse' 1 'browse: no FILTERS line with both plates fails' 'AUDIO' 'vm'
+Expect ($bgood | Where-Object { $_ -notmatch 'OK DDFIT SCOPE' }) 'browse' 1 'browse: a drop-down not judged fits fails' 'DDFIT' 'vm'
+Expect ($bgood | Where-Object { $_ -notmatch 'COUNTS scope' }) 'browse' 1 'browse: no COUNTS scope line fails' 'COUNTS scope' 'vm'
+Remove-Item (Join-Path $script:browseShots 'sp-f14-for-open.png')
+Expect $bgood 'browse' 1 'browse: a missing screenshot fails' 'sp-f14-for-open' 'vm'
+[IO.File]::WriteAllBytes((Join-Path $script:browseShots 'sp-f14-for-open.png'), [byte[]](137, 80, 78, 71))
 Expect (BrowseLog $bPkgs ($bFilters[0..2] + "cat=all show=installed scope=all for=game q= shown=1 ids=$NN.nucleus" + $bFilters[3..5])) 'browse' 1 'browse: a filter line that differs from the pkg lines fails' 'differ from the recomputation' 'vm'
 Expect (BrowseLog $bPkgs ($bFilters[0..4] + "cat=all show=all scope=all for=game q=clock shown=1 ids=$NN.base")) 'browse' 1 'browse: a search id outside the pkg lines fails' 'outside the recomputation' 'vm'
 Expect (BrowseLog $bPkgs ($bFilters[0..4] + "cat=all show=all scope=all for=game q=clock shown=2 ids=$NN.hud-clock,$NN.waypoints")) 'browse' 1 'browse: clock with two ids fails' 'clock' 'vm'
@@ -628,7 +648,22 @@ function LayoutSession([int] $n) {
             $l += L $D "FIXSIZE $k card=(100,50)-(766,450)"
             $l += L $D "OK LYFIXSIZE $k the card keeps its rectangle"
         }
-        foreach ($k in 'on', 'off', 'updates', 'problems', 'all') { $l += L $D "OK LYSHOW $k x" }
+        foreach ($k in 'on', 'off', 'updates', 'problems', 'all') { $l += L $D "OK LYSHOW $k x"; $l += L $D "OK LYCOUNTSHOW $k x"; $l += L $D "OK LYDDSHOW SHOW x" }
+        # v2 story 14: the drop-downs' lists, the line, R (only the clear and its refill between KEY R and LYCLEAR)
+        foreach ($k in 1..6) { $l += L $D "OK DDFIT SHOW x"; $l += L $D "OK DDCLIP SHOW x" }
+        foreach ($k in 'LYDDSHOW2', 'LYFIT', 'LYDDCAT', 'LYLINE', 'LYRFOCUS', 'LYRNOOP') { $l += L $D "OK $k x" }
+        $l += L $M 'COUNTS show 6,4,1,2,2'
+        $l += L $M 'COUNTS cat 6,0,0,0,1,3,2,1,1,0,0,0,0,0,0'
+        $l += L $M 'FILTERS tab=installed shown=2 total=6 active=SHOW: ON | CATEGORY: QUALITY OF LIFE'
+        $l += L $D 'KEY R'
+        $l += L $M 'CLEAR tab=installed'
+        $l += L $M 'COUNTS show 6,4,1,2,2'
+        $l += L $M 'TAB installed shown=6 total=6'
+        $l += L $M 'SHOW all shown=6 total=6'
+        foreach ($mr in "$HCID state=on flag=revoked act=update", "$NUID state=always flag=update act=update", "nuclearnightmare-community.mod-manager state=always flag=none act=configure",
+            "$WMID state=on flag=none act=configure", "ModManagerFixture state=off flag=needs act=configure", "ModManagerBase state=on flag=none act=configure") { $l += L $M "MROW installed $mr" }
+        $l += L $M 'FILTERS tab=installed shown=6 total=6 active=-'
+        $l += L $D 'OK LYCLEAR R reset every filter'
         foreach ($k in 'LYINSTALLED', 'LYUPDCOUNT', 'LYPANEL', 'LYPANELDOWN', 'LYPANELHOVER', 'LYXHIDE', 'LYXSHOW', 'LYBROWSE', 'LYSEARCH', 'LYWPINSTALL', 'LYINTITLE',
             'LYINDONE', 'LYUPDROWS', 'LYHCUPDATE', 'LYUPD1', 'LYCOREFOCUS', 'LYCORETITLE', 'LYUPD2', 'LYQQ', 'LYRIGHT', 'LYTOGFOCUS', 'LYTOGGLE', 'LYUNFOCUS',
             'LYUNTITLE', 'LYUNDONE', 'LYWAIT', 'LYCFG', 'LYRESTART', 'LYTABS', 'LYSTATECOL', 'LYNODESC', 'LYALWAYS', 'LYFLAGS', 'LYREVFIRST', 'LYCOUNT', 'LYHINTS',
@@ -649,7 +684,8 @@ function LayoutSession([int] $n) {
 $l1 = LayoutSession 1; $l2 = LayoutSession 2
 $shotDir = Join-Path $tmp 'shots'
 New-Item -ItemType Directory -Force $shotDir | Out-Null
-foreach ($sh in 'p13-installed', 'p13-panel', 'p13-nodetails', 'p13-browse', 'p13-updates', 'p13-session2', 'pz-staged', 'pz-notice', 'p13-paused', 'pz-session3') { [IO.File]::WriteAllBytes((Join-Path $shotDir "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
+foreach ($sh in 'p13-installed', 'p13-panel', 'p13-nodetails', 'p13-browse', 'p13-updates', 'p13-session2', 'pz-staged', 'pz-notice', 'p13-paused', 'pz-session3',
+    'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared') { [IO.File]::WriteAllBytes((Join-Path $shotDir "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
 function LayoutLog($p1 = $l1, $p2 = $l2, $tl = $utail) { @($p1) + $iS2 + @($p2) + @($tl) }
 function RunLayout([string[]] $log, [string] $shots = $shotDir) {
     $p = Join-Path $tmp "layout-$([guid]::NewGuid().ToString('N').Substring(0, 6)).log"
@@ -673,6 +709,16 @@ ExpectLayout (LayoutLog -p1 ($l1 + (L $M 'MROW installed x.y state=installed fla
 ExpectLayout (LayoutLog -p1 ($l1 -replace 'OR LATER', '>=')) 1 'layout: a raw need in NEEDTEXT fails' 'NEEDTEXT'
 ExpectLayout (LayoutLog -p1 ($l1 -replace 'FIXSIZE x again card=\(100,50\)-\(766,450\)', 'FIXSIZE x again card=(100,50)-(766,460)')) 1 'layout: a card that moved fails' 'FIXSIZE'
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'OK LYSHOW problems' })) 1 'layout: a missing LYSHOW fails' 'LYSHOW'
+# v2 story 14: R reaching anything else, no CLEAR line, no FILTERS line with two plates, a missing f14 screenshot
+$iR = [array]::IndexOf($l1, ($l1 | Where-Object { $_ -match 'KEY R$' } | Select-Object -First 1))
+ExpectLayout (LayoutLog -p1 ($l1[0..$iR] + (L 'HudClock' 'reload pressed') + $l1[($iR + 1)..($l1.Count - 1)])) 1 'layout: R reaching another line fails' 'R reached something else'
+ExpectLayout (LayoutLog -p1 ($l1[0..$iR] + (L $M 'WARN something') + $l1[($iR + 1)..($l1.Count - 1)])) 1 'layout: a WARN after R fails' 'R reached something else'
+ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'CLEAR tab=installed' })) 1 'layout: no CLEAR line fails' 'CLEAR tab=installed'
+ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'active=SHOW: ON' })) 1 'layout: no line with two plates fails' 'SHOW: ON'
+ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'OK LYRFOCUS' })) 1 'layout: focus not kept after R fails' 'LYRFOCUS'
+Remove-Item (Join-Path $shotDir 'sp-f14-cleared.png')
+ExpectLayout (LayoutLog) 1 'layout: a missing f14 screenshot fails' 'sp-f14-cleared'
+[IO.File]::WriteAllBytes((Join-Path $shotDir 'sp-f14-cleared.png'), [byte[]](137, 80, 78, 71))
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'TOGGLE ModManagerFixture off' })) 1 'layout: no UNDO fails' 'TOGGLE'
 ExpectLayout (LayoutLog) 1 'layout: a missing screenshot fails' 'sp-p13-panel' (Join-Path $tmp 'noshots')
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'visible=0' })) 1 'layout: X never hiding the panel fails' 'visible=0'

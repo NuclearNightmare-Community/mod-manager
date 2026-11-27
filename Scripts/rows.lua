@@ -8,13 +8,19 @@
 --   Rows.tab(tab, d, f) -> shown, matched, total
 --       d = { inv = <inventory rows>, cat = <Catalog.model rows>, rev = <revoked rows: the model's and its orphans>,
 --             pending = <staged ids> };
---       f = { q, cat, scope, ["for"], show } (FOR counts on BROWSE only, SHOW on INSTALLED only).
+--       f = { q, cat, scope, ["for"], show }. v2 story 14: a tab applies only its own filters (Rows.FILTERS): INSTALLED
+--       the search, SHOW and CATEGORY (never SCOPE or FOR); BROWSE the search, CATEGORY, SCOPE and FOR (never SHOW).
 --       installed: every inventory row (pak-only too), in the inventory's order, each joined to its catalog row by id,
 --                  else by folder (Catalog.model's installedOf rule); under SHOW ALL the revoked rows first (stable).
 --                  Each item also carries stateKey (Rows.stateColumn), flagKey and flagTip (Rows.flag) and staged.
 --       browse:    Catalog.filter's offered rows (at most Catalog.MAX_SHOWN), each joined to its installed row;
 --       shown: the items after the filters (browse: capped); matched: how many matched; total: the tab's items before
 --       the filters; browse also gives a 4th result, every matching catalog row (Catalog.filter's all).
+--   v2 story 14, the filter drop-downs' counts and the active-filter line:
+--   Rows.counts(tab, d, f, k, values) -> { n, ... }   per value of filter k (false: ALL), how many items the tab lists
+--       with that value and every other filter of f unchanged (a faceted count, before BROWSE's 120-row cap)
+--   Rows.base(tab, d, f) -> n   the tab's items before its filters: INSTALLED every installed item; BROWSE the packages
+--       f's FOR admits (FOR is the base set, so the rows listed never exceed it)
 --   Rows.updatesCount(d, pending) -> n     the INSTALLED tab's badge: installed items with an update or revoked, not staged
 --   Rows.updateAll(d) -> ids, skipped      v2 story 13: UPDATE ALL's ids (every installed item whose Catalog.action is
 --       update, in inventory order, minus OFF and OFF AFTER RESTART items, minus staged ids; paused and always-on items
@@ -58,6 +64,8 @@ local Rows = {}
 Rows.CORE = CORE
 Rows.TABS = { "installed", "browse" }
 Rows.SHOW = { "all", "on", "off", "updates", "problems" }
+-- v2 story 14: the filters each tab applies (the search applies on both)
+Rows.FILTERS = { installed = { "show", "cat" }, browse = { "cat", "scope", "for" } }
 -- core's tooltip cap (bytes): a need's name is cut to it. A copy of Status.MAX_TIP: status.lua requires rows.lua, so
 -- rows.lua can't read it (status_test checks the two are equal)
 Rows.MAX_TIP = 512
@@ -143,14 +151,14 @@ local function item(inv, cat)
 end
 Rows.item = item
 
--- The search, the category and the scope (every tab), FOR (browse only: Catalog.filter applies it there).
+-- INSTALLED's search and category (v2 story 14: never SCOPE or FOR: those are BROWSE's, where Catalog.filter applies
+-- them).
 local function matches(it, f, terms)
     if f.cat then
         local any = false
         for _, c in ipairs(it.categories or {}) do if c == f.cat then any = true end end
         if not any then return false end
     end
-    if f.scope and it.scope ~= f.scope then return false end
     if #terms > 0 then
         local hay = lowerAscii(it.name or "") .. "\n" .. lowerAscii(it.desc or "")
         for _, t in ipairs(terms) do if not hay:find(t, 1, true) then return false end end
@@ -282,11 +290,28 @@ function Rows.needs(it, d, fmt)
     return out
 end
 
+-- BROWSE's filter for Catalog.filter: the search, CATEGORY, SCOPE and FOR (default THIS GAME); never SHOW.
+local function browseFilter(f)
+    return { q = f.q, cat = f.cat, scope = f.scope, ["for"] = f["for"] or "game", show = "all" }
+end
+
+-- INSTALLED's items with their state column, flag and staged mark (once per fill or count).
+local function installedTab(d)
+    local all = installedItems(d)
+    local pending = d.pending
+    for _, it in ipairs(all) do
+        it.staged = isStaged(it, pending)
+        it.stateKey = Rows.stateColumn(it)
+        it.flagKey, it.flagTip = Rows.flag(it, it.inv and it.inv.st, pending, d.fmt)
+    end
+    return all
+end
+local function installedMatch(it, f, terms) return Rows.show(it, f.show or "all") and matches(it, f, terms) end
+
 function Rows.tab(tab, d, f)
     d, f = d or {}, f or {}
-    local terms = Catalog.terms(f.q or "")
     if tab == "browse" then
-        local shown, matched, all = Catalog.filter(d.cat or {}, { q = f.q, cat = f.cat, scope = f.scope, ["for"] = f["for"] or "game", show = "all" })
+        local shown, matched, all = Catalog.filter(d.cat or {}, browseFilter(f))
         local invOf = invJoiner(d)
         local out = {}
         for i, c in ipairs(shown) do
@@ -296,15 +321,9 @@ function Rows.tab(tab, d, f)
         end
         return out, matched, #(d.cat or {}), all
     end
-    local all = installedItems(d)
-    local pending = d.pending
-    for _, it in ipairs(all) do
-        it.staged = isStaged(it, pending)
-        it.stateKey = Rows.stateColumn(it)
-        it.flagKey, it.flagTip = Rows.flag(it, it.inv and it.inv.st, pending, d.fmt)
-    end
-    local show = f.show or "all"
-    if show == "all" then -- the revoked rows first, otherwise the inventory's order
+    local terms = Catalog.terms(f.q or "")
+    local all = installedTab(d)
+    if (f.show or "all") == "all" then -- the revoked rows first, otherwise the inventory's order
         local idx = {}
         for i, it in ipairs(all) do idx[it] = i end
         table.sort(all, function(a, b)
@@ -314,8 +333,45 @@ function Rows.tab(tab, d, f)
         end)
     end
     local out = {}
-    for _, it in ipairs(all) do if Rows.show(it, show) and matches(it, f, terms) then out[#out + 1] = it end end
+    for _, it in ipairs(all) do if installedMatch(it, f, terms) then out[#out + 1] = it end end
     return out, #out, #all
+end
+
+-- v2 story 14: f with filter k set to v (false: ALL, nil in f).
+local function with(f, k, v)
+    local f2 = {}
+    for key, x in pairs(f) do f2[key] = x end
+    if v == false then f2[k] = nil else f2[k] = v end
+    return f2
+end
+
+function Rows.counts(tab, d, f, k, values)
+    d, f = d or {}, f or {}
+    local out = {}
+    if tab == "browse" then
+        for i, v in ipairs(values or {}) do
+            local _, matched = Catalog.filter(d.cat or {}, browseFilter(with(f, k, v)))
+            out[i] = matched
+        end
+        return out
+    end
+    local terms = Catalog.terms(f.q or "")
+    local all = installedTab(d)
+    for i, v in ipairs(values or {}) do
+        local f2, n = with(f, k, v), 0
+        for _, it in ipairs(all) do if installedMatch(it, f2, terms) then n = n + 1 end end
+        out[i] = n
+    end
+    return out
+end
+
+function Rows.base(tab, d, f)
+    d, f = d or {}, f or {}
+    if tab == "browse" then
+        local _, matched = Catalog.filter(d.cat or {}, { ["for"] = f["for"] or "game", show = "all" })
+        return matched
+    end
+    return #(d.inv or {})
 end
 
 function Rows.updatesCount(d, pending)

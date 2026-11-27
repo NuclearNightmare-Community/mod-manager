@@ -2,7 +2,28 @@
 
 All notable changes to the Mod Manager are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] - 0.12.0
+## [Unreleased] - 0.13.0
+
+Game: Nuclear Nightmare V8.2.3 (build 26601774). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.45.1 (with the UI design system's drop-down and active-filter line).
+
+For players: the filters are drop-down lists that show how many mods each choice would list (empty choices dimmed), and a line under them says how many mods are shown, which filters are on, and offers CLEAR (or press R, or the right stick) to drop them all.
+
+### Added
+
+- Mod Manager v2 story 14. Nucleus's active-filter line under the filter row: `SHOWING <X> OF <Y>` (X the rows listed; Y the tab's rows before its filters, on BROWSE the packages FOR admits), one plate per active filter (`SEARCH: <text>`, `SHOW: ON`, `CATEGORY: USER INTERFACE`, `SCOPE: HOST ONLY`, `FOR: ALL BUILDS`; at most 64 characters each), and CLEAR while one is set: a click, R or the right stick pressed resets every filter and the search.
+- Log lines `FILTERS tab=<tab> shown=<X> total=<Y> active=<plates | ->` (every fill), `COUNTS <show|cat|scope|for> <n,...>` (when a drop-down's counts change) and `CLEAR tab=<tab>`.
+
+### Changed
+
+- SHOW, CATEGORY, SCOPE and FOR are Nucleus's drop-downs (`core.ui.dropdown`) instead of prev/next pickers; each choice carries its count (faceted: every other filter and the search as they are; before BROWSE's 120-row cap), refreshed on every fill. The search box is 240 units wide so each tab's controls fit one row at 1280x720.
+- A tab applies only its own filters: INSTALLED the search, SHOW and CATEGORY; BROWSE the search, CATEGORY, SCOPE and FOR. A SCOPE chosen on BROWSE no longer narrows INSTALLED.
+- Needs Nucleus `>=0.45.1`; with a Nucleus that lacks `ui.dropdown` or `ui.filterline` (`core.has`) the window logs one WARN and shows the search box without drop-downs or filter line.
+
+### Removed
+
+- The count text at the end of the filter row (`<n> MODS`, `SHOWING <n> OF <m> MODS`, `SHOWING THE FIRST 120`): the filter line says it.
+
+## [0.12.0] - not released on its own (ships with 0.13.0)
 
 Game: Nuclear Nightmare V8.2.3 (build 26601774). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.41.0.
 

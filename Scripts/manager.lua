@@ -2,7 +2,7 @@
 -- on core's standard panel in the nucleus theme: the one window, id "main". A panel (screen.open{ title, eyebrow }),
 -- core's tab bar in its top bar (INSTALLED with its update count, BROWSE), one filter row, one list row per mod with
 -- exactly one button, a details panel that follows the focused row, the message line, the footer and core's key-hint
--- bar (B BACK at its right). Through core.ui only (Nucleus >= 0.41.0). Rows (rows.lua) decides what each tab lists, the
+-- bar (B BACK at its right). Through core.ui only (Nucleus >= 0.45.1; v2 story 14: its drop-down and filter line). Rows (rows.lua) decides what each tab lists, the
 -- row's action, its state column and its flag.
 --
 --   local m = Manager.new(ui, strings)
@@ -18,6 +18,9 @@
 --   m:refreshIcons()           v2 story 12: the rows' and the panel's tile or icon again (an icon became ready)
 --   m:updateAll()              v2 story 13: UPDATE ALL (the filter row's button)
 --   m.tab, m.shown, m.matched, m.total, m.filters, m.panelShown, m.panelKey, m.boxes   the window's state now
+--   m.base, m.plates, m.counts   v2 story 14: the filter line's total (SHOWING X OF Y's Y), its plates and each shown
+--                              drop-down's counts ({ [k] = { n, ... } })
+--   m.clearFilters(focusMove)  v2 story 14: CLEAR (the filter line's onClear, after core's hook)
 -- data = { inv = <inventory rows>, cat = <Catalog.model rows>, rev = <revoked rows>, state = "checking" | "ok" | "copy" |
 --          "unavailable" | "refused" | "error" | "none", outcome, buildKnown, indexIssued, revokedIssued, now,
 --          pending = { [id] = true }, catalog = <boolean: core.catalog exists>, canUninstall = <boolean>,
@@ -33,7 +36,10 @@
 -- revoked row: the revoked window), onRefresh(), onQuit(), onRestart(), onPause() (PAUSE MODS), onEnable() (RESUME
 -- MODS), onBeforeTab(tab) -> data | nil (before a switch fills), onTab(tab) (after it), onFilled(tab, shown, matched,
 -- total, all) (after every fill), onDetails(item, lines) (DETAILS showed the panel); defer(what, fn); after(ms, what, fn)
--- (v2 story 12: fn about ms later; defer when unset); log(fmt, ...) (INFO lines).
+-- (v2 story 12: fn about ms later; defer when unset); log(fmt, ...) (INFO lines); warn(fmt, ...) (one WARN line: v2
+-- story 14's missing kinds); hasFilterKinds (v2 story 14: core has ui.dropdown.create and ui.filterline.create; nil:
+-- whether core.ui has the two modules); focusedId() -> the id of the element focus is on, or nil when unknown (v2 story
+-- 14: CLEAR's focus rule; core's public API has no such query, so in game it is nil and focus stays).
 --
 -- Layout (UI design system story 4: core's standard panel in the nucleus theme, the approved mockup DS_ModManager;
 -- canvas units, the card core's default 1500 x 876):
@@ -41,9 +47,12 @@
 --   area "tabs":      the tab bar "tabs" (installed with the badge "(n)", browse), centred in the card's top bar.
 --   area "banner":    the notice pz (level warn, MODS PAUSED: ..., its action RESUME MODS), only when the mods were
 --                     paused at the open; it spans the card's inner width.
---   body, top-left:   the filter row flt (the search box q, SHOW f.show and CATEGORY f.cat on INSTALLED, CATEGORY, SCOPE
---                     f.scope and FOR f.for on BROWSE, UPDATE ALL upall on INSTALLED while there are updates, the count);
---                     the list (a fixed box).
+--   body, top-left:   the filter row flt (the search box q, then v2 story 14's drop-downs, each after its label f.<k>.l:
+--                     SHOW f.show and CATEGORY f.cat on INSTALLED, CATEGORY, SCOPE f.scope and FOR f.for on BROWSE, each
+--                     option with its count; UPDATE ALL upall on INSTALLED while there are updates); under it core's
+--                     active-filter line fline (SHOWING X OF Y, a plate per active filter, CLEAR: a click, R or the
+--                     right stick pressed); the list (a fixed box). Without core's ui.dropdown and ui.filterline: one
+--                     WARN, the search box and UPDATE ALL only.
 --   top-right:        the details panel dp, the list's side panel, in a fixed box beside the list (down at the list's
 --                     top); hidden by X, the list then takes its box too.
 --   bottom-left:      the message line msg (always shown: the message, else CHANGES APPLY AFTER A RESTART. while
@@ -69,7 +78,15 @@ Manager.__index = Manager
 
 Manager.ICON = Screen.ICON
 Manager.TILE = 56             -- the letter tile's minimum width
-Manager.SEARCH_W = 300
+Manager.SEARCH_W = 240
+-- v2 story 14: the drop-downs' widths (canvas units; core's 96..1024), sized so INSTALLED's row (search, SHOW, CATEGORY,
+-- UPDATE ALL) and BROWSE's (search, CATEGORY, SCOPE, FOR) each fit one row of the card's body at 1280x720; CATEGORY
+-- holds PERFORMANCE & OPTIMIZATION, SCOPE HOST, PLAYERS OPTIONAL. LINE_ID the filter line's id, PLATE_CHARS a plate's
+-- characters (core's bound), FILTER_LABEL each filter's label key.
+Manager.DD_W = { show = 190, cat = 350, scope = 300, ["for"] = 210 }
+Manager.LINE_ID = "fline"
+Manager.PLATE_CHARS = 64
+Manager.FILTER_LABEL = { show = "showFilter", cat = "category", scope = "scopeFilter", ["for"] = "forFilter" }
 -- UI design system story 4: the standard panel's body and the boxes in it (canvas units), worked out from core's panel
 -- in the nucleus theme: CARD the card's outer size (core's default theme.panel w x h: screen.open names no size),
 -- CARD_PAD its padding (theme.window.padding), TOP_H the top bar and its rule (theme.panel.tabBar 78 + rule 1), HINT_H
@@ -77,14 +94,16 @@ Manager.SEARCH_W = 300
 -- (theme.notice.height), CARD_MARGIN core's clamp on a narrow viewport (theme.window.margin). In the body: INSET a
 -- corner stack's inset ("normal": nucleus's space.l), GAP the list's gap under the filter row and the bottom stacks'
 -- inset ("tight": space.s), STACK_GAP core's room between the top and bottom stacks (theme.window.stackGap); FLT_H and
--- FOOT_ROW_H the filter row's and the footer row's height with room to spare (a 44-unit button or choice in its row).
--- HEAD_H: from the body's top to the list's top; FOOT_H: from the list's bottom to the body's bottom. PANEL_W the
--- details panel's box.
+-- FOOT_ROW_H the filter row's and the footer row's height with room to spare (a 44-unit button or drop-down in its row);
+-- LINE_H v2 story 14's filter line under it (its CLEAR button, 44 at most), a GAP before it. HEAD_H: from the body's top
+-- to the list's top (Manager.headH: without the line, less LINE_H and its gap); FOOT_H: from the list's bottom to the
+-- body's bottom. PANEL_W the details panel's box.
 Manager.CARD = { w = 1500, h = 876 }
 Manager.CARD_PAD, Manager.CARD_MARGIN, Manager.TOP_H, Manager.HINT_H, Manager.BANNER_H = 24, 32, 79, 52, 40
 Manager.INSET, Manager.GAP, Manager.STACK_GAP = 24, 12, 24
-Manager.FLT_H, Manager.FOOT_ROW_H = 56, 56
-Manager.HEAD_H = Manager.INSET + Manager.FLT_H + Manager.GAP
+Manager.FLT_H, Manager.FOOT_ROW_H, Manager.LINE_H = 56, 56, 44
+Manager.HEAD_H = Manager.INSET + Manager.FLT_H + Manager.GAP + Manager.LINE_H + Manager.GAP
+function Manager.headH(noLine) return noLine and (Manager.INSET + Manager.FLT_H + Manager.GAP) or Manager.HEAD_H end
 Manager.FOOT_H = Manager.STACK_GAP + Manager.FOOT_ROW_H + Manager.GAP
 Manager.PANEL_W = 560
 Manager.PANEL_PAD = 12        -- the panel's own padding (core's "normal": nucleus's space.s)
@@ -149,7 +168,7 @@ local cut = Screen.cut
 
 function Manager.new(ui, strings)
     return setmetatable({ ui = ui, S = strings, lang = "en", tab = "installed", made = 0, cells = {}, shown = {}, matched = 0,
-        total = 0, filters = { q = "", ["for"] = "game", show = "all" }, panelShown = true, panelKey = nil,
+        total = 0, base = 0, plates = {}, counts = {}, countSig = {}, filters = { q = "", ["for"] = "game", show = "all" }, panelShown = true, panelKey = nil,
         d = { inv = {}, cat = {}, rev = {}, state = "none", pending = {} }, message = nil, pending = 0, restartable = false,
         installing = false, texts = {}, vis = {}, logged = {}, iconBad = {}, iconLogged = {}, nIconLogged = 0,
         needLogged = {}, nNeedLogged = 0, pausedOpen = false }, Manager)
@@ -196,14 +215,16 @@ end
 -- The fixed boxes for a viewport: { list = { w, h } (with the panel), wide = { w, h } (the panel hidden), panelW,
 -- panelTop (the panel's offset down from the body's top: the list's top), titleMin (the panel title's minimum width: it
 -- fixes the panel's width), lines (the panel's text lines that fit), inner (the body) }. notice: the paused notice
--- shows in the banner area (the body is shorter by it).
-function Manager.boxes(vp, notice)
+-- shows in the banner area (the body is shorter by it). noLine (v2 story 14): no filter line (an older core): the list
+-- starts higher.
+function Manager.boxes(vp, notice, noLine)
     local inner = Manager.cardInner(vp, notice)
-    local h = math.max(Manager.LIST_MIN.h, inner.h - Manager.HEAD_H - Manager.FOOT_H)
+    local head = Manager.headH(noLine)
+    local h = math.max(Manager.LIST_MIN.h, inner.h - head - Manager.FOOT_H)
     local full = inner.w - 2 * Manager.INSET
     local w = math.max(Manager.LIST_MIN.w, full - Manager.PANEL_W - Manager.INSET)
     return { list = { w = math.floor(w), h = math.floor(h) }, wide = { w = math.floor(math.max(Manager.LIST_MIN.w, full)), h = math.floor(h) },
-        panelW = Manager.PANEL_W, panelTop = Manager.HEAD_H,
+        panelW = Manager.PANEL_W, panelTop = head,
         titleMin = Manager.PANEL_WRAP - Manager.ICON_PX - Manager.GAP,
         lines = math.max(1, math.floor((h - Manager.PANEL_FIXED) / Manager.PANEL_LINE_H)), inner = inner }
 end
@@ -274,6 +295,54 @@ function Manager:makeShowValues()
     self.showValues = v
 end
 
+-- v2 story 14: filter k's values in option order (false: ALL), its default and the index of its value now.
+local FILTER_DEFAULT = { show = "all", cat = false, scope = false, ["for"] = "game" }
+function Manager:filterValues(k)
+    if k == "show" then return self.showValues or Rows.SHOW end
+    if k == "for" then return Catalog.FOR end
+    local v = { false }
+    for _, x in ipairs(k == "cat" and Catalog.CATEGORIES or Catalog.SCOPES) do v[#v + 1] = x end
+    return v
+end
+function Manager:filterIndex(k)
+    local cur = self.filters[k]
+    if cur == nil then cur = FILTER_DEFAULT[k] end
+    for i, x in ipairs(self:filterValues(k)) do if x == cur then return i end end
+    return 1
+end
+-- A filter differs from its default (an active filter: a plate on the line).
+function Manager:filterActive(k)
+    local cur = self.filters[k]
+    if cur == nil then cur = FILTER_DEFAULT[k] end
+    return cur ~= FILTER_DEFAULT[k]
+end
+
+-- Whether core has the drop-down and the filter line (v2 story 14): main.lua's core.has answer, else core.ui's modules.
+function Manager:filterKinds()
+    if self.hasFilterKinds ~= nil then return self.hasFilterKinds == true end
+    return type(self.ui.dropdown) == "table" and type(self.ui.filterline) == "table"
+end
+
+-- A plate's text: "<FILTER>: <CHOICE>" (the search: SEARCH: <text>), control characters as spaces, cut to PLATE_CHARS
+-- characters with an ellipsis.
+function Manager:plate(label, value)
+    local s = Catalog.clean(self:fmt("plate", label, Catalog.clean(value, 256)), 512)
+    local okL, n = pcall(utf8.len, s)
+    if not (okL and n) then return Catalog.cutChars(s, Manager.PLATE_CHARS) end
+    if n <= Manager.PLATE_CHARS then return s end
+    return Catalog.cutChars(s, Manager.PLATE_CHARS - 1) .. Manager.ELLIPSIS
+end
+-- The current tab's active filters as plates: the search first (the row's order), then the tab's drop-downs.
+function Manager:platesNow()
+    local out = {}
+    local q = self.filters.q or ""
+    if q ~= "" then out[#out + 1] = self:plate(self:str("search"), q) end
+    for _, k in ipairs(Rows.FILTERS[self.tab] or {}) do
+        if self:filterActive(k) then out[#out + 1] = self:plate(self:str(Manager.FILTER_LABEL[k]), self:options(k)[self:filterIndex(k)] or "?") end
+    end
+    return out
+end
+
 function Manager:build()
     local ui = self.ui
     local win = self.win
@@ -293,23 +362,27 @@ function Manager:build()
         onChange = function(_, text) self:onSearch(text, false) end, onCommit = function(_, text) self:onSearch(text, true) end }
     self.q = ui.textbox.create(self.qSpec)
     self.qLang = self.lang
-    self.fl = {}
+    self.fl, self.dd, self.ddSig = {}, {}, {}
     self:makeShowValues()
-    local function choice(k, labelKey)
-        self.fl[k] = ui.text.create{ id = "f." .. k .. ".l", text = self:str(labelKey), place = { row = flt }, style = { font = "body" } }
-        self.vis["f." .. k .. ".l"], self.vis["f." .. k] = true, true
-        return ui.choice.create{ id = "f." .. k, options = self:options(k), selected = 1, place = { row = flt },
-            onChange = function(_, i) self:onChoice(k, i) end }
+    -- v2 story 14: core's drop-downs (each after its label; the counts come with the first fill) and, under the row,
+    -- core's active-filter line; neither on an older core (one WARN: the search still works)
+    if self.kinds then
+        for _, k in ipairs({ "show", "cat", "scope", "for" }) do
+            self.fl[k] = ui.text.create{ id = "f." .. k .. ".l", text = self:str(Manager.FILTER_LABEL[k]), place = { row = flt }, style = { font = "body" } }
+            self.dd[k] = ui.dropdown.create{ id = "f." .. k, options = self:options(k), selected = 1, place = { row = flt }, width = Manager.DD_W[k],
+                onChange = function(_, i) self:onDropdown(k, i) end }
+            self.vis["f." .. k .. ".l"], self.vis["f." .. k] = true, true
+        end
     end
-    self.showC = choice("show", "showFilter")
-    self.cat = choice("cat", "category")
-    self.scope = choice("scope", "scopeFilter")
-    self.forC = choice("for", "forFilter")
     self.upSpec = { id = "upall", label = self:fmt("updateAll", 0), place = { row = flt },
         onClick = function() later(self, "UPDATE ALL", function() self:updateAll() end) end }
     self.upBtn = ui.button.create(self.upSpec)
     self.vis.upall = true
-    self.count = ui.text.create{ id = "count", text = "", place = { row = flt }, style = { font = "meta" } }
+    if self.kinds then
+        self.line = ui.filterline.create{ id = Manager.LINE_ID, place = { screen = win, corner = "top-left", gap = "tight" }, shown = 0, total = 0,
+            filters = {}, onClear = function() self:onClear() end }
+        self.lineSig = nil
+    end
     -- UI design system story 4 (MM 6): the paused notice in the panel's banner area (shown only when the mods were
     -- paused at the open), the card's inner width; its action is RESUME MODS
     self.pzSpec = { id = "pz", place = { screen = win, area = "banner" }, level = "warn", text = self:str("pausedBanner"),
@@ -764,11 +837,53 @@ end
 -- ---------------------------------------------------------------- fill
 function Manager:catalogTabs() return self.d.catalog == true end
 
--- The count on the filter row: <total> MODS, or SHOWING <shown> OF <total> MODS while a search or filter hides any.
-function Manager:countText(matched, total, shownN)
-    local s = matched < total and self:fmt("countShowing", matched, total) or self:fmt("countAll", total)
-    if matched > shownN then s = s .. " - " .. self:fmt("capped", shownN) end
-    return s
+-- v2 story 14: the shown drop-downs' options with their counts (faceted: the tab's rows with that choice and every
+-- other filter and the search unchanged), set when their texts, counts or selection changed (setOptions keeps the
+-- selection and never calls onChange); a COUNTS line when a drop-down's counts changed.
+function Manager:fillDropdowns()
+    local ui = self.ui
+    local mine = {}
+    for _, k in ipairs(Rows.FILTERS[self.tab] or {}) do mine[k] = true end
+    for _, k in ipairs({ "show", "cat", "scope", "for" }) do
+        self:show("text", "f." .. k .. ".l", self.fl[k], mine[k] == true)
+        self:show("dropdown", "f." .. k, self.dd[k], mine[k] == true)
+    end
+    self.counts = {}
+    for _, k in ipairs(Rows.FILTERS[self.tab] or {}) do
+        local counts = Rows.counts(self.tab, self.d, self.filters, k, self:filterValues(k))
+        self.counts[k] = counts
+        local texts, opts, parts = self:options(k), {}, {}
+        for i, t in ipairs(texts) do
+            local n = math.min(counts[i] or 0, 999999)
+            opts[i] = { text = t, count = n }
+            parts[i] = tostring(n)
+        end
+        local cs = table.concat(parts, ",")
+        local sel = self:filterIndex(k)
+        local sig = table.concat(texts, "\0") .. "|" .. cs .. "|" .. sel
+        if self.ddSig[k] ~= sig then
+            ui.dropdown.setOptions(self.dd[k], opts, sel)
+            self.ddSig[k] = sig
+        end
+        if self.countSig[k] ~= cs then
+            self.countSig[k] = cs
+            info(self, "COUNTS %s %s", k, cs)
+        end
+    end
+end
+
+-- v2 story 14: the filter line: SHOWING <rows listed> OF <the tab's rows before its filters>, a plate per active filter
+-- (CLEAR shows with one), set only on change. Returns X and Y.
+function Manager:fillLine(nShown)
+    local x, y = math.min(nShown, 999999), math.min(math.max(self.base, nShown), 999999)
+    self.plates = self:platesNow()
+    if not self.line then return x, y end
+    local sig = x .. "|" .. y .. "|" .. table.concat(self.plates, "\0")
+    if self.lineSig ~= sig then
+        self.ui.filterline.set(self.line, { shown = x, total = y, filters = self.plates })
+        self.lineSig = sig
+    end
+    return x, y
 end
 
 function Manager:fill()
@@ -791,21 +906,18 @@ function Manager:fill()
     if self.badge ~= badge then ui.tabs.setBadge(self.tabBar, "installed", badge); self.badge = badge end
     local dis = not self:catalogTabs()
     if self.tabDisabled ~= dis and self.tab ~= "browse" then ui.tabs.setDisabled(self.tabBar, "browse", dis); self.tabDisabled = dis end
-    -- the filter row: SHOW and UPDATE ALL on INSTALLED; SCOPE and FOR on BROWSE; CATEGORY and the count on both
+    -- the filter row: SHOW and UPDATE ALL on INSTALLED; SCOPE and FOR on BROWSE; CATEGORY on both (v2 story 14: the
+    -- drop-downs with their counts; the filter line under the row)
     local inst = self.tab == "installed"
-    self:show("text", "f.show.l", self.fl.show, inst)
-    self:show("choice", "f.show", self.showC, inst)
-    for _, k in ipairs({ "scope", "for" }) do
-        self:show("text", "f." .. k .. ".l", self.fl[k], not inst)
-        self:show("choice", "f." .. k, k == "scope" and self.scope or self.forC, not inst)
-    end
+    self.base = Rows.base(self.tab, d, self.filters)
+    if self.kinds then self:fillDropdowns() end
+    local lx, ly = self:fillLine(#shown)
     local up = (inst and self:catalogTabs()) and #(Rows.updateAll(d)) or 0
     if up > 0 then
         local label = self:fmt("updateAll", up)
         if self.upSpec.label ~= label then self.upSpec.label = label; ui.button.create(self.upSpec) end
     end
     self:show("button", "upall", self.upBtn, up > 0)
-    self:setText("count", self.count, self:countText(matched, total, #shown))
     self:fillInfo()
     -- the panel: the focused item, else the first row. Core keeps the row that last held focus across a refill, so when
     -- a refill puts another mod into that row, focus returning to it fires no onFocus: the panel follows the row here.
@@ -821,6 +933,8 @@ function Manager:fill()
         if k > Manager.MAX_LOG_ROWS then break end
         info(self, "MROW %s %s state=%s flag=%s act=%s", self.tab, Catalog.token(it.logId), tostring(states[k]), flags[k] or "none", acts[k])
     end
+    -- v2 story 14: the filter line as drawn (after the rows: a TAB line is followed by its MROW lines)
+    info(self, "FILTERS tab=%s shown=%d total=%d active=%s", self.tab, lx, ly, #self.plates > 0 and table.concat(self.plates, " | ") or "-")
     if self.onFilled then self.onFilled(self.tab, shown, matched, total, all) end
 end
 
@@ -1103,11 +1217,6 @@ function Manager:updateAll()
 end
 
 -- ---------------------------------------------------------------- input
-local FILTER_VALUE = {
-    cat = function(i) return Catalog.CATEGORIES[i - 1] end,
-    scope = function(i) return Catalog.SCOPES[i - 1] end,
-    ["for"] = function(i) return Catalog.FOR[i] or "game" end,
-}
 -- One fill after the hook for any number of changes before it; focus = true: then the first row gets the focus.
 local function refill(self, what, focus)
     if focus then self.focusAfter = true end
@@ -1120,10 +1229,38 @@ local function refill(self, what, focus)
         if self.focusAfter then self.focusAfter = false; self:focusFirst() end
     end)
 end
+-- v2 story 14: a drop-down's choice (core's onChange, inside its hook, as the pickers' was): filter k set to its i-th
+-- value (Lua state only), then one refill after the hook (refill: nothing when the window closed meanwhile).
 function Manager:onChoice(k, i)
-    if k == "show" then self.filters.show = self.showValues and self.showValues[i] or "all"
-    else self.filters[k] = FILTER_VALUE[k](i) end
-    refill(self, "the filter")
+    local values = self:filterValues(k)
+    if math.type(i) ~= "integer" or i < 1 or i > #values then return end
+    local v = values[i]
+    if v == false then v = nil end
+    self.filters[k] = v
+    refill(self, "the " .. tostring(k) .. " filter")
+end
+function Manager:onDropdown(k, i) self:onChoice(k, i) end
+-- v2 story 14: CLEAR (the filter line's onClear, inside core's hook: a click on it, R or the right stick pressed). Where
+-- focus is is read now (focusedId; nil: unknown, focus stays); the clear runs after the hook.
+function Manager:onClear()
+    local fid = nil
+    if type(self.focusedId) == "function" then
+        local okF, id = pcall(self.focusedId)
+        if okF then fid = id end
+    end
+    local wasOnClear = fid == "#clear:" .. Manager.LINE_ID
+    later(self, "CLEAR", function()
+        if not (self.built and self:isOpen()) then return end
+        self:clearFilters(wasOnClear)
+    end)
+end
+-- Every filter and the search back to their defaults, one fill (the line then shows no plate and no CLEAR); with
+-- focusMove (focus was on CLEAR, which is gone now) the first row takes the focus, the search box when the list is empty.
+function Manager:clearFilters(focusMove)
+    self:resetFilters()
+    info(self, "CLEAR tab=%s", self.tab)
+    self:fill()
+    if focusMove and not self:focusFirst() then self:focus(self.q) end
 end
 function Manager:onSearch(text, commit)
     text = type(text) == "string" and text or ""
@@ -1220,17 +1357,18 @@ end
 function Manager:resetFilters()
     local ui = self.ui
     self.filters = { q = "", cat = nil, scope = nil, ["for"] = "game", show = "all" }
-    ui.choice.set(self.showC, 1); ui.choice.set(self.cat, 1); ui.choice.set(self.scope, 1); ui.choice.set(self.forC, 1)
+    for _, k in ipairs({ "show", "cat", "scope", "for" }) do
+        if self.dd and self.dd[k] then ui.dropdown.set(self.dd[k], 1) end
+    end
     ui.textbox.set(self.q, "")
 end
 
 -- The labels again in the current language (a later open; only what changed).
 function Manager:relabel()
     local ui = self.ui
-    self:setText("f.show.l", self.fl.show, self:str("showFilter"))
-    self:setText("f.cat.l", self.fl.cat, self:str("category"))
-    self:setText("f.scope.l", self.fl.scope, self:str("scopeFilter"))
-    self:setText("f.for.l", self.fl["for"], self:str("forFilter"))
+    -- v2 story 14: the drop-downs' labels here; their options again with the next fill (fillDropdowns: their texts
+    -- are part of the signature)
+    for k, el in pairs(self.fl or {}) do self:setText("f." .. k .. ".l", el, self:str(Manager.FILTER_LABEL[k])) end
     -- the search box's hint and tooltip
     self.qSpec.hint, self.qSpec.tooltip = self:str("searchHint"), self:str("searchTip")
     self.qSpec.text = self.filters.q or "" -- a re-create sets the text: keep the search
@@ -1245,13 +1383,6 @@ function Manager:relabel()
         self.pzSpec.text, self.pzSpec.action.label = self:str("pausedBanner"), self:str("resumeMods")
         ui.notice.set(self.pz, { text = self.pzSpec.text, action = self.pzSpec.action })
     end
-    if self.optLang ~= self.lang then
-        self.optLang = self.lang
-        for _, k in ipairs({ "show", "cat", "scope", "for" }) do
-            ui.choice.create{ id = "f." .. k, options = self:options(k), selected = 1, place = { row = self.fltRow },
-                onChange = function(_, i) self:onChoice(k, i) end }
-        end
-    end
 end
 
 function Manager:actions()
@@ -1264,7 +1395,7 @@ end
 -- The boxes for this open (the viewport, whether the paused notice shows): the list again and the panel's place when
 -- they changed. Nothing changes them until the next open.
 function Manager:layout(size)
-    local b = Manager.boxes(size, self.pausedOpen)
+    local b = Manager.boxes(size, self.pausedOpen, not self.kinds)
     local old = self.boxes
     self.boxes = b
     if not self.built then return end
@@ -1284,13 +1415,20 @@ function Manager:open(data, lang, size)
     -- UI design system story 4: core's standard panel in the nucleus theme, its default size (Manager.CARD)
     self.win = ui.screen.open{ id = "main", close = true, theme = "nucleus", title = self:str("title"), eyebrow = self:str("eyebrow"),
         actions = self:actions() }
+    if not self.built then
+        -- v2 story 14: core's drop-down and filter line, or (an older core) neither: one WARN
+        self.kinds = self:filterKinds()
+        if not self.kinds and not self.kindsWarned then
+            self.kindsWarned = true
+            if self.warn then self.warn("core has no ui.dropdown or ui.filterline (an older %s): no filter drop-downs and no filter line; the search still works", Rows.CORE) end
+        end
+    end
     self:layout(size)
     if not self.built then
         -- marked built only once build succeeds: a failure partway leaves the next open to build again (the same ids
         -- update what was already made)
         self.tab = "installed"
         self:build()
-        self.optLang = self.lang
         self.built = true
     else
         self:relabel()

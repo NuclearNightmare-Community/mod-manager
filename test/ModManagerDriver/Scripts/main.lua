@@ -50,8 +50,11 @@
 --             GAME: the runner ends at END and stops the waiting helper before closing the game).
 --   browse:   Mod Manager v2 story 4 (VM, the live catalog): waits for the startup refresh's "[ModManager] CATALOG done"
 --             (read back from UE4SS.log), opens Manage Mods (ROW <name> | <version> per installed row), BROWSE (BWOPEN,
---             BWLIST, shot browse), DOWN and four RIGHTs: CATEGORY AUDIO (BWCAT), DOWN and RIGHT: SHOW INSTALLED (BWSHOW),
---             BACK and BROWSE again: the filters reset (BWRESET), a click on the search box, "type clock", ENTER: only
+--             BWLIST, the filter line BWLINE0, the row BWFIT, shot browse); v2 story 14: CATEGORY's drop-down (its list
+--             judged BWDDCAT, DDFIT, DDCLIP; shot f14-bcat-open), AUDIO (BWCAT, BWCOUNTCAT); SCOPE's (BWDDSCOPE; shot
+--             f14-scope-open), JUST YOU (BWSCOPE, BWCOUNTSCOPE, the line with both plates BWLINE; shot f14-line-browse);
+--             FOR's list (BWDDFOR; shot f14-for-open), ESCAPE (BWFOR); BACK and BROWSE again: the filters reset
+--             (BWRESET), a click on the search box, "type clock", ENTER: only
 --             HUD Clock (BWSEARCH), DETAILS on row 1 (BWDETAILS, shot details), its BACK, REFRESH and a second CATALOG
 --             done (BWDONE); END. check.ps1 judges the Mod Manager's CATALOG, BUILD and BROWSE lines.
 --   install:  Mod Manager v2 story 5, two sessions (VM, the live catalog; -RepeatUntilEnd), counted in
@@ -1795,6 +1798,108 @@ local function hoverRow(label, nOf)
     settle(1.5)
 end
 
+-- ---------------------------------------------------------------- v2 story 14: the drop-downs and the filter line
+-- The filter row's drop-downs are core's (WBP_<Core>Dropdown: Btn, Value, Count, Chevron), tagged f.<k>. A click opens
+-- core's internal window "#dd": its list "#dd:list" holds the options "#dd:o<n>" (WBP_<Core>Option: Btn, Label, Count,
+-- TickMark). The filter line "fline" (WBP_<Core>FilterLine: Pre, Shown, Mid, Total, Post, Plate<i> with PlateText<i>,
+-- Action holding CLEAR "#clear:fline") sits on the window under the row.
+local DD = {}
+function DD.text(id) return choiceText(fltEl(id)) end -- the closed control's value (its TextBlock "Value")
+function DD.isOpen() return screenOf("#dd") ~= nil end
+function DD.opt(n) local _, c = screenOf("#dd") return childTagged(prop(childTagged(c, "#dd:list"), "VBox"), "#dd:o" .. n) end
+local function partText(w, part) local p = prop(w, part) return p and try(function() return p:GetText():ToString() end) end
+-- The open list's options as drawn: { n, text, count, tick (the tick shows), ink (the label's colour) }.
+function DD.options()
+    local out = {}
+    for n = 1, 64 do
+        local o = DD.opt(n)
+        if not o then break end
+        if shownW(o) then
+            local lab = prop(o, "Label")
+            local c = lab and try(function() return lab.ColorAndOpacity.SpecifiedColor end)
+            local ink = c and try(function() return string.format("%.3f,%.3f,%.3f,%.3f", c.R, c.G, c.B, c.A) end) or "?"
+            -- clipped: the label wants more than it got (an option scrolled out of view has no rectangle: not judged)
+            local lr, dw = absR(lab), lab and try(function() return lab:GetDesiredSize().X end)
+            local clipped = lr ~= nil and type(dw) == "number" and dw * scale() > (lr.r - lr.l) + 2
+            out[#out + 1] = { n = n, text = partText(o, "Label"), count = partText(o, "Count"), tick = visOf(prop(o, "TickMark")) == VIS_HTI, ink = ink, clipped = clipped }
+        end
+    end
+    return out
+end
+-- The filter line as drawn: text "SHOWING X OF Y", shown, total, plates { text, ... }, clear (CLEAR shown).
+function DD.line()
+    local w = mainEl("fline")
+    if not w then return nil end
+    local r = { text = table.concat({ partText(w, "Pre") or "?", partText(w, "Shown") or "?", partText(w, "Mid") or "?", partText(w, "Total") or "?", partText(w, "Post") or "" }),
+        shown = tonumber(partText(w, "Shown") or ""), total = tonumber(partText(w, "Total") or ""), plates = {} }
+    for i = 0, 7 do if shownW(prop(w, "Plate" .. i)) then r.plates[#r.plates + 1] = partText(w, "PlateText" .. i) or "?" end end
+    local act = prop(w, "Action")
+    r.clear = shownW(act) and shownW(childTagged(act, "#clear:fline"))
+    return r
+end
+function DD.lineText(l) return l and string.format("'%s' plates [%s] CLEAR %s", l.text, table.concat(l.plates, " | "), l.clear and "shown" or "hidden") or "none" end
+-- Opens drop-down id (a real click on it) and judges its list (tag: the check's name, e.g. LYDDSHOW): want options, every
+-- one with a count, exactly one tick (on the current value), an empty one (count 0) in another ink than a filled one; a
+-- shot of the open list when shotLabel; then a real click on option n, or (n nil) ESCAPE (closes it, no change).
+-- R.dd[id] keeps the options read.
+function DD.pick(R, label, id, n, want, tag, shotLabel)
+    clickOn(label .. " (open its list)", function() return prop(fltEl(id), "Btn") or fltEl(id) end)
+    waitFor(label .. "'s list open", DD.isOpen, 10)
+    settle(1)
+    step(label .. ": the open list", function()
+        local opts = DD.options()
+        R.dd = R.dd or {}
+        R.dd[id] = opts
+        local cur = DD.text(id)
+        local parts, counted, ticks, tickOn, empty, filled, clipped = {}, 0, 0, nil, nil, nil, {}
+        for _, o in ipairs(opts) do
+            parts[#parts + 1] = string.format("%s=%s%s", tostring(o.text), tostring(o.count), o.tick and "*" or "")
+            if o.clipped then clipped[#clipped + 1] = tostring(o.text) end
+            if o.count and o.count:match("^%d+$") then counted = counted + 1 end
+            if o.tick then ticks, tickOn = ticks + 1, o.text end
+            if o.count == "0" and not o.tick then empty = empty or o.ink end
+            if o.count and o.count ~= "0" and not o.tick then filled = filled or o.ink end
+        end
+        say("DDLIST %s %s", id, table.concat(parts, ", "))
+        check(#opts == want and counted == want and ticks == 1 and tickOn == cur and (empty == nil or filled == nil or empty ~= filled),
+            "%s %s's list: %d options (want %d), %d with a count, %d tick(s) on %s (the control reads %s), empty ink %s, filled ink %s", tag, label, #opts, want,
+            counted, ticks, tostring(tickOn), tostring(cur), tostring(empty), tostring(filled))
+        check(#clipped == 0, "DDCLIP %s's options fit the list (%s)", label, #clipped == 0 and "none clipped" or ("clipped: " .. table.concat(clipped, ", ")))
+        -- the control's value is not clipped: its desired width fits the room it got (2 px slack) and the chevron (the
+        -- row's last part) ends inside the control
+        local ctl = fltEl(id)
+        local val = prop(ctl, "Value")
+        local r, cr, chr = absR(val), absR(ctl), absR(prop(ctl, "Chevron"))
+        local dw = val and try(function() return val:GetDesiredSize().X end)
+        local s = scale()
+        check(r ~= nil and cr ~= nil and type(dw) == "number" and dw * s <= (r.r - r.l) + 2 and (chr == nil or chr.r <= cr.r + 1),
+            "DDFIT %s's value '%s' fits its control (desired %s x %.3f, drawn %s; chevron %s in %s)", label, tostring(cur), tostring(dw), s, rs(r), rs(chr), rs(cr))
+    end)
+    if shotLabel then shot(shotLabel) end
+    if n then
+        clickOn(label .. " option " .. n, function() local o = DD.opt(n) return prop(o, "Btn") or o end)
+    else
+        step(label .. ": ESCAPE", function() say("KEY ESCAPE") return request("key ESCAPE"), 30, "key ESCAPE" end)
+        settle(1)
+    end
+    waitFor(label .. "'s list closed", function() return not DD.isOpen() end, 10)
+    settle(1)
+end
+-- The filter row fits one line inside the card: every control's top within 4 px of the search box's and its right
+-- edge inside the card (tag LYFIT / BWFIT).
+function DD.fits(tag, ids)
+    step(tag .. " the filter row fits", function()
+        local card = cardRect()
+        local q = absR(fltEl("q"))
+        local bad = {}
+        for _, id in ipairs(ids) do
+            local r = absR(fltEl(id))
+            if not (r and q and card and math.abs((r.t + r.b) / 2 - (q.t + q.b) / 2) <= 4 and r.r <= card.r) then bad[#bad + 1] = id .. " " .. rs(r) end
+        end
+        check(#bad == 0 and q ~= nil, "%s the filter row's controls sit on one line inside the card %s (%s)", tag, rs(card), #bad == 0 and "all" or table.concat(bad, ", "))
+    end)
+end
+
 local function buildBrowse()
     local function waitDone(k, label)
         step("wait CATALOG done " .. label, function()
@@ -1835,21 +1940,45 @@ local function buildBrowse()
         check(#names >= 5, "BWLIST %d package rows (at least the five for this build): %s", #names, table.concat(names, ", "))
         say("BROWSE rows %s", table.concat(names, " | "))
         say("BROWSE age %s", tostring(textOf(mainEl("msg")))) -- story 4: the age line is the message line's
-        say("BROWSE count %s", tostring(textOf(fltEl("count"))))
+        local l = DD.line()
+        say("BROWSE line %s", DD.lineText(l))
+        check(l ~= nil and l.shown == #names and l.total == #names and #l.plates == 0 and not l.clear, "BWLINE0 the filter line reads %s (want SHOWING %d OF %d, no plate)",
+            DD.lineText(l), #names, #names)
     end)
+    DD.fits("BWFIT", { "f.cat.l", "f.cat", "f.scope.l", "f.scope", "f.for.l", "f.for" })
     step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
     settle(1)
     shot("browse")
-    -- 3. CATEGORY to AUDIO (four clicks on its next arrow), then SCOPE to JUST YOU (one).
-    for k = 1, 4 do clickOn("CATEGORY's next " .. k, function() return prop(fltEl("f.cat"), "Next") end) end
+    -- 3. v2 story 14: CATEGORY's drop-down (shot f14-bcat-open), AUDIO (its 5th option); SCOPE's (shot f14-scope-open),
+    -- JUST YOU (its 2nd); each listed count equals the rows the choice then lists; the line with both plates (shot
+    -- f14-line-browse); FOR's list (shot f14-for-open), ESCAPE: no change.
+    local function countOf(id, text)
+        for _, o in ipairs((R.dd or {})[id] or {}) do if o.text == text then return tonumber(o.count or "") end end
+        return nil
+    end
+    DD.pick(R, "CATEGORY", "f.cat", 5, 15, "BWDDCAT", "f14-bcat-open")
     step("category audio", function()
-        local t = choiceText(fltEl("f.cat"))
-        check(t == "AUDIO", "BWCAT CATEGORY reads %s after four clicks on its next arrow (want AUDIO)", tostring(t))
+        local t, n, want = DD.text("f.cat"), #bwNames(), countOf("f.cat", "AUDIO")
+        check(t == "AUDIO", "BWCAT CATEGORY reads %s after a click on its option AUDIO (want AUDIO)", tostring(t))
+        check(want ~= nil and n == want, "BWCOUNTCAT AUDIO's listed count %s equals the rows it lists (%d)", tostring(want), n)
     end)
-    clickOn("SCOPE's next", function() return prop(fltEl("f.scope"), "Next") end)
+    DD.pick(R, "SCOPE", "f.scope", 2, 5, "BWDDSCOPE", "f14-scope-open")
     step("scope client", function()
-        local t = choiceText(fltEl("f.scope"))
-        check(t == "JUST YOU", "BWSCOPE SCOPE reads %s after one click (want JUST YOU)", tostring(t))
+        local t, n, want = DD.text("f.scope"), #bwNames(), countOf("f.scope", "JUST YOU")
+        check(t == "JUST YOU", "BWSCOPE SCOPE reads %s after a click on its option JUST YOU (want JUST YOU)", tostring(t))
+        check(want ~= nil and n == want, "BWCOUNTSCOPE JUST YOU's listed count %s equals the rows it lists (%d)", tostring(want), n)
+        local l = DD.line()
+        say("BROWSE line %s", DD.lineText(l))
+        check(l ~= nil and l.shown == n and l.total ~= nil and l.total >= n and table.concat(l.plates, " | ") == "CATEGORY: AUDIO | SCOPE: JUST YOU" and l.clear,
+            "BWLINE the filter line reads %s (want SHOWING %d OF n, CATEGORY: AUDIO | SCOPE: JUST YOU, CLEAR)", DD.lineText(l), n)
+    end)
+    step("cursor away (line)", function() return request("move 5 5"), 30, "cursor away" end)
+    settle(1)
+    shot("f14-line-browse")
+    DD.pick(R, "FOR", "f.for", nil, 3, "BWDDFOR", "f14-for-open")
+    step("for unchanged", function()
+        local t = DD.text("f.for")
+        check(t == "THIS GAME" and #(DD.line() or { plates = {} }).plates == 2, "BWFOR ESCAPE closed FOR's list with no change (%s)", tostring(t))
     end)
     -- 4. Reset: BACK, then MANAGE MODS and BROWSE again (filters reset on open); the search box clicked, "clock", ENTER.
     clickOn("the window's BACK", hintBack)
@@ -1857,8 +1986,9 @@ local function buildBrowse()
     openMain("again")
     openTab("browse", "again")
     step("reset", function()
-        local c, s = choiceText(fltEl("f.cat")), choiceText(fltEl("f.scope"))
-        check(c == "ALL" and s == "ALL", "BWRESET the filters are reset on open (CATEGORY %s, SCOPE %s)", tostring(c), tostring(s))
+        local c, s = DD.text("f.cat"), DD.text("f.scope")
+        local l = DD.line()
+        check(c == "ALL" and s == "ALL" and l ~= nil and #l.plates == 0, "BWRESET the filters are reset on open (CATEGORY %s, SCOPE %s, line %s)", tostring(c), tostring(s), DD.lineText(l))
     end)
     clickOn("the search box", function() return fltEl("q") end)
     step("type clock", function() return request("type clock"), 30, "type clock" end)
@@ -2265,8 +2395,10 @@ end
 -- hints, the state column and flags, SHOW): MANAGE MODS (LYTABS, LYUPDCOUNT, LYSTATECOL, LYNODESC, LYALWAYS, LYFLAGS,
 -- LYREVFIRST, LYCOUNT, LYHINTS, LYBACKRIGHT, LYNOBACK; shot p13-installed); DOWN moves the details panel (one PANEL
 -- line), DOWN and UP over the rows, a hover (one PANEL line); the panel on HUD Clock, its NEEDS in words (LYNEEDS; shot
--- p13-panel); X hides the panel (shot p13-nodetails) and X shows it; SHOW ON, OFF, UPDATES (shot p13-updates), PROBLEMS,
--- ALL by its arrow (LYSHOW); E: BROWSE (shot p13-browse); Y, "way", ENTER, ENTER on Waypoints' INSTALL and a click on
+-- p13-panel); X hides the panel (shot p13-nodetails) and X shows it; v2 story 14: the row fits (LYFIT); SHOW's drop-down
+-- ON (its list LYDDSHOW, DDFIT, DDCLIP; shot f14-show-open), OFF, UPDATES (shot p13-updates), PROBLEMS, ALL (LYSHOW,
+-- LYCOUNTSHOW); SHOW ON, CATEGORY's list (LYDDCAT; shot f14-cat-open), its first category with rows (the line LYLINE; shot
+-- f14-line-installed); the pointer onto row 1, R (LYCLEAR, LYRFOCUS, LYRNOOP; shot f14-cleared); E: BROWSE (shot p13-browse); Y, "way", ENTER, ENTER on Waypoints' INSTALL and a click on
 -- the confirm; the search cleared (Y, BACK x3, ENTER: it stays across tabs); a click on the INSTALLED tab, a click on HUD
 -- Clock's UPDATE and on its confirm; keys to the Nucleus row (its always-on line, LYLOCKLINE), ENTER, ENTER; Q twice
 -- (BROWSE with wrap, then INSTALLED); the off fixture's TURN ON (ON AFTER RESTART, UNDO), UNDO (OFF); keys to
@@ -2364,21 +2496,24 @@ local function buildLayout()
         updates = function(r) return r.flag == "UPDATE" or r.flag == "REVOKED" end,
         problems = function(r) return r.flag == "REVOKED" or r.flag == "NEEDS" end,
     }
-    -- SHOW's arrows don't wrap: Next steps ON, OFF, UPDATES, PROBLEMS; Prev four times back to ALL. The rows compared as
-    -- sets (SHOW ALL puts the revoked rows first, the others keep the installed order).
-    local function showNext(value, arrow, times)
-        for k = 1, times or 1 do
-            clickOn("SHOW's " .. (arrow or "Next") .. " (" .. value .. ") " .. k, function() return prop(fltEl("f.show"), arrow or "Next") end)
-        end
-        settle(1)
+    -- v2 story 14: SHOW is core's drop-down: a click opens its list (judged: LYDDSHOW), a click on the value's option
+    -- (ALL 1, ON 2, OFF 3, UPDATES 4, PROBLEMS 5). The rows compared as sets (SHOW ALL puts the revoked rows first, the
+    -- others keep the installed order); the value's listed count equals the rows it lists (LYCOUNTSHOW).
+    local SHOW_IDX = { all = 1, on = 2, off = 3, updates = 4, problems = 5 }
+    local function showNext(value, shotLabel)
+        DD.pick(R, "SHOW", "f.show", SHOW_IDX[value], 5, "LYDDSHOW", shotLabel)
         step("layout: SHOW " .. value, function()
             local want = {}
             for _, r in ipairs(R.all or {}) do if SHOW_OF[value] == nil or SHOW_OF[value](r) then want[#want + 1] = r.name end end
             local got = bwNames()
             table.sort(want)
             table.sort(got)
-            check(table.concat(got, ",") == table.concat(want, ",") and choiceText(fltEl("f.show")) == value:upper(), "LYSHOW %s lists %s (want %s; SHOW reads %s; count %s)",
-                value, table.concat(got, ", "), table.concat(want, ", "), tostring(choiceText(fltEl("f.show"))), tostring(textOf(fltEl("count"))))
+            local l = DD.line()
+            check(table.concat(got, ",") == table.concat(want, ",") and DD.text("f.show") == value:upper(), "LYSHOW %s lists %s (want %s; SHOW reads %s; line %s)",
+                value, table.concat(got, ", "), table.concat(want, ", "), tostring(DD.text("f.show")), DD.lineText(l))
+            local listed
+            for _, o in ipairs((R.dd or {})["f.show"] or {}) do if o.n == SHOW_IDX[value] then listed = tonumber(o.count or "") end end
+            check(listed == #got and l ~= nil and l.shown == #got, "LYCOUNTSHOW SHOW %s's listed count %s, the rows %d, the line's %s", value, tostring(listed), #got, tostring(l and l.shown))
         end)
         fixsize("show " .. value)
     end
@@ -2407,8 +2542,9 @@ local function buildLayout()
             check(hc and readRow(hc).flag == "REVOKED" and readRow(nu).flag == "UPDATE", "LYFLAGS %s's flag REVOKED, %s's UPDATE (%s, %s)", HC, NU,
                 tostring(hc and readRow(hc).flag), tostring(nu and readRow(nu).flag))
             check(hc == 1, "LYREVFIRST the revoked %s sorts first (row %s)", HC, tostring(hc))
-            local c = textOf(fltEl("count")) or ""
-            check(c == #rows .. " MODS", "LYCOUNT the filter row's count reads %s (want %d MODS)", c, #rows)
+            local l = DD.line()
+            check(l ~= nil and l.text == string.format("SHOWING %d OF %d", #rows, #rows) and #l.plates == 0 and not l.clear,
+                "LYCOUNT the filter line reads %s (want SHOWING %d OF %d, no plate, no CLEAR)", DD.lineText(l), #rows, #rows)
             local hx, hy, hb = labelOf(hintEl(2)), labelOf(hintEl(3)), hintBack()
             check(hx == "HIDE DETAILS" and hy == "SEARCH" and shownW(hb), "LYHINTS core's key hints: X %s, Y %s, B BACK %s", tostring(hx), tostring(hy), tostring(shownW(hb)))
             local h1, rb = absR(hintEl(1)), absR(hb)
@@ -2462,14 +2598,63 @@ local function buildLayout()
         key("X")
         step("layout: X again", function() check(shownW(mainEl("dp")), "LYXSHOW X shows the details panel again") end)
         fixsize("x again")
-        -- 5b. SHOW: ON, OFF, UPDATES (shot p13-updates), PROBLEMS, ALL
-        showNext("on")
+        -- 5b. SHOW: ON (its open list: shot f14-show-open), OFF, UPDATES (shot p13-updates), PROBLEMS, ALL; the row fits
+        DD.fits("LYFIT", { "f.show.l", "f.show", "f.cat.l", "f.cat", "upall" })
+        showNext("on", "f14-show-open")
         showNext("off")
         showNext("updates")
         away()
         shot("p13-updates")
         showNext("problems")
-        showNext("all", "Prev", 4)
+        showNext("all")
+        -- 5c. v2 story 14: SHOW ON again, CATEGORY's list (shot f14-cat-open) and its first category with rows under SHOW
+        -- ON; the line with two plates (LYLINE, shot f14-line-installed); the pointer onto row 1, R: every filter reset,
+        -- no plate, no CLEAR, focus still on row 1, the menu and the window as they were (LYCLEAR, LYRFOCUS, LYRNOOP; shot
+        -- f14-cleared)
+        DD.pick(R, "SHOW", "f.show", 2, 5, "LYDDSHOW2")
+        clickOn("CATEGORY (open its list)", function() return prop(fltEl("f.cat"), "Btn") or fltEl("f.cat") end)
+        waitFor("CATEGORY's list open", DD.isOpen, 10)
+        settle(1)
+        step("layout: CATEGORY's list", function()
+            local opts = DD.options()
+            local parts, pick, ticks = {}, nil, 0
+            for _, o in ipairs(opts) do
+                parts[#parts + 1] = tostring(o.text) .. "=" .. tostring(o.count) .. (o.tick and "*" or "")
+                if o.tick then ticks = ticks + 1 end
+                if o.n >= 2 and o.n <= 12 and not pick and (tonumber(o.count or "") or 0) > 0 then pick = o end
+            end
+            say("DDLIST f.cat %s", table.concat(parts, ", "))
+            R.catPick = pick
+            check(#opts == 15 and ticks == 1 and pick ~= nil, "LYDDCAT CATEGORY's list: %d options (want 15), %d tick, the first with rows under SHOW ON: %s (%s)", #opts,
+                ticks, tostring(pick and pick.text), tostring(pick and pick.count))
+        end)
+        shot("f14-cat-open")
+        clickOn("CATEGORY's first option with rows", function() local o = R.catPick and DD.opt(R.catPick.n) return o and (prop(o, "Btn") or o) end)
+        waitFor("CATEGORY's list closed", function() return not DD.isOpen() end, 10)
+        settle(1)
+        step("layout: the line", function()
+            local l, n = DD.line(), #bwNames()
+            local want = "SHOW: ON | CATEGORY: " .. tostring(R.catPick and R.catPick.text)
+            check(l ~= nil and l.shown == n and l.total == #(R.all or {}) and table.concat(l.plates, " | ") == want and l.clear and n == tonumber(R.catPick and R.catPick.count or ""),
+                "LYLINE the filter line reads %s with %d rows listed (want SHOWING %d OF %d, %s, CLEAR)", DD.lineText(l), n, n, #(R.all or {}), want)
+        end)
+        away()
+        shot("f14-line-installed")
+        hoverRow("row 1 (before R)", function() return 1 end)
+        step("layout: before R", function() R.rRow, R.rWorld = focusRow(), worldName() say("RFOCUS before row %s", tostring(R.rRow)) end)
+        step("key R", function() say("KEY R") return request("key R"), 30, "key R" end)
+        settle(1.5)
+        step("layout: R cleared", function()
+            local l = DD.line()
+            local n = #bwNames()
+            check(l ~= nil and l.shown == n and l.total == n and #l.plates == 0 and not l.clear and DD.text("f.show") == "ALL" and DD.text("f.cat") == "ALL",
+                "LYCLEAR R reset every filter: %s, SHOW %s, CATEGORY %s, %d rows", DD.lineText(l), tostring(DD.text("f.show")), tostring(DD.text("f.cat")), n)
+            check(R.rRow ~= nil and focusRow() == R.rRow, "LYRFOCUS focus stays on row %s (now %s)", tostring(R.rRow), tostring(focusRow()))
+            check(screenOf("main") ~= nil and worldName() == R.rWorld and (logCount("[" .. MOD .. "] CLEAR tab=installed") or 0) == 1,
+                "LYRNOOP the window and the menu as they were after R (world %s), one CLEAR line", worldName():match("/Game/[^ ]+") or "?")
+        end)
+        away()
+        shot("f14-cleared")
         -- 6. E (RB): BROWSE
         key("E")
         settle(1)
