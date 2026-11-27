@@ -523,17 +523,47 @@ local function panelOf()
         none = shownW(dpEl("dp.none")), shown = shownW(mainEl("dp")) }
 end
 
--- The entry: the column's child that isn't one of the template's buttons and reads MANAGE MODS.
+-- The entry: the column's button that isn't one of the template's buttons and reads MANAGE MODS.
+-- Game update V8.3 story 7: the buttons are VerticalBox_104's children (V8.2.3) or sit in boxes nested in it (V8.3's
+-- native groups: Border > VerticalBox (NN_SecondaryActions) > buttons). Core's rule (Nucleus lua/pkg/ui/common.lua
+-- C.columnButtons), copied: the driver doesn't load core's internals. In display order; buttons are never entered; at
+-- most MENU_NEST panels deep; at most 64 children per panel. Each button comes with its parent box and its index there.
+local MENU_NEST = 2
 local function column(mm) return prop(mm, "VerticalBox_104") end
 local function buttonText(w) return try(function() return w.ButtonText:GetText():ToString() end) end
+local function buttonsIn(col)
+    local out = {}
+    local function walk(w, depth)
+        local n = try(function() return w:GetChildrenCount() end)
+        n = math.tointeger(tonumber(n)) or 0
+        for i = 0, math.min(n, 64) - 1 do
+            local c = try(function() return w:GetChildAt(i) end)
+            if v(c) then
+                if cname(c) == "UI_Button_Master_C" then out[#out + 1] = { w = c, box = w, i = i }
+                elseif depth < MENU_NEST then walk(c, depth + 1) end
+            end
+        end
+    end
+    if v(col) then walk(col, 0) end
+    return out
+end
+-- (button, its parent box, its index in that box), or nil.
 local function entryOf(mm)
-    local vb = column(mm)
-    local n = vb and (try(function() return vb:GetChildrenCount() end) or 0) or 0
-    for i = 0, n - 1 do
-        local c = try(function() return vb:GetChildAt(i) end)
-        if v(c) and not TEMPLATE[fname(c)] and buttonText(c) == ENTRY_LABEL then return c, i end
+    for _, b in ipairs(buttonsIn(column(mm))) do
+        if not TEMPLATE[fname(b.w)] and buttonText(b.w) == ENTRY_LABEL then return b.w, b.box, b.i end
     end
     return nil
+end
+-- The entry and its neighbours in its own box (V8.2.3: the column; V8.3: NN_SecondaryActions), or nil.
+local function entryPlace(mm)
+    local e, box, i = entryOf(mm)
+    if not e then return nil end
+    return e, try(function() return box:GetChildAt(i - 1) end), try(function() return box:GetChildAt(i + 1) end)
+end
+-- The unit test (test/unit/driver_test.lua) reads these through a table it sets before loading the driver.
+do
+    local seam = rawget(_G, "MM_DRIVER_TEST")
+    if type(seam) == "table" then seam.entryOf, seam.entryPlace, seam.buttonText = entryOf, entryPlace, buttonText end
 end
 
 -- ---------------------------------------------------------------- core story 35: the per-frame pop-in sampler
@@ -732,11 +762,8 @@ local finish -- the runner's (below); the last screen step calls it before QUIT 
 local function entryChecks(phase)
     step(phase .. ": entry", function()
         local mm = menu()
-        local e, i = entryOf(mm)
+        local e, above, below = entryPlace(mm)
         if not check(e ~= nil, "ENTRY %s the column has a %s entry", phase, ENTRY_LABEL) then return end
-        local vb = column(mm)
-        local above = try(function() return vb:GetChildAt(i - 1) end)
-        local below = try(function() return vb:GetChildAt(i + 1) end)
         say("ENTRY %s text=%s above=%s below=%s", phase, tostring(buttonText(e)), tostring(buttonText(above)), tostring(buttonText(below)))
         check(fname(above) == "UI_Button_Master_2" and fname(below) == "UI_Button_Master_3",
             "ENTRYPOS %s between OPTIONS (%s) and QUIT (%s)", phase, fname(above), fname(below))

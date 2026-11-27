@@ -76,7 +76,7 @@ Ok ($m.id -eq 'nuclearnightmare-community.mod-manager' -and $m.name -eq 'ModMana
 Ok ($m.version -match '^\d+\.\d+\.\d+$') 'mod.json: semver version'
 Ok ($m.name -cmatch '^[A-Za-z0-9][A-Za-z0-9_-]*$') 'mod.json: name is a folder name (no space: UE4SS removes spaces from mods.txt lines)'
 Ok ($m.dependsOn.Count -eq 1 -and $m.dependsOn[0].id -eq 'nuclearnightmare-community.nucleus' -and $m.dependsOn[0].version -eq '>=0.45.1') 'mod.json: dependsOn nuclearnightmare-community.nucleus >=0.45.1 (v2 story 14)'
-Ok ($m.ue4ss -eq 'v3.0.1-1181-g83330635' -and $m.game.version -eq 'V8.2.3' -and $m.game.build -eq '26601774') 'mod.json: ue4ss and game build'
+Ok ($m.ue4ss -eq 'v3.0.1-1181-g83330635' -and $m.game.version -eq 'V8.3' -and $m.game.build -eq '26967657') 'mod.json: ue4ss and game build'
 Ok ($null -eq $m.settings) 'mod.json: no settings (the gear is dimmed)'
 $mainLua = Get-Content (Join-Path $repo 'Scripts\main.lua') -Raw
 Ok ($mainLua -match 'local CORE, NEED, ME = "Nucleus", ">=0.45.1", "ModManager"') 'main.lua: NEED >=0.45.1 (v2 story 14: the drop-down and the filter line of core)'
@@ -100,7 +100,7 @@ Ok ($st.flag.type -eq 'bool' -and $st.example.type -eq 'int' -and $st.example.mi
 Ok (@($fx.dependsOn | Where-Object { $_.id -eq 'nuclearnightmare-community.mod-manager-missing' }).Count -eq 1 -and @($fx.dependsOn | Where-Object { $_.id -eq 'nuclearnightmare-community.mod-manager-base' -and $_.version -eq '>=2.0.0' }).Count -eq 1) 'fixture: needs a missing id and base >=2.0.0'
 $base = Get-Content (Join-Path $repo 'test\ModManagerBase\mod.json') -Raw | ConvertFrom-Json
 $depm = Get-Content (Join-Path $repo 'test\ModManagerDep\mod.json') -Raw | ConvertFrom-Json
-Ok ($base.id -eq 'nuclearnightmare-community.mod-manager-base' -and $base.version -eq '1.0.0' -and $base.displayName -eq 'Mod Manager Base' -and $base.game.version -eq 'V8.2.3') 'fixture Base: id, 1.0.0, Mod Manager Base, V8.2.3'
+Ok ($base.id -eq 'nuclearnightmare-community.mod-manager-base' -and $base.version -eq '1.0.0' -and $base.displayName -eq 'Mod Manager Base' -and $base.game.version -eq 'V8.3') 'fixture Base: id, 1.0.0, Mod Manager Base, V8.3'
 Ok ($depm.id -eq 'nuclearnightmare-community.mod-manager-dep' -and $depm.displayName -eq 'Mod Manager Dep' -and $depm.dependsOn[0].id -eq $base.id -and $depm.dependsOn[0].version -eq '>=1.0.0') 'fixture Dep: needs Base >=1.0.0'
 
 # ---------------------------------------------------------------- Mod Manager v2 story 3: the apply scenario's plans

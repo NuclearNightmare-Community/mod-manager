@@ -104,6 +104,18 @@ end
 -- ---------------------------------------------------------------- the pop-in sampler (core story 35) against a fake menu
 local function lines(pat) local n = 0 for _, l in ipairs(printed) do if l:find(pat) then n = n + 1 end end return n end
 local function fname(s) return { ToString = function() return s end } end
+-- A game button (class UI_Button_Master_C) and a panel (a Border or VerticalBox holding kids) for the fake menus.
+local function classOf(nm) return function() return { GetFName = function() return fname(nm) end } end end
+local function fakeButton(nm, text)
+    return { IsValid = function() return true end, GetFName = function() return fname(nm) end, GetClass = classOf("UI_Button_Master_C"),
+        ButtonText = { GetText = function() return fname(text) end } }
+end
+local function fakePanel(cls, kids)
+    local p = { kids = kids, IsValid = function() return true end, GetFName = function() return fname(cls .. "_0") end, GetClass = classOf(cls) }
+    function p:GetChildrenCount() return #self.kids end
+    function p:GetChildAt(i) return self.kids[i + 1] end
+    return p
+end
 local function newMenuFake(path)
     local m = { alive = true, inVp = true, op = 1, page = 0, kids = {} }
     local function valid(o) return function() return o.alive ~= false end end
@@ -118,20 +130,15 @@ local function newMenuFake(path)
     m.Overlay_0 = { vis = 1, IsValid = function() return true end }
     function m.Overlay_0:GetVisibility() return self.vis end
     function m:GetFullName() return "MainMenu_C " .. path end
-    for _, nm in ipairs({ "UI_Button_Master", "UI_Button_Master_2", "UI_Button_Master_3" }) do
-        m.kids[#m.kids + 1] = { IsValid = function() return true end, GetFName = function() return fname(nm) end,
-            ButtonText = { GetText = function() return fname(nm) end } }
-    end
+    for _, nm in ipairs({ "UI_Button_Master", "UI_Button_Master_2", "UI_Button_Master_3" }) do m.kids[#m.kids + 1] = fakeButton(nm, nm) end
     return m
 end
-local function addEntry(m)
-    table.insert(m.kids, 3, { IsValid = function() return true end, GetFName = function() return fname("UI_Button_Master_C_7") end,
-        ButtonText = { GetText = function() return fname("MANAGE MODS") end } })
-end
+local function addEntry(m) table.insert(m.kids, 3, fakeButton("UI_Button_Master_C_7", "MANAGE MODS")) end
 local objects = {}
 StaticFindObject = function(p) return objects[p] or INVALID end
 printed, loops, notifies, frames = {}, {}, {}, {}
 local fs = assert(io.open(scenarioFile, "w")); fs:write("screen"); fs:close()
+MM_DRIVER_TEST = {} -- the driver's seam: entryOf, entryPlace, buttonText
 dofile(MAIN)
 os.remove(scenarioFile)
 local notify = notifies[1] and notifies[1].fn
@@ -206,6 +213,63 @@ if notify then
     frame()
     ok(lines("FAIL NOPOPIN menu5 .*0 of 1 visible frames did, 2 unreadable") == 1 and lines("POPIN menu5 .*unreadable=2 ") == 1, "pop-in: unreadable frames fail", printed[#printed - 2])
 end
+-- ---------------------------------------------------------------- the entry in both column layouts (game update V8.3 story 7)
+do
+    local T = MM_DRIVER_TEST
+    ok(type(T.entryOf) == "function" and type(T.entryPlace) == "function", "entry: the driver's seam is set")
+    local function place(m)
+        local e, above, below = T.entryPlace(m)
+        return e and T.buttonText(e), above and T.buttonText(above), below and T.buttonText(below)
+    end
+    local function labelled(nm, text) return fakeButton(nm, text) end
+    -- V8.2.3: MANAGE MODS a direct child between OPTIONS and QUIT (unchanged)
+    local flat = newMenuFake("/Engine/Transient.GI.MainMenu_C_10")
+    flat.kids = { labelled("UI_Button_Master", "START GAME"), labelled("UI_Button_Master_2", "OPTIONS"), labelled("UI_Button_Master_3", "QUIT") }
+    ok(T.entryOf(flat) == nil and T.entryPlace(flat) == nil, "entry: a direct column without MANAGE MODS has none")
+    table.insert(flat.kids, 3, labelled("UI_Button_Master_C_7", "MANAGE MODS"))
+    local e, box, i = T.entryOf(flat)
+    local t, a, b = place(flat)
+    ok(e == flat.kids[3] and box == flat.VerticalBox_104 and i == 2 and t == "MANAGE MODS" and a == "OPTIONS" and b == "QUIT",
+        "entry: V8.2.3 direct column, above OPTIONS, below QUIT", tostring(a) .. "/" .. tostring(b))
+    -- V8.3: VerticalBox_104 > Border > VerticalBox (NN_PlayActions; NN_SecondaryActions with the entry) > buttons
+    local grouped = newMenuFake("/Engine/Transient.GI.MainMenu_C_11")
+    local play = fakePanel("VerticalBox", { labelled("UI_Button_Master", "START GAME"), labelled("UI_Button_Master_1", "JOIN GAME"),
+        labelled("UI_Button_Master_6", "CREATE LOBBY") })
+    local second = fakePanel("VerticalBox", { labelled("UI_Button_Master_4", "CUSTOMIZE"), labelled("UI_Button_Master_2", "OPTIONS"),
+        labelled("UI_Button_Master_3", "QUIT") })
+    grouped.kids = { fakePanel("Border", { play }), fakePanel("Border", { second }) }
+    ok(T.entryOf(grouped) == nil, "entry: a grouped column without MANAGE MODS has none")
+    table.insert(second.kids, 3, labelled("UI_Button_Master_C_7", "MANAGE MODS"))
+    e, box, i = T.entryOf(grouped)
+    t, a, b = place(grouped)
+    ok(e == second.kids[3] and box == second and i == 2 and t == "MANAGE MODS" and a == "OPTIONS" and b == "QUIT",
+        "entry: V8.3 grouped column, found in NN_SecondaryActions, above OPTIONS, below QUIT", tostring(a) .. "/" .. tostring(b))
+    -- deeper than two panels: not in the column; a button is never entered
+    local deep = newMenuFake("/Engine/Transient.GI.MainMenu_C_12")
+    deep.kids = { fakePanel("Border", { fakePanel("Border", { fakePanel("VerticalBox", { labelled("UI_Button_Master_C_7", "MANAGE MODS") }) }) }) }
+    ok(T.entryOf(deep) == nil, "entry: three panels deep is outside the column")
+    local inBtn = newMenuFake("/Engine/Transient.GI.MainMenu_C_13")
+    local host = labelled("UI_Button_Master_2", "OPTIONS")
+    host.GetChildrenCount = function() return 1 end
+    host.GetChildAt = function() return labelled("UI_Button_Master_C_7", "MANAGE MODS") end
+    inBtn.kids = { host }
+    ok(T.entryOf(inBtn) == nil, "entry: a button's own children are never searched")
+    -- the template's buttons never count, whatever they read
+    local tmpl = newMenuFake("/Engine/Transient.GI.MainMenu_C_14")
+    tmpl.kids = { labelled("UI_Button_Master_2", "MANAGE MODS") }
+    ok(T.entryOf(tmpl) == nil, "entry: a template button reading MANAGE MODS is not the entry")
+    -- an invalid column, a throwing panel: nil, no error
+    local gone = newMenuFake("/Engine/Transient.GI.MainMenu_C_15")
+    gone.VerticalBox_104 = INVALID
+    local okG, rG = pcall(T.entryOf, gone)
+    ok(okG and rG == nil, "entry: an invalid column gives none", rG)
+    local bad = newMenuFake("/Engine/Transient.GI.MainMenu_C_16")
+    bad.kids = { fakePanel("Border", {}) }
+    bad.kids[1].GetChildrenCount = function() error("boom") end
+    local okB, rB = pcall(T.entryOf, bad)
+    ok(okB and rB == nil, "entry: a panel that throws gives none", rB)
+end
+MM_DRIVER_TEST = nil
 StaticFindObject = function() return INVALID end
 -- old-core reads the claimed version from the installed core's mod.json, two folders up (Mods/Nucleus/mod.json);
 -- here there's none, so it says so as a FAIL line instead of publishing anything.
