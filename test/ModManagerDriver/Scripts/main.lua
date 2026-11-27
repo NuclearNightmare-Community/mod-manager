@@ -300,13 +300,31 @@ function CHIP.isFlat(w)
     local on = not v(mo) and near(cr, CHIP.ACCENT.r) and near(cg, CHIP.ACCENT.g) and near(cb, CHIP.ACCENT.b) and near(ca, 1)
     return on, string.format("flat %s,%s,%s,%s resource %s", tostring(cr), tostring(cg), tostring(cb), tostring(ca), cname(mo))
 end
+-- UI design system story 8 (core 0.41.0): a labelled nucleus button shows keyboard and pad focus as its own focused
+-- state (core's StyleFlat), no chip: Btn's Normal brush a RoundedBox (DrawAs 4) with no resource, its outline the accent,
+-- 2 units wide (the unfocused state's outline is the 1-unit divider).
+function CHIP.isFrame(w)
+    local b = prop(w, "Btn")
+    local n = try(function() return b.WidgetStyle.Normal end)
+    local draw = n and try(function() return n.DrawAs end)
+    local mo = n and try(function() return n.ResourceObject end)
+    local c = n and try(function() return n.OutlineSettings.Color.SpecifiedColor end)
+    local cr, cg, cb = try(function() return c.R end), try(function() return c.G end), try(function() return c.B end)
+    local ow = n and try(function() return n.OutlineSettings.Width end)
+    local near = function(x, y) return type(x) == "number" and math.abs(x - y) < 0.01 end
+    local on = draw == 4 and not v(mo) and near(cr, CHIP.ACCENT.r) and near(cg, CHIP.ACCENT.g) and near(cb, CHIP.ACCENT.b) and near(ow, 2)
+    return on, string.format("frame draw %s outline %s,%s,%s width %s", tostring(draw), tostring(cr), tostring(cg), tostring(cb), tostring(ow))
+end
 -- of(w) -> on, what: the focus look a focused row control shows with keys: core story 39's chip, nucleus's flat chip in
--- the accent (story 4), or (core 0.41.0's nightmare) the game's selection material as the face, unscaled.
+-- the accent (story 4; a checkbox still), the focused state's accent frame (story 8: a labelled button), or (core
+-- 0.41.0's nightmare) the game's selection material as the face, unscaled.
 function CHIP.of(w)
     local chip, what = CHIP.isChip(w)
     if chip then return true, what end
     local flat, fwhat = CHIP.isFlat(w)
     if flat then return true, fwhat end
+    local frame, rwhat = CHIP.isFrame(w)
+    if frame then return true, rwhat end
     local b = prop(w, "Btn")
     local mo = try(function() return b.WidgetStyle.Normal.ResourceObject end)
     local cls, name = cname(mo), (v(mo) and try(function() return mo:GetFName():ToString() end)) or "?"
