@@ -89,9 +89,9 @@
   Refuses to start while another runner's test or driver mod is enabled in the copy (the workspace's tools/run-guard:
   the refusal names each and the command that clears it); -AllowOtherDrivers runs anyway.
 .EXAMPLE
-  ./run.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.2.3-build26601774 -Scenario screen
-  ./run.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.2.3-build26601774 -Scenario screen -Target host
-  ./run.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.2.3-build26601774 -Scenario apply
+  ./run.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.3-build26967657 -Scenario screen
+  ./run.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.3-build26967657 -Scenario screen -Target host
+  ./run.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.3-build26967657 -Scenario apply
 #>
 param(
     [Parameter(Mandatory)] [string] $Instance,

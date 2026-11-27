@@ -12,8 +12,8 @@ A Nuclear Nightmare mod that adds **MANAGE MODS** to the title-screen menu, betw
 Nucleus 0.45.1 or newer must be installed in the dev copy first (its own `deploy.ps1`). Then, from this repo (from a worktree, pass the main checkout's instance path):
 
 ```powershell
-./deploy.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.2.3-build26601774
-./deploy.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.2.3-build26601774 -Remove
+./deploy.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.3-build26967657
+./deploy.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.3-build26967657 -Remove
 ```
 
 `deploy.ps1` refuses, with one line and exit code 1, when Nucleus isn't installed in the copy, is disabled in `mods.txt`, or its installed `mod.json` version doesn't satisfy `dependsOn` (`>=0.45.1`: a minimum, and not below the installed core's `compat.floor`). Core's `dependsOn` entry is the one whose id names Nucleus: `nuclearnightmare-community.nucleus`, compared through the id normalizer (any case, or the `github.com/` long form). Otherwise it copies `mod.json` and `Scripts/` to `Mods/ModManager/` (replacing the folder, so a dev copy's `state.json` goes too) and puts `ModManager : 1` in `mods.txt` right below Nucleus's line and above `Keybinds : 1`. It never bundles core's files and ships no `state.json`. `-Remove` takes all of it out again; `mods.txt` keeps its exact bytes otherwise.
@@ -122,7 +122,7 @@ Lua (any Lua 5.3/5.4 on PATH; MiKTeX's `texlua.exe` is one): `json_test` (the re
 ### Scenarios (in game, unattended)
 
 ```powershell
-$copy = 'C:\...\nuclear-nightmare\game-instances\v8.2.3-build26601774'
+$copy = 'C:\...\nuclear-nightmare\game-instances\v8.3-build26967657'
 ./run.ps1 -Instance $copy -Scenario screen              # in the VM (the default -Target vm)
 ./run.ps1 -Instance $copy -Scenario screen -Target host # on the host
 ./run.ps1 -Instance $copy -Scenario restart             # story 8, VM only: RESTART NOW relaunches the game
@@ -132,7 +132,7 @@ $copy = 'C:\...\nuclear-nightmare\game-instances\v8.2.3-build26601774'
 ./run.ps1 -Instance $copy -Scenario layout              # v2 story 9, VM only: the one window by keys and mouse; install, update, uninstall, RESTART NOW
 ./run.ps1 -Instance $copy -Scenario icons               # v2 story 12, VM only: mod icons from the fixture catalog, an INSTALL that waits for an icon job
 ./run.ps1 -Instance $copy -Scenario pause               # v2 story 11, VM only: PAUSE MODS, a paused session, RESUME MODS (three sessions)
-./check.ps1 -Log <workspace>\dumps\v8.2.3-build26601774\mod-manager\screen.vm.log -Scenario screen -Target vm
+./check.ps1 -Log <workspace>\dumps\v8.3-build26967657\mod-manager\screen.vm.log -Scenario screen -Target vm
 ```
 
 `run.ps1` deploys with the driver and the fixtures, launches, serves the driver's requests (Enter at the press-any-key screen, real clicks, the wheel, typed text, screenshots in the VM), waits for the end (screen: the game closing itself after the driver's `END result=PASS` and QUIT GAME, or `END result=FAIL`, a crash or the time limit; the others: the driver's `END` line), closes the game, appends `[run.ps1] RUN <how it ended>` and `[run.ps1] FILES unchanged` (or what changed: `mods.txt`'s SHA-256 and the file names under `Content/Paks` and `LogicMods`, after the deploy and after the game closed) to the kept log `dumps/<copy>/mod-manager/<scenario>[.vm].log`, and runs `check.ps1` on it. In the VM it uses the workspace's `tools/vm/vm-sp.ps1` (`-BasePaks` for the fixture paks, `-FileState` for the file check) and Nucleus from `mods/Nucleus/build/package`; take `dumps\vm.lock` around it.

@@ -56,9 +56,9 @@
   copy; only the running-game check is skipped.
   Pass the main checkout's instance path when running from a worktree.
 .EXAMPLE
-  ./deploy.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.2.3-build26601774
-  ./deploy.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.2.3-build26601774 -Test -Scenario screen
-  ./deploy.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.2.3-build26601774 -Remove
+  ./deploy.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.3-build26967657
+  ./deploy.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.3-build26967657 -Test -Scenario screen
+  ./deploy.ps1 -Instance C:\...\nuclear-nightmare\game-instances\v8.3-build26967657 -Remove
 #>
 param(
     [Parameter(Mandatory)] [string] $Instance,

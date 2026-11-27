@@ -127,7 +127,7 @@
   -Target vm: a log from run.ps1 -Target vm. The VM's game shares the CPU with the host, so core's "hud slow tick"
   WARN under the Mod Manager's tag is soft there.
 .EXAMPLE
-  ./check.ps1 -Log C:\...\nuclear-nightmare\dumps\v8.2.3-build26601774\mod-manager\screen.vm.log -Scenario screen -Target vm
+  ./check.ps1 -Log C:\...\nuclear-nightmare\dumps\v8.3-build26967657\mod-manager\screen.vm.log -Scenario screen -Target vm
 #>
 param(
     [string] $Instance,
