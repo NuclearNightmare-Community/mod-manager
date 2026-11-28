@@ -231,8 +231,8 @@ $expect = @{
         "\[$D\] OK CFGTITLE ", "\[$D\] OK CFGTITLE2 ", "\[$D\] OK CFGHINTS ", "\[$D\] OK CFGSIZE ", "\[$D\] OK CFGMARK ", "\[$D\] OK CFGRESET "
         "#1|\[$M\] SET ModManagerFixture flag=true\s*$", "#1|\[$M\] SET ModManagerFixture mode=two\s*$", "#1|\[$M\] SET ModManagerFixture mode=one\s*$"
         "#1|\[$M\] SET ModManagerFixture example=7\s*$", "#1|\[$M\] SET ModManagerFixture later=true\s*$"
-        "\[$M\] STATUS ModManagerFixture build,dep \| MADE FOR GAME V0\.0\.0 \(BUILD 1\)\. THIS GAME: V\d[^ ]* \(BUILD [-\d]+\)\. / NEEDS NUCLEARNIGHTMARE-COMMUNITY\.MOD-MANAGER-MISSING 1\.0\.0 OR LATER \u00B7 NOT INSTALLED / NEEDS MOD MANAGER BASE 2\.0\.0 OR LATER \u00B7 YOU HAVE 1\.0\.0\s*$"
-        "\[$M\] STATUS ModManagerDep dep \| NEEDS MOD MANAGER BASE \u00B7 TURNED OFF\s*$"
+        "\[$M\] STATUS ModManagerFixture build,dep \| Made for game V0\.0\.0 \(build 1\)\. This game: V\d[^ ]* \(build [-\d]+\)\. / Needs nuclearnightmare-community\.mod-manager-missing 1\.0\.0 or later \u00B7 not installed / Needs Mod Manager Base 2\.0\.0 or later \u00B7 you have 1\.0\.0\s*$"
+        "\[$M\] STATUS ModManagerDep dep \| Needs Mod Manager Base \u00B7 turned off\s*$"
         # story 6: the end: QUIT GAME after END
         "\[$D\] OK QUITUI ", "\[$D\] OK BANNER ", "\[$D\] OK QUITPOINT "
         "#1|\[$M\] QUIT pending=[1-9]\d*\s*$"
@@ -276,7 +276,7 @@ $expect = @{
         "\[$D\] OK BWLINE0 ", "\[$D\] OK BWFIT ", "\[$D\] OK BWDDCAT ", "\[$D\] OK BWDDSCOPE ", "\[$D\] OK BWDDFOR ", "\[$D\] OK BWCOUNTCAT "
         "\[$D\] OK BWCOUNTSCOPE ", "\[$D\] OK BWLINE ", "\[$D\] OK BWFOR ", "#3|\[$D\] OK DDFIT ", "#3|\[$D\] OK DDCLIP "
         "\[$M\] FILTERS tab=browse shown=\d+ total=\d+ active=-\s*$"
-        "\[$M\] FILTERS tab=browse shown=\d+ total=\d+ active=CATEGORY: AUDIO \| SCOPE: JUST YOU\s*$"
+        "\[$M\] FILTERS tab=browse shown=\d+ total=\d+ active=Category: Audio \| Scope: Just You\s*$"
         "\[$M\] COUNTS cat \d+(,\d+){14}\s*$", "\[$M\] COUNTS scope \d+(,\d+){4}\s*$", "\[$M\] COUNTS for \d+,\d+,\d+\s*$"
         '^\[run\.ps1\] FILES unchanged$'
     )
@@ -662,7 +662,7 @@ if ($Scenario -eq 'layout') {
         "\[$M\] SHOW all shown=([4-9]|\d\d+) total=\d+\s*$"
         "\[$M\] SHOW on shown=\d+ total=\d+\s*$", "\[$M\] SHOW off shown=\d+ total=\d+\s*$", "\[$M\] SHOW problems shown=\d+ total=\d+\s*$"
         "\[$M\] SHOW updates shown=2 total=\d+\s*$"
-        "\[$M\] NEEDTEXT $HC \d+ .+ OR LATER \u00B7 YOU HAVE \S+\s*$"
+        "\[$M\] NEEDTEXT $HC \d+ .+ or later \u00B7 you have \S+\s*$"
         "!\[$M\] NEEDTEXT .*(\^|>=|\bMET\b)"
         "#1|\[$M\] TOGGLE ${name}Fixture on\s*$", "#1|\[$M\] TOGGLE ${name}Fixture off\s*$"
         "\[$M\] PANEL \S+ visible=0\s*$"
@@ -688,7 +688,7 @@ if ($Scenario -eq 'layout') {
         # v2 story 14: the row on one line, CATEGORY's list, the line with two plates, R: cleared, focus kept, nothing else
         "\[$D\] OK LYFIT ", "\[$D\] OK LYDDCAT ", "\[$D\] OK LYLINE ", "\[$D\] OK LYCLEAR ", "\[$D\] OK LYRFOCUS ", "\[$D\] OK LYRNOOP "
         "#1|\[$M\] CLEAR tab=installed\s*$"
-        "\[$M\] FILTERS tab=installed shown=\d+ total=\d+ active=SHOW: ON \| CATEGORY: [A-Z][A-Z &]+\s*$"
+        "\[$M\] FILTERS tab=installed shown=\d+ total=\d+ active=Show: On \| Category: [A-Za-z][A-Za-z &]+\s*$"
         "\[$M\] COUNTS show \d+,\d+,\d+,\d+,\d+\s*$", "\[$M\] COUNTS cat \d+(,\d+){14}\s*$"
         "\[$D\] OK LYFIXSIZE open ", "\[$D\] OK LYFIXSIZE focus ", "\[$D\] OK LYFIXSIZE x again ", "\[$D\] OK LYFIXSIZE show all "
         "\[$D\] OK LYLOCKLINE ", "\[$D\] OK LYFXON ", "\[$D\] OK LYONAFTER ", "\[$D\] OK LYUNDOFOCUS ", "\[$D\] OK LYUNDO ", "\[$D\] OK LYOFFAFTER "
@@ -959,13 +959,13 @@ if ($Scenario -eq 'screen') {
     $fixture = (Get-Content (Join-Path $PSScriptRoot "test\${name}Fixture\mod.json") -Raw | ConvertFrom-Json)
     $baseMj = (Get-Content (Join-Path $PSScriptRoot "test\${name}Base\mod.json") -Raw | ConvertFrom-Json)
     $depMj = (Get-Content (Join-Path $PSScriptRoot "test\${name}Dep\mod.json") -Raw | ConvertFrom-Json)
-    # Story 12: each scope's words (Scripts/strings.lua, en), as the scope icon's tooltip; Configure's line is 'RUNS ON: ' and the same.
+    # Story 12: each scope's words (Scripts/strings.lua, en), as the scope icon's tooltip; Configure's line is 'Runs On: ' and the same.
     $scopeWords = @{
-        'host'      = "HOST ONLY - ONLY THE HOST NEEDS IT; PLAYERS WHO JOIN DON'T"
-        'client'    = 'JUST YOU - WORKS ON ITS OWN, WHETHER YOU HOST OR JOIN'
-        'host-plus' = 'HOST, PLAYERS OPTIONAL - THE HOST NEEDS IT; PLAYERS WHO HAVE IT GET MORE'
-        'both'      = 'HOST AND PLAYERS - THE HOST AND EVERY PLAYER NEED IT'
-        'unknown'   = "UNKNOWN - THIS MOD DOESN'T SAY WHERE IT RUNS"
+        'host'      = "Host Only - Only the host needs it; players who join don't"
+        'client'    = 'Just You - Works on its own, whether you host or join'
+        'host-plus' = 'Host, Players Optional - The host needs it; players who have it get more'
+        'both'      = 'Host and Players - The host and every player need it'
+        'unknown'   = "Unknown - This mod doesn't say where it runs"
     }
     function W($n, $ver, $tog, $box, $gear, $need, $build, $status = 0, $icons = '-', $scope = 'unknown') {
         # (need and build stay in the matrix for reading; story 4's ROW line no longer carries them)
@@ -983,8 +983,8 @@ if ($Scenario -eq 'screen') {
         (W "${name}Driver" '-' 'on' 'live' 'dim' '-' '-')
         (W "${name}Fixture" $fixture.version 'off' 'live' 'lit' '>=0.1.0' 'V0.0.0 1' 1 'warning' 'unknown')
         (W $long.displayName $long.version 'off' 'live' 'dim' '>=0.2.0' (BuildOf $long) 0 '-' 'host-plus')
-        (W "${name}Pak" 'UNMANAGED' 'on' 'fixed' 'dim' '-' '-')
-        (W "${name}PakOff" 'UNMANAGED' 'off' 'fixed' 'dim' '-' '-')
+        (W "${name}Pak" 'Unmanaged' 'on' 'fixed' 'dim' '-' '-')
+        (W "${name}PakOff" 'Unmanaged' 'off' 'fixed' 'dim' '-' '-')
     )
     $last = -1
     foreach ($w in $want) {

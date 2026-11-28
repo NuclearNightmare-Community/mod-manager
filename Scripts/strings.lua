@@ -1,7 +1,9 @@
 -- Mod Manager story 3 (story 6 adds its strings, story 8 RESTART NOW's): every string the player sees, per language, and the picker. The rule is core's
 -- (mods/Nucleus/lua/pkg/ui/strings.lua): the game's language tag exactly, then its prefix before "-", then English,
 -- all without regard to case. A language table may leave keys out; those come from English. English is required and
--- upper case, like the game's own labels (the menu column's buttons have no case transform).
+-- follows the capitalization rule (docs/ui-style.md in the workspace; UI design system story 18): buttons, hints, tabs and
+-- the eyebrow in CAPS like the game's own menus (they have no case transform); window titles, field labels and choices in
+-- Title Case; descriptions, tooltips, banners, notices and status words in sentence case.
 -- The language is read from KismetInternationalizationLibrary:GetCurrentLanguage.
 local S = {}
 
@@ -9,186 +11,187 @@ local S = {}
 S.TABLES = {
     en = {
         manage = "MANAGE MODS",       -- the title-screen menu entry
-        title = "MOD MANAGER",        -- the main window's title (the panel's, UI design system story 4)
+        title = "Mod Manager",        -- the main window's title (the panel's, UI design system story 4)
         -- UI design system story 4: the panel's eyebrow, Configure's eyebrow, note line and key hints
         eyebrow = "FIELD TERMINAL MODIFICATIONS",
         configureEyebrow = "CONFIGURE",
-        cfgNote = "CHANGES APPLY AT ONCE.",
+        cfgNote = "Changes apply at once.",
         change = "CHANGE", resetRow = "RESET ROW", resetAll = "RESET ALL",
-        version = "VERSION",          -- header, and the Configure window's version line
-        on = "ON",                    -- the toggle box's tooltips
-        off = "OFF",
+        version = "Version",          -- header, and the Configure window's version line
+        on = "On",                    -- the toggle box's tooltips
+        off = "Off",
         configure = "CONFIGURE",      -- the gear's tooltip
-        nucleus = "NUCLEUS",          -- the Configure window's lines
-        gameBuild = "GAME BUILD",
-        unmanaged = "UNMANAGED",      -- the version of a pak with no mod folder
+        nucleus = "Nucleus",          -- the Configure window's lines
+        gameBuild = "Game Build",
+        unmanaged = "Unmanaged",      -- the version of a pak with no mod folder
         unknown = "-",                -- a missing, wrong-typed or unreadable value
         -- story 6: the toggle, the status slot, the confirm and alert windows, Quit, Configure's settings
-        pakFixed = "BLUEPRINT MODS CAN'T BE SWITCHED FROM THE GAME YET", -- a pak's disabled box
-        madeFor = "MADE FOR GAME %s (BUILD %s). THIS GAME: %s (BUILD %s).", -- the build icon's tooltip
+        pakFixed = "Blueprint mods can't be switched from the game yet", -- a pak's disabled box
+        madeFor = "Made for game %s (build %s). This game: %s (build %s).", -- the build icon's tooltip
         -- the dependency icon's lines (v2 story 13: each takes rows.lua's needText, the need in words)
-        needsMissing = "NEEDS %s", needsOff = "NEEDS %s", needsVersion = "NEEDS %s",
-        turnsOn = "TURNS ON AFTER A RESTART",        -- the restart icon's lines
-        turnsOff = "TURNS OFF AFTER A RESTART",
-        settingRestart = "A SETTING APPLIES AFTER A RESTART",
-        confirm = "TURN OFF %s? %s NEED IT.",        -- the confirm window
-        andMore = "%s AND %d MORE",
+        needsMissing = "Needs %s", needsOff = "Needs %s", needsVersion = "Needs %s",
+        turnsOn = "Turns on after a restart",        -- the restart icon's lines
+        turnsOff = "Turns off after a restart",
+        settingRestart = "A setting applies after a restart",
+        confirm = "Turn off %s? %s need it.",        -- the confirm window
+        andMore = "%s and %d more",
         turnOff = "TURN OFF",
-        couldNotSave = "COULD NOT SAVE THE CHANGE",  -- the main window's message line
-        banner = "CHANGES APPLY AFTER A RESTART.",   -- the message line's text while a change is pending (and no message)
+        couldNotSave = "Could not save the change",  -- the main window's message line
+        banner = "Changes apply after a restart.",   -- the message line's text while a change is pending (and no message)
         quit = "QUIT GAME",
         -- story 8: Restart now (shown beside QUIT GAME when the game can be started again the way it was launched)
         restart = "RESTART NOW",
-        cantRestart = "CAN'T RESTART: USE QUIT GAME AND START THE GAME AGAIN.", -- the message line when the helper can't start
+        cantRestart = "Can't restart: use QUIT GAME and start the game again.", -- the message line when the helper can't start
         -- v2 story 3: the result of the last staged change (the message line, on the first open after it)
-        applied = "THE STAGED CHANGE WAS APPLIED.",
-        applyFailed = "A STAGED CHANGE COULD NOT BE APPLIED (%s). IT IS TRIED AGAIN AT THE NEXT RESTART.",
-        applyDropped = "A STAGED CHANGE COULD NOT BE APPLIED AND WAS DROPPED.",
-        alert = "NUCLEUS %s WAS MADE FOR GAME %s. THIS GAME IS %s. MODS MAY NOT WORK UNTIL NUCLEUS IS UPDATED.",
-        gameAt = "%s (BUILD %s)",                    -- a game in the alert
-        appliesAfterRestart = "APPLIES AFTER A RESTART", -- a restart setting's mark
-        lobbyOnly = "CAN ONLY BE CHANGED IN A LOBBY",
-        setBy = "SET BY %s",                         -- a setting with a source
-        notSaved = "NOT SAVED (%s)",                 -- Configure's message line
-        noSettings = "NO SETTINGS",
+        applied = "The staged change was applied.",
+        applyFailed = "A staged change could not be applied (%s). It is tried again at the next restart.",
+        applyDropped = "A staged change could not be applied and was dropped.",
+        alert = "Nucleus %s was made for game %s. This game is %s. Mods may not work until Nucleus is updated.",
+        gameAt = "%s (build %s)",                    -- a game in the alert
+        appliesAfterRestart = "Applies after a restart", -- a restart setting's mark
+        lobbyOnly = "Can only be changed in a lobby",
+        setBy = "Set by %s",                         -- a setting with a source
+        notSaved = "Not saved (%s)",                 -- Configure's message line
+        noSettings = "No settings",
         -- story 12: where a mod runs (mod.json scope): the scope icon's tooltip is "<name> - <meaning>", and Configure's
         -- line is "RUNS ON: <name> - <meaning>"
-        scopeLabel = "RUNS ON",
-        scopeHost = "HOST ONLY",
-        scopeHostMeans = "ONLY THE HOST NEEDS IT; PLAYERS WHO JOIN DON'T",
-        scopeClient = "JUST YOU",
-        scopeClientMeans = "WORKS ON ITS OWN, WHETHER YOU HOST OR JOIN",
-        scopeHostPlus = "HOST, PLAYERS OPTIONAL",
-        scopeHostPlusMeans = "THE HOST NEEDS IT; PLAYERS WHO HAVE IT GET MORE",
-        scopeBoth = "HOST AND PLAYERS",
-        scopeBothMeans = "THE HOST AND EVERY PLAYER NEED IT",
-        scopeUnknown = "UNKNOWN",
-        scopeUnknownMeans = "THIS MOD DOESN'T SAY WHERE IT RUNS",
+        scopeLabel = "Runs On",
+        scopeHost = "Host Only",
+        scopeHostMeans = "Only the host needs it; players who join don't",
+        scopeClient = "Just You",
+        scopeClientMeans = "Works on its own, whether you host or join",
+        scopeHostPlus = "Host, Players Optional",
+        scopeHostPlusMeans = "The host needs it; players who have it get more",
+        scopeBoth = "Host and Players",
+        scopeBothMeans = "The host and every player need it",
+        scopeUnknown = "Unknown",
+        scopeUnknownMeans = "This mod doesn't say where it runs",
         -- v2 story 4: Browse (the catalog's mods for this game build) and its Details window
-        searchHint = "TYPE TO SEARCH",
-        searchTip = "WORDS IN THE NAME OR DESCRIPTION",
-        category = "CATEGORY",                       -- a filter's label and a header
-        scopeFilter = "SCOPE",
-        forFilter = "FOR",
-        all = "ALL",                                 -- CATEGORY and SCOPE: every one
-        forGame = "THIS GAME", forReady = "READY TO RUN", forAll = "ALL BUILDS",
-        stInstalled = "INSTALLED", stConflict = "CONFLICT", stAvailable = "NOT INSTALLED",
-        stOtherBuild = "OTHER BUILD",
-        needsCore = "NEEDS NUCLEUS %s",              -- the warning icon's tooltip
+        searchHint = "Type to search",
+        searchTip = "Words in the name or description",
+        category = "Category",                       -- a filter's label and a header
+        scopeFilter = "Scope",
+        forFilter = "For",
+        all = "All",                                 -- CATEGORY and SCOPE: every one
+        forGame = "This Game", forReady = "Ready to Run", forAll = "All Builds",
+        stInstalled = "Installed", stConflict = "Conflict", stAvailable = "Not installed",
+        stOtherBuild = "Other build",
+        needsCore = "Needs Nucleus %s",              -- the warning icon's tooltip
         details = "DETAILS",
         refresh = "REFRESH",
-        catalogUpdated = "CATALOG UPDATED %s",
-        revocationsChecked = "REVOCATIONS CHECKED %s",
-        justNow = "JUST NOW", hoursAgo = "%d HOURS AGO", daysAgo = "%d DAYS AGO",
-        offline = "OFFLINE: SAVED CATALOG",
-        checking = "CHECKING CATALOG...",
-        unavailable = "CATALOG UNAVAILABLE. CHECK YOUR CONNECTION AND PRESS REFRESH.",
-        refused = "CATALOG REFUSED (%s)",
-        tooNew = "CATALOG NEEDS A NEWER MOD MANAGER",
-        catalogError = "CATALOG ERROR",
-        busy = "CATALOG BUSY",
-        buildUnknown = "GAME BUILD UNKNOWN",
-        noMatch = "NO MODS MATCH",
-        needsNone = "NOTHING ELSE",                  -- the NEEDS caption's value when a mod needs nothing (UI design system story 4)
-        andMoreNeeds = "AND %d MORE",
+        catalogUpdated = "Catalog updated %s",
+        revocationsChecked = "Revocations checked %s",
+        justNow = "just now", hoursAgo = "%d hours ago", daysAgo = "%d days ago",
+        offline = "Offline: saved catalog",
+        checking = "Checking catalog...",
+        unavailable = "Catalog unavailable. Check your connection and press REFRESH.",
+        refused = "Catalog refused (%s)",
+        tooNew = "Catalog needs a newer Mod Manager",
+        catalogError = "Catalog error",
+        busy = "Catalog busy",
+        buildUnknown = "Game build unknown",
+        noMatch = "No mods match",
+        needsNone = "Nothing else",                  -- the NEEDS caption's value when a mod needs nothing (UI design system story 4)
+        andMoreNeeds = "And %d more",
         -- v2 story 5: INSTALL (a Browse row's button and Details'), its confirm window and the results
         install = "INSTALL",                         -- the buttons
-        pendingRestart = "PENDING RESTART",          -- a row staged this session
-        installTitle = "INSTALL %s %s?",             -- the confirm window
-        alsoInstalls = "ALSO INSTALLS:",
-        alsoNew = "%s %s (NEW)",
-        alsoUpdate = "%s %s (UPDATE FROM %s)",
-        alsoMore = "AND %d MORE",
-        downloadSize = "DOWNLOAD %s",
+        pendingRestart = "Pending restart",          -- a row staged this session
+        installTitle = "Install %s %s?",             -- the confirm window
+        alsoInstalls = "Also installs:",
+        alsoNew = "%s %s (new)",
+        alsoUpdate = "%s %s (update from %s)",
+        alsoMore = "And %d more",
+        downloadSize = "Download %s",
         sizeKB = "%d KB", sizeMB = "%s MB",
-        downloading = "DOWNLOADING %s...",            -- the message line while it runs
-        installsOnRestart = "%s INSTALLS WHEN THE GAME RESTARTS",
-        installRefused = "INSTALL REFUSED (%s)",
-        installFailed = "INSTALL FAILED",
-        cantInstallNeeds = "CAN'T INSTALL: %s NEEDS %s %s",
-        cantInstall = "CAN'T INSTALL %s (%s)",
+        downloading = "Downloading %s...",            -- the message line while it runs
+        installsOnRestart = "%s installs when the game restarts",
+        installRefused = "Install refused (%s)",
+        installFailed = "Install failed",
+        cantInstallNeeds = "Can't install: %s needs %s %s",
+        cantInstall = "Can't install %s (%s)",
         -- v2 story 6: UPDATE (the INSTALL slot's button on an update or a revoked mod with a fix, and in Details)
         update = "UPDATE",
-        updateTitle = "UPDATE %s %s → %s?",          -- the confirm window (id install)
-        updatesOnRestart = "%s UPDATES WHEN THE GAME RESTARTS",
-        updateRefused = "UPDATE REFUSED (%s)",
-        updateFailed = "UPDATE FAILED",
-        cantUpdateNeeds = "CAN'T UPDATE: %s NEEDS %s %s",
-        cantUpdate = "CAN'T UPDATE %s (%s)",
+        updateTitle = "Update %s %s → %s?",          -- the confirm window (id install)
+        updatesOnRestart = "%s updates when the game restarts",
+        updateRefused = "Update refused (%s)",
+        updateFailed = "Update failed",
+        cantUpdateNeeds = "Can't update: %s needs %s %s",
+        cantUpdate = "Can't update %s (%s)",
         -- revocations: the badge, the main window's notice line, the title-screen notice, the revoked window
-        stRevoked = "REVOKED",                        -- a Browse row's state
-        revokedTip = "REVOKED: %s",                   -- the red warning icon's tooltip (the reason)
+        stRevoked = "Revoked",                        -- a Browse row's state
+        revokedTip = "Revoked: %s",                   -- the red warning icon's tooltip (the reason)
         review = "REVIEW",
-        oneRevoked = "%s %s WAS REVOKED",             -- the title-screen notice
-        manyRevoked = "%d INSTALLED MODS WERE REVOKED",
-        revokedTitle = "REVOKED MODS",                -- the revoked window
+        oneRevoked = "%s %s was revoked",             -- the title-screen notice
+        manyRevoked = "%d installed mods were revoked",
+        revokedTitle = "Revoked Mods",                -- the revoked window
         updateTo = "UPDATE TO %s",
-        noReason = "NO REASON GIVEN",
+        noReason = "No reason given",
         -- UNINSTALL (Details, the revoked window) and its confirm window (id uninstall)
         uninstall = "UNINSTALL",
-        uninstallTitle = "UNINSTALL %s %s?",
-        uninstallLine = "REMOVES ITS FILES AND ITS MODS.TXT LINE",
-        cantUninstall = "CAN'T UNINSTALL %s: NEEDED BY %s",
-        andMoreNames = "%s AND %d MORE",
-        removedOnRestart = "%s IS REMOVED WHEN THE GAME RESTARTS",
-        uninstallRefused = "UNINSTALL REFUSED (%s)",
-        uninstallFailed = "UNINSTALL FAILED",
-        removing = "REMOVING %s...",                   -- the message line while the unstage job runs
+        uninstallTitle = "Uninstall %s %s?",
+        uninstallLine = "Removes its files and its mods.txt line",
+        cantUninstall = "Can't uninstall %s: needed by %s",
+        andMoreNames = "%s and %d more",
+        removedOnRestart = "%s is removed when the game restarts",
+        uninstallRefused = "Uninstall refused (%s)",
+        uninstallFailed = "Uninstall failed",
+        removing = "Removing %s...",                   -- the message line while the unstage job runs
         -- v2 story 9: the one window (layout D): its tabs, a row's state, the details panel, the prompt row
         tabInstalled = "INSTALLED", tabBrowse = "BROWSE",
-        stUpdateArrow = "UPDATE %s → %s",              -- a row's state: an update from the installed version
-        stOff = "OFF",
-        dpFor = "FOR GAME %s",                         -- the panel's version line, joined by " · " with the state word
+        stUpdateArrow = "Update %s → %s",              -- a row's state: an update from the installed version
+        stOff = "Off",
+        dpFor = "For game %s",                         -- the panel's version line, joined by " · " with the state word
         -- UI design system story 4: the panel's captions (CATEGORY is category's), each beside its value
-        whoNeedsCaption = "WHO NEEDS IT",              -- its value: story 12's scope words
-        source = "SOURCE: %s",                         -- the catalog's repo, text only
-        noModSelected = "NO MOD SELECTED",
-        modListChanged = "MOD LIST CHANGED",           -- a click on a mod the list no longer shows
+        whoNeedsCaption = "Who Needs It",              -- its value: story 12's scope words
+        source = "Source: %s",                         -- the catalog's repo, text only
+        noModSelected = "No mod selected",
+        modListChanged = "Mod list changed",           -- a click on a mod the list no longer shows
         turnOn = "TURN ON",
         hideDetails = "HIDE DETAILS", showDetails = "SHOW DETAILS", -- X's caption
         search = "SEARCH", tabs = "TABS",            -- v2 story 13: Y's and LB/RB's key hints (core draws B BACK)
+        searchLabel = "Search",                        -- the active-filter plate's label (the hint above is the key hint)
         -- v2 story 11, worded by v2 story 13 (user, 2026-11-23: "pause" is only the all-mods switch): the footer's PAUSE
         -- MODS, the notice slot's text and its RESUME MODS, a paused row's state, the title-screen notice (a button: it
         -- resumes), the message line
         pauseMods = "PAUSE MODS",
         resumeMods = "RESUME MODS",
         modsPaused = "MODS PAUSED (%d) · RESUME",
-        pausedBanner = "MODS PAUSED: ONLY NUCLEUS AND MOD MANAGER RUN.",
-        paused = "PAUSED",
-        pausedTip = "PAUSED: RESUME MODS TURNS IT BACK ON.",
-        restartFirst = "RESTART FIRST: OTHER CHANGES WAIT FOR A RESTART.",
-        switchStaged = "THE MODS SWITCH AT THE NEXT RESTART. RESTART FIRST.",
-        pauseStaged = "%d MODS PAUSE WHEN THE GAME RESTARTS.",
-        resumeStaged = "%d MODS RESUME WHEN THE GAME RESTARTS.",
-        nothingToPause = "NO MODS ARE ON: NOTHING TO PAUSE",
-        pauseRefused = "COULD NOT SWITCH THE MODS (%s)",
+        pausedBanner = "Mods paused: only Nucleus and Mod Manager run.",
+        paused = "Paused",
+        pausedTip = "Paused: RESUME MODS turns it back on.",
+        restartFirst = "Restart first: other changes wait for a restart.",
+        switchStaged = "The mods switch at the next restart. Restart first.",
+        pauseStaged = "%d mods pause when the game restarts.",
+        resumeStaged = "%d mods resume when the game restarts.",
+        nothingToPause = "No mods are on: nothing to pause",
+        pauseRefused = "Could not switch the mods (%s)",
         -- v2 story 13: the INSTALLED tab's state column (a mark and one of these words), its one flag (an icon and a
         -- word; the tooltip says the whole sentence), the SHOW filter, UPDATE ALL, the count, the needs in words, the
         -- always-on line, UNDO
-        stateAlways = "ALWAYS ON", stateOn = "ON", stateOff = "OFF", statePaused = "PAUSED",
-        stateOnAfter = "ON AFTER RESTART", stateOffAfter = "OFF AFTER RESTART",
-        flagStaged = "AFTER RESTART", flagRevoked = "REVOKED", flagNeeds = "NEEDS", flagUpdate = "UPDATE",
-        flagStagedTip = "A STAGED INSTALL, UPDATE OR UNINSTALL APPLIES AFTER A RESTART.",
-        flagUpdateTip = "UPDATE AVAILABLE: %s → %s.",
-        showFilter = "SHOW", showAll = "ALL", showOn = "ON", showOff = "OFF", showUpdates = "UPDATES", showProblems = "PROBLEMS",
+        stateAlways = "Always on", stateOn = "On", stateOff = "Off", statePaused = "Paused",
+        stateOnAfter = "On after restart", stateOffAfter = "Off after restart",
+        flagStaged = "After restart", flagRevoked = "Revoked", flagNeeds = "Needs", flagUpdate = "Update",
+        flagStagedTip = "A staged install, update or uninstall applies after a restart.",
+        flagUpdateTip = "Update available: %s → %s.",
+        showFilter = "Show", showAll = "All", showOn = "On", showOff = "Off", showUpdates = "Updates", showProblems = "Problems",
         updateAll = "UPDATE ALL (%d)",
-        updateAllTitle = "UPDATE %d MODS?",                -- UPDATE ALL's confirm window (id install)
-        updateAllOnRestart = "%d MODS UPDATE WHEN THE GAME RESTARTS",
-        countAll = "%d MODS",                              -- UPDATE ALL's confirm (the filter line's SHOWING X OF Y is core's)
+        updateAllTitle = "Update %d Mods?",                -- UPDATE ALL's confirm window (id install)
+        updateAllOnRestart = "%d mods update when the game restarts",
+        countAll = "%d mods",                              -- UPDATE ALL's confirm (the filter line's SHOWING X OF Y is core's)
         plate = "%s: %s",                                  -- v2 story 14: an active filter's plate, <FILTER>: <CHOICE>
-        needsHeading = "NEEDS",
-        needOrLater = "%s %s OR LATER", needHave = "%s · YOU HAVE %s", needMissing = "%s · NOT INSTALLED",
-        needOff = "%s · TURNED OFF", needUnknown = "%s · UNKNOWN VERSION NEED",
-        needFloor = "MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE",
-        alwaysCore = "ALWAYS ON: OTHER MODS NEED IT. REMOVE IT WITH THE INSTALLER.",
-        alwaysSelf = "ALWAYS ON: IT RUNS THIS WINDOW. REMOVE IT WITH THE INSTALLER.",
+        needsHeading = "Needs",
+        needOrLater = "%s %s or later", needHave = "%s · you have %s", needMissing = "%s · not installed",
+        needOff = "%s · turned off", needUnknown = "%s · unknown version need",
+        needFloor = "Made for an older Nucleus: this mod needs an update",
+        alwaysCore = "Always on: other mods need it. Remove it with the installer.",
+        alwaysSelf = "Always on: it runs this window. Remove it with the installer.",
         undo = "UNDO",
         -- the 14 categories (spec-mod-manager-v2/categories.md), cat.<id>
-        ["cat.gameplay"] = "GAMEPLAY", ["cat.content"] = "CONTENT", ["cat.visuals"] = "VISUALS", ["cat.audio"] = "AUDIO",
-        ["cat.ui"] = "USER INTERFACE", ["cat.qol"] = "QUALITY OF LIFE", ["cat.tools"] = "UTILITIES & TOOLS",
-        ["cat.library"] = "LIBRARIES & FRAMEWORKS", ["cat.performance"] = "PERFORMANCE & OPTIMIZATION",
-        ["cat.multiplayer"] = "MULTIPLAYER & NETWORKING", ["cat.localization"] = "LOCALIZATION", ["cat.overhaul"] = "OVERHAULS",
-        ["cat.bug-fixes"] = "BUG FIXES", ["cat.maps"] = "MAPS",
+        ["cat.gameplay"] = "Gameplay", ["cat.content"] = "Content", ["cat.visuals"] = "Visuals", ["cat.audio"] = "Audio",
+        ["cat.ui"] = "User Interface", ["cat.qol"] = "Quality of Life", ["cat.tools"] = "Utilities & Tools",
+        ["cat.library"] = "Libraries & Frameworks", ["cat.performance"] = "Performance & Optimization",
+        ["cat.multiplayer"] = "Multiplayer & Networking", ["cat.localization"] = "Localization", ["cat.overhaul"] = "Overhauls",
+        ["cat.bug-fixes"] = "Bug Fixes", ["cat.maps"] = "Maps",
     },
 }
 

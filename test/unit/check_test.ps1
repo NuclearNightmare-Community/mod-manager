@@ -46,11 +46,11 @@ $MV = (Get-Content (Join-Path $repo 'mod.json') -Raw | ConvertFrom-Json).version
 # Story 12: each ROW ends with the scope (from the icon's texture) and its tooltip (UI design system story 4: no
 # Configure RUNS ON line, need or build any more: Configure shows only the settings).
 $SW = @{
-    'host'      = "HOST ONLY - ONLY THE HOST NEEDS IT; PLAYERS WHO JOIN DON'T"
-    'client'    = 'JUST YOU - WORKS ON ITS OWN, WHETHER YOU HOST OR JOIN'
-    'host-plus' = 'HOST, PLAYERS OPTIONAL - THE HOST NEEDS IT; PLAYERS WHO HAVE IT GET MORE'
-    'both'      = 'HOST AND PLAYERS - THE HOST AND EVERY PLAYER NEED IT'
-    'unknown'   = "UNKNOWN - THIS MOD DOESN'T SAY WHERE IT RUNS"
+    'host'      = "Host Only - Only the host needs it; players who join don't"
+    'client'    = 'Just You - Works on its own, whether you host or join'
+    'host-plus' = 'Host, Players Optional - The host needs it; players who have it get more'
+    'both'      = 'Host and Players - The host and every player need it'
+    'unknown'   = "Unknown - This mod doesn't say where it runs"
 }
 function Sc([string] $s) { " | scope=$s | stip=$($SW[$s])" }
 # story 4: a row's name is cut with an ellipsis past 32 characters
@@ -64,13 +64,13 @@ $rowLines = @(
     ("ROW ModManagerDriver | - | toggle=on | box=live | gear=dim | status=0 | icons=-" + (Sc 'unknown'))
     ("ROW ModManagerFixture | 9.9.9 | toggle=off | box=live | gear=lit | status=1 | icons=warning" + (Sc 'unknown'))
     ("ROW $LONGROW | 1.0.0 | toggle=off | box=live | gear=dim | status=0 | icons=-" + (Sc 'host-plus'))
-    ("ROW ModManagerPak | UNMANAGED | toggle=on | box=fixed | gear=dim | status=0 | icons=-" + (Sc 'unknown'))
-    ("ROW ModManagerPakOff | UNMANAGED | toggle=off | box=fixed | gear=dim | status=0 | icons=-" + (Sc 'unknown'))
+    ("ROW ModManagerPak | Unmanaged | toggle=on | box=fixed | gear=dim | status=0 | icons=-" + (Sc 'unknown'))
+    ("ROW ModManagerPakOff | Unmanaged | toggle=off | box=fixed | gear=dim | status=0 | icons=-" + (Sc 'unknown'))
 )
 $DOT = [char]0xB7
 $statusLines = @(
     'STATUS Nucleus none | ', 'STATUS ModManager none | ', 'STATUS ModManagerBase none | ', 'STATUS ModManagerDep none | ', 'STATUS ModManagerBare none | ',
-    "STATUS ModManagerFixture build,dep | MADE FOR GAME V0.0.0 (BUILD 1). THIS GAME: V8.2.3 (BUILD -). / NEEDS NUCLEARNIGHTMARE-COMMUNITY.MOD-MANAGER-MISSING 1.0.0 OR LATER $DOT NOT INSTALLED / NEEDS MOD MANAGER BASE 2.0.0 OR LATER $DOT YOU HAVE 1.0.0"
+    "STATUS ModManagerFixture build,dep | Made for game V0.0.0 (build 1). This game: V8.2.3 (build -). / Needs nuclearnightmare-community.mod-manager-missing 1.0.0 or later $DOT not installed / Needs Mod Manager Base 2.0.0 or later $DOT you have 1.0.0"
 )
 # UI design system story 4: the audits the screen scenario asks for, each with faults=0
 $auditLines = @('AUDIT mm-main done elements=96 faults=0', 'AUDIT mm-configure/main done elements=96 faults=0', 'AUDIT mm-configure/configure done elements=40 faults=0')
@@ -135,7 +135,7 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $M 'CONFIRM ModManagerBase needed by 1'
     $l += L $M 'TOGGLE ModManagerBase off'
     $l += L $M 'STATUS ModManagerBase restart | TURNS OFF AFTER A RESTART'
-    $l += L $M "STATUS ModManagerDep dep | NEEDS MOD MANAGER BASE $DOT TURNED OFF"
+    $l += L $M "STATUS ModManagerDep dep | Needs Mod Manager Base $DOT turned off"
     foreach ($ok in $toggleOks) { $l += L $D "OK $ok" }
     $l += L $D 'FIXED begin'
     foreach ($i in $fixed) { $l += $i }
@@ -215,11 +215,11 @@ Set-Content $coreManifest ((Get-Content $keepCore -Raw) -replace '"scope": "clie
 Expect (Screen-Log -rows (Swap 0 ([regex]::Escape((Sc 'client'))) (Sc 'unknown'))) 'screen' 0 "screen: no scope in Nucleus's mod.json expects unknown" 'All checks passed'
 $coreManifest = $keepCore
 Expect (Screen-Log -rows (Swap 7 'scope=host-plus' 'scope=host')) 'screen' 1 'screen: Long as host fails' 'ModManagerLong'
-Expect (Screen-Log -rows (Swap 3 'stip=HOST AND PLAYERS' 'stip=HOST ONLY')) 'screen' 1 "screen: Dep's tooltip wrong fails" 'Mod Manager Dep'
-Expect (Screen-Log -rows (Swap 4 'stip=UNKNOWN - .*$' 'stip=?')) 'screen' 1 "screen: Bare's WHO NEEDS IT words wrong fails" 'ModManagerBare'
+Expect (Screen-Log -rows (Swap 3 'stip=Host and Players' 'stip=Host Only')) 'screen' 1 "screen: Dep's tooltip wrong fails" 'Mod Manager Dep'
+Expect (Screen-Log -rows (Swap 4 'stip=Unknown - .*$' 'stip=?')) 'screen' 1 "screen: Bare's WHO NEEDS IT words wrong fails" 'ModManagerBare'
 Expect (Screen-Log -rows (Swap 0 ' \| scope=.*$' '')) 'screen' 1 'screen: a ROW without the scope fields fails' 'ROW Nucleus .*found 0'
 Expect (Screen-Log -rows ($rowLines + ('ROW Keybinds | - | toggle=on | box=live | gear=dim | status=0 | icons=-' + (Sc 'unknown')))) 'screen' 1 'screen: a built-in row fails' 'must be absent: Keybinds'
-Expect (Screen-Log -rows ($rowLines + ('ROW NuclearNightmare-Windows | UNMANAGED | toggle=on | box=fixed | gear=dim | status=0 | icons=-' + (Sc 'unknown')))) 'screen' 1 'screen: the base pak row fails' 'must be absent'
+Expect (Screen-Log -rows ($rowLines + ('ROW NuclearNightmare-Windows | Unmanaged | toggle=on | box=fixed | gear=dim | status=0 | icons=-' + (Sc 'unknown')))) 'screen' 1 'screen: the base pak row fails' 'must be absent'
 Expect (Screen-Log -rows (Swap 1 ([regex]::Escape("| $MV |")) '| 9.8.7 |')) 'screen' 1 "screen: Mod Manager's version from its mod.json"
 Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=false right=700.0 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0') 'screen' 1 'screen: a long name not cut fails' 'is cut'
 Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=720.0 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0') 'screen' 1 'screen: the version over the name fails' 'right edge'
@@ -437,7 +437,7 @@ function BrowseLog([string[]] $pkgs, [string[]] $filters, [string[]] $rows = @('
     $l += L $M 'COUNTS scope 5,5,0,0,0'
     $l += L $M 'COUNTS for 5,4,5'
     $l += L $M 'FILTERS tab=browse shown=5 total=5 active=-'
-    $l += L $M 'FILTERS tab=browse shown=1 total=5 active=CATEGORY: AUDIO | SCOPE: JUST YOU'
+    $l += L $M 'FILTERS tab=browse shown=1 total=5 active=Category: Audio | Scope: Just You'
     $l += L $M "PANEL $NN.hud-clock visible=1"
     if ($dones -ge 2) {
         $l += L $M 'CATALOG refresh job=2'
@@ -462,7 +462,7 @@ foreach ($sh in 'f14-bcat-open', 'f14-scope-open', 'f14-for-open', 'f14-line-bro
 $bgood = BrowseLog $bPkgs $bFilters
 Expect $bgood 'browse' 0 'browse: passes' 'All checks passed' 'vm'
 # v2 story 14
-Expect ($bgood | Where-Object { $_ -notmatch 'active=CATEGORY: AUDIO' }) 'browse' 1 'browse: no FILTERS line with both plates fails' 'AUDIO' 'vm'
+Expect ($bgood | Where-Object { $_ -notmatch 'active=Category: Audio' }) 'browse' 1 'browse: no FILTERS line with both plates fails' 'AUDIO' 'vm'
 Expect ($bgood | Where-Object { $_ -notmatch 'OK DDFIT SCOPE' }) 'browse' 1 'browse: a drop-down not judged fits fails' 'DDFIT' 'vm'
 Expect ($bgood | Where-Object { $_ -notmatch 'COUNTS scope' }) 'browse' 1 'browse: no COUNTS scope line fails' 'COUNTS scope' 'vm'
 Remove-Item (Join-Path $script:browseShots 'sp-f14-for-open.png')
@@ -608,7 +608,7 @@ function LayoutSession([int] $n) {
         foreach ($mr in "$HCID state=on flag=revoked act=update", "$NUID state=always flag=update act=update", "nuclearnightmare-community.mod-manager state=always flag=none act=configure",
             "$WMID state=on flag=none act=configure", "ModManagerFixture state=off flag=needs act=configure", "ModManagerBase state=on flag=none act=configure") { $l += L $M "MROW installed $mr" }
         $l += L $M "PANEL $HCID visible=1"
-        $l += L $M "NEEDTEXT $HCID 1 NUCLEUS (MOD CORE) 0.28.0 OR LATER $([char]0xB7) YOU HAVE 0.36.0"
+        $l += L $M "NEEDTEXT $HCID 1 Nucleus (Mod Core) 0.28.0 or later $([char]0xB7) you have 0.36.0"
         $l += L $M "PANEL nuclearnightmare-community.mod-manager visible=1"
         $l += L $M "PANEL $HCID visible=0"
         foreach ($sv in @(@('on', 4), @('off', 1), @('updates', 2), @('problems', 2), @('all', 6))) { $l += L $M "SHOW $($sv[0]) shown=$($sv[1]) total=6" }
@@ -654,7 +654,7 @@ function LayoutSession([int] $n) {
         foreach ($k in 'LYDDSHOW2', 'LYFIT', 'LYDDCAT', 'LYLINE', 'LYRFOCUS', 'LYRNOOP') { $l += L $D "OK $k x" }
         $l += L $M 'COUNTS show 6,4,1,2,2'
         $l += L $M 'COUNTS cat 6,0,0,0,1,3,2,1,1,0,0,0,0,0,0'
-        $l += L $M 'FILTERS tab=installed shown=2 total=6 active=SHOW: ON | CATEGORY: QUALITY OF LIFE'
+        $l += L $M 'FILTERS tab=installed shown=2 total=6 active=Show: On | Category: Quality of Life'
         $l += L $D 'KEY R'
         $l += L $M 'CLEAR tab=installed'
         $l += L $M 'COUNTS show 6,4,1,2,2'
@@ -706,7 +706,7 @@ ExpectLayout (LayoutLog -p1 ($l1 -replace "MROW installed $NUID state=always", "
 ExpectLayout (LayoutLog -p1 ($l1 -replace 'state=onAfter', 'state=on')) 1 'layout: no ON AFTER RESTART fails' 'onAfter'
 ExpectLayout (LayoutLog -p1 ($l1 -replace 'state=offAfter', 'state=off')) 1 'layout: no OFF AFTER RESTART fails' 'offAfter'
 ExpectLayout (LayoutLog -p1 ($l1 + (L $M 'MROW installed x.y state=installed flag=none act=configure'))) 1 'layout: an old state key fails' 'state='
-ExpectLayout (LayoutLog -p1 ($l1 -replace 'OR LATER', '>=')) 1 'layout: a raw need in NEEDTEXT fails' 'NEEDTEXT'
+ExpectLayout (LayoutLog -p1 ($l1 -replace 'or later', '>=')) 1 'layout: a raw need in NEEDTEXT fails' 'NEEDTEXT'
 ExpectLayout (LayoutLog -p1 ($l1 -replace 'FIXSIZE x again card=\(100,50\)-\(766,450\)', 'FIXSIZE x again card=(100,50)-(766,460)')) 1 'layout: a card that moved fails' 'FIXSIZE'
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'OK LYSHOW problems' })) 1 'layout: a missing LYSHOW fails' 'LYSHOW'
 # v2 story 14: R reaching anything else, no CLEAR line, no FILTERS line with two plates, a missing f14 screenshot
@@ -714,7 +714,7 @@ $iR = [array]::IndexOf($l1, ($l1 | Where-Object { $_ -match 'KEY R$' } | Select-
 ExpectLayout (LayoutLog -p1 ($l1[0..$iR] + (L 'HudClock' 'reload pressed') + $l1[($iR + 1)..($l1.Count - 1)])) 1 'layout: R reaching another line fails' 'R reached something else'
 ExpectLayout (LayoutLog -p1 ($l1[0..$iR] + (L $M 'WARN something') + $l1[($iR + 1)..($l1.Count - 1)])) 1 'layout: a WARN after R fails' 'R reached something else'
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'CLEAR tab=installed' })) 1 'layout: no CLEAR line fails' 'CLEAR tab=installed'
-ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'active=SHOW: ON' })) 1 'layout: no line with two plates fails' 'SHOW: ON'
+ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'active=Show: On' })) 1 'layout: no line with two plates fails' 'Show: On'
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'OK LYRFOCUS' })) 1 'layout: focus not kept after R fails' 'LYRFOCUS'
 Remove-Item (Join-Path $shotDir 'sp-f14-cleared.png')
 ExpectLayout (LayoutLog) 1 'layout: a missing f14 screenshot fails' 'sp-f14-cleared'

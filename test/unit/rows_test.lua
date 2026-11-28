@@ -238,13 +238,13 @@ do -- The flag: one at most, staged > revoked > needs > update; its tooltip is a
     ok(beta.revoked ~= nil, "Beta's installed version is revoked")
     local k, tip = Rows.flag(beta, st(), {})
     eq(k, "revoked", "revoked + update: revoked")
-    eq(tip, "REVOKED: bad", "revoked: the reason in the tooltip")
+    eq(tip, "Revoked: bad", "revoked: the reason in the tooltip")
     k, tip = Rows.flag(alpha, st({ kinds = { "dep" }, tips = { dep = "NEEDS X 1.0.0 OR LATER · NOT INSTALLED" } }), {})
     eq(k, "needs", "needs + update: needs")
     eq(tip, "NEEDS X 1.0.0 OR LATER · NOT INSTALLED", "needs: the status tooltip")
     k, tip = Rows.flag(alpha, st(), {})
     eq(k, "update", "an update alone: update")
-    eq(tip, "UPDATE AVAILABLE: 1.0.0 → 2.0.0.", "update: the sentence, from → to")
+    eq(tip, "Update available: 1.0.0 → 2.0.0.", "update: the sentence, from → to")
     eq((Rows.flag(beta, st(), { ["x.beta"] = true })), "staged", "staged first, over revoked")
     eq((Rows.flag(alpha, st({ kinds = { "dep" } }), { ["x.alpha"] = true })), "staged", "staged first, over needs")
     eq((Rows.flag({ inv = list[2] }, st({ kinds = { "build", "restart" } }), {})), nil, "a build or restart status alone: no flag")
@@ -300,24 +300,24 @@ end
 
 do -- A need in words, never the raw need string.
     local function nt(...) return (Rows.needText(...)) end
-    eq(nt("Nucleus (Mod Core)", "^0.31.0", "0.34.0"), "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0", "met")
+    eq(nt("Nucleus (Mod Core)", "^0.31.0", "0.34.0"), "Nucleus (Mod Core) 0.31.0 or later · you have 0.34.0", "met")
     eq(select(2, Rows.needText("Nucleus (Mod Core)", "^0.31.0", "0.34.0")), true, "met: true")
-    eq(nt("Nucleus (Mod Core)", ">=0.31.0", "0.28.0"), "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.28.0", "too old")
+    eq(nt("Nucleus (Mod Core)", ">=0.31.0", "0.28.0"), "Nucleus (Mod Core) 0.31.0 or later · you have 0.28.0", "too old")
     eq(select(2, Rows.needText("x", ">=0.31.0", "0.28.0")), false, "too old: not met")
-    eq(nt("HUD Clock", "0.2.0", nil), "HUD CLOCK 0.2.0 OR LATER · NOT INSTALLED", "missing")
-    eq(nt("HUD Clock", ">=0.2.0", "0.3.0", { off = true }), "HUD CLOCK · TURNED OFF", "off")
-    eq(nt("HUD Clock", "", "0.3.0"), "HUD CLOCK", "no version given")
-    eq(nt("HUD Clock", nil, "0.3.0"), "HUD CLOCK", "no version given (nil)")
-    eq(nt("HUD Clock", nil, nil), "HUD CLOCK · NOT INSTALLED", "no version given, missing")
-    eq(nt("Nucleus", ">=0.1.0", "0.36.0", { floor = "0.5.0" }), "MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE", "the floor refuses it")
-    eq(nt("Nucleus", ">=0.6.0", "0.36.0", { floor = "0.5.0" }), "NUCLEUS 0.6.0 OR LATER · YOU HAVE 0.36.0", "above the floor: met")
-    eq(nt("HUD Clock", "~~", "0.3.0"), "HUD CLOCK · UNKNOWN VERSION NEED", "unparseable")
+    eq(nt("HUD Clock", "0.2.0", nil), "HUD Clock 0.2.0 or later · not installed", "missing")
+    eq(nt("HUD Clock", ">=0.2.0", "0.3.0", { off = true }), "HUD Clock · turned off", "off")
+    eq(nt("HUD Clock", "", "0.3.0"), "HUD Clock", "no version given")
+    eq(nt("HUD Clock", nil, "0.3.0"), "HUD Clock", "no version given (nil)")
+    eq(nt("HUD Clock", nil, nil), "HUD Clock · not installed", "no version given, missing")
+    eq(nt("Nucleus", ">=0.1.0", "0.36.0", { floor = "0.5.0" }), "Made for an older Nucleus: this mod needs an update", "the floor refuses it")
+    eq(nt("Nucleus", ">=0.6.0", "0.36.0", { floor = "0.5.0" }), "Nucleus 0.6.0 or later · you have 0.36.0", "above the floor: met")
+    eq(nt("HUD Clock", "~~", "0.3.0"), "HUD Clock · unknown version need", "unparseable")
     for _, n in ipairs({ "^0.31.0", ">=0.31.0", "~~" }) do
         local t = nt("x", n, "0.1.0")
         ok(not t:find("^", 1, true) and not t:find(">=", 1, true) and not t:find("MET", 1, true), "no raw need or MET: " .. n)
     end
     eq(#nt(string.rep("a", 600), ">=1.0.0", "1.0.0"), 512, "cut to the tooltip cap")
-    eq(nt(nil, ">=1.0.0", "1.0.0"), "- 1.0.0 OR LATER · YOU HAVE 1.0.0", "no name: -")
+    eq(nt(nil, ">=1.0.0", "1.0.0"), "- 1.0.0 or later · you have 1.0.0", "no name: -")
     eq(nt("x", ">=1.0.0", "1.0.0", { fmt = function(k) return k end }), "needHave", "a formatter")
 end
 
@@ -330,9 +330,9 @@ do -- An item's needs: the catalog version's, else the installed mod.json's, aga
     local items = Rows.tab("installed", dd, {})
     local n = Rows.needs(items[3], dd)
     eq(#n, 3, "three needs")
-    eq(n[1].text, "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0", "core, met"); eq(n[1].met, true, "met")
-    eq(n[2].text, "OFF · TURNED OFF", "off"); eq(n[2].met, false, "off: not met")
-    eq(n[3].text, "X.NONE 2.0.0 OR LATER · NOT INSTALLED", "missing: the id"); eq(n[3].met, false, "missing: not met")
+    eq(n[1].text, "Nucleus (Mod Core) 0.31.0 or later · you have 0.34.0", "core, met"); eq(n[1].met, true, "met")
+    eq(n[2].text, "Off · turned off", "off"); eq(n[2].met, false, "off: not met")
+    eq(n[3].text, "x.none 2.0.0 or later · not installed", "missing: the id"); eq(n[3].met, false, "missing: not met")
     eq(#Rows.needs(items[2], dd), 0, "no needs")
 end
 
@@ -344,9 +344,9 @@ do -- An installed need without a version (on and off), and core's compat floor 
     local dd = { inv = list, cat = {}, rev = {} }
     local items = Rows.tab("installed", dd, {})
     local n = Rows.needs(items[4], dd)
-    eq(n[1].text, "MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE", "core's floor refuses the need"); eq(n[1].met, false, "the floor: not met")
-    eq(n[2].text, "NOVER 1.0.0 OR LATER · YOU HAVE -", "installed without a version: YOU HAVE -, not NOT INSTALLED")
-    eq(n[3].text, "NOVEROFF · TURNED OFF", "installed without a version and off: TURNED OFF"); eq(n[3].met, false, "off: not met")
+    eq(n[1].text, "Made for an older Nucleus: this mod needs an update", "core's floor refuses the need"); eq(n[1].met, false, "the floor: not met")
+    eq(n[2].text, "NoVer 1.0.0 or later · you have -", "installed without a version: YOU HAVE -, not NOT INSTALLED")
+    eq(n[3].text, "NoVerOff · turned off", "installed without a version and off: TURNED OFF"); eq(n[3].met, false, "off: not met")
 end
 io.stdout:write(("rows_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

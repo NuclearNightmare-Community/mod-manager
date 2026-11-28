@@ -35,9 +35,9 @@ do -- Story 6: the confirm and alert windows.
     local U = FakeUi.new()
     local v = Screen.new(U, S)
     v.data, v.size = ROWS, SIZE
-    local cw = v:openConfirm("TURN OFF X? Y NEED IT.")
+    local cw = v:openConfirm("Turn off X? Y need it.")
     eq(cw.id, "confirm", "the confirm window's id")
-    ok(U.byId["confirm.text"].text == "TURN OFF X? Y NEED IT." and U.byId["confirm.ok"].label == "TURN OFF", "its text and TURN OFF")
+    ok(U.byId["confirm.text"].text == "Turn off X? Y need it." and U.byId["confirm.ok"].label == "TURN OFF", "its text and TURN OFF")
     ok(U.byId["confirm.text"].place.screen == cw and U.byId["confirm.ok"].place.screen == cw, "both on the confirm window")
     local n = 0
     v.onConfirm = function() n = n + 1 end
@@ -49,8 +49,8 @@ do -- Story 6: the confirm and alert windows.
     v:openConfirm(string.rep("x", 300))
     eq(U.count("text.create"), creates, "a second confirm creates nothing")
     eq(#U.byId["confirm.text"].text, 256, "a long text is cut at 256 (core never warns)")
-    local aw = v:openAlert("NUCLEUS 1 WAS MADE FOR GAME V1. THIS GAME IS V2. MODS MAY NOT WORK UNTIL NUCLEUS IS UPDATED.")
-    ok(aw.id == "alert" and U.byId["alert.text"].text:find("^NUCLEUS 1 WAS MADE") ~= nil, "the alert window and its text")
+    local aw = v:openAlert("Nucleus 1 was made for game V1. This game is V2. Mods may not work until Nucleus is updated.")
+    ok(aw.id == "alert" and U.byId["alert.text"].text:find("^Nucleus 1 was made") ~= nil, "the alert window and its text")
     -- UI design system story 4: the dialogs open in the nucleus theme and stay plain windows (no title)
     for _, id in ipairs({ "confirm", "alert" }) do
         ok(U.themes[id] == "nucleus" and not U.titled[id], id .. ": nucleus, a plain window")
@@ -69,8 +69,8 @@ do -- UI design system story 4 (MM 7): the Configure panel: titled with the mod'
         and o.size.w == 900 and o.size.h == 660, "a 900 x 660 nucleus panel titled with the mod's name under CONFIGURE")
     ok(type(o.actions.x) == "function" and type(o.actions.y) == "function", "X and Y: RESET ALL and RESET ROW")
     for _, id in ipairs({ "cfg.title", "cfg.ver", "cfg.need", "cfg.build", "cfg.scope", "cfg.p1" }) do ok(U.byId[id] == nil, "no " .. id .. " (the details panel's)") end
-    ok(U.byId["cfg.none"].visible and U.byId["cfg.none"].text == "NO SETTINGS" and not U.byId["cfg.list"].visible, "no settings: NO SETTINGS, the list hidden")
-    ok(U.byId["cfg.note"].visible and U.byId["cfg.note"].text == "CHANGES APPLY AT ONCE." and U.byId["cfg.note"].style.font == "meta"
+    ok(U.byId["cfg.none"].visible and U.byId["cfg.none"].text == "No settings" and not U.byId["cfg.list"].visible, "no settings: NO SETTINGS, the list hidden")
+    ok(U.byId["cfg.note"].visible and U.byId["cfg.note"].text == "Changes apply at once." and U.byId["cfg.note"].style.font == "meta"
         and U.byId["cfg.note"].place.corner == "bottom-left" and not U.byId["cfg.msg"].visible, "the note line (meta), under the list")
     local hb = U.byId["cfg.hints"]
     local hs = {}
@@ -144,15 +144,15 @@ do -- Story 6: Configure's problem lines and settings controls.
     ok(U.byId["s2.sl"].min == 1 and U.byId["s2.sl"].max == 9 and U.byId["s2.sl"].step == 1 and U.byId["s2.sl"].value == 1 and U.byId["s2.sl"].defaultValue == 1, "int slider: range, step 1, value, default")
     eq(shown(3), "sl", "number 0-1 step 0.1: a slider"); eq(U.byId["s3.sl"].step, 0.1, "its declared step")
     eq(shown(4), "ch", "enum: a choice")
-    ok(table.concat(U.byId["s4.ch"].options, ",") == "one,two,three" and U.byId["s4.ch"].index == 2, "choice: the values, the current one selected")
+    ok(table.concat(U.byId["s4.ch"].options, ",") == "One,Two,Three" and U.byId["s4.ch"].index == 2, "choice: the values, the current one selected")
     local rs5 = U.byId["s5.rs"]
-    ok(rs5.image and rs5.image.icon == "restart" and rs5.tooltip == "APPLIES AFTER A RESTART" and rs5.dimmed == true, "restart setting: the restart mark (dimmed until pending)")
+    ok(rs5.image and rs5.image.icon == "restart" and rs5.tooltip == "Applies after a restart" and rs5.dimmed == true, "restart setting: the restart mark (dimmed until pending)")
     ok(U.byId["s1.rs"].image == nil and U.byId["s1.rs"].tooltip == nil, "other settings: an empty spacer")
-    eq(shown(6), "ro", "source: a text"); eq(U.byId["s6.ro"].text, "SET BY PRESETS", "SET BY PRESETS")
+    eq(shown(6), "ro", "source: a text"); eq(U.byId["s6.ro"].text, "Set by presets", "Set by presets")
     eq(shown(7), "ro", "int without bounds: a text"); eq(U.byId["s7.ro"].text, "5", "its value")
     eq(U.byId["s7.lbl"].text, "free", "an empty label shows the key")
     eq(shown(8), "cb", "lobby bool: a checkbox")
-    ok(U.byId["s8.cb"].enabled == false and U.byId["s8.cb"].tooltip == "CAN ONLY BE CHANGED IN A LOBBY", "lobby: disabled, its tooltip")
+    ok(U.byId["s8.cb"].enabled == false and U.byId["s8.cb"].tooltip == "Can only be changed in a lobby", "lobby: disabled, its tooltip")
     eq(U.byId["s8.lbl"].text, "Lobby thing", "a control character in a label is a space")
     eq(shown(9), "ro", "over 10,000 steps: a text")
     -- callbacks: index and value; Default on a slider is the declared default
@@ -168,8 +168,8 @@ do -- Story 6: Configure's problem lines and settings controls.
     v:setControl(1, false); v:setControl(4, "two"); v:setControl(2, 1)
     ok(#got == 0 and U.byId["s1.cb"].checked == false and U.byId["s4.ch"].index == 2 and U.byId["s2.sl"].value == 1, "setControl: back, no callback")
     -- the message line in the note's place; new values with a pending restart: the mark undimmed
-    v:setCfgMessage("NOT SAVED (write-failed)")
-    ok(U.byId["cfg.msg"].visible and U.byId["cfg.msg"].text == "NOT SAVED (write-failed)" and not U.byId["cfg.note"].visible, "NOT SAVED in the note's place")
+    v:setCfgMessage("Not saved (write-failed)")
+    ok(U.byId["cfg.msg"].visible and U.byId["cfg.msg"].text == "Not saved (write-failed)" and not U.byId["cfg.note"].visible, "NOT SAVED in the note's place")
     v:setCfgMessage(nil)
     ok(not U.byId["cfg.msg"].visible and U.byId["cfg.note"].visible, "the note back")
     SET[5].pendingRestart = true; SET[5].saved = true
@@ -250,13 +250,13 @@ do -- v2 story 6: the revoked window: rows, UPDATE TO only with a fix, the reaso
         { id = "x.b", name = "Bravo", version = "1.0.0", reason = "", fix = nil } }
     local w = v:openRevoked(list)
     eq(w.id, "revoked", "revoked: the window's id")
-    eq(U.byId["rv.title"].text, "REVOKED MODS", "revoked: the title")
+    eq(U.byId["rv.title"].text, "Revoked Mods", "revoked: the title")
     eq(U.byId["rv.r1.name"].text, "Alpha", "revoked: row 1 name")
     eq(U.byId["rv.d1.why"].text, string.rep("x", 120), "revoked: the reason cut to 120 characters")
     eq(U.byId["rv.r1.upd"].label, "UPDATE TO 0.3.1", "revoked: UPDATE TO <fix>")
     eq(U.byId["rv.r2.upd"].visible, false, "revoked: no fix, no UPDATE TO")
     eq(U.byId["rv.r2.un"].visible, true, "revoked: UNINSTALL always")
-    eq(U.byId["rv.d2.why"].text, "NO REASON GIVEN", "revoked: an empty reason")
+    eq(U.byId["rv.d2.why"].text, "No reason given", "revoked: an empty reason")
     for _, id in ipairs({ "rv.r1.upd", "rv.r1.un", "rv.r2.un" }) do eq(U.byId[id].kind, "button", id .. ": one of core's buttons (focusable: the keys and a gamepad)") end
     local got = {}
     v.onRevokedUpdate = function(id) got[#got + 1] = "upd:" .. id end

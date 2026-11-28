@@ -337,7 +337,7 @@ function Manager:platesNow()
     local out = {}
     local q = self.filters.q or ""
     -- only a search that filters (a searchable term), its text trimmed
-    if #Catalog.terms(q) > 0 then out[#out + 1] = self:plate(self:str("search"), (q:gsub("^%s+", ""):gsub("%s+$", ""))) end
+    if #Catalog.terms(q) > 0 then out[#out + 1] = self:plate(self:str("searchLabel"), (q:gsub("^%s+", ""):gsub("%s+$", ""))) end
     for _, k in ipairs(Rows.FILTERS[self.tab] or {}) do
         if self:filterActive(k) then out[#out + 1] = self:plate(self:str(Manager.FILTER_LABEL[k]), self:options(k)[self:filterIndex(k)] or "?") end
     end

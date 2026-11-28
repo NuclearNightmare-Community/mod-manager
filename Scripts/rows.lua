@@ -47,7 +47,7 @@
 --   Rows.show(item, value) -> boolean   SHOW: all; on (on, always, onAfter); off (off, offAfter, paused); updates (an
 --       update or revoked, not staged); problems (flag revoked or needs)
 --   Rows.needText(name, need, have, st) -> text, met   a need in words (never the raw need string): name of the needed
---       mod (upper-cased, cut to Status.MAX_TIP), need its version need (">=X.Y.Z"), have the installed version (nil: not
+--       mod (as written, cut to Status.MAX_TIP), need its version need (">=X.Y.Z"), have the installed version (nil: not
 --       installed), st = { off = <the needed mod is off>, floor = <core's compat floor, for a need on core>, fmt }.
 --   Rows.needs(item, d[, fmt]) -> { { text, met }, ... }   the item's needs (its catalog version's, else its mod.json's)
 --       against the installed rows
@@ -241,12 +241,12 @@ function Rows.show(it, value)
     return true
 end
 
--- A need in words: "<NAME> <X.Y.Z> OR LATER · YOU HAVE <v>" (met or too old), "... · NOT INSTALLED", "<NAME> · TURNED
--- OFF", "<NAME>" (no version given), "<NAME> · UNKNOWN VERSION NEED", or core's floor refusing it.
+-- A need in words: "<name> <X.Y.Z> or later · you have <v>" (met or too old), "... · not installed", "<name> · turned
+-- off", "<name>" (no version given), "<name> · unknown version need", or core's floor refusing it.
 function Rows.needText(name, need, have, st)
     st = type(st) == "table" and st or {}
     local fmt = st.fmt or enFmt
-    local nm = Catalog.clean(type(name) == "string" and name or "-", Rows.MAX_TIP):upper()
+    local nm = Catalog.clean(type(name) == "string" and name or "-", Rows.MAX_TIP)
     if nm:match("^%s*$") then nm = "-" end
     if st.off and have ~= nil then return cutTip(fmt("needOff", nm)), false end
     if need == nil or need == "" then

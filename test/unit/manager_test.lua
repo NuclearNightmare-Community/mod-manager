@@ -3,7 +3,7 @@
 -- the prompt row), one row per mod (tile, the vertical text panel, the warning image, exactly one button), rows made
 -- lazily and hidden past the count, the panel following onFocus (keys, hover, core.ui.focus), Right into the panel and
 -- Left back, X / Y / LB / RB, the tabs, the filters (reset on open, kept across tabs, FOR on BROWSE only), the status
--- and age lines per catalog state, the 120 cap, empty results, a stale click (MOD LIST CHANGED), DETAILS (the panel and
+-- and age lines per catalog state, the 120 cap, empty results, a stale click (Mod list changed), DETAILS (the panel and
 -- its first action; a revoked row: the revoked window), the panel's actions (INSTALL / UPDATE, CONFIGURE, TURN OFF / ON,
 -- UNINSTALL), the SOURCE line's repo rule, and the TAB / MROW / PANEL / ACTION log lines.
 -- Run from the repo root:  texlua test/unit/manager_test.lua
@@ -90,8 +90,8 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     local open = U.calls[1]
     ok(open.name == "screen.open" and open.args[1].close == true, "screen.open{ id = 'main', close = true }")
     ok(open.args[1].size == nil, "story 4: no size (the panel's default card, 1500 x 876)")
-    ok(open.args[1].theme == "nucleus" and open.args[1].title == "MOD MANAGER" and open.args[1].eyebrow == "FIELD TERMINAL MODIFICATIONS",
-        "story 4: a panel in nucleus, titled MOD MANAGER under FIELD TERMINAL MODIFICATIONS")
+    ok(open.args[1].theme == "nucleus" and open.args[1].title == "Mod Manager" and open.args[1].eyebrow == "FIELD TERMINAL MODIFICATIONS",
+        "story 4: a panel in nucleus, titled Mod Manager under FIELD TERMINAL MODIFICATIONS")
     local acts = U.actions.main
     ok(acts and type(acts.x) == "function" and type(acts.y) == "function" and acts.lb == nil and acts.rb == nil, "actions x, y (LB/RB are core's tab keys)")
     ok(U.byId.title == nil, "story 4: no title text in the body (the panel's title block)")
@@ -112,15 +112,15 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
         eq(U.byId["f." .. k].kind, "dropdown", "v2 story 14: " .. k .. " is core's drop-down")
         eq(U.byId["f." .. k].width, Manager.DD_W[k], k .. "'s width")
     end
-    eq(table.concat(U.optTexts("f.show"), "|"), "ALL|ON|OFF|UPDATES|PROBLEMS", "SHOW")
+    eq(table.concat(U.optTexts("f.show"), "|"), "All|On|Off|Updates|Problems", "Show")
     eq(table.concat(U.optCounts("f.show"), ","), "3,2,1,1,0", "SHOW's counts: ALL 3, ON 2 (Nucleus always on, the pak), OFF 1, UPDATES 1, PROBLEMS 0")
-    eq(U.byId["f.show.l"].text, "SHOW", "SHOW's label")
+    eq(U.byId["f.show.l"].text, "Show", "SHOW's label")
     eq(#U.byId["f.cat"].options, 15, "CATEGORY: ALL + 14")
     eq(U.optCounts("f.cat")[1], 3, "CATEGORY ALL: 3")
-    eq(U.optCounts("f.cat")[9], 1, "CATEGORY LIBRARIES & FRAMEWORKS: Nucleus")
+    eq(U.optCounts("f.cat")[9], 1, "CATEGORY Libraries & Frameworks: Nucleus")
     eq(U.optCounts("f.cat")[15], 0, "CATEGORY MAPS: 0 (core dims it)")
-    eq(table.concat(U.optTexts("f.scope"), "|"), "ALL|JUST YOU|HOST ONLY|HOST, PLAYERS OPTIONAL|HOST AND PLAYERS", "SCOPE: ALL + 4")
-    eq(table.concat(U.optTexts("f.for"), "|"), "THIS GAME|READY TO RUN|ALL BUILDS", "FOR")
+    eq(table.concat(U.optTexts("f.scope"), "|"), "All|Just You|Host Only|Host, Players Optional|Host and Players", "SCOPE: ALL + 4")
+    eq(table.concat(U.optTexts("f.for"), "|"), "This Game|Ready to Run|All Builds", "FOR")
     ok(not U.byId["f.for"].visible and not U.byId["f.for.l"].visible and not U.byId["f.scope"].visible and not U.byId["f.scope.l"].visible, "SCOPE and FOR hidden on INSTALLED")
     ok(U.byId["f.show"].visible and U.byId["f.cat"].visible, "SHOW and CATEGORY on INSTALLED")
     ok(U.byId.upall.visible and U.byId.upall.label == "UPDATE ALL (1)", "UPDATE ALL (n)")
@@ -157,7 +157,7 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     ok(U.byId.msg.visible and U.byId.msg.text == " ", "the message line always takes its space")
     ok(U.byId.info == nil and U.byId.age == nil and U.byId.status == nil, "story 4: no info row (no strip under the search box)")
     ok(U.byId.pz.kind == "notice" and not U.byId.pz.visible, "not paused: the notice hidden")
-    ok(U.byId.pz.place.area == "banner" and U.byId.pz.level == "warn" and U.byId.pz.text == "MODS PAUSED: ONLY NUCLEUS AND MOD MANAGER RUN."
+    ok(U.byId.pz.place.area == "banner" and U.byId.pz.level == "warn" and U.byId.pz.text == "Mods paused: only Nucleus and Mod Manager run."
         and U.byId.pz.action.label == "RESUME MODS", "story 4: the paused notice: warn, in the banner area, its action RESUME MODS")
     -- story 4 (MM 4, 5): button groups are plain rows (no like, label or background); the search box is core's text box
     for _, id in ipairs({ "flt", "foot", "dp.acts" }) do
@@ -188,17 +188,17 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
         "story 4 (MM 2): the name rowTitle and hugging, the version meta")
     ok(not U.byId["m1.tx"].visible and U.byId["m1.sp"].visible and not U.byId["m1.w"].visible, "INSTALLED: no description panel (the spacer), no warning image")
     ok(U.byId["m1.sm"].visible and U.byId["m1.sm"].image.icon == "lock", "Nucleus: the lock")
-    eq(U.byId["m1.sw"].text, "ALWAYS ON", "Nucleus: ALWAYS ON")
+    eq(U.byId["m1.sw"].text, "Always on", "Nucleus: ALWAYS ON")
     eq(U.byId["m1.sw"].style.minWidth, 108, "story 4 (MM 1): the state word: 108 units")
     eq(U.byId["m1.sw"].style.font, "caption", "story 4: the state word a caption")
     eq(U.byId["m1.ft"].style.font, "caption", "story 4: the flag's word a caption")
-    eq(U.byId["m1.sm"].tooltip, "ALWAYS ON: OTHER MODS NEED IT. REMOVE IT WITH THE INSTALLER.", "the lock's tooltip")
-    ok(U.byId["m1.fi"].visible and U.byId["m1.fi"].image.icon == "restart" and U.byId["m1.ft"].text == "UPDATE", "Nucleus: the UPDATE flag")
-    eq(U.byId["m1.fi"].tooltip, "UPDATE AVAILABLE: 0.1.0 → 0.2.0.", "the flag's tooltip: the sentence")
-    ok(U.byId["m2.sm"].image.icon == "checkbox-off" and U.byId["m2.sw"].text == "OFF", "HudClock: OFF")
+    eq(U.byId["m1.sm"].tooltip, "Always on: other mods need it. Remove it with the installer.", "the lock's tooltip")
+    ok(U.byId["m1.fi"].visible and U.byId["m1.fi"].image.icon == "restart" and U.byId["m1.ft"].text == "Update", "Nucleus: the UPDATE flag")
+    eq(U.byId["m1.fi"].tooltip, "Update available: 0.1.0 → 0.2.0.", "the flag's tooltip: the sentence")
+    ok(U.byId["m2.sm"].image.icon == "checkbox-off" and U.byId["m2.sw"].text == "Off", "HudClock: OFF")
     ok(not U.byId["m2.fi"].visible and not U.byId["m2.ft"].visible, "HudClock: no flag")
-    ok(U.byId["m3.sm"].image.icon == "checkbox-on" and U.byId["m3.sw"].text == "ON", "the pak: ON")
-    ok(U.byId["m3.nm"].text == "ModManagerPak" and U.byId["m3.vr"].text == "UNMANAGED", "the pak: UNMANAGED")
+    ok(U.byId["m3.sm"].image.icon == "checkbox-on" and U.byId["m3.sw"].text == "On", "the pak: ON")
+    ok(U.byId["m3.nm"].text == "ModManagerPak" and U.byId["m3.vr"].text == "Unmanaged", "the pak: UNMANAGED")
     -- the row's children, in order
     local order, seen = {}, {}
     for _, c in ipairs(U.calls) do
@@ -220,19 +220,19 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     -- the panel: the first row
     eq(U.byId["dp.title"].text, "Nucleus", "the panel shows row 1")
     eq(U.byId["dp.title"].style.minWidth, Manager.PANEL_W - 24 - Manager.ICON_PX - Manager.GAP, "the panel title's minWidth fixes its box")
-    eq(U.byId["dp.ver"].text, "0.1.0 · FOR GAME V8.2.3 · ALWAYS ON", "story 4: <version> · FOR GAME · the state word (no VERSION)")
+    eq(U.byId["dp.ver"].text, "0.1.0 · For game V8.2.3 · Always on", "story 4: <version> · FOR GAME · the state word (no VERSION)")
     -- story 4 (MM 3): the hierarchy: the name rowTitle and the version line meta beside the tile, the description body,
     -- caption / value pairs (separate texts), the actions a plain row
     ok(U.byId["dp.title"].style.font == "heading" and U.byId["dp.ver"].style.font == "meta" and U.byId["dp.title"].place.panel == U.byId["dp.hx"].handle
         and U.byId["dp.ver"].place.panel == U.byId["dp.hx"].handle and U.byId["dp.hx"].place.row == U.byId["dp.hd"].handle, "story 4: the head: tile, then the name over the version line")
     ok(U.byId["dp.d1"].style.font == "body", "story 4: the description body")
-    ok(U.byId["dp.cat.c"].text == "CATEGORY" and U.byId["dp.cat.c"].style.font == "caption" and U.byId["dp.cat.c"].style.minWidth == 144
-        and U.byId["dp.cat.v"].text == "LIBRARIES & FRAMEWORKS" and U.byId["dp.cat.v"].style.font == "body", "story 4: CATEGORY caption (144) and its value")
-    ok(U.byId["dp.who.c"].text == "WHO NEEDS IT" and U.byId["dp.who.v"].text == "JUST YOU - WORKS ON ITS OWN, WHETHER YOU HOST OR JOIN", "story 4: WHO NEEDS IT caption and its value")
-    ok(U.byId["dp.nh"].visible and U.byId["dp.nh.c"].text == "NEEDS" and U.byId["dp.nh.v"].text == "NOTHING ELSE" and not U.byId["dp.n1"].visible,
+    ok(U.byId["dp.cat.c"].text == "Category" and U.byId["dp.cat.c"].style.font == "caption" and U.byId["dp.cat.c"].style.minWidth == 144
+        and U.byId["dp.cat.v"].text == "Libraries & Frameworks" and U.byId["dp.cat.v"].style.font == "body", "story 4: CATEGORY caption (144) and its value")
+    ok(U.byId["dp.who.c"].text == "Who Needs It" and U.byId["dp.who.v"].text == "Just You - Works on its own, whether you host or join", "story 4: WHO NEEDS IT caption and its value")
+    ok(U.byId["dp.nh"].visible and U.byId["dp.nh.c"].text == "Needs" and U.byId["dp.nh.v"].text == "Nothing else" and not U.byId["dp.n1"].visible,
         "story 4: NEEDS caption, NOTHING ELSE")
     for _, id in ipairs({ "dp.src", "dp.st1", "dp.lock", "dp.none" }) do eq(U.byId[id].style.font, "body", "story 4: " .. id .. " body") end
-    eq(U.byId["dp.lock"].text, "ALWAYS ON: OTHER MODS NEED IT. REMOVE IT WITH THE INSTALLER.", "Nucleus: the always-on line")
+    eq(U.byId["dp.lock"].text, "Always on: other mods need it. Remove it with the installer.", "Nucleus: the always-on line")
     ok(not U.byId["dp.tog"].visible and not U.byId["dp.un"].visible, "Nucleus: no TURN OFF, no UNINSTALL")
     ok(not U.byId["dp.none"].visible, "no NO MOD SELECTED")
     -- footer: nothing pending; REFRESH with the catalog
@@ -282,13 +282,13 @@ do -- Tabs: BROWSE (offered rows, SCOPE, FOR); LB / RB with wrap (core's keys); 
     eq(visibleRows(U), 3, "BROWSE: the offered rows (Old is another build)")
     ok(U.byId["m1.nm"].text == "HUD Clock" and U.byId["m1.vr"].text == "0.2.0", "sorted by name (story 4: the name and the version split)")
     eq(U.byId["m3.act"].label, "INSTALL", "Waypoints: INSTALL")
-    eq(U.byId["m3.sub"].text, "NOT INSTALLED · QUALITY OF LIFE", "NOT INSTALLED")
+    eq(U.byId["m3.sub"].text, "Not installed · Quality of Life", "NOT INSTALLED")
     ok(U.byId["m3.tx"].visible and not U.byId["m3.sp"].visible and not U.byId["m3.sm"].visible and not U.byId["m3.sw"].visible and not U.byId["m3.fi"].visible,
         "BROWSE: the description and state line in the spacer's place, no state column, no flag")
     ok(U.byId["m3.ds"].style.font == "meta" and U.byId["m3.sub"].style.font == "meta", "story 4: BROWSE's description and state line meta")
     eq(U.focused, "m1.act", "focus on the first row after a switch")
     ok(U.byId.refresh.visible and U.byId.foot.visible, "REFRESH on BROWSE")
-    ok(U.byId.msg.text:find("^CATALOG UPDATED 2 HOURS AGO"), "story 4: the age line on BROWSE, on the message line", U.byId.msg.text)
+    ok(U.byId.msg.text:find("^Catalog updated 2 hours ago"), "story 4: the age line on BROWSE, on the message line", U.byId.msg.text)
     local fl = U.byId.fline
     ok(fl.shown == 3 and fl.total == 3 and #fl.filters == 0, "v2 story 14: FOR THIS GAME is the base set: SHOWING 3 OF 3, no plate (Old another build)")
     eq(table.concat(U.optCounts("f.for"), ","), "3,3,4", "FOR's counts: THIS GAME 3, READY TO RUN 3, ALL BUILDS 4")
@@ -306,9 +306,9 @@ do -- Tabs: BROWSE (offered rows, SCOPE, FOR); LB / RB with wrap (core's keys); 
     m:switchTab("browse")
     U.pick("f.for", 3)
     eq(visibleRows(U), 4, "ALL BUILDS: Old too")
-    ok(U.byId.fline.shown == 4 and U.byId.fline.total == 4 and table.concat(U.byId.fline.filters, "|") == "FOR: ALL BUILDS",
+    ok(U.byId.fline.shown == 4 and U.byId.fline.total == 4 and table.concat(U.byId.fline.filters, "|") == "For: All Builds",
         "ALL BUILDS: SHOWING 4 OF 4, the plate FOR: ALL BUILDS")
-    eq(U.byId["m3.sub"].text, "OTHER BUILD · USER INTERFACE", "OTHER BUILD")
+    eq(U.byId["m3.sub"].text, "Other build · User Interface", "OTHER BUILD")
     eq(U.byId["m3.act"].label, "DETAILS", "other build: DETAILS")
     U.tabClick(U.byId.tabs.handle, "installed")
     eq(visibleRows(U), 3, "FOR doesn't apply on INSTALLED")
@@ -316,7 +316,7 @@ do -- Tabs: BROWSE (offered rows, SCOPE, FOR); LB / RB with wrap (core's keys); 
     -- search and category persist across tabs
     U.pick("f.cat", 7) -- QUALITY OF LIFE
     eq(visibleRows(U), 1, "INSTALLED, QUALITY OF LIFE: HUD Clock (a row without categories matches only ALL)")
-    ok(U.byId.fline.shown == 1 and U.byId.fline.total == 3 and table.concat(U.byId.fline.filters, "|") == "CATEGORY: QUALITY OF LIFE",
+    ok(U.byId.fline.shown == 1 and U.byId.fline.total == 3 and table.concat(U.byId.fline.filters, "|") == "Category: Quality of Life",
         "the line while a filter hides some: SHOWING 1 OF 3, CATEGORY: QUALITY OF LIFE")
     U.tabClick(U.byId.tabs.handle, "browse")
     eq(m.filters.cat, "qol", "the category kept across tabs")
@@ -336,7 +336,7 @@ do -- SHOW: ON / OFF / UPDATES / PROBLEMS, the count, the SHOW log line; revoked
     local function names() local t = {} for _, it in ipairs(m.shown) do t[#t + 1] = it.name end return table.concat(t, ",") end
     U.pick("f.show", 2)
     eq(names(), "Nucleus,ModManagerPak", "SHOW ON: always and on")
-    ok(U.byId.fline.shown == 2 and U.byId.fline.total == 3 and table.concat(U.byId.fline.filters, "|") == "SHOW: ON", "SHOWING 2 OF 3, SHOW: ON")
+    ok(U.byId.fline.shown == 2 and U.byId.fline.total == 3 and table.concat(U.byId.fline.filters, "|") == "Show: On", "SHOWING 2 OF 3, SHOW: ON")
     eq(table.concat(U.optCounts("f.cat"), ","):sub(1, 6), "2,0,0,", "CATEGORY's counts within SHOW ON (ALL 2)")
     eq(count(L, "^SHOW on shown=2 total=3$"), 1, "SHOW on line")
     U.pick("f.show", 3)
@@ -346,13 +346,13 @@ do -- SHOW: ON / OFF / UPDATES / PROBLEMS, the count, the SHOW log line; revoked
     eq(count(L, "^SHOW updates shown=1 total=3$"), 1, "SHOW updates line")
     U.pick("f.show", 5)
     eq(names(), "", "SHOW PROBLEMS: none")
-    eq(U.byId.msg.text, "NO MODS MATCH", "PROBLEMS, none: NO MODS MATCH (story 4: on the message line)")
+    eq(U.byId.msg.text, "No mods match", "PROBLEMS, none: NO MODS MATCH (story 4: on the message line)")
     U.pick("f.show", 1)
     eq(names(), "Nucleus,HUD Clock,ModManagerPak", "SHOW ALL")
     -- without the catalog SHOW has no UPDATES
     local U2, m2 = new()
     m2:open(standard{ catalog = false }, "en", SIZE)
-    eq(table.concat(U2.optTexts("f.show"), "|"), "ALL|ON|OFF|PROBLEMS", "no catalog: SHOW keeps ALL, ON, OFF, PROBLEMS")
+    eq(table.concat(U2.optTexts("f.show"), "|"), "All|On|Off|Problems", "no catalog: SHOW keeps ALL, ON, OFF, PROBLEMS")
     ok(U2.byId.tabs.tabs[2].disabled, "no catalog: BROWSE disabled")
     U2.pick("f.show", 4)
     eq(m2.filters.show, "problems", "the 4th value is PROBLEMS")
@@ -483,10 +483,10 @@ do -- Y focuses the search box; typing filters; a commit focuses the first row; 
     eq(U.focused, "q", "Y: the search box")
     U.typeText("q", "zzz")
     eq(visibleRows(U), 0, "no match: no rows")
-    eq(U.byId.msg.text, "NO MODS MATCH", "the noMatch line (story 4: the message line)")
-    ok(U.byId["dp.none"].visible and U.byId["dp.none"].text == "NO MOD SELECTED", "NO MOD SELECTED")
+    eq(U.byId.msg.text, "No mods match", "the noMatch line (story 4: the message line)")
+    ok(U.byId["dp.none"].visible and U.byId["dp.none"].text == "No mod selected", "NO MOD SELECTED")
     ok(not U.byId["dp.title"].visible and not U.byId["dp.acts"].visible and not U.byId["dp.cat"].visible, "nothing else in the panel")
-    ok(U.byId.fline.shown == 0 and U.byId.fline.total == 3 and table.concat(U.byId.fline.filters, "|") == "SEARCH: zzz", "SHOWING 0 OF 3, the plate SEARCH: zzz")
+    ok(U.byId.fline.shown == 0 and U.byId.fline.total == 3 and table.concat(U.byId.fline.filters, "|") == "Search: zzz", "SHOWING 0 OF 3, the plate SEARCH: zzz")
     eq(table.concat(U.optCounts("f.show"), ","), "0,0,0,0,0", "v2 story 14: the counts follow the search (setOptions on the fill)")
     U.typeText("q", "clock")
     U.commit("q")
@@ -506,10 +506,10 @@ do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, l
     -- Nucleus (locked): no TURN OFF; no UNINSTALL but the always-on line; UPDATE
     ok(not U.byId["dp.tog"].visible and not U.byId["dp.un"].visible and U.byId["dp.inst"].visible, "Nucleus: UPDATE, no toggle, no uninstall")
     ok(U.byId["dp.lock"].visible, "Nucleus: the always-on line")
-    eq(U.byId["dp.ver"].text, "0.1.0 · FOR GAME V8.2.3 · ALWAYS ON", "the version line")
-    eq(U.byId["dp.cat.v"].text, "LIBRARIES & FRAMEWORKS", "CATEGORY")
-    eq(U.byId["dp.who.v"].text, "JUST YOU - WORKS ON ITS OWN, WHETHER YOU HOST OR JOIN", "WHO NEEDS IT")
-    ok(U.byId["dp.nh"].visible and U.byId["dp.nh.v"].text == "NOTHING ELSE", "NEEDS nothing")
+    eq(U.byId["dp.ver"].text, "0.1.0 · For game V8.2.3 · Always on", "the version line")
+    eq(U.byId["dp.cat.v"].text, "Libraries & Frameworks", "CATEGORY")
+    eq(U.byId["dp.who.v"].text, "Just You - Works on its own, whether you host or join", "WHO NEEDS IT")
+    ok(U.byId["dp.nh"].visible and U.byId["dp.nh.v"].text == "Nothing else", "NEEDS nothing")
     ok(not U.byId["dp.n1"].visible, "no need lines")
     U.click("dp.inst")
     eq(got[1], "in:nuclearnightmare-community.nucleus", "the panel's UPDATE")
@@ -521,8 +521,8 @@ do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, l
     ok(U.byId["dp.un"].visible, "UNINSTALL")
     ok(not U.byId["dp.inst"].visible, "no INSTALL")
     ok(not U.byId["dp.lock"].visible, "HudClock: no always-on line")
-    ok(not U.byId["dp.nh"].visible and U.byId["dp.n1.c"].text == "NEEDS", "the NEEDS caption on the first need's row")
-    eq(U.byId["dp.n1.v"].text, "NUCLEUS 0.1.0 OR LATER · YOU HAVE 0.1.0", "a need in words")
+    ok(not U.byId["dp.nh"].visible and U.byId["dp.n1.c"].text == "Needs", "the NEEDS caption on the first need's row")
+    eq(U.byId["dp.n1.v"].text, "Nucleus 0.1.0 or later · you have 0.1.0", "a need in words")
     eq(U.byId["dp.n1.i"].image.icon, "checkbox-on", "met: core's checkbox-on")
     ok(not U.byId["dp.src"].visible, "no repo: no SOURCE")
     eq(U.byId["dp.d1"].text, "About hud-clock.", "the description")
@@ -530,7 +530,7 @@ do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, l
     eq(table.concat(got, ","), "in:nuclearnightmare-community.nucleus,toggle:hudclock,cfg:hudclock,un:x.hud-clock", "the panel's actions by key or id")
     -- the pak: TURN OFF disabled with the pakFixed tooltip, CONFIGURE dimmed, no UNINSTALL
     m:focus(U.byId.m3.handle)
-    ok(U.byId["dp.tog"].visible and U.byId["dp.tog"].enabled == false and U.byId["dp.tog"].tooltip == "BLUEPRINT MODS CAN'T BE SWITCHED FROM THE GAME YET", "pak: TURN OFF disabled, its tooltip")
+    ok(U.byId["dp.tog"].visible and U.byId["dp.tog"].enabled == false and U.byId["dp.tog"].tooltip == "Blueprint mods can't be switched from the game yet", "pak: TURN OFF disabled, its tooltip")
     ok(U.byId["dp.cfg"].dimmed == true, "pak: CONFIGURE dimmed")
     ok(not U.byId["dp.un"].visible, "pak: no UNINSTALL")
     -- installing: INSTALL / UPDATE / UNINSTALL disabled
@@ -539,7 +539,7 @@ do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, l
     eq(U.byId["dp.inst"].enabled, false, "UPDATE disabled while a job runs")
     m:setInstalling(false)
     eq(U.byId["dp.inst"].enabled, true, "and enabled after")
-    -- a click after the list changed: MOD LIST CHANGED, nothing runs
+    -- a click after the list changed: Mod list changed, nothing runs
     local n = #got
     local d = standard()
     table.remove(d.inv, 1)
@@ -550,7 +550,7 @@ do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, l
     m:update(d)
     drain(m)
     eq(#got, n, "stale: nothing ran")
-    eq(U.byId.msg.text, "MOD LIST CHANGED", "stale: MOD LIST CHANGED")
+    eq(U.byId.msg.text, "Mod list changed", "stale: Mod list changed")
 end
 
 do -- SOURCE: only a plain owner/name repo, display text only.
@@ -564,7 +564,7 @@ do -- SOURCE: only a plain owner/name repo, display text only.
     ok(not U.byId["dp.src"].visible, "a bad repo: no SOURCE line")
 end
 
-do -- A row's button: INSTALL / UPDATE / CONFIGURE / DETAILS by the item at the click; a stale click: MOD LIST CHANGED.
+do -- A row's button: INSTALL / UPDATE / CONFIGURE / DETAILS by the item at the click; a stale click: Mod list changed.
     local U, m, L = new{ queue = true }
     local got = {}
     m.onInstall = function(id) got[#got + 1] = "in:" .. id end
@@ -584,11 +584,11 @@ do -- A row's button: INSTALL / UPDATE / CONFIGURE / DETAILS by the item at the 
     m:fill()
     drain(m)
     eq(#got, 2, "stale: nothing ran")
-    eq(U.byId.msg.text, "MOD LIST CHANGED", "stale: the message")
+    eq(U.byId.msg.text, "Mod list changed", "stale: the message")
 end
 
 do -- Story 16 (ds): the row checkbox: for a mod that switches only; a click runs onToggle with the item's key; a refusal
-   -- reverts the box; a changed list runs nothing (MOD LIST CHANGED).
+   -- reverts the box; a changed list runs nothing (Mod list changed).
     local U, m, L = new{ queue = true }
     local got = {}
     m.onToggle = function(k) got[#got + 1] = k end
@@ -620,7 +620,7 @@ do -- Story 16 (ds): the row checkbox: for a mod that switches only; a click run
     m:fill()
     drain(m)
     eq(#got, 1, "story 16: stale: nothing ran")
-    eq(U.byId.msg.text, "MOD LIST CHANGED", "story 16: stale: the message")
+    eq(U.byId.msg.text, "Mod list changed", "story 16: stale: the message")
     -- BROWSE reuses the row cells: no row checkbox there, and it is back on INSTALLED
     m.d = standard()
     m:fill(); drain(m)
@@ -639,8 +639,8 @@ do -- A revoked row: REVOKED in red, the red warning image; with a fix UPDATE, w
     m.onRevoked = function(id) rv[#rv + 1] = id end
     m:open(d, "en", SIZE)
     ok(U.byId["m1.fi"].visible and U.byId["m1.fi"].image.icon == "warning" and U.byId["m1.fi"].style.tint.r == Manager.COLOUR.red.r, "the REVOKED flag: a red warning")
-    eq(U.byId["m1.ft"].text, "REVOKED", "the flag's word")
-    eq(U.byId["m1.fi"].tooltip, "REVOKED: Broken.", "its tooltip")
+    eq(U.byId["m1.ft"].text, "Revoked", "the flag's word")
+    eq(U.byId["m1.fi"].tooltip, "Revoked: Broken.", "its tooltip")
     eq(U.byId["m1.act"].label, "DETAILS", "no fix: DETAILS (the revoked window)")
     eq(U.byId.tabs.tabs[1].badge, "(1)", "a revoked mod counts in the badge")
     U.pick("f.show", 5)
@@ -653,19 +653,19 @@ do -- A revoked row: REVOKED in red, the red warning image; with a fix UPDATE, w
     d.pending = { ["x.hud-clock"] = true }
     m:update(d)
     U.pick("f.show", 1)
-    ok(U.byId["m1.fi"].image.icon == "restart" and U.byId["m1.ft"].text == "AFTER RESTART", "staged: the AFTER RESTART flag over REVOKED")
-    eq(U.byId["m1.fi"].tooltip, "A STAGED INSTALL, UPDATE OR UNINSTALL APPLIES AFTER A RESTART.", "staged: its sentence")
+    ok(U.byId["m1.fi"].image.icon == "restart" and U.byId["m1.ft"].text == "After restart", "staged: the AFTER RESTART flag over REVOKED")
+    eq(U.byId["m1.fi"].tooltip, "A staged install, update or uninstall applies after a restart.", "staged: its sentence")
     eq(U.byId.tabs.tabs[1].badge, nil, "staged: not counted (no badge at 0)")
 end
 
 do -- Catalog states on BROWSE and UPDATES (INSTALLED unaffected); checking, refused, unavailable, error, copy, build unknown.
     local cases = {
-        { { state = "checking" }, "CHECKING CATALOG..." },
-        { { state = "unavailable" }, "CATALOG UNAVAILABLE. CHECK YOUR CONNECTION AND PRESS REFRESH." },
-        { { state = "refused", outcome = "bad-signature" }, "CATALOG REFUSED (bad-signature)" },
-        { { state = "refused", outcome = "schema-too-new" }, "CATALOG NEEDS A NEWER MOD MANAGER" },
-        { { state = "error" }, "CATALOG ERROR" },
-        { { build = false }, "GAME BUILD UNKNOWN" },
+        { { state = "checking" }, "Checking catalog..." },
+        { { state = "unavailable" }, "Catalog unavailable. Check your connection and press REFRESH." },
+        { { state = "refused", outcome = "bad-signature" }, "Catalog refused (bad-signature)" },
+        { { state = "refused", outcome = "schema-too-new" }, "Catalog needs a newer Mod Manager" },
+        { { state = "error" }, "Catalog error" },
+        { { build = false }, "Game build unknown" },
     }
     for _, c in ipairs(cases) do
         local U, m = new()
@@ -677,15 +677,15 @@ do -- Catalog states on BROWSE and UPDATES (INSTALLED unaffected); checking, ref
     local U, m = new()
     m:open(standard{ state = "copy" }, "en", SIZE)
     m:switchTab("browse")
-    ok(U.byId.msg.text:find("^OFFLINE: SAVED CATALOG %- CATALOG UPDATED"), "copy: OFFLINE and the ages")
+    ok(U.byId.msg.text:find("^Offline: saved catalog %- Catalog updated"), "copy: OFFLINE and the ages")
     -- story 4: the message line: a message first, then the pending text, then the status, then the age
     m:setPending(1)
-    eq(U.byId.msg.text, "CHANGES APPLY AFTER A RESTART.", "story 4: the pending text over the age")
+    eq(U.byId.msg.text, "Changes apply after a restart.", "story 4: the pending text over the age")
     m:setMessage("HELLO")
     eq(U.byId.msg.text, "HELLO", "story 4: a message over the pending text")
     m:setMessage(nil)
     m:setPending(0)
-    ok(U.byId.msg.text:find("^OFFLINE"), "story 4: the age again")
+    ok(U.byId.msg.text:find("^Offline"), "story 4: the age again")
 end
 
 do -- 200 installed and 300 catalog packages: 200 rows; BROWSE capped at 120 with its count line.
@@ -713,13 +713,13 @@ do -- The footer: QUIT GAME, RESTART NOW while pending; the message line (always
     m:open(standard(), "en", SIZE)
     m:setPending(1)
     ok(U.byId.quit.visible and U.byId.foot.visible and not U.byId.restart.visible, "pending: QUIT GAME")
-    ok(U.byId.msg.visible and U.byId.msg.text == "CHANGES APPLY AFTER A RESTART.", "pending, no message: the pending text")
+    ok(U.byId.msg.visible and U.byId.msg.text == "Changes apply after a restart.", "pending, no message: the pending text")
     m:setRestartable(true)
     ok(U.byId.restart.visible, "restartable: RESTART NOW")
     m:setMessage("HELLO")
     ok(U.byId.msg.visible and U.byId.msg.text == "HELLO", "the message line")
     m:setMessage(nil)
-    ok(U.byId.msg.visible and U.byId.msg.text == "CHANGES APPLY AFTER A RESTART.", "cleared: the pending text again")
+    ok(U.byId.msg.visible and U.byId.msg.text == "Changes apply after a restart.", "cleared: the pending text again")
     m:setPending(0)
     ok(U.byId.msg.visible and U.byId.msg.text == " ", "nothing pending: a blank line that keeps its space")
     ok(not U.byId.quit.visible and not U.byId.restart.visible, "nothing pending: no QUIT GAME, no RESTART NOW")
@@ -917,7 +917,7 @@ do -- v2 story 11, worded by v2 story 13: PAUSE MODS in the footer (only while n
     -- paused at the open: HudClock and the pak in the record
     U.back("main")
     m:open(d, "en", SIZE)
-    ok(U.byId.pz.visible and U.byId.pz.text == "MODS PAUSED: ONLY NUCLEUS AND MOD MANAGER RUN." and U.byId.pz.action.label == "RESUME MODS",
+    ok(U.byId.pz.visible and U.byId.pz.text == "Mods paused: only Nucleus and Mod Manager run." and U.byId.pz.action.label == "RESUME MODS",
         "paused at the open: the notice and its RESUME MODS")
     ok(U.byId.pz.kind == "notice" and U.byId.pz.level == "warn" and U.byId.pz.place.area == "banner" and U.byId.pz.place.screen.id == "main",
         "story 4 (MM 6): core's warn notice in the panel's banner area (it spans the card)")
@@ -933,20 +933,20 @@ do -- v2 story 11, worded by v2 story 13: PAUSE MODS in the footer (only while n
     ok(U.noticeClick("pz"), "RESUME MODS clicked")
     eq(#U.hookCalls, 0, "no ui work inside the notice's hook")
     eq(table.concat(got, ","), "pause,enable", "RESUME MODS: onEnable")
-    ok(U.byId["m2.sm"].image.file == Manager.PAUSED_IMAGE and U.byId["m2.sw"].text == "PAUSED", "a paused row: our two bars and PAUSED (not OFF)")
+    ok(U.byId["m2.sm"].image.file == Manager.PAUSED_IMAGE and U.byId["m2.sw"].text == "Paused", "a paused row: our two bars and PAUSED (not OFF)")
     eq(U.byId["m2.sm"].style.tint, Manager.COLOUR.yellow, "the paused mark in yellow")
-    eq(U.byId["m3.sw"].text, "PAUSED", "the paused pak: PAUSED")
-    eq(U.byId["m1.sw"].text, "ALWAYS ON", "Nucleus: never paused")
+    eq(U.byId["m3.sw"].text, "Paused", "the paused pak: PAUSED")
+    eq(U.byId["m1.sw"].text, "Always on", "Nucleus: never paused")
     m:focus(U.byId.m2.handle)
-    ok(U.byId["dp.tog"].visible and U.byId["dp.tog"].enabled == false and U.byId["dp.tog"].tooltip == "PAUSED: RESUME MODS TURNS IT BACK ON.", "a paused row: TURN ON disabled, its tooltip")
-    eq(U.byId["dp.ver"].text:match("· (%u+)$"), "PAUSED", "the panel's state word")
+    ok(U.byId["dp.tog"].visible and U.byId["dp.tog"].enabled == false and U.byId["dp.tog"].tooltip == "Paused: RESUME MODS turns it back on.", "a paused row: TURN ON disabled, its tooltip")
+    eq(U.byId["dp.ver"].text:match("· (%a+)$"), "Paused", "the panel's state word")
     -- resumed (the record gone), at the next open
     d.isPaused, d.paused = false, {}
     U.back("main")
     m:open(d, "en", SIZE)
     m:focus(U.byId.m1.handle)
     m:focus(U.byId.m2.handle)
-    ok(U.byId.pause.label == "PAUSE MODS" and U.byId.pause.visible and not U.byId.pz.visible and U.byId["dp.tog"].enabled ~= false and U.byId["m2.sw"].text == "OFF",
+    ok(U.byId.pause.label == "PAUSE MODS" and U.byId.pause.visible and not U.byId.pz.visible and U.byId["dp.tog"].enabled ~= false and U.byId["m2.sw"].text == "Off",
         "not paused: PAUSE MODS, no slot, the toggle back")
 end
 
@@ -1007,17 +1007,17 @@ do -- State words in the window: ON AFTER RESTART (yellow), OFF AFTER RESTART; U
     local got = {}
     m.onToggle = function(k) got[#got + 1] = k end
     m:open(data(invRows, {}), "en", SIZE)
-    eq(U.byId["m2.sw"].text, "ALWAYS ON", "the Mod Manager: ALWAYS ON")
-    eq(U.byId["m2.sm"].tooltip, "ALWAYS ON: IT RUNS THIS WINDOW. REMOVE IT WITH THE INSTALLER.", "the lock's tooltip")
-    ok(U.byId["m3.sw"].text == "ON AFTER RESTART" and U.byId["m3.sm"].image.icon == "checkbox-on" and U.byId["m3.sm"].style.tint == Manager.COLOUR.yellow, "ON AFTER RESTART: the tick in yellow")
-    ok(U.byId["m4.sw"].text == "OFF AFTER RESTART" and U.byId["m4.sm"].image.icon == "checkbox-off", "OFF AFTER RESTART")
+    eq(U.byId["m2.sw"].text, "Always on", "the Mod Manager: ALWAYS ON")
+    eq(U.byId["m2.sm"].tooltip, "Always on: it runs this window. Remove it with the installer.", "the lock's tooltip")
+    ok(U.byId["m3.sw"].text == "On after restart" and U.byId["m3.sm"].image.icon == "checkbox-on" and U.byId["m3.sm"].style.tint == Manager.COLOUR.yellow, "ON AFTER RESTART: the tick in yellow")
+    ok(U.byId["m4.sw"].text == "Off after restart" and U.byId["m4.sm"].image.icon == "checkbox-off", "OFF AFTER RESTART")
     ok(not U.byId["m3.fi"].visible, "a pending on/off is the state column's, not a flag")
     eq(count(L, "^MROW installed Later state=onAfter flag=none act=configure$"), 1, "MROW onAfter")
     m:focus(U.byId.m2.handle)
-    eq(U.byId["dp.lock"].text, "ALWAYS ON: IT RUNS THIS WINDOW. REMOVE IT WITH THE INSTALLER.", "the Mod Manager's always-on line")
+    eq(U.byId["dp.lock"].text, "Always on: it runs this window. Remove it with the installer.", "the Mod Manager's always-on line")
     m:focus(U.byId.m3.handle)
     eq(U.byId["dp.tog"].label, "UNDO", "ON AFTER RESTART: UNDO")
-    eq(U.byId["dp.ver"].text, "1.0.0 · ON AFTER RESTART", "the panel's state word")
+    eq(U.byId["dp.ver"].text, "1.0.0 · On after restart", "the panel's state word")
     U.click("dp.tog")
     eq(got[1], "later", "UNDO toggles back")
     m:focus(U.byId.m4.handle)
@@ -1026,7 +1026,7 @@ do -- State words in the window: ON AFTER RESTART (yellow), OFF AFTER RESTART; U
     invRows[3].st = { kinds = {}, tips = {}, lines = {} }
     invRows[3].state = "off"
     m:update(data(invRows, {}))
-    eq(U.byId["m3.sw"].text, "OFF", "undone: OFF, no pending")
+    eq(U.byId["m3.sw"].text, "Off", "undone: OFF, no pending")
     m:focus(U.byId.m3.handle)
     eq(U.byId["dp.tog"].label, "TURN ON", "undone: TURN ON again")
 end
@@ -1039,14 +1039,14 @@ do -- The panel's NEEDS: a heading, each need in words with an icon (met / not m
     local U, m, L = new()
     m:open(data(invRows, {}), "en", SIZE)
     m:focus(U.byId.m2.handle)
-    ok(not U.byId["dp.nh"].visible and U.byId["dp.n1.c"].text == "NEEDS" and U.byId["dp.n2.c"].text == " ", "the caption on the first need's row only")
+    ok(not U.byId["dp.nh"].visible and U.byId["dp.n1.c"].text == "Needs" and U.byId["dp.n2.c"].text == " ", "the caption on the first need's row only")
     ok(U.byId["dp.n1.c"].style.minWidth == 144 and U.byId["dp.n2.c"].style.minWidth == 144, "story 4: every need's caption column 144 (the values line up)")
-    eq(U.byId["dp.n1.v"].text, "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.28.0", "too old, in words")
+    eq(U.byId["dp.n1.v"].text, "Nucleus (Mod Core) 0.31.0 or later · you have 0.28.0", "too old, in words")
     eq(U.byId["dp.n1.i"].image.icon, "warning", "not met: core's warning icon")
     eq(U.byId["dp.n1.i"].style and U.byId["dp.n1.i"].style.tint, Manager.COLOUR.yellow, "not met at the first fill: the warning tinted yellow")
-    eq(U.byId["dp.n2.v"].text, "X.GONE 1.0.0 OR LATER · NOT INSTALLED", "missing")
+    eq(U.byId["dp.n2.v"].text, "x.gone 1.0.0 or later · not installed", "missing")
     ok(not U.byId["dp.n3"].visible, "two lines only")
-    eq(count(L, "^NEEDTEXT x%.mine 1 NUCLEUS %(MOD CORE%) 0%.31%.0 OR LATER · YOU HAVE 0%.28%.0$"), 1, "NEEDTEXT line 1")
+    eq(count(L, "^NEEDTEXT x%.mine 1 Nucleus %(Mod Core%) 0%.31%.0 or later · you have 0%.28%.0$"), 1, "NEEDTEXT line 1")
     eq(count(L, "^NEEDTEXT x%.mine 2 "), 1, "NEEDTEXT line 2")
     for _, l in ipairs(L) do
         if l:find("^NEEDTEXT") then ok(not l:find("^", 10, true) and not l:find(">=", 1, true) and not l:find("MET", 1, true), "no raw need or MET: " .. l) end
@@ -1063,7 +1063,7 @@ do -- A met need: core's tick, untinted.
     local U, m = new()
     m:open(data(invRows, {}), "en", SIZE)
     m:focus(U.byId.m2.handle)
-    eq(U.byId["dp.n1.v"].text, "NUCLEUS (MOD CORE) 0.31.0 OR LATER · YOU HAVE 0.34.0", "met, in words")
+    eq(U.byId["dp.n1.v"].text, "Nucleus (Mod Core) 0.31.0 or later · you have 0.34.0", "met, in words")
     eq(U.byId["dp.n1.i"].image.icon, "checkbox-on", "met: core's tick")
     ok(U.byId["dp.n1.i"].style == nil or U.byId["dp.n1.i"].style.tint == nil, "met: the tick has no tint")
 end
@@ -1090,7 +1090,7 @@ do -- Long name and description: the row's name in one line with an ellipsis, th
     ok(l.src == nil and #l.desc == 2 and #l.st == 2, "the budget: SOURCE first, then the description down to 2")
     l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" } }, st = {}, cat = "c", who = "w", src = "s" }, 99)
     ok(l.src == "s" and #l.desc == 4, "room: nothing dropped")
-    l = Manager.panelBudget({ desc = { "1", "2", "3" }, needs = {}, st = {}, cat = "c", who = "w", src = "s", lock = "ALWAYS ON" }, 7)
+    l = Manager.panelBudget({ desc = { "1", "2", "3" }, needs = {}, st = {}, cat = "c", who = "w", src = "s", lock = "Always on" }, 7)
     ok(l.src == nil and #l.desc == 3, "the always-on line counts: SOURCE goes for it")
     l = Manager.panelBudget({ desc = { "1", "2" }, needs = { { text = "a" }, { text = "b" }, { text = "c" } }, st = { "s1", "s2" }, cat = "c", who = "w" }, 5)
     ok(#l.st == 1 and l.cat == nil and #l.needs == 1 and l.more and l.hidden == 2, "then the status lines, CATEGORY, the needs (AND n MORE)")
@@ -1164,18 +1164,18 @@ do -- Pick a category: 2 rows, SHOWING 2 OF 6, the plate, SHOW's counts within i
     eq(m.filters.cat, "ui", "CATEGORY: ui")
     eq(visibleRows(U), 2, "2 rows listed")
     local fl = U.byId.fline
-    ok(fl.shown == 2 and fl.total == 6 and table.concat(fl.filters, "|") == "CATEGORY: USER INTERFACE", "SHOWING 2 OF 6, the plate CATEGORY: USER INTERFACE (CLEAR shows: a filter)")
+    ok(fl.shown == 2 and fl.total == 6 and table.concat(fl.filters, "|") == "Category: User Interface", "SHOWING 2 OF 6, the plate CATEGORY: USER INTERFACE (CLEAR shows: a filter)")
     eq(table.concat(U.optCounts("f.show"), ","), "2,2,0,0,0", "SHOW's counts recomputed within USER INTERFACE")
     eq(U.optCounts("f.cat")[CAT_UI], 2, "CATEGORY's own counts don't narrow by its own choice")
     eq(U.byId["f.cat"].index, CAT_UI, "setOptions kept the selection")
     ok(U.count("dropdown.setOptions") > opts0, "the counts set again through setOptions")
-    eq(count(L, "^FILTERS tab=installed shown=2 total=6 active=CATEGORY: USER INTERFACE$"), 1, "FILTERS line with the plate")
+    eq(count(L, "^FILTERS tab=installed shown=2 total=6 active=Category: User Interface$"), 1, "FILTERS line with the plate")
     eq(count(L, "^COUNTS show 2,2,0,0,0$"), 1, "COUNTS show changed")
     -- the empty choice
     U.pickDropdown("f.cat", CAT_MAPS)
     eq(m.filters.cat, "maps", "MAPS (count 0) is still choosable")
     eq(visibleRows(U), 0, "it lists 0 rows")
-    ok(U.byId.fline.shown == 0 and U.byId.fline.total == 6 and U.byId.fline.filters[1] == "CATEGORY: MAPS", "SHOWING 0 OF 6")
+    ok(U.byId.fline.shown == 0 and U.byId.fline.total == 6 and U.byId.fline.filters[1] == "Category: Maps", "SHOWING 0 OF 6")
     -- a choice that leaves a drop-down's counts as they were logs no COUNTS line for it
     local nCat = count(L, "^COUNTS cat ")
     U.pickDropdown("f.cat", 1)
@@ -1190,8 +1190,8 @@ do -- setOptions after a search: the counts follow the search; two filters and a
     eq(U.optCounts("f.cat")[CAT_UI], 1, "CATEGORY UI within the search")
     U.pick("f.show", 2)
     U.pick("f.cat", CAT_UI)
-    eq(table.concat(U.byId.fline.filters, "|"), "SEARCH: clock|SHOW: ON|CATEGORY: USER INTERFACE", "the plates: the search, then the tab's drop-downs")
-    eq(count(L, "^FILTERS tab=installed shown=1 total=6 active=SEARCH: clock | SHOW: ON | CATEGORY: USER INTERFACE$"), 1, "FILTERS joins the plates with ' | '")
+    eq(table.concat(U.byId.fline.filters, "|"), "Search: clock|Show: On|Category: User Interface", "the plates: the search, then the tab's drop-downs")
+    eq(count(L, "^FILTERS tab=installed shown=1 total=6 active=Search: clock | Show: On | Category: User Interface$"), 1, "FILTERS joins the plates with ' | '")
 end
 
 do -- Clear by R: two filters and the search, focus on a row; R resets all, SHOWING 6 OF 6, no plate, focus stays.
@@ -1249,7 +1249,7 @@ do -- FOR base: 7 packages, 5 for this build: SHOWING 5 OF 5, no plate; ALL BUIL
     m:switchTab("browse")
     ok(U.byId.fline.shown == 5 and U.byId.fline.total == 5 and #U.byId.fline.filters == 0, "SHOWING 5 OF 5, no plate")
     U.pick("f.for", 3)
-    ok(U.byId.fline.shown == 7 and U.byId.fline.total == 7 and table.concat(U.byId.fline.filters, "|") == "FOR: ALL BUILDS", "ALL BUILDS: SHOWING 7 OF 7, FOR: ALL BUILDS")
+    ok(U.byId.fline.shown == 7 and U.byId.fline.total == 7 and table.concat(U.byId.fline.filters, "|") == "For: All Builds", "ALL BUILDS: SHOWING 7 OF 7, FOR: ALL BUILDS")
     eq(count(L, "^COUNTS for 5,5,7$"), 1, "COUNTS for")
     -- the quirk: a SCOPE picked on BROWSE no longer filters INSTALLED, and gets no plate there
     local U2, m2 = new()
@@ -1257,7 +1257,7 @@ do -- FOR base: 7 packages, 5 for this build: SHOWING 5 OF 5, no plate; ALL BUIL
     m2:switchTab("browse")
     U2.pick("f.scope", 3) -- HOST ONLY
     eq(visibleRows(U2), 1, "BROWSE, HOST ONLY: Way")
-    eq(table.concat(U2.byId.fline.filters, "|"), "SCOPE: HOST ONLY", "the plate SCOPE: HOST ONLY")
+    eq(table.concat(U2.byId.fline.filters, "|"), "Scope: Host Only", "the plate Scope: Host Only")
     m2:switchTab("installed")
     eq(visibleRows(U2), 6, "INSTALLED ignores SCOPE (the old quirk filtered it)")
     eq(#U2.byId.fline.filters, 0, "and shows no SCOPE plate")
@@ -1273,7 +1273,7 @@ do -- A search of spaces only filters nothing: no SEARCH plate, no CLEAR; a padd
     ok(U.byId.fline.shown == 6 and U.byId.fline.total == 6 and #U.byId.fline.filters == 0, "spaces only: SHOWING 6 OF 6, no plate (so no CLEAR)")
     ok(not U.clearKey(), "spaces only: R finds no CLEAR")
     U.typeText("q", "  clock  ")
-    eq(table.concat(U.byId.fline.filters, "|"), "SEARCH: clock", "a padded search: the plate trimmed")
+    eq(table.concat(U.byId.fline.filters, "|"), "Search: clock", "a padded search: the plate trimmed")
 end
 
 do -- Long search: the plate is cut to 64 characters ending in an ellipsis.
@@ -1282,14 +1282,14 @@ do -- Long search: the plate is cut to 64 characters ending in an ellipsis.
     U.typeText("q", string.rep("q", 64))
     local p = U.byId.fline.filters[1]
     eq(utf8.len(p), 64, "the plate: 64 characters")
-    eq(p, "SEARCH: " .. string.rep("q", 55) .. "\u{2026}", "SEARCH: then the text, cut, ending in the ellipsis")
-    eq(m:plate("SEARCH", "a\tb"), "SEARCH: a b", "a control character as a space")
+    eq(p, "Search: " .. string.rep("q", 55) .. "\u{2026}", "SEARCH: then the text, cut, ending in the ellipsis")
+    eq(m:plate("Search", "a\tb"), "Search: a b", "a control character as a space")
 end
 
 do -- No catalog: SHOW has no UPDATES option, BROWSE disabled.
     local U, m = new()
     m:open(data({ inv("A", { version = "1.0.0" }) }, {}, { catalog = false }), "en", SIZE)
-    eq(table.concat(U.optTexts("f.show"), "|"), "ALL|ON|OFF|PROBLEMS", "SHOW without UPDATES")
+    eq(table.concat(U.optTexts("f.show"), "|"), "All|On|Off|Problems", "SHOW without UPDATES")
     ok(U.byId.tabs.tabs[2].disabled, "BROWSE disabled")
 end
 
@@ -1306,7 +1306,7 @@ do -- An older core (no ui.dropdown / ui.filterline): one WARN, no drop-downs, n
     eq(visibleRows(U), 6, "the list")
     U.typeText("q", "clock")
     eq(visibleRows(U), 1, "the search works")
-    eq(count(L, "^FILTERS tab=installed shown=1 total=6 active=SEARCH: clock$"), 1, "FILTERS still logged")
+    eq(count(L, "^FILTERS tab=installed shown=1 total=6 active=Search: clock$"), 1, "FILTERS still logged")
     U.back("main")
     m:open(six(), "en", SIZE)
     eq(#W, 1, "still one WARN after another open")
