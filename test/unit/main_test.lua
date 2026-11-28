@@ -293,11 +293,11 @@ do -- Nucleus present: connect{ mod = "ModManager", need = ">=0.45.1" }, nothing
     eq(#W.writes, 0, "onFail writes nothing")
     restore()
 end
-do -- mod.json and main.lua: 0.13.0 installs with and needs Nucleus 0.45.1 (v2 story 14: core's drop-down and filter line,
+do -- mod.json and main.lua: 0.14.0 installs with and needs Nucleus 0.45.1 (v2 story 14: core's drop-down and filter line,
     -- with core.has as the honest gate).
     local mj = assert(realOpen(ROOT .. "/mod.json", "rb")):read("a")
     ok(mj:find('"version": ">=0.45.1"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.45.1")
-    ok(mj:find('"version": "0.13.0"', 1, true), "mod.json version 0.13.0")
+    ok(mj:find('"version": "0.14.0"', 1, true), "mod.json version 0.14.0")
     local src = assert(realOpen(MAIN, "rb")):read("a")
     ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.45.1", "ModManager"', 1, true), "main.lua NEED >=0.45.1 (core's drop-down and filter line)")
 end
