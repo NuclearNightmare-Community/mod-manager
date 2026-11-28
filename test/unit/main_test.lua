@@ -602,6 +602,33 @@ do -- Locked and pak rows: nothing changes, no file changes.
     restore()
 end
 
+do -- Story 16 (ds): the row's checkbox: shown for a toggleable mod only, a click is TURN OFF / ON, a refusal reverts.
+    local core, U = session()
+    local dep, base, nuc, pak = rowOf(U, "Mod Manager Dep"), rowOf(U, "Mod Manager Base"), rowOf(U, "Nucleus"), rowOf(U, "ModManagerPak")
+    local function cb(n) return U.byId["m" .. n .. ".cb"] end
+    local function mark(n) return U.byId["m" .. n .. ".sm"] end
+    ok(cb(dep).visible and cb(dep).checked == true and not mark(dep).visible, "story 16: a mod that switches shows a ticked checkbox, not the image")
+    ok(not cb(nuc).visible and mark(nuc).visible and mark(nuc).image.icon == "lock", "story 16: the always-on row keeps its lock image")
+    ok(not cb(pak).visible and mark(pak).visible, "story 16: a pak-fixed row keeps its image (no box)")
+    ok(U.toggle("m" .. dep .. ".cb"), "story 16: a click on Dep's checkbox")
+    eq(W.files[TXT], TXT0:gsub("ModManagerDep : 1", "ModManagerDep : 0"), "story 16: the click turned Dep off like TURN OFF")
+    eq(#lines("^%[ModManager%] TOGGLE ModManagerDep off$"), 1, "story 16: TOGGLE logged once")
+    eq(#lines("^%[ModManager%] ACTION toggle nuclearnightmare%-community%.mod%-manager%-dep$"), 1, "story 16: ACTION toggle logged")
+    dep = rowOf(U, "Mod Manager Dep")
+    ok(cb(dep).visible and cb(dep).checked == false and U.byId["m" .. dep .. ".sw"].text == "OFF AFTER RESTART", "story 16: the box shows the staged state (unticked)")
+    ok(U.toggle("m" .. dep .. ".cb"), "story 16: a second click")
+    eq(W.files[TXT], TXT0, "story 16: back on")
+    dep = rowOf(U, "Mod Manager Dep")
+    ok(cb(dep).checked == true, "story 16: ticked again")
+    -- a toggle that asks first (Dep needs Base): the box is real again while the confirm waits, and after BACK
+    local w0 = #W.writes
+    ok(U.toggle("m" .. base .. ".cb") and U.open.confirm, "story 16: Base has dependents: the confirm opens")
+    ok(cb(base).checked == true and #W.writes == w0, "story 16: the box shows the real state (still on) while it asks")
+    U.back("confirm")
+    ok(cb(base).checked == true, "story 16: BACK: still ticked")
+    restore()
+end
+
 -- ---------------------------------------------------------------- story 11: no ui work inside core's hook
 -- Core calls onChange / onClick inside a Blueprint hook; an asset load there (the first restart icon loads T_Restart)
 -- stalls the engine. The work runs on the next tick (W.queue, drain()); the fake's hookCalls records any ui.* call
@@ -2472,7 +2499,8 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     P = U.pad("main")
     for _ = 1, n - 1 do P.down() end
     tick()
-    eq(P.at(), "m" .. n .. ".act", "pad: on WhistleMute's row")
+    eq(P.at(), "m" .. n .. ".cb", "pad: on WhistleMute's row (its checkbox, the first focusable)")
+    eq(P.right(), "m" .. n .. ".act", "RIGHT: the row's button")
     eq(P.right(), "dp.cfg", "RIGHT: the panel's first action (CONFIGURE)")
     eq(P.right(), "dp.tog", "RIGHT: TURN OFF")
     eq(P.right(), "dp.un", "RIGHT: UNINSTALL")
@@ -2488,6 +2516,7 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     local base = rowOf(U2, "Mod Manager Base")
     local P2 = U2.pad("main")
     for _ = 1, base - 1 do P2.down() end
+    eq(P2.right(), "m" .. base .. ".act", "keys: RIGHT from the row's checkbox to its button")
     eq(P2.right(), "dp.cfg", "keys: RIGHT into the panel (CONFIGURE)")
     eq(P2.right(), "dp.tog", "keys: TURN OFF")
     P2.accept()
