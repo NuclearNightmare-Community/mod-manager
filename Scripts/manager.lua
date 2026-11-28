@@ -525,6 +525,15 @@ function Manager:makeRow(n)
     -- caption, centred on its mark by core; the row's tight gap, 12 units, before the tile)
     c.smSpec = { id = p .. ".sm", place = { row = c.row }, size = Manager.ICON, image = { icon = "checkbox-on" } }
     c.smH = ui.image.create(c.smSpec)
+    -- story 16 (user test pass item 9): a toggleable mod's mark is a real checkbox in the mark's place (made before the
+    -- word so it sits there); the image shows for the lock, a pak-fixed and a paused row. A click: the key at the click,
+    -- deferred, then the panel's TURN OFF / ON path (runToggle).
+    c.cbSpec = { id = p .. ".cb", place = { row = c.row }, size = Manager.ICON, checked = true, onChange = function()
+        local it = self.shown[n]
+        local key = it and it.key -- the item at the click: a refill before the deferred run must not act on another mod
+        later(self, "the row's checkbox", function() self:runToggle(key, n) end)
+    end }
+    c.cbH = ui.checkbox.create(c.cbSpec)
     c.swH = ui.text.create{ id = p .. ".sw", text = "", place = { row = c.row }, style = { font = "caption", minWidth = Manager.STATE_W } }
     c.icSpec = { id = p .. ".ic", text = "?", place = { row = c.row }, style = { font = "heading", minWidth = Manager.TILE, align = "center", background = Rows.PALETTE[1] } }
     c.icH = ui.text.create(c.icSpec)
@@ -554,7 +563,7 @@ function Manager:makeRow(n)
         if key then later(self, "the row's button", function() self:runAct(key) end) end
     end }
     c.actH = ui.button.create(c.actSpec)
-    for _, k in ipairs({ "sm", "sw", "sp", "tx", "fi", "ft", "wi" }) do c.vis[k] = true end
+    for _, k in ipairs({ "sm", "cb", "sw", "sp", "tx", "fi", "ft", "wi" }) do c.vis[k] = true end
     self.cells[n] = c
     self.made = n
     return c
@@ -730,7 +739,11 @@ function Manager:fillInstalledRow(c, it)
     end
     local word = self:str(def.word)
     if c.sw ~= word then ui.text.set(c.swH, word); c.sw = word end
-    cellShow(self, c, "sm", "image", c.smH, true)
+    -- story 16: a toggleable mod (not the lock, not a pak-fixed row, not paused) shows the real checkbox, ticked when on
+    local box = self:boxOf(it, sk)
+    cellShow(self, c, "sm", "image", c.smH, not box)
+    cellShow(self, c, "cb", "checkbox", c.cbH, box)
+    if box then ui.checkbox.set(c.cbH, Manager.STATE[sk].image.icon == "checkbox-on") end
     cellShow(self, c, "sw", "text", c.swH, true)
     fillTile(self, c, it)
     fillName(self, c, it)
@@ -755,7 +768,7 @@ end
 -- A BROWSE row: the tile, the name and version, the description, the state and primary category, the warning image.
 function Manager:fillBrowseRow(c, it)
     local ui = self.ui
-    for _, part in ipairs({ { "sm", "image", c.smH }, { "sw", "text", c.swH }, { "fi", "image", c.fiH }, { "ft", "text", c.ftH }, { "sp", "text", c.spH } }) do
+    for _, part in ipairs({ { "sm", "image", c.smH }, { "cb", "checkbox", c.cbH }, { "sw", "text", c.swH }, { "fi", "image", c.fiH }, { "ft", "text", c.ftH }, { "sp", "text", c.spH } }) do
         cellShow(self, c, part[1], part[2], part[3], false)
     end
     fillTile(self, c, it)
@@ -1289,7 +1302,8 @@ function Manager:focusFirst()
             self:fillPanel()
             self:applyPrompt()
         end
-        return self:focus(c.row)
+        -- story 16: the row's button, not the row (core would pick its first focusable, now the checkbox): A stays DETAILS
+        return self:focus(c.actH) or self:focus(c.row)
     end
     return false
 end
@@ -1336,6 +1350,31 @@ function Manager:runAct(key)
         if self.onConfigure then self.onConfigure(it.inv.key) end
     else
         self:details(it)
+    end
+end
+
+-- Story 16: does an INSTALLED row show the checkbox? Its mod switches (kind box), isn't paused and isn't always on.
+function Manager:boxOf(it, sk)
+    return it.inv ~= nil and Screen.toggleKind(it.inv) == "box" and sk ~= "paused" and sk ~= "always" and Manager.STATE[sk] ~= nil
+end
+
+-- Story 16: the row checkbox's click, after core's hook: the same path as the panel's TURN OFF / ON (onToggle: refused
+-- toggles, the confirm window and paused / staged rows behave as there). The item is found again by its key at the click;
+-- a changed list runs nothing (MOD LIST CHANGED). Either way the box shows row n's real state again afterwards (a
+-- refused or confirm-waiting toggle reverts; an applied one is already refilled).
+function Manager:runToggle(key, n)
+    local it = key and self:itemOf(key)
+    if not it then
+        self:setMessage(self:str("modListChanged"))
+        info(self, "ACTION stale %s", key and Catalog.token(key) or "-")
+    else
+        info(self, "ACTION toggle %s", Catalog.token(it.logId))
+        if self.onToggle and it.inv then self.onToggle(it.inv.key) end
+    end
+    local c, now = self.cells[n], self.shown[n]
+    if c and now and c.vis.cb and self.tab == "installed" then
+        local sk = now.stateKey or Rows.stateColumn(now) or "on"
+        if self:boxOf(now, sk) then self.ui.checkbox.set(c.cbH, Manager.STATE[sk].image.icon == "checkbox-on") end
     end
 end
 

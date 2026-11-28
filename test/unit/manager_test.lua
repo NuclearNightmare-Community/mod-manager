@@ -205,8 +205,8 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
         local id = c.args[1] and type(c.args[1]) == "table" and c.args[1].id
         if c.name:find("%.create$") and c.args[1].place and c.args[1].place.row == r1.handle and not seen[id] then seen[id] = true order[#order + 1] = id end
     end
-    eq(table.concat(order, ","), "m1.sm,m1.sw,m1.ic,m1.im,m1.nm,m1.vr,m1.sp,m1.tx,m1.fi,m1.ft,m1.w,m1.act",
-        "the row: state column, tile, name, version, spacer, flag, button")
+    eq(table.concat(order, ","), "m1.sm,m1.cb,m1.sw,m1.ic,m1.im,m1.nm,m1.vr,m1.sp,m1.tx,m1.fi,m1.ft,m1.w,m1.act",
+        "the row: state column (mark, checkbox, word), tile, name, version, spacer, flag, button")
     -- exactly one button per row
     local buttons = 0
     for _, e in pairs(U.byId) do if e.kind == "button" and e.place and e.place.row == r1.handle then buttons = buttons + 1 end end
@@ -260,7 +260,7 @@ do -- UI design system story 4: the first row takes the focus again a moment aft
     m:open(standard(), "en", SIZE)
     U.hover("m2")
     timers[2].fn()
-    eq(U.focused, "m2.act", "another row took it meanwhile: left there")
+    eq(U.focused, "m2.cb", "another row took it meanwhile: left there (core: the row's first focusable, its checkbox)")
     U.back("main")
     m:open(standard(), "en", SIZE)
     U.focused = "tabs"
@@ -409,7 +409,7 @@ do -- The panel follows onFocus (keys, hover, core.ui.focus), once per row chang
     local P = U.pad("main")
     eq(P.at(), "m1.act", "the pad starts on row 1")
     local panels = count(L, "^PANEL ")
-    eq(P.down(), "m2.act", "DOWN: row 2")
+    eq(P.down(), "m2.cb", "DOWN: row 2 (its checkbox, the first focusable)")
     eq(#U.hookCalls, 0, "onFocus does no ui work inside the hook")
     drain(m)
     eq(U.byId["dp.title"].text, "HUD Clock", "the panel follows DOWN")
@@ -587,6 +587,42 @@ do -- A row's button: INSTALL / UPDATE / CONFIGURE / DETAILS by the item at the 
     eq(U.byId.msg.text, "MOD LIST CHANGED", "stale: the message")
 end
 
+do -- Story 16 (ds): the row checkbox: for a mod that switches only; a click runs onToggle with the item's key; a refusal
+   -- reverts the box; a changed list runs nothing (MOD LIST CHANGED).
+    local U, m, L = new{ queue = true }
+    local got = {}
+    m.onToggle = function(k) got[#got + 1] = k end
+    m:open(standard(), "en", SIZE)
+    drain(m)
+    ok(not U.byId["m1.cb"].visible and U.byId["m1.sm"].visible and U.byId["m1.sm"].image.icon == "lock", "story 16: the lock row keeps its image")
+    ok(U.byId["m2.cb"].visible and not U.byId["m2.sm"].visible and U.byId["m2.cb"].checked == false, "story 16: an off mod shows an unticked checkbox")
+    ok(not U.byId["m3.cb"].visible and U.byId["m3.sm"].visible, "story 16: a pak-fixed row keeps its image, no box")
+    ok(U.toggle("m2.cb"), "story 16: a click on the box")
+    eq(#got, 0, "story 16: nothing runs inside the hook")
+    drain(m)
+    eq(table.concat(got, ","), "hudclock", "story 16: onToggle(inv.key) with the item at the click")
+    eq(count(L, "^ACTION toggle x%.hud%-clock$"), 1, "story 16: ACTION toggle logged")
+    eq(U.byId["m2.cb"].checked, false, "story 16: a refused toggle (the state unchanged): the box is unticked again")
+    -- paused: the image, not the box
+    local dp = standard()
+    dp.isPaused, dp.paused = true, { hudclock = true }
+    m.d = dp
+    m:fill()
+    ok(not U.byId["m2.cb"].visible and U.byId["m2.sm"].visible, "story 16: a paused row keeps its image")
+    m.d = standard()
+    m:fill(); drain(m)
+    ok(U.byId["m2.cb"].visible, "story 16: the box is back after resume")
+    -- stale: the row's mod is gone at the deferred run
+    U.toggle("m2.cb")
+    local d = standard()
+    table.remove(d.inv, 2)
+    m.d = d
+    m:fill()
+    drain(m)
+    eq(#got, 1, "story 16: stale: nothing ran")
+    eq(U.byId.msg.text, "MOD LIST CHANGED", "story 16: stale: the message")
+end
+
 do -- A revoked row: REVOKED in red, the red warning image; with a fix UPDATE, without DETAILS -> the revoked window.
     local revoked = { revoked = { { id = "x.hud-clock", version = "0.2.0", sha256 = string.rep("a", 64), reason = "Broken.", action = "disable" } } }
     local invRows = { inv("HudClock", { id = "x.hud-clock", name = "HUD Clock", version = "0.2.0", settings = true }) }
@@ -734,7 +770,7 @@ do -- The elements: m<n>.im next to the tile (hidden), dp.tile and dp.im above d
         local id = c.args[1] and c.args[1].id
         if c.name:find("%.create$") and c.args[1].place and c.args[1].place.row == U.byId.m1.handle and not seen[id] then seen[id] = true order[#order + 1] = id end
     end
-    eq(table.concat(order, ","), "m1.sm,m1.sw,m1.ic,m1.im,m1.nm,m1.vr,m1.sp,m1.tx,m1.fi,m1.ft,m1.w,m1.act", "the row's children: the tile, then the icon")
+    eq(table.concat(order, ","), "m1.sm,m1.cb,m1.sw,m1.ic,m1.im,m1.nm,m1.vr,m1.sp,m1.tx,m1.fi,m1.ft,m1.w,m1.act", "the row's children: the tile, then the icon")
     local pOrder = {}
     for _, c in ipairs(U.calls) do if c.name:find("%.create$") and c.args[1].place and c.args[1].place.panel == U.byId.dp.handle then pOrder[#pOrder + 1] = c.args[1].id end end
     eq(table.concat(pOrder, ",", 1, 2), "dp.hd,dp.d1", "the panel: a row dp.hd above the description")
@@ -1160,12 +1196,12 @@ do -- Clear by R: two filters and the search, focus on a row; R resets all, SHOW
     U.typeText("q", "u")
     eq(#U.byId.fline.filters, 3, "three plates")
     m:focus(U.byId.m2.handle)
-    eq(U.focused, "m2.act", "focus on row 2")
+    eq(U.focused, "m2.cb", "focus on row 2")
     ok(U.clearKey(), "R: core's NavKey 5 runs CLEAR")
     ok(m.filters.show == "all" and m.filters.cat == nil and m.filters.q == "" and m.filters["for"] == "game", "every filter and the search back to its default")
     ok(U.byId["f.show"].index == 1 and U.byId["f.cat"].index == 1 and U.byId.q.text == "", "the drop-downs and the box show it")
     ok(U.byId.fline.shown == 6 and U.byId.fline.total == 6 and #U.byId.fline.filters == 0, "SHOWING 6 OF 6, no plates (so no CLEAR)")
-    eq(U.focused, "m2.act", "focus stays on its row")
+    eq(U.focused, "m2.cb", "focus stays on its row")
     eq(count(L, "^CLEAR tab=installed$"), 1, "CLEAR logged")
     ok(count(L, "^FILTERS tab=installed shown=6 total=6 active=%-$") >= 1, "FILTERS after the clear: active=-")
     ok(not U.clearKey(), "R with no filter: nothing (core shows no CLEAR)")
