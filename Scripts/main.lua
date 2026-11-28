@@ -1018,7 +1018,7 @@ local function start(core)
     -- ---------------------------------------------------------------- v2 story 5: INSTALL; v2 story 6: UPDATE, UNINSTALL
     local stageApi = catalogApi and type(catalogApi.stage) == "function" and catalogApi.stage or nil
     local unstageApi = catalogApi and type(catalogApi.unstage) == "function" and catalogApi.unstage or nil
-    local function upper(s) return (Catalog.clean(s or "", 64):upper()) end
+    local function named(s) return (Catalog.clean(s or "", 64)) end -- story 18: a name keeps its own case (the strings are no longer upper case)
     local function say(text)
         mgr:setMessage(text)
         view:setRevokedMessage(text) -- v2 story 6: the revoked window's message line (when it was made)
@@ -1070,7 +1070,7 @@ local function start(core)
             return
         end
         local lang = S.language()
-        local text = n == 1 and S.fmt("oneRevoked", lang, upper(list[1].name), Catalog.clean(list[1].version or "-", 64)) or S.fmt("manyRevoked", lang, n)
+        local text = n == 1 and S.fmt("oneRevoked", lang, named(list[1].name), Catalog.clean(list[1].version or "-", 64)) or S.fmt("manyRevoked", lang, n)
         text = Screen.cut(text, Screen.MAX_TEXT)
         if not tn.shown then
             local place = { host = "menu", corner = "top-right" }
@@ -1161,7 +1161,7 @@ local function start(core)
         if why == "changes staged" then mgr:setMessage(fmt("restartFirst"))
         elseif why == "switch staged" then mgr:setMessage(fmt("switchStaged"))
         elseif why == "nothing to pause" then mgr:setMessage(fmt("nothingToPause"))
-        else mgr:setMessage(fmt("pauseRefused", upper(reason))) end
+        else mgr:setMessage(fmt("pauseRefused", named(reason))) end
     end
     -- PAUSE MODS (after core's hook): the pause, staged for the next exit; then core's helper waits (afterStaged).
     function pz.disable()
@@ -1323,9 +1323,9 @@ local function start(core)
             log.info("%s refuse %s reason=%s", tag, id, Catalog.token(why))
             info = info or {}
             if why == "unsatisfiable" and info.dep then
-                say(fmt(kind == "update" and "cantUpdateNeeds" or "cantInstallNeeds", upper(info.name), upper(info.dep), Catalog.clean(info.need or "", 64)))
+                say(fmt(kind == "update" and "cantUpdateNeeds" or "cantInstallNeeds", named(info.name), named(info.dep), Catalog.clean(info.need or "", 64)))
             else
-                say(fmt(kind == "update" and "cantUpdate" or "cantInstall", upper(info.name or id), upper(why)))
+                say(fmt(kind == "update" and "cantUpdate" or "cantInstall", named(info.name or id), named(why)))
             end
             return
         end
@@ -1334,18 +1334,18 @@ local function start(core)
         for i, e in ipairs(set) do
             bytes = bytes + (e.size or 0)
             if i < #set then
-                also[#also + 1] = e.flag == "update" and fmt("alsoUpdate", upper(e.name), Catalog.clean(e.version, 64), Catalog.clean(e.from or "-", 64))
-                    or fmt("alsoNew", upper(e.name), Catalog.clean(e.version, 64))
+                also[#also + 1] = e.flag == "update" and fmt("alsoUpdate", named(e.name), Catalog.clean(e.version, 64), Catalog.clean(e.from or "-", 64))
+                    or fmt("alsoNew", named(e.name), Catalog.clean(e.version, 64))
             end
         end
         local more = #also > Browse.INSTALL_LINES and #also - Browse.INSTALL_LINES or nil
         while #also > Browse.INSTALL_LINES do table.remove(also) end
         local size = Catalog.sizeText(bytes)
-        ins.ask = { kind = kind, id = id, name = upper(target.name), set = set }
+        ins.ask = { kind = kind, id = id, name = named(target.name), set = set }
         log.info("%s ask %s set=%s", tag, id, setLog(set))
         local title = kind == "update"
-            and fmt("updateTitle", upper(target.name), Catalog.clean(row.installedVersion ~= "" and row.installedVersion or "-", 64), Catalog.clean(target.version, 64))
-            or fmt("installTitle", upper(target.name), Catalog.clean(target.version, 64))
+            and fmt("updateTitle", named(target.name), Catalog.clean(row.installedVersion ~= "" and row.installedVersion or "-", 64), Catalog.clean(target.version, 64))
+            or fmt("installTitle", named(target.name), Catalog.clean(target.version, 64))
         browse.lang = view.lang
         browse:openInstall{ title = title, also = also, more = more, size = fmt("downloadSize", fmt(size.key, size.n)),
             okLabel = S.get(kind == "update" and "update" or "install", view.lang) }
@@ -1362,15 +1362,15 @@ local function start(core)
         if not set then
             log.info("UPDATEALL refuse reason=%s", Catalog.token(why))
             info = info or {}
-            if why == "unsatisfiable" and info.dep then say(fmt("cantUpdateNeeds", upper(info.name), upper(info.dep), Catalog.clean(info.need or "", 64)))
-            else say(fmt("cantUpdate", upper(info.name or "-"), upper(why))) end
+            if why == "unsatisfiable" and info.dep then say(fmt("cantUpdateNeeds", named(info.name), named(info.dep), Catalog.clean(info.need or "", 64)))
+            else say(fmt("cantUpdate", named(info.name or "-"), named(why))) end
             return
         end
         local also, bytes = {}, 0
         for _, e in ipairs(set) do
             bytes = bytes + (e.size or 0)
-            also[#also + 1] = e.flag == "update" and fmt("alsoUpdate", upper(e.name), Catalog.clean(e.version, 64), Catalog.clean(e.from or "-", 64))
-                or fmt("alsoNew", upper(e.name), Catalog.clean(e.version, 64))
+            also[#also + 1] = e.flag == "update" and fmt("alsoUpdate", named(e.name), Catalog.clean(e.version, 64), Catalog.clean(e.from or "-", 64))
+                or fmt("alsoNew", named(e.name), Catalog.clean(e.version, 64))
         end
         local more = #also > Browse.INSTALL_LINES and #also - Browse.INSTALL_LINES or nil
         while #also > Browse.INSTALL_LINES do table.remove(also) end
@@ -1417,7 +1417,7 @@ local function start(core)
     -- At most MAX_NEEDED_BY names, then AND <n> MORE.
     local function neededBy(names)
         local shown = {}
-        for i = 1, math.min(#names, MAX_NEEDED_BY) do shown[i] = upper(names[i]) end
+        for i = 1, math.min(#names, MAX_NEEDED_BY) do shown[i] = named(names[i]) end
         local text = table.concat(shown, ", ")
         if #names > MAX_NEEDED_BY then text = fmt("andMoreNames", text, #names - MAX_NEEDED_BY) end
         return text
@@ -1440,10 +1440,10 @@ local function start(core)
                 bytes = bytes + #d + 1
             end
             log.info("UNINSTALL refuse %s needed-by=%s", id, table.concat(idLog, ","))
-            say(fmt("cantUninstall", upper(row.name), neededBy(names)))
+            say(fmt("cantUninstall", named(row.name), neededBy(names)))
             return
         end
-        unAsk = { id = id, version = row.installedVersion, name = upper(row.name) }
+        unAsk = { id = id, version = row.installedVersion, name = named(row.name) }
         log.info("UNINSTALL ask %s", id)
         browse.lang = view.lang
         browse:openUninstall{ title = fmt("uninstallTitle", unAsk.name, Catalog.clean(row.installedVersion, 64)) }

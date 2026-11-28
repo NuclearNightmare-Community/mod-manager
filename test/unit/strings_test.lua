@@ -10,108 +10,146 @@ local function ok(cond, name, detail)
 end
 local function eq(got, want, name) ok(got == want, name, "got " .. tostring(got) .. ", want " .. tostring(want)) end
 
--- English: every string the spec names, upper case.
-local want = { manage = "MANAGE MODS", title = "MOD MANAGER", version = "VERSION", on = "ON", off = "OFF",
-    configure = "CONFIGURE", nucleus = "NUCLEUS", gameBuild = "GAME BUILD", unmanaged = "UNMANAGED", unknown = "-",
+-- English: every string the spec names, spelled by the capitalization rule (below).
+local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version", on = "On", off = "Off",
+    configure = "CONFIGURE", nucleus = "Nucleus", gameBuild = "Game Build", unmanaged = "Unmanaged", unknown = "-",
     -- story 6
-    pakFixed = "BLUEPRINT MODS CAN'T BE SWITCHED FROM THE GAME YET",
-    madeFor = "MADE FOR GAME %s (BUILD %s). THIS GAME: %s (BUILD %s).",
-    needsMissing = "NEEDS %s", needsOff = "NEEDS %s", needsVersion = "NEEDS %s",
-    turnsOn = "TURNS ON AFTER A RESTART", turnsOff = "TURNS OFF AFTER A RESTART", settingRestart = "A SETTING APPLIES AFTER A RESTART",
-    confirm = "TURN OFF %s? %s NEED IT.", andMore = "%s AND %d MORE", turnOff = "TURN OFF",
-    couldNotSave = "COULD NOT SAVE THE CHANGE", banner = "CHANGES APPLY AFTER A RESTART.", quit = "QUIT GAME",
-    alert = "NUCLEUS %s WAS MADE FOR GAME %s. THIS GAME IS %s. MODS MAY NOT WORK UNTIL NUCLEUS IS UPDATED.",
-    gameAt = "%s (BUILD %s)", appliesAfterRestart = "APPLIES AFTER A RESTART", lobbyOnly = "CAN ONLY BE CHANGED IN A LOBBY",
-    setBy = "SET BY %s", notSaved = "NOT SAVED (%s)", noSettings = "NO SETTINGS",
+    pakFixed = "Blueprint mods can't be switched from the game yet",
+    madeFor = "Made for game %s (build %s). This game: %s (build %s).",
+    needsMissing = "Needs %s", needsOff = "Needs %s", needsVersion = "Needs %s",
+    turnsOn = "Turns on after a restart", turnsOff = "Turns off after a restart", settingRestart = "A setting applies after a restart",
+    confirm = "Turn off %s? %s need it.", andMore = "%s and %d more", turnOff = "TURN OFF",
+    couldNotSave = "Could not save the change", banner = "Changes apply after a restart.", quit = "QUIT GAME",
+    alert = "Nucleus %s was made for game %s. This game is %s. Mods may not work until Nucleus is updated.",
+    gameAt = "%s (build %s)", appliesAfterRestart = "Applies after a restart", lobbyOnly = "Can only be changed in a lobby",
+    setBy = "Set by %s", notSaved = "Not saved (%s)", noSettings = "No settings",
     -- story 8
-    restart = "RESTART NOW", cantRestart = "CAN'T RESTART: USE QUIT GAME AND START THE GAME AGAIN.",
+    restart = "RESTART NOW", cantRestart = "Can't restart: use QUIT GAME and start the game again.",
     -- v2 story 3
-    applied = "THE STAGED CHANGE WAS APPLIED.",
-    applyFailed = "A STAGED CHANGE COULD NOT BE APPLIED (%s). IT IS TRIED AGAIN AT THE NEXT RESTART.",
-    applyDropped = "A STAGED CHANGE COULD NOT BE APPLIED AND WAS DROPPED.",
+    applied = "The staged change was applied.",
+    applyFailed = "A staged change could not be applied (%s). It is tried again at the next restart.",
+    applyDropped = "A staged change could not be applied and was dropped.",
     -- story 12
-    scopeLabel = "RUNS ON",
-    scopeHost = "HOST ONLY", scopeHostMeans = "ONLY THE HOST NEEDS IT; PLAYERS WHO JOIN DON'T",
-    scopeClient = "JUST YOU", scopeClientMeans = "WORKS ON ITS OWN, WHETHER YOU HOST OR JOIN",
-    scopeHostPlus = "HOST, PLAYERS OPTIONAL", scopeHostPlusMeans = "THE HOST NEEDS IT; PLAYERS WHO HAVE IT GET MORE",
-    scopeBoth = "HOST AND PLAYERS", scopeBothMeans = "THE HOST AND EVERY PLAYER NEED IT",
-    scopeUnknown = "UNKNOWN", scopeUnknownMeans = "THIS MOD DOESN'T SAY WHERE IT RUNS",
+    scopeLabel = "Runs On",
+    scopeHost = "Host Only", scopeHostMeans = "Only the host needs it; players who join don't",
+    scopeClient = "Just You", scopeClientMeans = "Works on its own, whether you host or join",
+    scopeHostPlus = "Host, Players Optional", scopeHostPlusMeans = "The host needs it; players who have it get more",
+    scopeBoth = "Host and Players", scopeBothMeans = "The host and every player need it",
+    scopeUnknown = "Unknown", scopeUnknownMeans = "This mod doesn't say where it runs",
     -- v2 story 4: Browse and Details
-    searchHint = "TYPE TO SEARCH",
-    searchTip = "WORDS IN THE NAME OR DESCRIPTION", category = "CATEGORY", scopeFilter = "SCOPE", forFilter = "FOR",
-    all = "ALL",
-    forGame = "THIS GAME", forReady = "READY TO RUN", forAll = "ALL BUILDS",
-    stInstalled = "INSTALLED", stConflict = "CONFLICT", stAvailable = "NOT INSTALLED",
-    stOtherBuild = "OTHER BUILD", needsCore = "NEEDS NUCLEUS %s", details = "DETAILS", refresh = "REFRESH",
-    catalogUpdated = "CATALOG UPDATED %s", revocationsChecked = "REVOCATIONS CHECKED %s",
-    justNow = "JUST NOW", hoursAgo = "%d HOURS AGO", daysAgo = "%d DAYS AGO", offline = "OFFLINE: SAVED CATALOG",
-    checking = "CHECKING CATALOG...", unavailable = "CATALOG UNAVAILABLE. CHECK YOUR CONNECTION AND PRESS REFRESH.",
-    refused = "CATALOG REFUSED (%s)", tooNew = "CATALOG NEEDS A NEWER MOD MANAGER", catalogError = "CATALOG ERROR",
-    busy = "CATALOG BUSY", buildUnknown = "GAME BUILD UNKNOWN", noMatch = "NO MODS MATCH",
-    needsNone = "NOTHING ELSE", andMoreNeeds = "AND %d MORE",
+    searchHint = "Type to search",
+    searchTip = "Words in the name or description", category = "Category", scopeFilter = "Scope", forFilter = "For",
+    all = "All",
+    forGame = "This Game", forReady = "Ready to Run", forAll = "All Builds",
+    stInstalled = "Installed", stConflict = "Conflict", stAvailable = "Not installed",
+    stOtherBuild = "Other build", needsCore = "Needs Nucleus %s", details = "DETAILS", refresh = "REFRESH",
+    catalogUpdated = "Catalog updated %s", revocationsChecked = "Revocations checked %s",
+    justNow = "just now", hoursAgo = "%d hours ago", daysAgo = "%d days ago", offline = "Offline: saved catalog",
+    checking = "Checking catalog...", unavailable = "Catalog unavailable. Check your connection and press REFRESH.",
+    refused = "Catalog refused (%s)", tooNew = "Catalog needs a newer Mod Manager", catalogError = "Catalog error",
+    busy = "Catalog busy", buildUnknown = "Game build unknown", noMatch = "No mods match",
+    needsNone = "Nothing else", andMoreNeeds = "And %d more",
 
-    ["cat.gameplay"] = "GAMEPLAY", ["cat.content"] = "CONTENT", ["cat.visuals"] = "VISUALS", ["cat.audio"] = "AUDIO",
-    ["cat.ui"] = "USER INTERFACE", ["cat.qol"] = "QUALITY OF LIFE", ["cat.tools"] = "UTILITIES & TOOLS",
-    ["cat.library"] = "LIBRARIES & FRAMEWORKS", ["cat.performance"] = "PERFORMANCE & OPTIMIZATION",
-    ["cat.multiplayer"] = "MULTIPLAYER & NETWORKING", ["cat.localization"] = "LOCALIZATION", ["cat.overhaul"] = "OVERHAULS",
-    ["cat.bug-fixes"] = "BUG FIXES", ["cat.maps"] = "MAPS",
+    ["cat.gameplay"] = "Gameplay", ["cat.content"] = "Content", ["cat.visuals"] = "Visuals", ["cat.audio"] = "Audio",
+    ["cat.ui"] = "User Interface", ["cat.qol"] = "Quality of Life", ["cat.tools"] = "Utilities & Tools",
+    ["cat.library"] = "Libraries & Frameworks", ["cat.performance"] = "Performance & Optimization",
+    ["cat.multiplayer"] = "Multiplayer & Networking", ["cat.localization"] = "Localization", ["cat.overhaul"] = "Overhauls",
+    ["cat.bug-fixes"] = "Bug Fixes", ["cat.maps"] = "Maps",
     -- v2 story 5: INSTALL
-    install = "INSTALL", pendingRestart = "PENDING RESTART", installTitle = "INSTALL %s %s?", alsoInstalls = "ALSO INSTALLS:",
-    alsoNew = "%s %s (NEW)", alsoUpdate = "%s %s (UPDATE FROM %s)", alsoMore = "AND %d MORE", downloadSize = "DOWNLOAD %s",
-    sizeKB = "%d KB", sizeMB = "%s MB", downloading = "DOWNLOADING %s...", installsOnRestart = "%s INSTALLS WHEN THE GAME RESTARTS",
-    installRefused = "INSTALL REFUSED (%s)", installFailed = "INSTALL FAILED", cantInstallNeeds = "CAN'T INSTALL: %s NEEDS %s %s",
-    cantInstall = "CAN'T INSTALL %s (%s)",
+    install = "INSTALL", pendingRestart = "Pending restart", installTitle = "Install %s %s?", alsoInstalls = "Also installs:",
+    alsoNew = "%s %s (new)", alsoUpdate = "%s %s (update from %s)", alsoMore = "And %d more", downloadSize = "Download %s",
+    sizeKB = "%d KB", sizeMB = "%s MB", downloading = "Downloading %s...", installsOnRestart = "%s installs when the game restarts",
+    installRefused = "Install refused (%s)", installFailed = "Install failed", cantInstallNeeds = "Can't install: %s needs %s %s",
+    cantInstall = "Can't install %s (%s)",
     -- v2 story 6: UPDATE, revocations, UNINSTALL
-    update = "UPDATE", updateTitle = "UPDATE %s %s → %s?", updatesOnRestart = "%s UPDATES WHEN THE GAME RESTARTS",
-    updateRefused = "UPDATE REFUSED (%s)", updateFailed = "UPDATE FAILED", cantUpdateNeeds = "CAN'T UPDATE: %s NEEDS %s %s",
-    cantUpdate = "CAN'T UPDATE %s (%s)", stRevoked = "REVOKED", revokedTip = "REVOKED: %s",
+    update = "UPDATE", updateTitle = "Update %s %s → %s?", updatesOnRestart = "%s updates when the game restarts",
+    updateRefused = "Update refused (%s)", updateFailed = "Update failed", cantUpdateNeeds = "Can't update: %s needs %s %s",
+    cantUpdate = "Can't update %s (%s)", stRevoked = "Revoked", revokedTip = "Revoked: %s",
     review = "REVIEW",
-    oneRevoked = "%s %s WAS REVOKED", manyRevoked = "%d INSTALLED MODS WERE REVOKED", revokedTitle = "REVOKED MODS",
-    updateTo = "UPDATE TO %s", noReason = "NO REASON GIVEN", uninstall = "UNINSTALL", uninstallTitle = "UNINSTALL %s %s?",
-    uninstallLine = "REMOVES ITS FILES AND ITS MODS.TXT LINE", cantUninstall = "CAN'T UNINSTALL %s: NEEDED BY %s",
-    andMoreNames = "%s AND %d MORE", removedOnRestart = "%s IS REMOVED WHEN THE GAME RESTARTS",
-    uninstallRefused = "UNINSTALL REFUSED (%s)", uninstallFailed = "UNINSTALL FAILED", removing = "REMOVING %s...",
+    oneRevoked = "%s %s was revoked", manyRevoked = "%d installed mods were revoked", revokedTitle = "Revoked Mods",
+    updateTo = "UPDATE TO %s", noReason = "No reason given", uninstall = "UNINSTALL", uninstallTitle = "Uninstall %s %s?",
+    uninstallLine = "Removes its files and its mods.txt line", cantUninstall = "Can't uninstall %s: needed by %s",
+    andMoreNames = "%s and %d more", removedOnRestart = "%s is removed when the game restarts",
+    uninstallRefused = "Uninstall refused (%s)", uninstallFailed = "Uninstall failed", removing = "Removing %s...",
     -- v2 story 9: the one window (layout D)
-    tabInstalled = "INSTALLED", tabBrowse = "BROWSE", stUpdateArrow = "UPDATE %s → %s", stOff = "OFF",
-    dpFor = "FOR GAME %s", whoNeedsCaption = "WHO NEEDS IT",
+    tabInstalled = "INSTALLED", tabBrowse = "BROWSE", stUpdateArrow = "Update %s → %s", stOff = "Off",
+    dpFor = "For game %s", whoNeedsCaption = "Who Needs It",
     -- UI design system story 4: the panel's eyebrow, Configure's eyebrow, note line and key hints
-    eyebrow = "FIELD TERMINAL MODIFICATIONS", configureEyebrow = "CONFIGURE", cfgNote = "CHANGES APPLY AT ONCE.",
+    eyebrow = "FIELD TERMINAL MODIFICATIONS", configureEyebrow = "CONFIGURE", cfgNote = "Changes apply at once.",
     change = "CHANGE", resetRow = "RESET ROW", resetAll = "RESET ALL",
-    source = "SOURCE: %s", noModSelected = "NO MOD SELECTED", modListChanged = "MOD LIST CHANGED", turnOn = "TURN ON",
+    source = "Source: %s", noModSelected = "No mod selected", modListChanged = "Mod list changed", turnOn = "TURN ON",
     hideDetails = "HIDE DETAILS", showDetails = "SHOW DETAILS", search = "SEARCH", tabs = "TABS",
     -- v2 story 11, worded by v2 story 13: pausing mods
     pauseMods = "PAUSE MODS", resumeMods = "RESUME MODS", modsPaused = "MODS PAUSED (%d) · RESUME",
-    pausedBanner = "MODS PAUSED: ONLY NUCLEUS AND MOD MANAGER RUN.", paused = "PAUSED", pausedTip = "PAUSED: RESUME MODS TURNS IT BACK ON.",
-    restartFirst = "RESTART FIRST: OTHER CHANGES WAIT FOR A RESTART.", switchStaged = "THE MODS SWITCH AT THE NEXT RESTART. RESTART FIRST.",
-    pauseStaged = "%d MODS PAUSE WHEN THE GAME RESTARTS.", resumeStaged = "%d MODS RESUME WHEN THE GAME RESTARTS.",
-    nothingToPause = "NO MODS ARE ON: NOTHING TO PAUSE", pauseRefused = "COULD NOT SWITCH THE MODS (%s)",
+    pausedBanner = "Mods paused: only Nucleus and Mod Manager run.", paused = "Paused", pausedTip = "Paused: RESUME MODS turns it back on.",
+    restartFirst = "Restart first: other changes wait for a restart.", switchStaged = "The mods switch at the next restart. Restart first.",
+    pauseStaged = "%d mods pause when the game restarts.", resumeStaged = "%d mods resume when the game restarts.",
+    nothingToPause = "No mods are on: nothing to pause", pauseRefused = "Could not switch the mods (%s)",
     -- v2 story 13: the state column, the flags, SHOW, UPDATE ALL, the count, the needs in words, the always-on lines, UNDO
-    stateAlways = "ALWAYS ON", stateOn = "ON", stateOff = "OFF", statePaused = "PAUSED",
-    stateOnAfter = "ON AFTER RESTART", stateOffAfter = "OFF AFTER RESTART",
-    flagStaged = "AFTER RESTART", flagRevoked = "REVOKED", flagNeeds = "NEEDS", flagUpdate = "UPDATE",
-    flagStagedTip = "A STAGED INSTALL, UPDATE OR UNINSTALL APPLIES AFTER A RESTART.", flagUpdateTip = "UPDATE AVAILABLE: %s → %s.",
-    showFilter = "SHOW", showAll = "ALL", showOn = "ON", showOff = "OFF", showUpdates = "UPDATES", showProblems = "PROBLEMS",
-    updateAll = "UPDATE ALL (%d)", updateAllTitle = "UPDATE %d MODS?", updateAllOnRestart = "%d MODS UPDATE WHEN THE GAME RESTARTS",
-    countAll = "%d MODS", plate = "%s: %s", needsHeading = "NEEDS",
-    needOrLater = "%s %s OR LATER", needHave = "%s · YOU HAVE %s", needMissing = "%s · NOT INSTALLED",
-    needOff = "%s · TURNED OFF", needUnknown = "%s · UNKNOWN VERSION NEED",
-    needFloor = "MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE",
-    alwaysCore = "ALWAYS ON: OTHER MODS NEED IT. REMOVE IT WITH THE INSTALLER.",
-    alwaysSelf = "ALWAYS ON: IT RUNS THIS WINDOW. REMOVE IT WITH THE INSTALLER.", undo = "UNDO" }
+    stateAlways = "Always on", stateOn = "On", stateOff = "Off", statePaused = "Paused",
+    stateOnAfter = "On after restart", stateOffAfter = "Off after restart",
+    flagStaged = "After restart", flagRevoked = "Revoked", flagNeeds = "Needs", flagUpdate = "Update",
+    flagStagedTip = "A staged install, update or uninstall applies after a restart.", flagUpdateTip = "Update available: %s → %s.",
+    showFilter = "Show", showAll = "All", showOn = "On", showOff = "Off", showUpdates = "Updates", showProblems = "Problems",
+    updateAll = "UPDATE ALL (%d)", updateAllTitle = "Update %d Mods?", updateAllOnRestart = "%d mods update when the game restarts",
+    countAll = "%d mods", plate = "%s: %s", needsHeading = "Needs",
+    needOrLater = "%s %s or later", needHave = "%s · you have %s", needMissing = "%s · not installed",
+    needOff = "%s · turned off", needUnknown = "%s · unknown version need",
+    needFloor = "Made for an older Nucleus: this mod needs an update",
+    alwaysCore = "Always on: other mods need it. Remove it with the installer.",
+    alwaysSelf = "Always on: it runs this window. Remove it with the installer.", undo = "UNDO", searchLabel = "Search" }
 for k, v in pairs(want) do eq(S.TABLES.en[k], v, "en." .. k) end
 for k, v in pairs(S.TABLES.en) do
     ok(want[k] ~= nil, "en." .. k .. " is a string the spec names")
-    local words = v:gsub("%%[sd]", "")
-    eq(words:upper(), words, "en." .. k .. " is upper case (apart from its %s/%d)")
     local _, n = v:gsub("%%", "")
     local _, m = v:gsub("%%[sd]", "")
     eq(n, m, "en." .. k .. ": only %s and %d")
 end
+-- UI design system story 18, the capitalization rule (docs/ui-style.md): buttons, hints, tabs, the menu entry and the
+-- eyebrow are CAPS; window titles, field labels and choices are Title Case; everything else (descriptions, tooltips,
+-- banners, notices, status words) is sentence case.
+local CAPS = { manage = true, eyebrow = true, configureEyebrow = true, change = true, resetRow = true, resetAll = true,
+    configure = true, turnOff = true, quit = true, restart = true, details = true, refresh = true, install = true,
+    update = true, review = true, updateTo = true, uninstall = true, tabInstalled = true, tabBrowse = true, turnOn = true,
+    hideDetails = true, showDetails = true, search = true, tabs = true, pauseMods = true, resumeMods = true,
+    modsPaused = true, updateAll = true, undo = true }
+local TITLE = { title = true, revokedTitle = true, installTitle = true, updateTitle = true, uninstallTitle = true,
+    updateAllTitle = true, version = true, category = true, scopeFilter = true, forFilter = true, showFilter = true,
+    scopeLabel = true, whoNeedsCaption = true, needsHeading = true, nucleus = true, gameBuild = true, all = true,
+    forGame = true, forReady = true, forAll = true, showAll = true, showOn = true, showOff = true, showUpdates = true,
+    showProblems = true, scopeHost = true, scopeClient = true, scopeHostPlus = true, scopeBoth = true, scopeUnknown = true,
+    searchLabel = true }
+local SMALL = { a = true, an = true, the = true, ["and"] = true, ["or"] = true, of = true, to = true, ["for"] = true, ["in"] = true, on = true }
+local EXEMPT = { unknown = true, justNow = true, hoursAgo = true, daysAgo = true, sizeKB = true, sizeMB = true, plate = true, gameAt = true } -- no letters to case, or units
+local function isTitle(s)
+    local i = 0
+    for w in s:gsub("%%[sd]", "X"):gmatch("%S+") do
+        i = i + 1
+        local first = w:match("%a")
+        if first and not (i > 1 and SMALL[w:lower():gsub("[^%a]", "")]) and first ~= first:upper() then return false end
+    end
+    return true
+end
+for k, v in pairs(S.TABLES.en) do
+    local words = v:gsub("%%[sd]", "")
+    local hasLetters = words:find("%a") ~= nil
+    if k:match("^cat%.") then
+        ok(isTitle(v), "en." .. k .. " is Title Case")
+    elseif CAPS[k] then
+        eq(words:upper(), words, "en." .. k .. " is CAPS (a button, hint, tab or eyebrow)")
+    elseif TITLE[k] then
+        ok(isTitle(v) and v ~= v:upper() or #words <= 3, "en." .. k .. " is Title Case")
+    elseif not EXEMPT[k] and hasLetters then
+        ok(v ~= v:upper() or #words <= 3, "en." .. k .. " is not all caps (sentence case)")
+        local first = v:match("%a")
+        ok(not v:match("^%a") or v:sub(1, 1) == v:sub(1, 1):upper(), "en." .. k .. " starts with a capital")
+    end
+end
 -- fmt: filled in; a template without the values gives the bare template rather than raising
-eq(S.fmt("needOff", "en", "MOD MANAGER BASE"), "MOD MANAGER BASE · TURNED OFF", "fmt: filled")
-eq(S.fmt("andMore", "en", "A, B", 2), "A, B AND 2 MORE", "fmt: %d")
-eq(S.fmt("needOff", "en"), "%s · TURNED OFF", "fmt: a missing value gives the template")
-eq(S.fmt("confirm", "en", "100%", "x"), "TURN OFF 100%? x NEED IT.", "fmt: a % in a value is text")
+eq(S.fmt("needOff", "en", "MOD MANAGER BASE"), "MOD MANAGER BASE · turned off", "fmt: filled")
+eq(S.fmt("andMore", "en", "A, B", 2), "A, B and 2 more", "fmt: %d")
+eq(S.fmt("needOff", "en"), "%s · turned off", "fmt: a missing value gives the template")
+eq(S.fmt("confirm", "en", "100%", "x"), "Turn off 100%? x need it.", "fmt: a % in a value is text")
 
 -- The picker, with a test table set (a de table present, no zh).
 local T = { en = { name = "NAME", title = "MOD MANAGER" }, de = { name = "NAME-DE" }, ["zh-Hant"] = { name = "NAME-ZHT" } }

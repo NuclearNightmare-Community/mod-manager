@@ -79,6 +79,13 @@ function Screen.clean(v, n)
     return cut((v:gsub("[%z\1-\31\127]", " "):gsub("\194[\128-\159]", "  ")), n)
 end
 
+-- A choice's text as shown (UI design system story 18, docs/ui-style.md): the first letter of each space-separated word
+-- upper case, the rest as written ("restore" -> "Restore", "two words" -> "Two Words"). Only the display: the stored value
+-- and what onSettingChange gets are the mod.json value.
+function Screen.titled(s)
+    return (s:gsub("(%S)(%S*)", function(a, b) return a:upper() .. b end))
+end
+
 -- The toggle's kind for a row: "lock" (Nucleus, the Mod Manager), "fixed" (a pak-only row, or a folder row with a
 -- joined pak: shown, never switched), else "box".
 function Screen.toggleKind(row)
@@ -363,7 +370,7 @@ end
 
 -- A setting's value as text (a read-only control).
 function Screen:valueText(e)
-    if e.source then return self:fmt("setBy", Screen.clean(e.source, 32):upper()) end
+    if e.source then return self:fmt("setBy", Screen.clean(e.source, 32)) end
     local v = e.value
     if v == nil then return self:str("unknown") end
     if type(v) == "boolean" then return self:str(v and "on" or "off") end
@@ -418,7 +425,7 @@ function Screen:control(i, k, e, step)
         local opts, sel = {}, 1
         for j, v in ipairs(e.values) do
             local o = Screen.clean(v, 64)
-            opts[j] = o ~= "" and o or "-"
+            opts[j] = o ~= "" and Screen.titled(o) or "-" -- story 18: a choice is shown in Title Case; the stored value is e.values[j]
             if v == e.value then sel = j end
         end
         h = ui.choice.create{ id = p .. ".ch", options = opts, selected = sel, place = place, enabled = not lobby, tooltip = tip,

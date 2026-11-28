@@ -46,10 +46,10 @@ do -- the matrix: healthy rows none; the fixture build + dependency (two lines);
     end
     local f = st.modmanagerfixture
     eq(table.concat(f.kinds, ","), "build,dep", "fixture: build, then dependency")
-    eq(f.tips.build, "MADE FOR GAME V0.0.0 (BUILD 1). THIS GAME: V8.2.3 (BUILD -).", "build tooltip: both games, build unknown as -")
-    eq(f.tips.dep, "NEEDS NUCLEARNIGHTMARE-COMMUNITY.MOD-MANAGER-MISSING 1.0.0 OR LATER · NOT INSTALLED\nNEEDS MOD MANAGER BASE 2.0.0 OR LATER · YOU HAVE 1.0.0", "one dependency icon, two lines in words (v2 story 13)")
+    eq(f.tips.build, "Made for game V0.0.0 (build 1). This game: V8.2.3 (build -).", "build tooltip: both games, build unknown as -")
+    eq(f.tips.dep, "Needs nuclearnightmare-community.mod-manager-missing 1.0.0 or later · not installed\nNeeds Mod Manager Base 2.0.0 or later · you have 1.0.0", "one dependency icon, two lines in words (v2 story 13)")
     eq(#f.lines, 3, "three problem lines")
-    eq(Status.logText(f), "build,dep | MADE FOR GAME V0.0.0 (BUILD 1). THIS GAME: V8.2.3 (BUILD -). / NEEDS NUCLEARNIGHTMARE-COMMUNITY.MOD-MANAGER-MISSING 1.0.0 OR LATER · NOT INSTALLED / NEEDS MOD MANAGER BASE 2.0.0 OR LATER · YOU HAVE 1.0.0", "the STATUS text")
+    eq(Status.logText(f), "build,dep | Made for game V0.0.0 (build 1). This game: V8.2.3 (build -). / Needs nuclearnightmare-community.mod-manager-missing 1.0.0 or later · not installed / Needs Mod Manager Base 2.0.0 or later · you have 1.0.0", "the STATUS text")
 end
 do -- the build compare: build when both known, else version; unknown on either side: none
     local r = rows()
@@ -73,17 +73,17 @@ do -- pending: on/off differs from the session baseline; a setting's restart
     r[6].state = "on"  -- Bare turned on
     local st = Status.compute(r, { baseline = b, running = RUN, settingsPending = { modmanagerbase = true }, fmt = fmt })
     eq(st.modmanagerdep.pending, "off", "Dep: pending off")
-    eq(st.modmanagerdep.tips.restart, "TURNS OFF AFTER A RESTART", "its tooltip")
+    eq(st.modmanagerdep.tips.restart, "Turns off after a restart", "its tooltip")
     eq(table.concat(st.modmanagerdep.kinds, ","), "restart", "restart only")
-    eq(st.modmanagerbare.tips.restart, "TURNS ON AFTER A RESTART", "Bare: turns on")
-    eq(st.modmanagerbase.tips.restart, "A SETTING APPLIES AFTER A RESTART", "a setting pending")
+    eq(st.modmanagerbare.tips.restart, "Turns on after a restart", "Bare: turns on")
+    eq(st.modmanagerbase.tips.restart, "A setting applies after a restart", "a setting pending")
     r[4].state = "on"
     st = Status.compute(r, { baseline = b, running = RUN, fmt = fmt })
     ok(st.modmanagerdep.pending == nil and #st.modmanagerdep.kinds == 0, "back on: not pending")
     -- turned off and a setting pending: both lines in one icon
     r[4].state = "off"
     st = Status.compute(r, { baseline = b, running = RUN, settingsPending = { modmanagerdep = true }, fmt = fmt })
-    eq(st.modmanagerdep.tips.restart, "TURNS OFF AFTER A RESTART\nA SETTING APPLIES AFTER A RESTART", "both restart lines")
+    eq(st.modmanagerdep.tips.restart, "Turns off after a restart\nA setting applies after a restart", "both restart lines")
     -- a row first seen later becomes part of the baseline as it is
     local later = row{ folder = "Later", state = "on" }
     r[#r + 1] = later
@@ -95,10 +95,10 @@ do -- dependencies: turned off, unknown version, legacy alias handled upstream (
     local r = rows()
     r[3].state = "off"
     local st = Status.compute(r, { baseline = {}, running = RUN, fmt = fmt })
-    eq(st.modmanagerdep.tips.dep, "NEEDS MOD MANAGER BASE · TURNED OFF", "the needed mod off: TURNED OFF")
+    eq(st.modmanagerdep.tips.dep, "Needs Mod Manager Base · turned off", "the needed mod off: TURNED OFF")
     r[3].state = "on"; r[3].version = nil
     st = Status.compute(r, { baseline = {}, running = RUN, fmt = fmt })
-    eq(st.modmanagerdep.tips.dep, "NEEDS MOD MANAGER BASE 1.0.0 OR LATER · YOU HAVE -", "unknown version: a problem")
+    eq(st.modmanagerdep.tips.dep, "Needs Mod Manager Base 1.0.0 or later · you have -", "unknown version: a problem")
     r[3].version = "1.0.0"
     r[4].deps = { { id = BASE } }
     st = Status.compute(r, { baseline = {}, running = RUN, fmt = fmt })
@@ -124,8 +124,8 @@ do -- dependents and the confirm names
     ok(#core >= 3, "Nucleus: many (locked ModManager counts as on)")
     eq(Status.confirmNames({ "A" }, fmt), "A", "one name")
     eq(Status.confirmNames({ "A", "B", "C", "D", "E" }, fmt), "A, B, C, D, E", "five names")
-    eq(Status.confirmNames({ "A", "B", "C", "D", "E", "F", "G" }, fmt), "A, B, C, D, E AND 2 MORE", "then AND n MORE")
-    eq(S.fmt("confirm", "en", "Mod Manager Base", Status.confirmNames({ "Mod Manager Dep" }, fmt)), "TURN OFF Mod Manager Base? Mod Manager Dep NEED IT.", "the confirm text")
+    eq(Status.confirmNames({ "A", "B", "C", "D", "E", "F", "G" }, fmt), "A, B, C, D, E and 2 more", "then AND n MORE")
+    eq(S.fmt("confirm", "en", "Mod Manager Base", Status.confirmNames({ "Mod Manager Dep" }, fmt)), "Turn off Mod Manager Base? Mod Manager Dep need it.", "the confirm text")
 end
 do -- the alert key
     local n = rows()[1]
@@ -144,9 +144,9 @@ do -- v2 story 6: a revoked installed version is the kind revoked, last, with it
     local st = Status.compute(rs, { baseline = Status.baseline(rs), running = { version = "V8.2.3", build = "26601774" }, fmt = fmt })
     local s3 = st[rs[3].key]
     eq(table.concat(s3.kinds, ","), "revoked", "revoked: the kind")
-    eq(s3.tips.revoked, "REVOKED: crash on map load", "revoked: its tooltip")
-    eq(s3.lines[#s3.lines], "REVOKED: crash on map load", "revoked: a problem line")
-    eq(st[rs[4].key].tips.revoked, "REVOKED: NO REASON GIVEN", "revoked: no reason")
+    eq(s3.tips.revoked, "Revoked: crash on map load", "revoked: its tooltip")
+    eq(s3.lines[#s3.lines], "Revoked: crash on map load", "revoked: a problem line")
+    eq(st[rs[4].key].tips.revoked, "Revoked: No reason given", "revoked: no reason")
     eq(s3.pending, nil, "revoked: nothing pending (only flagged)")
     eq(rs[3].state, "on", "revoked: the row stays on")
 end
@@ -157,7 +157,7 @@ do -- v2 story 13: core's compat floor end to end: a need below it is a dependen
     local old = row{ folder = "OldMod", name = "Old Mod", version = "1.0.0", id = "x.old", deps = { { id = CORE, need = ">=0.1.0" } } }
     local st = Status.compute({ core, old }, { baseline = {}, running = RUN, fmt = fmt })
     eq(table.concat(st.oldmod.kinds, ","), "dep", "below the floor: kind dep")
-    eq(st.oldmod.tips.dep, "NEEDS MADE FOR AN OLDER NUCLEUS: THIS MOD NEEDS AN UPDATE", "the floor sentence in the tip")
+    eq(st.oldmod.tips.dep, "Needs Made for an older Nucleus: this mod needs an update", "the floor sentence in the tip")
     -- Rows.MAX_TIP is a copy of Status.MAX_TIP (status.lua requires rows.lua, so rows.lua can't read it)
     eq(require("rows").MAX_TIP, Status.MAX_TIP, "Rows.MAX_TIP equals Status.MAX_TIP")
 end
