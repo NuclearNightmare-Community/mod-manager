@@ -621,6 +621,13 @@ do -- Story 16 (ds): the row checkbox: for a mod that switches only; a click run
     drain(m)
     eq(#got, 1, "story 16: stale: nothing ran")
     eq(U.byId.msg.text, "MOD LIST CHANGED", "story 16: stale: the message")
+    -- BROWSE reuses the row cells: no row checkbox there, and it is back on INSTALLED
+    m.d = standard()
+    m:fill(); drain(m)
+    m:switchTab("browse"); drain(m)
+    ok(not U.byId["m1.cb"].visible and not U.byId["m2.cb"].visible, "story 16: BROWSE rows show no checkbox")
+    m:switchTab("installed"); drain(m)
+    ok(U.byId["m2.cb"].visible, "story 16: INSTALLED shows the box again after BROWSE")
 end
 
 do -- A revoked row: REVOKED in red, the red warning image; with a fix UPDATE, without DETAILS -> the revoked window.
