@@ -971,6 +971,30 @@ do -- The running build from Steam's appmanifest two folders above the install f
     core.ui.entries[1].onClick()
     eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "no core.ref: the menu is not read, the version unknown")
     restore()
+    -- with core's menu watcher (core.ui.menu.watch): the footer is read when core shows the menu, and MANAGE MODS's
+    -- click reads no UObject (no FindAllOf, nothing of the menu, even one the game is destroying by then)
+    boot()
+    core = newCore()
+    local watchFn
+    core.ui.menu.watch = function(fn) watchFn = fn return 1 end
+    connect(core)
+    ok(type(watchFn) == "function", "story 30: the title menu is watched")
+    local liveMenu = FindAllOf("MainMenu_C")[1]
+    watchFn(nil, { event = "lost" })
+    watchFn(liveMenu, { event = "opened", path = "/Engine/Transient.MainMenu_C_1" })
+    local finds, realFind = 0, FindAllOf
+    FindAllOf = function(c) finds = finds + 1 return realFind(c) end
+    W.menuAlive, W.deadReads = false, 0
+    core.ui.entries[1].onClick()
+    eq(finds, 0, "story 30 watcher: the click calls no FindAllOf")
+    eq(W.deadReads, 0, "story 30 watcher: the click reads nothing of the menu")
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=V8%.2%.3 build=%- "), 1, "story 30 watcher: the version the watcher read when the menu opened")
+    W.footer = "NUCLEAR NIGHTMARE EA V8.3"
+    W.menuAlive = true
+    watchFn(liveMenu, { event = "shown" })
+    core.ui.entries[1].onClick()
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=V8%.3 build=%- "), 1, "story 30 watcher: shown again reads the footer again")
+    restore()
 end
 
 -- ---------------------------------------------------------------- settings
