@@ -2,6 +2,12 @@
 
 All notable changes to the Mod Manager are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- UI design system story 30 (the user's test pass 2026-11-29: MANAGE MODS after the lobby buttons crashed the game in a member read on a freed UObject inside the click). The running game's version lookup (`runningGame`) reads a `MainMenu_C` from `FindAllOf` only once it is proved alive through `KismetSystemLibrary:IsValid` called as a UFunction (UE4SS's `IsValid()` checks only the address); a menu the game is destroying is skipped unread, and the window still opens. Tests: a dead menu is never read, a raising check counts as not alive.
+
 ## [0.14.0] - 2026-11-29
 
 ### Changed

@@ -102,7 +102,13 @@ local function stubGlobals()
     end
     local footer = widget("NN_MainFooter", nil, function() return W.footer end)
     local root = widget("WidgetSwitcher_1", { widget("CanvasPanel_17", { widget("Image_0"), footer }) })
-    local menu = { IsValid = function() return true end, IsInViewport = function() return W.menuUp end, WidgetTree = { RootWidget = root } }
+    -- story 30: W.menuAlive = false is a menu FindAllOf still returns while the game destroys it: its address is valid,
+    -- KismetSystemLibrary:IsValid (the UFunction) says no, and any member read counts in W.deadReads
+    local liveMenu = { IsValid = function() return true end, IsInViewport = function() return W.menuUp end, WidgetTree = { RootWidget = root } }
+    local menu = setmetatable({}, { __index = function(_, k)
+        if k ~= "IsValid" and W.menuAlive == false then W.deadReads = (W.deadReads or 0) + 1 end
+        return liveMenu[k]
+    end })
     FindAllOf = function(c) if c == "MainMenu_C" then return { menu } end return nil end
     local pc = { IsValid = function() return true end, GetWorld = function() return "world" end }
     StaticFindObject = function(p)
@@ -111,6 +117,9 @@ local function stubGlobals()
         end
         if p:find("WidgetLayoutLibrary", 1, true) then
             return { IsValid = function() return true end, GetViewportSize = function() return { X = 1280, Y = 720 } end, GetViewportScale = function() return 2 / 3 end }
+        end
+        if p == "/Script/Engine.KismetSystemLibrary:IsValid" then -- a UFunction: called as fn(cdo, obj)
+            return setmetatable({ IsValid = function() return true end }, { __call = function(_, _, o) W.kslCalls = (W.kslCalls or 0) + 1 return o == menu and W.menuAlive ~= false end })
         end
         if p:find("KismetSystemLibrary", 1, true) then
             return { IsValid = function() return true end, QuitGame = function(_, world, p2, pref, ignore) W.quits[#W.quits + 1] = { world, p2, pref, ignore } end }
@@ -934,6 +943,26 @@ do -- The running build from Steam's appmanifest two folders above the install f
     core.ui.entries[1].onClick()
     eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "no live menu: the version unknown")
     eq(#lines("STATUS ModManagerFixture dep | "), 1, "unknown running game: no build icon")
+    restore()
+    -- UI design system story 30: a menu in the viewport list that the game is destroying (KismetSystemLibrary:IsValid
+    -- false): nothing of it is read, the version is unknown, the window still opens
+    boot()
+    W.menuAlive = false
+    core = newCore()
+    connect(core)
+    core.ui.entries[1].onClick()
+    ok((W.kslCalls or 0) >= 1, "the menu's liveness is asked through the KismetSystemLibrary:IsValid UFunction")
+    eq(W.deadReads or 0, 0, "a dead menu: no member of it is read")
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "a dead menu: the version unknown, the window opens")
+    restore()
+    -- a raise in the liveness call counts as not alive
+    boot()
+    local realSFO = StaticFindObject
+    StaticFindObject = function(p) if p == "/Script/Engine.KismetSystemLibrary:IsValid" then return setmetatable({ IsValid = function() return true end }, { __call = function() error("boom ksl") end }) end return realSFO(p) end
+    core = newCore()
+    connect(core)
+    core.ui.entries[1].onClick()
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "KismetSystemLibrary:IsValid raises: not alive, the version unknown")
     restore()
 end
 
