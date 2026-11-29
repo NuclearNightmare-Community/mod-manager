@@ -315,7 +315,8 @@ function CHIP.isFrame(w)
     local cr, cg, cb = try(function() return c.R end), try(function() return c.G end), try(function() return c.B end)
     local ow = n and try(function() return n.OutlineSettings.Width end)
     local near = function(x, y) return type(x) == "number" and math.abs(x - y) < 0.01 end
-    local on = draw == 4 and not v(mo) and near(cr, CHIP.ACCENT.r) and near(cg, CHIP.ACCENT.g) and near(cb, CHIP.ACCENT.b) and near(ow, 2)
+    -- ds story 22: the focus frame is a rounded outline at least 2 wide with no resource; its colour is the theme's (not pinned here)
+    local on = draw == 4 and not v(mo) and type(ow) == "number" and ow >= 1.99
     return on, string.format("frame draw %s outline %s,%s,%s width %s", tostring(draw), tostring(cr), tostring(cg), tostring(cb), tostring(ow))
 end
 -- of(w) -> on, what: the focus look a focused row control shows with keys: core story 39's chip, nucleus's flat chip in
@@ -975,22 +976,28 @@ local function buildScreen()
         check(cold and R.txtFirst ~= nil and R.txtFirst:find("ModManagerDep : 1", 1, true) ~= nil,
             "TGFIRSTCOLD no Configure opened yet, no restart icon shown, Dep on in mods.txt")
     end)
+    -- ds story 22: a row now holds a checkbox before its button (story 16), so the focus is found by what the details panel
+    -- shows: DOWN until it shows Dep, then RIGHT until the panel's TURN OFF holds the keyboard focus.
     local function toDep(tries)
         step("first: focus " .. tries, function()
-            local d = rowNamed(DEP)
-            local at = focusRow()
-            if not d or not at or at >= d.n or tries > 10 then return end
-            say("KEY DOWN (row %d to Dep's row %d)", at, d.n)
+            if textOf(dpEl("dp.title")) == DEP or tries > 10 then return end
+            say("KEY DOWN (the panel shows %s, want %s)", tostring(textOf(dpEl("dp.title"))), DEP)
             local done = request("key DOWN")
             nested(function() settle(1) toDep(tries + 1) end)
             return done, 30, "key DOWN"
         end)
     end
     toDep(1)
-    for k = 1, 2 do
-        step("first: RIGHT " .. k, function() say("KEY RIGHT (into the panel, %d)", k) return request("key RIGHT"), 30, "key RIGHT" end)
-        settle(1)
+    local function toTog(tries)
+        step("first: RIGHT " .. tries, function()
+            if hasKeyFocus(depTg()) or tries > 5 then return end
+            say("KEY RIGHT (toward the panel's TURN OFF, %d)", tries)
+            local done = request("key RIGHT")
+            nested(function() settle(1) toTog(tries + 1) end)
+            return done, 30, "key RIGHT"
+        end)
     end
+    toTog(1)
     step("first: focus", function()
         check(hasKeyFocus(depTg()) and textOf(dpEl("dp.title")) == DEP, "TGFIRSTFOCUS the panel's TURN OFF holds the keyboard focus, the panel shows %s (%s)",
             DEP, tostring(textOf(dpEl("dp.title"))))
@@ -1307,7 +1314,7 @@ local function buildScreen()
         say("SETTINGS %s", kinds)
         check(kinds == "Example=sl Flag=cb Ratio=sl Mode=ch Restart flag=cb Preset value=ro Free number=ro", "SETKINDS a slider, a checkbox, a slider, a choice, a checkbox, two texts")
         local pre, free = R.set["Preset value"], R.set["Free number"]
-        check(pre ~= nil and textOf(setCell(pre, "ro")) == "SET BY PRESETS", "SETBY the source setting reads %s", tostring(pre and textOf(setCell(pre, "ro"))))
+        check(pre ~= nil and textOf(setCell(pre, "ro")) == "Set by presets", "SETBY the source setting reads %s", tostring(pre and textOf(setCell(pre, "ro"))))
         check(free ~= nil and textOf(setCell(free, "ro")) == "5", "SETRO the int without bounds shows its value (%s)", tostring(free and textOf(setCell(free, "ro"))))
         local rs = R.set["Restart flag"] and prop(setCell(R.set["Restart flag"], "rs"), "Img")
         check(rs ~= nil and STATUS_TEX[texOf(rs)] == "restart" and tipOf(rs) == "Applies after a restart", "SETMARK the restart setting's mark (%s, %s)", tostring(rs and texOf(rs)), tostring(rs and tipOf(rs)))
@@ -1317,7 +1324,21 @@ local function buildScreen()
     local SETTINGS_REL = "ModManagerFixture\\settings.json"
     clickOn("the Flag checkbox", function() local i = setOf("Flag")() return i and setCell(i, "cb") end)
     fileWait("flag in settings.json", SETTINGS_REL, settingsHas('"flag"%s*:%s*true'))
-    clickOn("Mode's next arrow", function() local i = setOf("Mode")() return i and prop(setCell(i, "ch"), "Next") end)
+    -- ds story 22: Mode is a drop-down under the nucleus theme (story 15): a click opens its list, a click picks "two"
+    clickOn("Mode's drop-down", function() local i = setOf("Mode")() local c = i and setCell(i, "ch") return c and (prop(c, "Btn") or c) end)
+    waitFor("Mode's list open", function() return screenOf("#dd") ~= nil end, 10)
+    settle(1)
+    clickOn("Mode's option two", function()
+        local _, c = screenOf("#dd")
+        local list = c and prop(childTagged(c, "#dd:list"), "VBox")
+        for n = 1, 64 do
+            local o = list and childTagged(list, "#dd:o" .. n)
+            if not o then break end
+            local t = try(function() return prop(o, "Label"):GetText():ToString() end)
+            if type(t) == "string" and t:lower() == "two" then return o end
+        end
+        return nil
+    end)
     fileWait("mode in settings.json", SETTINGS_REL, settingsHas('"mode"%s*:%s*"two"'))
     clickAt("Example's number box", function() local i = setOf("Example")() return i and prop(setCell(i, "sl"), "Box") end, 0.85, 0.5)
     step("type 7", function() return request("type 7"), 30, "type 7" end)
@@ -1368,7 +1389,7 @@ local function buildScreen()
         local n = (logCount("[" .. MOD .. "] SET ModManagerFixture ") or 0) - (R.setsBefore or 0)
         local mk = i and texOf(prop(setCell(i, "mk"), "Img"))
         local gone = i ~= nil and not markShown(prop(setCell(i, "mk"), "Img"))
-        check(n == 1 and (logCount("[" .. MOD .. "] SET ModManagerFixture mode=one") or 0) == 1 and gone and choiceText(setCell(i, "ch")) == "one",
+        check(n == 1 and (logCount("[" .. MOD .. "] SET ModManagerFixture mode=one") or 0) == 1 and gone and tostring(choiceText(setCell(i, "ch"))):lower() == "one",
             "CFGRESET Y on Mode: one SET (%d), mode=one, the marker gone (%s), the choice reads %s", n, tostring(mk), tostring(i and choiceText(setCell(i, "ch"))))
     end)
     step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
