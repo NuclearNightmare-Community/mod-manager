@@ -281,25 +281,25 @@ do -- Nucleus missing: exactly one [ModManager] line, the bootstrap's own.
     eq(#W.connects, 0, "no core: no connect")
     restore()
 end
-do -- Nucleus present: connect{ mod = "ModManager", need = ">=0.45.1" }, nothing logged before it answers.
+do -- Nucleus present: connect{ mod = "ModManager", need = ">=0.51.1" }, nothing logged before it answers.
     boot()
     eq(#W.connects, 1, "connect called once")
     local c = W.connects[1]
-    ok(c.mod == "ModManager" and c.need == ">=0.45.1", "connect{ mod = 'ModManager', need = '>=0.45.1' }", tostring(c.mod) .. " " .. tostring(c.need))
+    ok(c.mod == "ModManager" and c.need == ">=0.51.1", "connect{ mod = 'ModManager', need = '>=0.51.1' }", tostring(c.mod) .. " " .. tostring(c.need))
     eq(#W.printed, 0, "nothing printed during main.lua")
-    c.onFail("Nucleus 0.20.0 is older than ModManager needs (>=0.45.1). Update Nucleus.")
+    c.onFail("Nucleus 0.20.0 is older than ModManager needs (>=0.51.1). Update Nucleus.")
     eq(#W.printed, 0, "onFail adds no line (connect's is the only one)")
     eq(W.iterations, 0, "onFail scans nothing")
     eq(#W.writes, 0, "onFail writes nothing")
     restore()
 end
-do -- mod.json and main.lua: 0.14.0 installs with and needs Nucleus 0.45.1 (v2 story 14: core's drop-down and filter line,
+do -- mod.json and main.lua: 0.14.0 installs with and needs Nucleus 0.51.1 (v2 story 14: core's drop-down and filter line,
     -- with core.has as the honest gate).
     local mj = assert(realOpen(ROOT .. "/mod.json", "rb")):read("a")
-    ok(mj:find('"version": ">=0.45.1"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.45.1")
+    ok(mj:find('"version": ">=0.51.1"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.51.1")
     ok(mj:find('"version": "0.14.0"', 1, true), "mod.json version 0.14.0")
     local src = assert(realOpen(MAIN, "rb")):read("a")
-    ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.45.1", "ModManager"', 1, true), "main.lua NEED >=0.45.1 (core's drop-down and filter line)")
+    ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.51.1", "ModManager"', 1, true), "main.lua NEED >=0.51.1 (story 23: the mouse-only row checkbox)")
 end
 
 -- ---------------------------------------------------------------- start
@@ -356,7 +356,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(#U.entries, 1, "one menu entry")
     local e = U.entries[1]
     ok(e.id == "manage" and e.style == "options" and e.label.en == "MANAGE MODS" and type(e.onClick) == "function", "entry{ id = 'manage', label = { en = 'MANAGE MODS' }, style = 'options' }")
-    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.45%.1$"), 1, "one READY line after onReady")
+    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.51%.1$"), 1, "one READY line after onReady")
     eq(W.iterations, 1, "onReady scans once (the session baseline)")
     eq(U.count("screen.open"), 0, "no window before a click")
     eq(#W.writes, 0, "onReady writes nothing")
@@ -2499,8 +2499,7 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     P = U.pad("main")
     for _ = 1, n - 1 do P.down() end
     tick()
-    eq(P.at(), "m" .. n .. ".cb", "pad: on WhistleMute's row (its checkbox, the first focusable)")
-    eq(P.right(), "m" .. n .. ".act", "RIGHT: the row's button")
+    eq(P.at(), "m" .. n .. ".act", "pad: on WhistleMute's row (its button, the first focusable: the checkbox is mouse-only)")
     eq(P.right(), "dp.cfg", "RIGHT: the panel's first action (CONFIGURE)")
     eq(P.right(), "dp.tog", "RIGHT: TURN OFF")
     eq(P.right(), "dp.un", "RIGHT: UNINSTALL")
@@ -2516,8 +2515,7 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     local base = rowOf(U2, "Mod Manager Base")
     local P2 = U2.pad("main")
     for _ = 1, base - 1 do P2.down() end
-    eq(P2.right(), "m" .. base .. ".act", "keys: RIGHT from the row's checkbox to its button")
-    eq(P2.right(), "dp.cfg", "keys: RIGHT into the panel (CONFIGURE)")
+    eq(P2.right(), "dp.cfg", "keys: RIGHT from the row's button into the panel (CONFIGURE)")
     eq(P2.right(), "dp.tog", "keys: TURN OFF")
     P2.accept()
     ok(U2.open.confirm, "keys: the confirm")

@@ -158,7 +158,11 @@ function F.new()
         setStyle = function(h, st) rec("panel.setStyle", h, st) elOf(h).style = st end,
     }
     U.checkbox = {
-        create = function(o) assert(type(o.onChange) == "function", "checkbox: onChange") return create("checkbox", o) end,
+        create = function(o)
+            assert(type(o.onChange) == "function", "checkbox: onChange")
+            assert(o.focusable == nil or type(o.focusable) == "boolean", "checkbox: focusable is a boolean or nil")
+            return create("checkbox", o)
+        end,
         set = function(h, c) rec("checkbox.set", h, c) assert(type(c) == "boolean") elOf(h).checked = c end,
         get = function(h) return elOf(h).checked == true end,
         setEnabled = function(h, e) rec("checkbox.setEnabled", h, e) elOf(h).enabled = e end,
@@ -632,7 +636,7 @@ function F.new()
             local kind = c.name:match("^(%a+)%.create$")
             if kind and FOCUSABLE[kind] and type(c.args[1]) == "table" then
                 local el = U.byId[c.args[1].id]
-                if el and not seen[el.id] and el.enabled ~= false then
+                if el and not seen[el.id] and el.enabled ~= false and el.focusable ~= false then
                     local ch = chain(el, winId)
                     if ch then
                         seen[el.id] = true
@@ -683,7 +687,7 @@ function F.new()
                 for id in pairs(U.open) do if id ~= win and chain(el, id) then return nil, "not on top window" end end
                 return nil, "not focusable"
             end
-        elseif not FOCUSABLE[el.kind] then
+        elseif not FOCUSABLE[el.kind] or el.focusable == false then
             return nil, "not focusable"
         end
         if not chain(target, win) then

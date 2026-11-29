@@ -260,7 +260,7 @@ do -- UI design system story 4: the first row takes the focus again a moment aft
     m:open(standard(), "en", SIZE)
     U.hover("m2")
     timers[2].fn()
-    eq(U.focused, "m2.cb", "another row took it meanwhile: left there (core: the row's first focusable, its checkbox)")
+    eq(U.focused, "m2.act", "another row took it meanwhile: left there (core: the row's first focusable, its button; the checkbox is mouse-only)")
     U.back("main")
     m:open(standard(), "en", SIZE)
     U.focused = "tabs"
@@ -409,7 +409,7 @@ do -- The panel follows onFocus (keys, hover, core.ui.focus), once per row chang
     local P = U.pad("main")
     eq(P.at(), "m1.act", "the pad starts on row 1")
     local panels = count(L, "^PANEL ")
-    eq(P.down(), "m2.cb", "DOWN: row 2 (its checkbox, the first focusable)")
+    eq(P.down(), "m2.act", "DOWN: row 2 (its button, the first focusable: the checkbox is mouse-only)")
     eq(#U.hookCalls, 0, "onFocus does no ui work inside the hook")
     drain(m)
     eq(U.byId["dp.title"].text, "HUD Clock", "the panel follows DOWN")
@@ -597,6 +597,12 @@ do -- Story 16 (ds): the row checkbox: for a mod that switches only; a click run
     ok(not U.byId["m1.cb"].visible and U.byId["m1.sm"].visible and U.byId["m1.sm"].image.icon == "lock", "story 16: the lock row keeps its image")
     ok(U.byId["m2.cb"].visible and not U.byId["m2.sm"].visible and U.byId["m2.cb"].checked == false, "story 16: an off mod shows an unticked checkbox")
     ok(not U.byId["m3.cb"].visible and U.byId["m3.sm"].visible, "story 16: a pak-fixed row keeps its image, no box")
+    ok(U.byId["m2.cb"].focusable == false, "story 23: the row checkbox is created mouse-only (focusable = false)")
+    do
+        local inLines = false
+        for _, l in ipairs(U.lines("main")) do for _, id in ipairs(l) do if id:match("%.cb$") then inLines = true end end end
+        ok(not inLines, "story 23: no row checkbox is a focus stop (keys and the pad skip them)")
+    end
     ok(U.toggle("m2.cb"), "story 16: a click on the box")
     eq(#got, 0, "story 16: nothing runs inside the hook")
     drain(m)
@@ -1203,12 +1209,12 @@ do -- Clear by R: two filters and the search, focus on a row; R resets all, SHOW
     U.typeText("q", "u")
     eq(#U.byId.fline.filters, 3, "three plates")
     m:focus(U.byId.m2.handle)
-    eq(U.focused, "m2.cb", "focus on row 2")
+    eq(U.focused, "m2.act", "focus on row 2")
     ok(U.clearKey(), "R: core's NavKey 5 runs CLEAR")
     ok(m.filters.show == "all" and m.filters.cat == nil and m.filters.q == "" and m.filters["for"] == "game", "every filter and the search back to its default")
     ok(U.byId["f.show"].index == 1 and U.byId["f.cat"].index == 1 and U.byId.q.text == "", "the drop-downs and the box show it")
     ok(U.byId.fline.shown == 6 and U.byId.fline.total == 6 and #U.byId.fline.filters == 0, "SHOWING 6 OF 6, no plates (so no CLEAR)")
-    eq(U.focused, "m2.cb", "focus stays on its row")
+    eq(U.focused, "m2.act", "focus stays on its row")
     eq(count(L, "^CLEAR tab=installed$"), 1, "CLEAR logged")
     ok(count(L, "^FILTERS tab=installed shown=6 total=6 active=%-$") >= 1, "FILTERS after the clear: active=-")
     ok(not U.clearKey(), "R with no filter: nothing (core shows no CLEAR)")

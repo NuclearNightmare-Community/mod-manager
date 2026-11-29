@@ -29,8 +29,8 @@
       work (CIPROBE: the class, the subsystem, a number input type, a boolean simulated-click flag), the focus chip stays on
       the checkbox, over core's dark IconBack with the icon not in the chip's ink, after that ENTER (CHIP enter1, box
       off) and after a second ENTER (CHIP enter2, box on), a third ENTER turns it off again; a mouse click turns it back
-      on within 10 s (TGFIRSTCLICK) and the IconBack is collapsed after it (CHIP backoff); so Dep is toggled off and on
-      three times in the run, seven TOGGLE lines in all.
+      on within 10 s (TGFIRSTCLICK) and the IconBack is collapsed after it (CHIP backoff); ROWA (A on Base's focused row opens its Configure, story 23) and ROWCB (a mouse click on Dep's row checkbox toggles it, the box no focus stop); so Dep is toggled off and on
+      three times in the run, nine TOGGLE lines in all.
     - FIXED: no [ModManager] line between the driver's FIXED begin and FIXED end (the lock and a pak's box log nothing).
     - QUIT: the game closed itself ("[run.ps1] RUN game exited") with "[ModManager] QUIT pending=" after the driver's
       "END result=PASS".
@@ -214,15 +214,15 @@ $expect = @{
         "\[$D\] OK CONFIRMCLOSED ", "\[$D\] OK CONFIRMOFF ", "\[$D\] OK TGBASEICON ", "\[$D\] OK DEPICON ", "\[$D\] OK PENDINGUI2 "
         "\[$D\] OK STATEBASE ", "\[$D\] OK PAKFIXED ", "\[$D\] OK LOCKPANEL ", "\[$D\] OK FIXEDINERT "
         # story 11: the first toggle before any Configure (cold T_Restart): ENTER on Dep's focused checkbox, then a mouse click
-        "\[$D\] OK TGFIRSTCOLD ", "\[$D\] OK TGFIRSTFOCUS ", "\[$D\] OK TGFIRST ", "\[$D\] OK TGFIRSTCLICK "
+        "\[$D\] OK TGFIRSTCOLD ", "\[$D\] OK TGFIRSTFOCUS ", "\[$D\] OK TGFIRST ", "\[$D\] OK TGFIRSTCLICK ", "\[$D\] OK ROWA ", "\[$D\] OK ROWCB "
         # core story 39 (0.15.4): no focus chip after the mouse open; the chip on Base's row button, then (RIGHT) on the details panel's CONFIGURE; no chip WARN
         # (UI design system story 4: Mod Manager's windows are nucleus, so "the chip" is nucleus's flat chip in the accent)
         "\[$D\] OK CHIP open ", "\[$D\] OK CHIP tg ", "\[$D\] OK CHIP cfg "
         # core story 42 (0.17.1): the chip stays on the panel's focused TURN OFF / ON after ENTER, Dep off then on
         "\[$D\] OK CHIP enter1 ", "\[$D\] OK CHIP enter2 ", "\[$D\] OK CIPROBE "
         "!\[$M\] WARN .*(focus chip|list row)"
-        "#3|\[$M\] TOGGLE ModManagerDep off\s*$", "#3|\[$M\] TOGGLE ModManagerDep on\s*$", "#1|\[$M\] TOGGLE ModManagerBase off\s*$"
-        "#7|\[$M\] TOGGLE "
+        "#4|\[$M\] TOGGLE ModManagerDep off\s*$", "#4|\[$M\] TOGGLE ModManagerDep on\s*$", "#1|\[$M\] TOGGLE ModManagerBase off\s*$"
+        "#9|\[$M\] TOGGLE "
         "#1|\[$M\] CONFIRM ModManagerBase cancelled \(close\)\s*$"
         # story 6: Configure's settings (UI design system story 4: no problem lines; the panel titled with the mod's name,
         # MOD MANAGER's title hidden under it, its hints, 900 x 660; the custom markers; Y resets Mode to its default)
