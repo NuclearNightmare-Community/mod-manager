@@ -2499,8 +2499,7 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     P = U.pad("main")
     for _ = 1, n - 1 do P.down() end
     tick()
-    eq(P.at(), "m" .. n .. ".cb", "pad: on WhistleMute's row (its checkbox, the first focusable)")
-    eq(P.right(), "m" .. n .. ".act", "RIGHT: the row's button")
+    eq(P.at(), "m" .. n .. ".act", "pad: on WhistleMute's row (its button, the first focusable: the checkbox is mouse-only)")
     eq(P.right(), "dp.cfg", "RIGHT: the panel's first action (CONFIGURE)")
     eq(P.right(), "dp.tog", "RIGHT: TURN OFF")
     eq(P.right(), "dp.un", "RIGHT: UNINSTALL")
@@ -2516,8 +2515,7 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     local base = rowOf(U2, "Mod Manager Base")
     local P2 = U2.pad("main")
     for _ = 1, base - 1 do P2.down() end
-    eq(P2.right(), "m" .. base .. ".act", "keys: RIGHT from the row's checkbox to its button")
-    eq(P2.right(), "dp.cfg", "keys: RIGHT into the panel (CONFIGURE)")
+    eq(P2.right(), "dp.cfg", "keys: RIGHT from the row's button into the panel (CONFIGURE)")
     eq(P2.right(), "dp.tog", "keys: TURN OFF")
     P2.accept()
     ok(U2.open.confirm, "keys: the confirm")

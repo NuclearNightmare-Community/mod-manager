@@ -527,8 +527,9 @@ function Manager:makeRow(n)
     c.smH = ui.image.create(c.smSpec)
     -- story 16 (user test pass item 9): a toggleable mod's mark is a real checkbox in the mark's place (made before the
     -- word so it sits there); the image shows for the lock, a pak-fixed and a paused row. A click: the key at the click,
-    -- deferred, then the panel's TURN OFF / ON path (runToggle).
-    c.cbSpec = { id = p .. ".cb", place = { row = c.row }, size = Manager.ICON, checked = true, onChange = function()
+    -- deferred, then the panel's TURN OFF / ON path (runToggle). Story 23: mouse-only (focusable = false): keys and the pad
+    -- never land on it, so A is the row's action and TURN OFF / ON stay in the panel.
+    c.cbSpec = { id = p .. ".cb", place = { row = c.row }, size = Manager.ICON, checked = true, focusable = false, onChange = function()
         local it = self.shown[n]
         local key = it and it.key -- the item at the click: a refill before the deferred run must not act on another mod
         later(self, "the row's checkbox", function() self:runToggle(key, n) end)
@@ -1302,8 +1303,8 @@ function Manager:focusFirst()
             self:fillPanel()
             self:applyPrompt()
         end
-        -- story 16: the row's button, not the row (core would pick its first focusable, now the checkbox): A stays DETAILS
-        return self:focus(c.actH) or self:focus(c.row)
+        -- story 23: the row's checkbox is mouse-only (focusable = false), so core's first focusable in the row is its button
+        return self:focus(c.row)
     end
     return false
 end
