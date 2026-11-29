@@ -127,34 +127,35 @@ end
 
 -- UI design system story 30: whether o is a live object before any member of it is read. UE4SS's o:IsValid() checks
 -- only the address, so a menu FindAllOf still returns while the game destroys it passes; a member read on such a menu,
--- inside MANAGE MODS's click, crashed the game (2026-11-29). KismetSystemLibrary:IsValid, called as a UFunction, checks
--- the garbage flag (Nucleus's ui/common.lua C.alive does the same; this mod has no access to core's code). False on any
--- doubt, never raises.
-local KSL_ISVALID, KSL_CDO = "/Script/Engine.KismetSystemLibrary:IsValid", "/Script/Engine.Default__KismetSystemLibrary"
+-- inside MANAGE MODS's click, crashed the game (2026-11-29). Core's weak handle proves it: core.ref finds the address
+-- in the engine's object array without reading through it, core.deref answers nil for an object the game destroyed
+-- (garbage) or is collecting (unreachable); the handle is freed at once. (KismetSystemLibrary:IsValid called as a
+-- UFunction checks the garbage flag too, but called inside this click it cost the next channel reply: the VM run's
+-- first settings-get came back with the Blueprint default.) False on any doubt (no core.ref: an older core), never
+-- raises.
 local function addressValid(o) return o:IsValid() end
-local function kslIsValid(o)
-    local fn, cdo = StaticFindObject(KSL_ISVALID), StaticFindObject(KSL_CDO)
-    if not (fn and cdo and addressValid(fn) and addressValid(cdo)) then return false end
-    return fn(cdo, o)
-end
-local function alive(o)
+local function alive(o, core)
     local t = type(o)
     if t ~= "userdata" and t ~= "table" then return false end -- (tables: the unit tests' fakes)
     local okV, v = pcall(addressValid, o)
     if not (okV and v == true) then return false end
-    local ok, r = pcall(kslIsValid, o)
-    return ok and r == true
+    if not (type(core) == "table" and type(core.ref) == "function" and type(core.deref) == "function") then return false end
+    local okR, h = pcall(core.ref, o)
+    if not okR or h == nil then return false end
+    local okD, w = pcall(core.deref, h)
+    if type(core.free) == "function" then pcall(core.free, h) end
+    return okD and w ~= nil
 end
 
 -- The running game: version from the live title-screen menu's footer ("NUCLEAR NIGHTMARE EA V8.2.3": its last token
 -- that starts with V and a digit), build from Steam's appmanifest two folders above the game's install folder (read
 -- only; missing on a dev copy: unknown). Either is nil when unknown. Found fresh on every call; no UObject is kept. A
--- menu counts only when it is alive (story 30): nothing of it is read before.
-local function runningGame(fs, paths)
+-- menu counts only when it is alive (story 30, core's weak handle): nothing of it is read before.
+local function runningGame(fs, paths, core)
     local version
     pcall(function()
         for _, m in ipairs(FindAllOf("MainMenu_C") or {}) do
-            if alive(m) and m:IsInViewport() then
+            if alive(m, core) and m:IsInViewport() then
                 -- a widget-tree child, neither a reflected property nor reachable through GetWidgetFromName (not
                 -- reflected on this game): found by name in a bounded walk from the tree's root (CanvasPanel_17 holds it)
                 local t = findWidget(m.WidgetTree.RootWidget, FOOTER, 4, { n = 0 })
@@ -478,7 +479,7 @@ local function start(core)
         local lang = S.language()
         view.lang = lang -- this open's language for the MOD and STATUS lines too
         local fs0, paths0 = gameFs()
-        session.running = runningGame(fs0, paths0)
+        session.running = runningGame(fs0, paths0, core)
         if rebuildModel then rebuildModel() end
         local result, fs, paths = loadRows(true, fs0, paths0)
         logRows(result.rows)
@@ -870,7 +871,7 @@ local function start(core)
         local d = cat.decoded
         if not d then cat.rows = {} return end
         local fs, paths = gameFs()
-        session.running = runningGame(fs, paths)
+        session.running = runningGame(fs, paths, core)
         local build, from = Catalog.thisBuild(d.index, session.running)
         cat.build = build
         local b = (build or "-") .. " from=" .. from

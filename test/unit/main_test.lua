@@ -103,7 +103,7 @@ local function stubGlobals()
     local footer = widget("NN_MainFooter", nil, function() return W.footer end)
     local root = widget("WidgetSwitcher_1", { widget("CanvasPanel_17", { widget("Image_0"), footer }) })
     -- story 30: W.menuAlive = false is a menu FindAllOf still returns while the game destroys it: its address is valid,
-    -- KismetSystemLibrary:IsValid (the UFunction) says no, and any member read counts in W.deadReads
+    -- core's weak handle (core.deref) says gone, and any member read counts in W.deadReads
     local liveMenu = { IsValid = function() return true end, IsInViewport = function() return W.menuUp end, WidgetTree = { RootWidget = root } }
     local menu = setmetatable({}, { __index = function(_, k)
         if k ~= "IsValid" and W.menuAlive == false then W.deadReads = (W.deadReads or 0) + 1 end
@@ -117,9 +117,6 @@ local function stubGlobals()
         end
         if p:find("WidgetLayoutLibrary", 1, true) then
             return { IsValid = function() return true end, GetViewportSize = function() return { X = 1280, Y = 720 } end, GetViewportScale = function() return 2 / 3 end }
-        end
-        if p == "/Script/Engine.KismetSystemLibrary:IsValid" then -- a UFunction: called as fn(cdo, obj)
-            return setmetatable({ IsValid = function() return true end }, { __call = function(_, _, o) W.kslCalls = (W.kslCalls or 0) + 1 return o == menu and W.menuAlive ~= false end })
         end
         if p:find("KismetSystemLibrary", 1, true) then
             return { IsValid = function() return true end, QuitGame = function(_, world, p2, pref, ignore) W.quits[#W.quits + 1] = { world, p2, pref, ignore } end }
@@ -197,6 +194,10 @@ local FIXTURE_SETTINGS = {
 local function newCore(o)
     o = o or {}
     local core = { name = "Nucleus", version = "0.12.1", log = newLog("ModManager"), clock = { micros = function() return 100 end } }
+    -- story 30: core's weak handles (the menu's liveness); W.menuAlive = false: deref answers gone; W.refRaise: ref raises
+    core.ref = function(o) W.refs = (W.refs or 0) + 1 if W.refRaise then error("boom ref") end return { obj = o } end
+    core.deref = function(h) if W.menuAlive == false then return nil end return h.obj end
+    core.free = function() W.frees = (W.frees or 0) + 1 end
     if o.ui ~= false then core.ui = FakeUi.new() end
     -- v2 story 14: core's drop-down and filter line (o.kinds = false: an older core without them)
     if o.kinds ~= false then core.has = function(n) return n == "ui.dropdown.create" or n == "ui.filterline.create" end end
@@ -951,18 +952,24 @@ do -- The running build from Steam's appmanifest two folders above the install f
     core = newCore()
     connect(core)
     core.ui.entries[1].onClick()
-    ok((W.kslCalls or 0) >= 1, "the menu's liveness is asked through the KismetSystemLibrary:IsValid UFunction")
+    ok((W.refs or 0) >= 1 and W.frees == W.refs, "the menu's liveness is asked through core's weak handle, freed at once")
     eq(W.deadReads or 0, 0, "a dead menu: no member of it is read")
     eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "a dead menu: the version unknown, the window opens")
     restore()
-    -- a raise in the liveness call counts as not alive
+    -- a raise in the liveness call counts as not alive; an older core without core.ref: not proved, not read
     boot()
-    local realSFO = StaticFindObject
-    StaticFindObject = function(p) if p == "/Script/Engine.KismetSystemLibrary:IsValid" then return setmetatable({ IsValid = function() return true end }, { __call = function() error("boom ksl") end }) end return realSFO(p) end
+    W.refRaise = true
     core = newCore()
     connect(core)
     core.ui.entries[1].onClick()
-    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "KismetSystemLibrary:IsValid raises: not alive, the version unknown")
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "core.ref raises: not alive, the version unknown")
+    restore()
+    boot()
+    core = newCore()
+    core.ref = nil
+    connect(core)
+    core.ui.entries[1].onClick()
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "no core.ref: the menu is not read, the version unknown")
     restore()
 end
 

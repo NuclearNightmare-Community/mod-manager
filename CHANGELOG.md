@@ -6,7 +6,7 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ### Fixed
 
-- UI design system story 30 (the user's test pass 2026-11-29: MANAGE MODS after the lobby buttons crashed the game in a member read on a freed UObject inside the click). The running game's version lookup (`runningGame`) reads a `MainMenu_C` from `FindAllOf` only once it is proved alive through `KismetSystemLibrary:IsValid` called as a UFunction (UE4SS's `IsValid()` checks only the address); a menu the game is destroying is skipped unread, and the window still opens. Tests: a dead menu is never read, a raising check counts as not alive.
+- UI design system story 30 (the user's test pass 2026-11-29: MANAGE MODS after the lobby buttons crashed the game in a member read on a freed UObject inside the click). The running game's version lookup (`runningGame`) reads a `MainMenu_C` from `FindAllOf` only once core's weak handle proves it alive (`core.ref` finds the address in the object array without reading through it, `core.deref` is nil for a destroyed or collected object; the handle is freed at once). UE4SS's `IsValid()` checks only the address. A menu the game is destroying is skipped unread, and the window still opens. (`KismetSystemLibrary:IsValid` called as a UFunction inside the click was tried first: the VM run's next channel reply, the first `settings-get`, came back as the Blueprint default.) Tests: a dead menu is never read; a raising `core.ref` or a core without it counts as not alive.
 
 ## [0.14.0] - 2026-11-29
 
