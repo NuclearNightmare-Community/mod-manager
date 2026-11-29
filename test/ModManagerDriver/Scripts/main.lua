@@ -334,7 +334,7 @@ function CHIP.of(w)
     local cls, name = cname(mo), (v(mo) and try(function() return mo:GetFName():ToString() end)) or "?"
     local sb = try(function() return b.RenderTransform.Scale.X end)
     local on = cls == "Material" and name == "M_NN_CinematicSelection" and (type(sb) ~= "number" or sb <= 1.01)
-    return on, string.format("the selection look: %s %s scale %s (chip: %s)", cls, name, tostring(sb), what)
+    return on, string.format("the selection look: %s %s scale %s (chip: %s; %s)", cls, name, tostring(sb), what, rwhat)
 end
 function CHIP.hasFocus(w) local b = prop(w, "Btn") return b ~= nil and try(function() return b:HasKeyboardFocus() end) == true end
 -- Core story 42 (0.17.1): the dark box behind a chipped checkbox's icon (core's button widget's IconBack). back(w) ->
@@ -478,7 +478,7 @@ local function readRow(n)
     local kind = img and STATUS_TEX[texOf(img)] or nil
     local tips = {}
     if kind then tips[1] = tipOf(img) or "" end
-    if not kind and inst and state:find("AFTER RESTART$") then kind, tips[1] = "restart", state end
+    if not kind and inst and state:upper():find("AFTER RESTART$") then kind, tips[1] = "restart", state end
     return { n = n, name = name, ver = ver, state = state, toggle = OFF_WORDS[state] and "off" or "on", act = labelOf(cell(n, "act")) or "?",
         status = kind and 1 or 0, icons = kind or "-", tips = tips, rect = absR(r), flag = flag, installed = inst,
         mark = inst and texOf(prop(cell(n, "sm"), "Img")) or nil, desc = shownW(cell(n, "tx")) and shownW(rowText(n, "ds")) }
@@ -1422,7 +1422,7 @@ local function buildScreen()
     clickOn("Nucleus's button under Configure", function() return R.nucleus and cell(R.nucleus, "act") end)
     settle(1)
     step("blocked gear", function()
-        check(screenOf("configure") ~= nil and tostring(cfgText("title")) == "MODMANAGERFIXTURE" and screenOf("main") ~= nil,
+        check(screenOf("configure") ~= nil and tostring(cfgText("title")):upper() == "MODMANAGERFIXTURE" and screenOf("main") ~= nil,
             "BLOCKEDGEAR a click on the main window's row button under Configure changed nothing (Configure still shows %s)", tostring(cfgText("title")))
     end)
     clickOn("the main window's BACK under Configure", hintBack)
