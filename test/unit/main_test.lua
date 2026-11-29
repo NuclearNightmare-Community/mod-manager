@@ -102,8 +102,26 @@ local function stubGlobals()
     end
     local footer = widget("NN_MainFooter", nil, function() return W.footer end)
     local root = widget("WidgetSwitcher_1", { widget("CanvasPanel_17", { widget("Image_0"), footer }) })
-    local menu = { IsValid = function() return true end, IsInViewport = function() return W.menuUp end, WidgetTree = { RootWidget = root } }
+    -- story 30: W.menuAlive = false is a menu FindAllOf still returns while the game destroys it: its address is valid,
+    -- KismetSystemLibrary:IsValid (the UFunction) says not alive, and any member read counts in W.deadReads
+    local liveMenu = { IsValid = function() return true end, IsInViewport = function() return W.menuUp end, WidgetTree = { RootWidget = root } }
+    local menu = setmetatable({}, { __index = function(_, k)
+        if k ~= "IsValid" and W.menuAlive == false then W.deadReads = (W.deadReads or 0) + 1 end
+        return liveMenu[k]
+    end })
+    W.menuObj = menu
     FindAllOf = function(c) if c == "MainMenu_C" then return { menu } end return nil end
+    -- KismetSystemLibrary:IsValid called as a UFunction (fn(cdo, o)); W.kslRaise: it raises; W.kslInHook: counted when
+    -- called while W.inClick is set (the click hook)
+    local kslCdo = { IsValid = function() return true end, QuitGame = function(_, world, p2, pref, ignore) W.quits[#W.quits + 1] = { world, p2, pref, ignore } end }
+    local kslFn = setmetatable({ IsValid = function() return true end }, { __call = function(_, cdo, o)
+        W.kslCalls = (W.kslCalls or 0) + 1
+        if W.inClick then W.kslInClick = (W.kslInClick or 0) + 1 end
+        if W.kslRaise then error("boom ksl") end
+        if cdo ~= kslCdo then error("called on the wrong object") end
+        if o == menu then return W.menuAlive ~= false end
+        return true
+    end })
     local pc = { IsValid = function() return true end, GetWorld = function() return "world" end }
     StaticFindObject = function(p)
         if p:find("KismetInternationalizationLibrary", 1, true) then
@@ -112,9 +130,8 @@ local function stubGlobals()
         if p:find("WidgetLayoutLibrary", 1, true) then
             return { IsValid = function() return true end, GetViewportSize = function() return { X = 1280, Y = 720 } end, GetViewportScale = function() return 2 / 3 end }
         end
-        if p:find("KismetSystemLibrary", 1, true) then
-            return { IsValid = function() return true end, QuitGame = function(_, world, p2, pref, ignore) W.quits[#W.quits + 1] = { world, p2, pref, ignore } end }
-        end
+        if p == "/Script/Engine.KismetSystemLibrary:IsValid" then return kslFn end
+        if p:find("KismetSystemLibrary", 1, true) then return kslCdo end
         return nil
     end
     FindFirstOf = function(c) W.finds = W.finds + 1 return pc end
@@ -217,7 +234,22 @@ local function fakeRestart(core, o)
     }
     return R
 end
-local function connect(core) W.connects[1].onReady(core) end
+-- UI design system story 30: MANAGE MODS's click only schedules the open for the next game-thread tick. Here the open
+-- job it scheduled runs at once, before anything already queued (the tests expect the window right after the click, as
+-- the game shows it on the next frame); the story 30 cases call the click as it is (rawOnClick).
+local function connect(core)
+    W.connects[1].onReady(core)
+    for _, e in ipairs(core.ui and core.ui.entries or {}) do
+        local raw = e.onClick
+        e.rawOnClick = raw
+        e.onClick = function(...)
+            local n = W.queue and #W.queue
+            local r = raw(...)
+            if W.queue and #W.queue > n then table.remove(W.queue, n + 1)() end
+            return r
+        end
+    end
+end
 local function lines(pat) local r = {} for _, l in ipairs(W.printed) do if l:find(pat) then r[#r + 1] = l end end return r end
 -- v2 story 9: the one window's row m<n> whose name is name (UI design system story 4: the name m<n>.nm and the version
 -- m<n>.vr are two texts).
@@ -934,6 +966,55 @@ do -- The running build from Steam's appmanifest two folders above the install f
     core.ui.entries[1].onClick()
     eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "no live menu: the version unknown")
     eq(#lines("STATUS ModManagerFixture dep | "), 1, "unknown running game: no build icon")
+    restore()
+    -- UI design system story 30: MANAGE MODS's click only schedules the open: the window, the menu read and every core
+    -- call run on the next game-thread tick, outside the click hook (a channel call inside it is answered wrongly while
+    -- core's own native pre-hook on HandleButtonClicked waits on core's hook thread)
+    boot()
+    W.queue = {}
+    core = newCore()
+    local describes, describesInClick = 0, 0
+    local realDescribe = core.settings.describe
+    core.settings.describe = function(...)
+        describes = describes + 1
+        if W.inClick then describesInClick = describesInClick + 1 end
+        return realDescribe(...)
+    end
+    connect(core)
+    local finds, realFind = 0, FindAllOf
+    FindAllOf = function(c) if W.inClick then finds = finds + 1 end return realFind(c) end
+    local opens0, delayed0, d0 = core.ui.count("screen.open"), W.delayed, describes
+    W.inClick = true
+    core.ui.entries[1].rawOnClick()
+    W.inClick = false
+    local U = core.ui
+    eq(U.count("screen.open"), opens0, "story 30: the click opens nothing at once")
+    eq(W.delayed, delayed0 + 1, "story 30: the click schedules the open once (ExecuteInGameThreadWithDelay)")
+    ok(finds == 0 and (W.kslInClick or 0) == 0 and describes == d0, "story 30: inside the click no FindAllOf, no liveness call and no settings read")
+    drain()
+    eq(U.count("screen.open"), opens0 + 1, "story 30: the next tick opens the window")
+    ok(describes > d0 and describesInClick == 0, "story 30: the settings are read on that tick", describes - d0)
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=V8%.2%.3 build=%- "), 1, "story 30: on that tick the live menu's footer gives the version")
+    ok((W.kslCalls or 0) >= 1, "story 30: the menu was proved alive (KismetSystemLibrary:IsValid as a UFunction) before it was read")
+    FindAllOf = realFind
+    restore()
+    -- a menu in the list that the game is destroying (KismetSystemLibrary:IsValid false): nothing of it is read, the
+    -- version is unknown, the window still opens
+    boot()
+    W.menuAlive, W.deadReads = false, 0
+    core = newCore()
+    connect(core)
+    core.ui.entries[1].onClick()
+    eq(W.deadReads, 0, "story 30: a dead menu: no member of it is read")
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "story 30: a dead menu: the version unknown, the window opens")
+    restore()
+    -- the liveness call raising counts as not alive (nothing read, the window opens)
+    boot()
+    W.kslRaise, W.deadReads = true, 0
+    core = newCore()
+    connect(core)
+    core.ui.entries[1].onClick()
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "story 30: the liveness call raises: not alive, the version unknown")
     restore()
 end
 
