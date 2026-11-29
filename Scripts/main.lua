@@ -224,7 +224,8 @@ local function start(core)
     local session = { baseline = nil, state = State.empty(), settingsPending = {}, running = {}, status = {}, pending = 0,
         statusLogged = {}, nStatusLogged = 0, restartMode = nil, restartAsked = false,
         applyStaged = "none", applyResult = nil, applyShown = false }
-    local confirm -- { n, key } while the confirm window asks
+    local confirm -- { n, key } while the confirm window asks (story 27: n numbers the ask; the window's TURN OFF is bound to it)
+    local confirmSeq = 0
     -- v2 story 4-6: the catalog (cat) and this session's stages (ins), set up below with Browse; declared here because
     -- the main window's rows show their update and revocation (annotate)
     local cat, ins
@@ -572,8 +573,9 @@ local function start(core)
         if not on then
             local deps = Status.dependents(view.data, row)
             if #deps > 0 then
-                confirm = { key = key }
-                view:openConfirm(fmt("confirm", Screen.clean(row.name, 64), Status.confirmNames(deps, fmt)))
+                confirmSeq = confirmSeq + 1
+                confirm = { key = key, n = confirmSeq }
+                view:openConfirm(fmt("confirm", Screen.clean(row.name, 64), Status.confirmNames(deps, fmt)), confirm.n)
                 log.info("CONFIRM %s needed by %d", row.folder, #deps)
                 return
             end
@@ -606,8 +608,10 @@ local function start(core)
     mgr.onToggle = function(key)
         if not guard("the toggle", onToggle, key) then pcall(mgr.setMessage, mgr, fmt("couldNotSave")) end
     end
-    view.onConfirm = function()
+    view.checkConfirm = function(n) return confirm ~= nil and confirm.n == n end -- story 27: core's gate on the bound button
+    view.onConfirm = function(n)
         local c0 = confirm
+        if n ~= nil and (c0 == nil or c0.n ~= n) then return end -- the ask this click belongs to is gone
         soon("TURN OFF", function()
             if confirm ~= c0 then return end -- cancelled (BACK) or another confirm since the click: nothing written
             local c = confirm

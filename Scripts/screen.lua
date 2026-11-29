@@ -121,7 +121,9 @@ end
 
 -- ---------------------------------------------------------------- the confirm and alert windows
 
-function Screen:openConfirm(text)
+-- Story 27 (bound actions): ask (an integer, the caller's number for this ask) binds TURN OFF to it; checkConfirm(ask)
+-- (the caller's: is that ask still the pending one) lets core refuse a click that belongs to a gone ask.
+function Screen:openConfirm(text, ask)
     local ui = self.ui
     text = cut(text, Screen.MAX_TEXT)
     self.confirmWin = ui.screen.open{ id = "confirm", theme = "nucleus" }
@@ -129,15 +131,18 @@ function Screen:openConfirm(text)
         local function at() return { screen = self.confirmWin, corner = "top-left", gap = "normal" } end
         self.confirmText = ui.text.create{ id = "confirm.text", text = text, place = at(), style = { font = "body" } }
         self.confirmSpec = { id = "confirm.ok", label = self:str("turnOff"), place = at(),
-            onClick = function() if self.onConfirm then self.onConfirm() end end }
+            onClick = function(_, a) if self.onConfirm then self.onConfirm(a) end end }
         self.confirmBtn = ui.button.create(self.confirmSpec)
         self.confirmMade = true
     else
         ui.text.set(self.confirmText, text)
-        if self.confirmSpec.label ~= self:str("turnOff") then
-            self.confirmSpec.label = self:str("turnOff")
-            ui.button.create(self.confirmSpec)
-        end
+    end
+    local target = math.type(ask) == "integer" and ask or nil
+    if self.confirmSpec.label ~= self:str("turnOff") or self.confirmSpec.target ~= target then
+        self.confirmSpec.label = self:str("turnOff")
+        self.confirmSpec.target = target
+        self.confirmSpec.check = target and function(a) return self.checkConfirm ~= nil and self.checkConfirm(a) == true end or nil
+        ui.button.create(self.confirmSpec)
     end
     return self.confirmWin
 end

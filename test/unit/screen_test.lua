@@ -272,6 +272,26 @@ do -- v2 story 6: the revoked window: rows, UPDATE TO only with a fix, the reaso
     U.back("revoked")
     eq(v:isRevokedOpen(), false, "revoked: BACK (LATER) closes it")
 end
+do -- Story 27 (bound actions): the TURN OFF confirm's button is bound to the ask it was opened for.
+    local U = FakeUi.new()
+    local v = Screen.new(U, S)
+    local pending, got = 1, {}
+    v.checkConfirm = function(a) return a == pending end
+    v.onConfirm = function(a) got[#got + 1] = a end
+    v:openConfirm("Turn off X?", 1)
+    eq(U.byId["confirm.ok"].target, 1, "story 27: TURN OFF is bound to the ask")
+    ok(U.click("confirm.ok"), "story 27: the pending ask runs")
+    eq(got[1], 1, "story 27: the handler gets the ask")
+    pending = 2
+    ok(not U.click("confirm.ok"), "story 27: an ask that is no longer pending is refused")
+    eq(#got, 1, "story 27: nothing ran")
+    v:openConfirm("Turn off Y?", 2)
+    eq(U.byId["confirm.ok"].target, 2, "story 27: the next ask rebinds the button")
+    ok(U.click("confirm.ok") and got[2] == 2, "story 27: and runs")
+    v:openConfirm("Turn off Z?")
+    eq(U.byId["confirm.ok"].target, nil, "story 27: no ask number, no target")
+end
+
 do -- Story 27 (bound actions): the revoked window's buttons are bound to the mod id the row was filled for.
     local U = FakeUi.new()
     local v = Screen.new(U, S)
