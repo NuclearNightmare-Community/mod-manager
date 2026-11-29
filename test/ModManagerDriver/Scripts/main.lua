@@ -953,7 +953,7 @@ local function buildScreen()
                     "CHIP %s Base's row %s: the focused %s shows the focus chip (%s), the other doesn't (%s)", name, tostring(n), what, whatA, whatB)
             end)
         end
-        local function rowAct(n) return cell(n, "act") end
+        local function rowAct(n) return cell(n, "cb") or cell(n, "act") end -- story 16: DOWN lands on the row's checkbox
         local function panelCfg() return dpAct("dp.cfg") end
         chipKey("DOWN", "to Base's row")
         chipCheck("tg", rowAct, panelCfg, "row button")
