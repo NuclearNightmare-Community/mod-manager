@@ -187,14 +187,15 @@ function Screen:makeRevokedRow(k)
     c.row = ui.row.create{ id = p, place = { list = rv.list } }
     c.nameH = ui.text.create{ id = p .. ".name", text = "", place = { row = c.row, fill = Screen.REVOKED_FILL.name }, style = { font = "body", overflow = "ellipsis" } }
     c.verH = ui.text.create{ id = p .. ".ver", text = "", place = { row = c.row, fill = Screen.REVOKED_FILL.ver }, style = { font = "body", overflow = "ellipsis" } }
-    c.updSpec = { id = p .. ".upd", label = self:str("update"), place = { row = c.row }, onClick = function()
-        local e = self.revList and self.revList[k]
-        if e and self.onRevokedUpdate then self.onRevokedUpdate(e.id) end
+    -- Story 27 (bound actions): the buttons are bound to the mod id the row was filled for (fillRevoked); the check refuses
+    -- a click once the row shows another mod (or none).
+    c.check = function(id) local e = self.revList and self.revList[k] return e ~= nil and e.id == id end
+    c.updSpec = { id = p .. ".upd", label = self:str("update"), place = { row = c.row }, onClick = function(_, id)
+        if id ~= nil and self.onRevokedUpdate then self.onRevokedUpdate(id) end
     end }
     c.upd = ui.button.create(c.updSpec)
-    c.unSpec = { id = p .. ".un", label = self:str("uninstall"), place = { row = c.row }, onClick = function()
-        local e = self.revList and self.revList[k]
-        if e and self.onRevokedUninstall then self.onRevokedUninstall(e.id) end
+    c.unSpec = { id = p .. ".un", label = self:str("uninstall"), place = { row = c.row }, onClick = function(_, id)
+        if id ~= nil and self.onRevokedUninstall then self.onRevokedUninstall(id) end
     end }
     c.un = ui.button.create(c.unSpec)
     c.drow = ui.row.create{ id = d, place = { list = rv.list } }
@@ -226,9 +227,20 @@ function Screen:fillRevoked(list)
             if c.why ~= reason then ui.text.set(c.whyH, reason); c.why = reason end
             local fix = type(e.fix) == "string" and e.fix or nil
             local label = fix and self:fmt("updateTo", Screen.clean(fix, 64)) or nil
-            if label and c.updSpec.label ~= label then c.updSpec.label = label; ui.button.create(c.updSpec) end
+            local bid = type(e.id) == "string" and #e.id >= 1 and #e.id <= 128 and e.id or nil -- the target (nil: unbound)
+            local rebind = c.boundId ~= bid or c.bound == nil
+            if rebind then c.boundId, c.bound = bid, true end
+            if rebind or (label and c.updSpec.label ~= label) then
+                if label then c.updSpec.label = label end
+                c.updSpec.target, c.updSpec.check = bid, bid and c.check or nil
+                ui.button.create(c.updSpec)
+            end
             if c.updShown ~= (fix ~= nil) then ui.button.setVisible(c.upd, fix ~= nil); c.updShown = fix ~= nil end
-            if c.unSpec.label ~= self:str("uninstall") then c.unSpec.label = self:str("uninstall"); ui.button.create(c.unSpec) end
+            if rebind or c.unSpec.label ~= self:str("uninstall") then
+                c.unSpec.label = self:str("uninstall")
+                c.unSpec.target, c.unSpec.check = bid, bid and c.check or nil
+                ui.button.create(c.unSpec)
+            end
             if not c.visible then ui.row.setVisible(c.row, true); ui.row.setVisible(c.drow, true); c.visible = true end
         elseif c.visible then
             ui.row.setVisible(c.row, false); ui.row.setVisible(c.drow, false)

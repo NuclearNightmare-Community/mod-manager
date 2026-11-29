@@ -8,7 +8,10 @@
 --   b:closeInstall()
 --   b:openUninstall{ title }      the confirm window (id "uninstall"): its title, REMOVES ITS FILES AND ITS MODS.TXT LINE,
 --                                 UNINSTALL; BACK is core's. b:closeUninstall()
--- Callbacks the caller sets: onInstallConfirm() (the install confirm's button), onUninstallConfirm() (the uninstall
+-- UI design system story 27 (bound actions): spec.ask (an integer, the caller's number for this ask) binds the confirm's
+-- button to the ask it was opened for; checkInstall(ask) / checkUninstall(ask) (the caller's, true while that ask is still
+-- the pending one) refuse a click on a window whose ask was replaced or cancelled (core logs one WARN, nothing runs).
+-- Callbacks the caller sets: onInstallConfirm(ask) (the install confirm's button), onUninstallConfirm(ask) (the uninstall
 -- confirm's); defer(what, fn) (core calls a button's onClick inside its Blueprint hook, where no ui work may run: the
 -- caller runs fn after the hook returned; default: at once). Both windows' buttons are core's (the keys and a gamepad
 -- reach them).
@@ -55,7 +58,7 @@ function Browse:openInstall(spec)
         w.more = ui.text.create{ id = "in.more", text = "", place = at(), style = { font = "body" } }
         w.size = ui.text.create{ id = "in.size", text = "", place = at("normal"), style = { font = "body" } }
         self.inOkSpec = { id = "in.ok", label = self:str("install"), place = at("normal"),
-            onClick = function() later(self, "the install confirm", function() if self.onInstallConfirm then self.onInstallConfirm() end end) end }
+            onClick = function(_, ask) later(self, "the install confirm", function() if self.onInstallConfirm then self.onInstallConfirm(ask) end end) end }
         self.inOk = ui.button.create(self.inOkSpec)
         self.inOkEnabled = true
         w.shown = { also = true, more = true }
@@ -63,9 +66,14 @@ function Browse:openInstall(spec)
         self.inW = w
     end
     local okLabel = spec.okLabel or self:str("install") -- v2 story 6: UPDATE for an update
-    if self.inOkSpec.label ~= okLabel then
+    local ask = math.type(spec.ask) == "integer" and spec.ask or nil -- story 27: the button's target
+    if self.inOkSpec.label ~= okLabel or self.inOkSpec.target ~= ask then
         self.inOkSpec.label = okLabel
+        self.inOkSpec.target = ask
+        self.inOkSpec.check = ask and function(a) return self.checkInstall ~= nil and self.checkInstall(a) == true end or nil
+        self.inOkSpec.enabled = not self.installing -- a create again sets the enabled state too
         ui.button.create(self.inOkSpec)
+        self.inOkEnabled = not self.installing
     end
     local function show(key, el, on)
         if w.shown[key] ~= on then ui.text.setVisible(el, on); w.shown[key] = on end
@@ -101,13 +109,21 @@ function Browse:openUninstall(spec)
         w.title = ui.text.create{ id = "un.title", text = "", place = at(), style = { font = "title" } }
         w.line = ui.text.create{ id = "un.line", text = self:str("uninstallLine"), place = at(), style = { font = "body" } }
         self.unOkSpec = { id = "un.ok", label = self:str("uninstall"), place = at(),
-            onClick = function() later(self, "the uninstall confirm", function() if self.onUninstallConfirm then self.onUninstallConfirm() end end) end }
+            onClick = function(_, ask) later(self, "the uninstall confirm", function() if self.onUninstallConfirm then self.onUninstallConfirm(ask) end end) end }
         self.unOk = ui.button.create(self.unOkSpec)
         self.unOkEnabled = true
         self.unW = w
     else
         ui.text.set(w.line, self:str("uninstallLine"))
-        if self.unOkSpec.label ~= self:str("uninstall") then self.unOkSpec.label = self:str("uninstall"); ui.button.create(self.unOkSpec) end
+    end
+    local ask = math.type(spec.ask) == "integer" and spec.ask or nil -- story 27: the button's target
+    if self.unOkSpec.label ~= self:str("uninstall") or self.unOkSpec.target ~= ask then
+        self.unOkSpec.label = self:str("uninstall")
+        self.unOkSpec.target = ask
+        self.unOkSpec.check = ask and function(a) return self.checkUninstall ~= nil and self.checkUninstall(a) == true end or nil
+        self.unOkSpec.enabled = not self.installing -- a create again sets the enabled state too
+        ui.button.create(self.unOkSpec)
+        self.unOkEnabled = not self.installing
     end
     ui.text.set(w.title, cut(spec.title or "", Screen.MAX_TEXT))
     if self.unOkEnabled == self.installing then ui.button.setEnabled(self.unOk, not self.installing); self.unOkEnabled = not self.installing end
