@@ -125,14 +125,37 @@ local function findWidget(w, name, depth, seen)
     return nil
 end
 
+-- UI design system story 30: whether o is a live object, before any member of it is read. UE4SS's o:IsValid() checks
+-- only the address, so a menu FindAllOf still returns while the game destroys it passes it; a member read on such a
+-- menu crashed the game (2026-11-29). KismetSystemLibrary:IsValid, called as a UFunction, checks the garbage flag
+-- (Nucleus's ui/common.lua C.alive does the same; this mod has no access to core's code). Looked up on each call (the
+-- open is rare). False on any doubt, never raises.
+local KSL_ISVALID, KSL_CDO = "/Script/Engine.KismetSystemLibrary:IsValid", "/Script/Engine.Default__KismetSystemLibrary"
+local function addressValid(o) return o:IsValid() end
+local function kslIsValid(o)
+    local fn, cdo = StaticFindObject(KSL_ISVALID), StaticFindObject(KSL_CDO)
+    if not (fn and cdo and addressValid(fn) and addressValid(cdo)) then return false end
+    return fn(cdo, o)
+end
+local function alive(o)
+    local t = type(o)
+    if t ~= "userdata" and t ~= "table" then return false end -- (tables: the unit tests' fakes)
+    local okV, v = pcall(addressValid, o)
+    if not (okV and v == true) then return false end
+    local ok, r = pcall(kslIsValid, o)
+    return ok and r == true
+end
+
 -- The running game: version from the live title-screen menu's footer ("NUCLEAR NIGHTMARE EA V8.2.3": its last token
 -- that starts with V and a digit), build from Steam's appmanifest two folders above the game's install folder (read
 -- only; missing on a dev copy: unknown). Either is nil when unknown. Found fresh on every call; no UObject is kept.
+-- Story 30: a menu counts only once it is proved alive (nothing of it is read before), and it is read only from the
+-- open that runs on the tick after MANAGE MODS's click, never inside the click hook (openMain's caller, below).
 local function runningGame(fs, paths)
     local version
     pcall(function()
         for _, m in ipairs(FindAllOf("MainMenu_C") or {}) do
-            if m:IsValid() and m:IsInViewport() then
+            if alive(m) and m:IsInViewport() then
                 -- a widget-tree child, neither a reflected property nor reachable through GetWidgetFromName (not
                 -- reflected on this game): found by name in a bounded walk from the tree's root (CanvasPanel_17 holds it)
                 local t = findWidget(m.WidgetTree.RootWidget, FOOTER, 4, { n = 0 })
@@ -1507,8 +1530,15 @@ local function start(core)
         warnOnce("no-catalog", "%s has no core.catalog: the main window's BROWSE tab is disabled", CORE)
     end
 
+    -- UI design system story 30: the window opens on the next game-thread tick (soon), never inside the click. The
+    -- click arrives inside a native hook on CommonButtonBase:HandleButtonClicked; core's own Lua hooks the same function
+    -- (its lobby buttons), and UE4SS runs every hook of one mod on that mod's one hook thread, where a native pre-hook's
+    -- return value waits until its post-hook. A channel call made meanwhile reaches core's channel hook on that same
+    -- thread, and UE4SS's script hook takes the reply from stack index 1, which holds the waiting value: a nil there
+    -- loses the reply (bp-default, the open's first settings-get in story 30's VM runs). Outside the hook the thread
+    -- holds nothing.
     local okE, err = pcall(ui.menu.entry, { id = ENTRY, label = S.byLanguage("manage"), style = "options",
-        onClick = function() guard("the Mod Manager window", openMain) end })
+        onClick = function() soon("the Mod Manager window", openMain) end })
     if not okE then
         log.error("could not add the menu entry: %s. %s will not run.", tostring(err):match("^[^\n]*"), ME)
         return
