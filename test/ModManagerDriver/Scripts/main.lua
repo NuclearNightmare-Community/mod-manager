@@ -958,8 +958,10 @@ local function buildScreen()
         chipKey("DOWN", "to Base's row")
         chipCheck("tg", rowAct, panelCfg, "row button")
         shot("mm-chip-tg")
-        chipKey("RIGHT", "into the details panel")
-        chipCheck("cfg", panelCfg, rowAct, "panel CONFIGURE")
+        -- ds story 22: since story 16 RIGHT from the row's checkbox lands on the row's own CONFIGURE button (accent fill), not the panel's
+        local function rowBtn(n) return cell(n, "act") end
+        chipKey("RIGHT", "to the row's button")
+        chipCheck("cfg", rowBtn, rowAct, "row CONFIGURE button")
         shot("mm-chip-cfg")
         chipKey("LEFT", "back to Base's row")
     end
