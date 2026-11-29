@@ -317,9 +317,11 @@ try {
             Ok ([IO.File]::ReadAllText((Join-Path $mods 'Nucleus\dlls\main.dll')).Contains('NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE')) 'deploy -Scenario update: core''s test main.dll in place'
             $fx = Join-Path $mods 'ModManagerDriver\fixture'
             Eq (Names $fx) 'catalog-test.template.json,index.json,index.json.minisig,map.json,revoked.json,revoked.json.minisig,whistle-old.txt' 'deploy -Scenario update: the fixture catalog''s files (v2 story 13: whistle-old.txt)'
-            Eq ([IO.File]::ReadAllText((Join-Path $fx 'whistle-old.txt')).Trim()) '0.2.1' 'deploy -Scenario update: whistle-old.txt names the installed WhistleMute'
+            $wmv = (Get-Content (Join-Path $wsMods 'whistle-mute\mod.json') -Raw | ConvertFrom-Json).version
+            $wmn = $wmv -replace '\d+$', ([string]([int]($wmv -replace '^.*\.', '') + 1))
+            Eq ([IO.File]::ReadAllText((Join-Path $fx 'whistle-old.txt')).Trim()) $wmv 'deploy -Scenario update: whistle-old.txt names the installed WhistleMute'
             $wpv = (Get-Content (Join-Path $wsMods 'waypoints\mod.json') -Raw | ConvertFrom-Json).version
-            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.34.1.zip,waypoints-$wpv.zip,whistle-mute-0.2.1.zip,whistle-mute-0.2.2.zip") 'deploy -Scenario update: the release zips (v2 story 9: Waypoints too; v2 story 13: WhistleMute one patch newer)'
+            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.34.1.zip,waypoints-$wpv.zip,whistle-mute-$wmv.zip,whistle-mute-$wmn.zip") 'deploy -Scenario update: the release zips (v2 story 9: Waypoints too; v2 story 13: WhistleMute one patch newer)'
             Ok (-not (Test-Path (Join-Path $mods 'Waypoints'))) 'deploy -Scenario update: Waypoints only in the catalog, not installed'
             $ix = Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json
             $hc = @($ix.packages | Where-Object id -eq 'nuclearnightmare-community.hud-clock')[0]
@@ -352,7 +354,7 @@ try {
             Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.34\.1 offered') 'deploy -Test -Scenario icons -Staged: installed' $d.Out
             Eq ([IO.File]::ReadAllText((Join-Path $mods 'ModManagerDriver\Scripts\scenario.txt'))) 'icons' 'deploy -Scenario icons: scenario.txt'
             $fx = Join-Path $mods 'ModManagerDriver\fixture'
-            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,icon-hud-clock.png,icon-mismatch-0.1.0.zip,icon-mismatch.png,icon-waypoints.png,icon-whistle-mute.png,nucleus-0.34.1.zip,waypoints-$wpv.zip,whistle-mute-0.2.1.zip") 'deploy -Scenario icons: the zips and the drawn icons'
+            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,icon-hud-clock.png,icon-mismatch-0.1.0.zip,icon-mismatch.png,icon-waypoints.png,icon-whistle-mute.png,nucleus-0.34.1.zip,waypoints-$wpv.zip,whistle-mute-$wmv.zip") 'deploy -Scenario icons: the zips and the drawn icons'
             Ok (Test-Path (Join-Path $fx 'hold-hud-clock.txt')) 'deploy -Scenario icons: the hold file for HUD Clock''s icon'
             $ix = Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json
             $map = Get-Content (Join-Path $fx 'map.json') -Raw | ConvertFrom-Json -AsHashtable
