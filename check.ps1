@@ -240,6 +240,8 @@ $expect = @{
         '^\[run\.ps1\] FILES (unchanged|changed: mods\.txt sha256 [0-9A-F]{64} -> [0-9A-F]{64})$'
         "\[$D\] OK CFGTOP ", "\[$D\] OK CFGCLOSE ", "\[$D\] OK CFGDIM ", "\[$D\] OK CFGDIMOPEN "
         "!\[$D\] FAIL CFGDATA ", "\[$D\] OK CFGDATA fixture: "
+        "\[$D\] OK THINPUT_OPEN ", "\[$D\] OK THINPUT_THEME ", "\[$D\] OK THINPUT_POINT ", "\[$D\] OK THINPUT_HOVER ", "\[$D\] OK THINPUT_CLICK ", "\[$D\] OK THINPUT_RESTORE ", "\[$D\] OK THINPUT_CLOSED ", "\[$D\] OK THINPUT_CONTROL ", "\[$D\] OK THINPUT_RESTORED "
+        "!\[$D\] FAIL THINPUT"
         "\[$D\] OK BLOCKEDGEAR ", "\[$D\] OK BLOCKED ", "\[$D\] OK CFGCLOSE2 ", "\[$D\] OK CLOSEMAIN ", "\[$D\] OK MENUBACK "
         "\[$D\] OK ENTRYUP2 ", "\[$D\] OK OPEN after the match ", "\[$D\] OK SAME "
         # core story 35: no menu-entry pop-in on the first menu and three returns from a match (a per-frame sampler)

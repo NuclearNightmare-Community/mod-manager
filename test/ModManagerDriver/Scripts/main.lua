@@ -1479,6 +1479,157 @@ local function buildScreen()
         check(screenOf("configure") == nil and visOf(screenOf("main")) == VIS_VISIBLE, "CFGCLOSE2 Configure closed; the main window takes input again")
         R.sig2 = sig(readRows()) -- the rows before the match (story 6: Base off, the fixture's restart setting pending)
     end)
+    -- 6b. THINPUT (tester release blocker, 2026-11-29): Nucleus's own Configure, its Theme changed live through the
+    -- drop-down by real clicks. Under it the main window must still take no input: the pointer over a main row's
+    -- checkbox neither hovers it (the details panel keeps its row) nor toggles it, and the main window's root stays
+    -- HitTestInvisible (3). After Configure's BACK the same click reaches the row (control). Theme is put back.
+    local TH = {}
+    local function thMain() return screenOf("main") end
+    local function thPickTheme(label, wantOther)
+        clickOn(label .. ": Theme drop-down", function() local i = TH.set and setCell(TH.set, "ch") return i and (prop(i, "Btn") or i) end)
+        waitFor(label .. ": Theme list open", function() return screenOf("#dd") ~= nil end, 10)
+        settle(1)
+        clickOn(label .. ": Theme option", function()
+            local _, c = screenOf("#dd")
+            local list = c and prop(childTagged(c, "#dd:list"), "VBox")
+            for n = 1, 16 do
+                local o = list and childTagged(list, "#dd:o" .. n)
+                if not o then break end
+                local t = try(function() return prop(o, "Label"):GetText():ToString() end)
+                if type(t) == "string" and wantOther(t) then say("THINPUT %s picks option '%s'", label, t) TH.picked = t return o end
+            end
+            return nil
+        end)
+        waitFor(label .. ": Theme list closed", function() return screenOf("#dd") == nil end, 10)
+        settle(3) -- the live retheme and its re-fit (a couple of seconds)
+    end
+    configureOf(function() return R.nucleus end, "Nucleus (THINPUT)")
+    step("THINPUT: read", function()
+        for i = 1, 64 do
+            if not setRow(i) then break end
+            local l = textOf(setCell(i, "lbl"))
+            say("THINPUT Nucleus setting row %d '%s'", i, tostring(l))
+            if l and l:lower() == "theme" then TH.set = i end
+        end
+        TH.old = TH.set and choiceText(setCell(TH.set, "ch"))
+        check(screenOf("configure") ~= nil and TH.set ~= nil and TH.old ~= nil,
+            "THINPUT_OPEN Nucleus's Configure has a Theme choice (row %s, reads %s)", tostring(TH.set), tostring(TH.old))
+        say("THINPUT main root visibility with Configure open: %s", tostring(visOf(thMain())))
+    end)
+    step("THINPUT: change theme", function()
+        local old = tostring(TH.old):lower()
+        nested(function() thPickTheme("to the other", function(t) return t:lower() ~= old end) end)
+    end)
+    step("THINPUT: retheme read", function()
+        TH.new = TH.set and choiceText(setCell(TH.set, "ch"))
+        check(TH.new ~= nil and TH.picked ~= nil and tostring(TH.new):lower() == tostring(TH.picked):lower() and tostring(TH.new):lower() ~= tostring(TH.old):lower(),
+            "THINPUT_THEME the Theme changed live from %s to %s", tostring(TH.old), tostring(TH.new))
+    end)
+    step("THINPUT: pick the point", function()
+        local cfgCard = absR(prop(screenOf("configure"), "Card"))
+        local busy = {}
+        for i = 1, 64 do
+            local r = setRow(i) and absR(setRow(i))
+            if r then busy[#busy + 1] = r end
+        end
+        for _, w in ipairs({ cfgHintBack(), prop(screenOf("configure"), "TitleBlock"), prop(screenOf("configure"), "TabRow") }) do
+            local r = absR(w)
+            if r then busy[#busy + 1] = r end
+        end
+        local function inR(r, x, y) return x >= r.l and x <= r.r and y >= r.t and y <= r.b end
+        for _, row in ipairs(readRows()) do
+            if tostring(row.name) == "Mod Manager Dep" then
+                local cb = cell(row.n, "cb")
+                local r = cb and shownW(cb) and absR(cb)
+                if r then
+                    local x, y = center(r)
+                    local free = true
+                    for _, b in ipairs(busy) do if inR(b, x, y) then free = false end end
+                    local inside = cfgCard and inR(cfgCard, x, y) or false
+                    say("THINPUT Dep's checkbox row %d (%d,%d) free of Configure's widgets %s, inside its card %s (card %s)", row.n, x, y, tostring(free), tostring(inside), rs(cfgCard))
+                    TH.pt = { n = row.n, name = row.name, x = x, y = y, free = free, inside = inside }
+                end
+            end
+        end
+        if not check(TH.pt ~= nil, "THINPUT_POINT Dep's checkbox has a point to click under Configure") then return end
+        TH.txt0 = readFile("mods.txt")
+        TH.dpTitle = textOf(dpEl("dp.title"))
+        TH.toggle0 = readRow(TH.pt.n).toggle
+        say("THINPUT point row %d %s at (%d,%d) toggle %s details panel '%s'", TH.pt.n, TH.pt.name, TH.pt.x, TH.pt.y, TH.toggle0, tostring(TH.dpTitle))
+    end)
+    step("THINPUT: hover", function()
+        if not TH.pt then return end
+        return request(string.format("move %d %d", TH.pt.x, TH.pt.y)), 30, "THINPUT hover"
+    end)
+    settle(1.5)
+    step("THINPUT: hover judged", function()
+        if not TH.pt then return end
+        local t = textOf(dpEl("dp.title"))
+        local vis = visOf(thMain())
+        say("THINPUT main root visibility after the theme change and a hover: %s; details panel '%s' (was '%s')", tostring(vis), tostring(t), tostring(TH.dpTitle))
+        check(vis == VIS_HTI and t == TH.dpTitle, "THINPUT_HOVER the lower window took no hover through Configure after the live Theme change (root visibility %s, want 3; panel '%s' unchanged '%s')",
+            tostring(vis), tostring(t), tostring(TH.dpTitle))
+    end)
+    step("THINPUT: click", function()
+        if not TH.pt then return end
+        say("CLICK THINPUT lower window's checkbox through Configure at (%d,%d)", TH.pt.x, TH.pt.y)
+        return request(string.format("click %d %d", TH.pt.x, TH.pt.y)), 40, "THINPUT click"
+    end)
+    settle(2)
+    step("THINPUT: click judged", function()
+        if not TH.pt then return end
+        local row = readRow(TH.pt.n)
+        local vis = visOf(thMain())
+        local same = readFile("mods.txt") == TH.txt0
+        say("THINPUT main root visibility after the click: %s; row %s toggle %s (was %s); mods.txt unchanged %s", tostring(vis), TH.pt.name, tostring(row and row.toggle), tostring(TH.toggle0), tostring(same))
+        check(vis == VIS_HTI and row ~= nil and row.toggle == TH.toggle0 and same and screenOf("configure") ~= nil,
+            "THINPUT_CLICK a real click through Configure after the live Theme change did not reach the lower window (root visibility %s, want 3; row %s toggle %s, was %s; mods.txt unchanged %s)",
+            tostring(vis), TH.pt.name, tostring(row and row.toggle), tostring(TH.toggle0), tostring(same))
+        if not same then TH.leaked = true end
+    end)
+    -- a leaked click toggled Dep: a second click puts it back
+    step("THINPUT: undo a leak", function()
+        if TH.pt and TH.leaked then
+            say("THINPUT undoing the leaked toggle with a second click")
+            return request(string.format("click %d %d", TH.pt.x, TH.pt.y)), 40, "THINPUT undo"
+        end
+    end)
+    settle(1.5)
+    -- put the Theme back (a second live retheme, still through the drop-down)
+    step("THINPUT: theme back", function()
+        local want = tostring(TH.old):lower()
+        nested(function() thPickTheme("back", function(t) return t:lower() == want end) end)
+    end)
+    step("THINPUT: theme restored", function()
+        local now = TH.set and choiceText(setCell(TH.set, "ch"))
+        check(tostring(now):lower() == tostring(TH.old):lower(), "THINPUT_RESTORE the Theme is back to %s (reads %s)", tostring(TH.old), tostring(now))
+    end)
+    closeConfigure("Nucleus (THINPUT)")
+    step("THINPUT: closed", function()
+        check(screenOf("configure") == nil and visOf(thMain()) == VIS_VISIBLE, "THINPUT_CLOSED Configure closed; the main window's root is Visible again (%s)", tostring(visOf(thMain())))
+    end)
+    -- control: the same click now reaches the lower window
+    step("THINPUT: control click", function()
+        if not TH.pt then return end
+        say("CLICK THINPUT control, the same point with Configure closed (%d,%d)", TH.pt.x, TH.pt.y)
+        return request(string.format("click %d %d", TH.pt.x, TH.pt.y)), 40, "THINPUT control click"
+    end)
+    settle(2)
+    step("THINPUT: control judged", function()
+        if not TH.pt then return end
+        local row = readRow(TH.pt.n)
+        local changed = readFile("mods.txt") ~= TH.txt0
+        check(row ~= nil and row.toggle ~= TH.toggle0 and changed,
+            "THINPUT_CONTROL with Configure closed the same click toggled the row (%s now, was %s; mods.txt changed %s)", tostring(row and row.toggle), tostring(TH.toggle0), tostring(changed))
+        if changed then return request(string.format("click %d %d", TH.pt.x, TH.pt.y)), 40, "THINPUT control undo" end
+    end)
+    settle(2)
+    step("THINPUT: restored", function()
+        if not TH.pt then return end
+        local row = readRow(TH.pt.n)
+        check(row ~= nil and row.toggle == TH.toggle0 and readFile("mods.txt") == TH.txt0, "THINPUT_RESTORED the row and mods.txt are as found (%s)", tostring(row and row.toggle))
+    end)
+    step("THINPUT: cursor away", function() return request("move 5 5"), 30, "cursor away" end)
     clickOn("the main window's BACK", hintBack)
     waitFor("main window closed", function() return screenOf("main") == nil end, 10)
     settle(1)
