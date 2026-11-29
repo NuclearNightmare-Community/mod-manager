@@ -102,7 +102,13 @@ local function stubGlobals()
     end
     local footer = widget("NN_MainFooter", nil, function() return W.footer end)
     local root = widget("WidgetSwitcher_1", { widget("CanvasPanel_17", { widget("Image_0"), footer }) })
-    local menu = { IsValid = function() return true end, IsInViewport = function() return W.menuUp end, WidgetTree = { RootWidget = root } }
+    -- story 30: W.menuAlive = false is a menu FindAllOf still returns while the game destroys it: its address is valid,
+    -- core's weak handle (core.deref) says gone, and any member read counts in W.deadReads
+    local liveMenu = { IsValid = function() return true end, IsInViewport = function() return W.menuUp end, WidgetTree = { RootWidget = root } }
+    local menu = setmetatable({}, { __index = function(_, k)
+        if k ~= "IsValid" and W.menuAlive == false then W.deadReads = (W.deadReads or 0) + 1 end
+        return liveMenu[k]
+    end })
     FindAllOf = function(c) if c == "MainMenu_C" then return { menu } end return nil end
     local pc = { IsValid = function() return true end, GetWorld = function() return "world" end }
     StaticFindObject = function(p)
@@ -188,6 +194,10 @@ local FIXTURE_SETTINGS = {
 local function newCore(o)
     o = o or {}
     local core = { name = "Nucleus", version = "0.12.1", log = newLog("ModManager"), clock = { micros = function() return 100 end } }
+    -- story 30: core's weak handles (the menu's liveness); W.menuAlive = false: deref answers gone; W.refRaise: ref raises
+    core.ref = function(o) W.refs = (W.refs or 0) + 1 if W.refRaise then error("boom ref") end return { obj = o } end
+    core.deref = function(h) if W.menuAlive == false then return nil end return h.obj end
+    core.free = function() W.frees = (W.frees or 0) + 1 end
     if o.ui ~= false then core.ui = FakeUi.new() end
     -- v2 story 14: core's drop-down and filter line (o.kinds = false: an older core without them)
     if o.kinds ~= false then core.has = function(n) return n == "ui.dropdown.create" or n == "ui.filterline.create" end end
@@ -934,6 +944,56 @@ do -- The running build from Steam's appmanifest two folders above the install f
     core.ui.entries[1].onClick()
     eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "no live menu: the version unknown")
     eq(#lines("STATUS ModManagerFixture dep | "), 1, "unknown running game: no build icon")
+    restore()
+    -- UI design system story 30: a menu in the viewport list that the game is destroying (KismetSystemLibrary:IsValid
+    -- false): nothing of it is read, the version is unknown, the window still opens
+    boot()
+    W.menuAlive = false
+    core = newCore()
+    connect(core)
+    core.ui.entries[1].onClick()
+    ok((W.refs or 0) >= 1 and W.frees == W.refs, "the menu's liveness is asked through core's weak handle, freed at once")
+    eq(W.deadReads or 0, 0, "a dead menu: no member of it is read")
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "a dead menu: the version unknown, the window opens")
+    restore()
+    -- a raise in the liveness call counts as not alive; an older core without core.ref: not proved, not read
+    boot()
+    W.refRaise = true
+    core = newCore()
+    connect(core)
+    core.ui.entries[1].onClick()
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "core.ref raises: not alive, the version unknown")
+    restore()
+    boot()
+    core = newCore()
+    core.ref = nil
+    connect(core)
+    core.ui.entries[1].onClick()
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=%- build=%- "), 1, "no core.ref: the menu is not read, the version unknown")
+    restore()
+    -- with core's menu watcher (core.ui.menu.watch): the footer is read when core shows the menu, and MANAGE MODS's
+    -- click reads no UObject (no FindAllOf, nothing of the menu, even one the game is destroying by then)
+    boot()
+    core = newCore()
+    local watchFn
+    core.ui.menu.watch = function(fn) watchFn = fn return 1 end
+    connect(core)
+    ok(type(watchFn) == "function", "story 30: the title menu is watched")
+    local liveMenu = FindAllOf("MainMenu_C")[1]
+    watchFn(nil, { event = "lost" })
+    watchFn(liveMenu, { event = "opened", path = "/Engine/Transient.MainMenu_C_1" })
+    local finds, realFind = 0, FindAllOf
+    FindAllOf = function(c) finds = finds + 1 return realFind(c) end
+    W.menuAlive, W.deadReads = false, 0
+    core.ui.entries[1].onClick()
+    eq(finds, 0, "story 30 watcher: the click calls no FindAllOf")
+    eq(W.deadReads, 0, "story 30 watcher: the click reads nothing of the menu")
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=V8%.2%.3 build=%- "), 1, "story 30 watcher: the version the watcher read when the menu opened")
+    W.footer = "NUCLEAR NIGHTMARE EA V8.3"
+    W.menuAlive = true
+    watchFn(liveMenu, { event = "shown" })
+    core.ui.entries[1].onClick()
+    eq(#lines("OPEN rows=%d+ total=%d+ lang=en game=V8%.3 build=%- "), 1, "story 30 watcher: shown again reads the footer again")
     restore()
 end
 

@@ -2,6 +2,12 @@
 
 All notable changes to the Mod Manager are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- UI design system story 30 (the user's test pass 2026-11-29: MANAGE MODS after the lobby buttons crashed the game in a member read on a freed UObject inside the click). The click reads no UObject any more: the running game's version comes from the title menu's footer as core's menu watcher (`core.ui.menu.watch`, opened and shown) last saw it, on the menu core proved alive by its weak handle, outside every click. Without the watcher (an older core) a `MainMenu_C` from `FindAllOf` is read only once core's weak handle proves it alive (`core.ref`, `core.deref`; UE4SS's `IsValid()` checks only the address). An extra liveness call inside the click (`KismetSystemLibrary:IsValid` as a UFunction, then `core.ref`) was tried first: in the VM run the next channel reply, the open's first `settings-get`, came back as the Blueprint default (one WARN per open), which the watcher avoids. Tests: the click calls no `FindAllOf` and reads nothing of the menu, shown again reads the footer again; without the watcher a dead menu is never read and a raising `core.ref` or none counts as not alive.
+
 ## [0.14.0] - 2026-11-29
 
 ### Changed
