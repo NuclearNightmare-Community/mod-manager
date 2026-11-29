@@ -125,68 +125,27 @@ local function findWidget(w, name, depth, seen)
     return nil
 end
 
--- UI design system story 30: whether o is a live object before any member of it is read. UE4SS's o:IsValid() checks
--- only the address, so a menu FindAllOf still returns while the game destroys it passes; a member read on such a menu,
--- inside MANAGE MODS's click, crashed the game (2026-11-29). Core's weak handle proves it: core.ref finds the address
--- in the engine's object array without reading through it, core.deref answers nil for an object the game destroyed
--- (garbage) or is collecting (unreachable); the handle is freed at once. (KismetSystemLibrary:IsValid called as a
--- UFunction checks the garbage flag too, but called inside this click it cost the next channel reply: the VM run's
--- first settings-get came back with the Blueprint default.) False on any doubt (no core.ref: an older core), never
--- raises.
-local function addressValid(o) return o:IsValid() end
-local function alive(o, core)
-    local t = type(o)
-    if t ~= "userdata" and t ~= "table" then return false end -- (tables: the unit tests' fakes)
-    local okV, v = pcall(addressValid, o)
-    if not (okV and v == true) then return false end
-    if not (type(core) == "table" and type(core.ref) == "function" and type(core.deref) == "function") then return false end
-    local okR, h = pcall(core.ref, o)
-    if not okR or h == nil then return false end
-    local okD, w = pcall(core.deref, h)
-    if type(core.free) == "function" then pcall(core.free, h) end
-    return okD and w ~= nil
-end
-
--- The version token of a live menu's footer ("NUCLEAR NIGHTMARE EA V8.2.3": its last token that starts with V and a
--- digit), cleaned, or nil. m must be proved alive by the caller. Never raises.
-local function footerVersion(m)
+-- The running game: version from the live title-screen menu's footer ("NUCLEAR NIGHTMARE EA V8.2.3": its last token
+-- that starts with V and a digit), build from Steam's appmanifest two folders above the game's install folder (read
+-- only; missing on a dev copy: unknown). Either is nil when unknown. Found fresh on every call; no UObject is kept.
+local function runningGame(fs, paths)
     local version
     pcall(function()
-        -- a widget-tree child, neither a reflected property nor reachable through GetWidgetFromName (not reflected on
-        -- this game): found by name in a bounded walk from the tree's root (CanvasPanel_17 holds it)
-        local t = findWidget(m.WidgetTree.RootWidget, FOOTER, 4, { n = 0 })
-        local s = t and t:GetText():ToString()
-        if type(s) == "string" and #s <= 256 then
-            for tok in s:gmatch("%S+") do if tok:match("^V%d") then version = tok end end
+        for _, m in ipairs(FindAllOf("MainMenu_C") or {}) do
+            if m:IsValid() and m:IsInViewport() then
+                -- a widget-tree child, neither a reflected property nor reachable through GetWidgetFromName (not
+                -- reflected on this game): found by name in a bounded walk from the tree's root (CanvasPanel_17 holds it)
+                local t = findWidget(m.WidgetTree.RootWidget, FOOTER, 4, { n = 0 })
+                local s = t and t:GetText():ToString() -- no footer in this menu: try the next one
+                if type(s) == "string" and #s <= 256 then
+                    for tok in s:gmatch("%S+") do if tok:match("^V%d") then version = tok end end
+                end
+                if version then break end
+            end
         end
     end)
     if version then version = version:gsub("[^%w%.%-_]", ""):sub(1, 32) end
     if version == "" then version = nil end
-    return version
-end
--- Story 30: the footer's version as core's menu watcher last saw it (core.ui.menu.watch, opened and shown: the menu
--- core proved alive by its weak handle, in core's poll, outside every click). watched: the watcher is registered, so a
--- click reads no UObject at all.
-local footer = { version = nil, watched = false }
-
--- The running game: version from the live title-screen menu's footer, build from Steam's appmanifest two folders
--- above the game's install folder (read only; missing on a dev copy: unknown). Either is nil when unknown. No UObject
--- is kept. Story 30: with core's menu watcher the version is the one it saw (nothing read here, inside MANAGE MODS's
--- click); without it (an older core) the menu is found fresh and counts only when core's weak handle proves it alive.
-local function runningGame(fs, paths, core)
-    local version
-    if footer.watched then
-        version = footer.version
-    else
-        pcall(function()
-            for _, m in ipairs(FindAllOf("MainMenu_C") or {}) do
-                if alive(m, core) and m:IsInViewport() then
-                    version = footerVersion(m) -- no footer in this menu: try the next one
-                    if version then break end
-                end
-            end
-        end)
-    end
     local build
     local install = paths and parentOf(paths.game)
     local steamapps = parentOf(parentOf(install))
@@ -497,7 +456,7 @@ local function start(core)
         local lang = S.language()
         view.lang = lang -- this open's language for the MOD and STATUS lines too
         local fs0, paths0 = gameFs()
-        session.running = runningGame(fs0, paths0, core)
+        session.running = runningGame(fs0, paths0)
         if rebuildModel then rebuildModel() end
         local result, fs, paths = loadRows(true, fs0, paths0)
         logRows(result.rows)
@@ -889,7 +848,7 @@ local function start(core)
         local d = cat.decoded
         if not d then cat.rows = {} return end
         local fs, paths = gameFs()
-        session.running = runningGame(fs, paths, core)
+        session.running = runningGame(fs, paths)
         local build, from = Catalog.thisBuild(d.index, session.running)
         cat.build = build
         local b = (build or "-") .. " from=" .. from
@@ -1553,16 +1512,6 @@ local function start(core)
     if not okE then
         log.error("could not add the menu entry: %s. %s will not run.", tostring(err):match("^[^\n]*"), ME)
         return
-    end
-    -- UI design system story 30: the footer's version read when core shows the menu (opened, shown), never in the click
-    if type(ui.menu.watch) == "function" then
-        local okM, errM = pcall(ui.menu.watch, function(m, info)
-            if m == nil or type(info) ~= "table" or (info.event ~= "opened" and info.event ~= "shown") then return end
-            local v = footerVersion(m)
-            if v then footer.version = v end
-        end)
-        footer.watched = okM
-        if not okM then warnOnce("menu-watch", "the title menu can't be watched (%s): the game version is read at each open", tostring(errM):match("^[^\n]*")) end
     end
     log.info("READY entry=%s need=%s", ENTRY, NEED)
     guard("the paused notice", pz.notice) -- v2 story 11
