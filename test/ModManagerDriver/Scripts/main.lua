@@ -963,16 +963,6 @@ local function buildScreen()
         chipCheck("cfg", panelCfg, rowAct, "panel CONFIGURE")
         shot("mm-chip-cfg")
         chipKey("LEFT", "back to Base's row")
-        -- ROWA (story 23): A on the focused row does the row's action: Base's button reads CONFIGURE, so ENTER opens its Configure
-        local actLabel
-        step("rowa: label", function() local r = rowNamed(BASE) actLabel = r and r.act end)
-        step("rowa: ENTER", function() say("KEY ENTER on Base's row (the row's action)") return request("key ENTER"), 30, "key ENTER" end)
-        waitFor("rowa: Configure", function() return screenOf("configure") ~= nil and cfgText("title") ~= nil end, 10)
-        step("rowa: judged", function()
-            check(tostring(actLabel):lower() == "configure" and screenOf("configure") ~= nil,
-                "ROWA A on Base's focused row ran the row's action (button %s): Configure open %s", tostring(actLabel), tostring(screenOf("configure") ~= nil))
-        end)
-        closeConfigure("Base (ROWA)")
     end
     -- 2b. Story 11: the first toggle of the session, before any Configure (none may draw a restart mark first), so core's
     -- T_Restart texture is still cold when the toggle draws the first restart icon. In 0.2.0 that load ran inside the
@@ -1085,7 +1075,28 @@ local function buildScreen()
             "TGFIRSTCLICK a mouse click turns Dep back on: mods.txt as at the start, Dep %s, icons %s, banner hidden %s, %.1f s after the click (at most 10)",
             tostring(d and d.toggle), tostring(d and d.icons), tostring(pendingHidden()), sec)
     end)
-    -- 2d. Story 23: the row's checkbox is a mouse control. A click on Dep's turns it off (the restart icon, ': 0' in mods.txt),
+    -- 2d. Story 23, ROWA: A on the focused row does the row's action. The pointer onto Base's row moves the focus to the row's
+    -- button (story 36), ENTER runs it: Base's button reads CONFIGURE, so its Configure opens (after TGFIRST: story 11's rule).
+    do
+        local actLabel
+        step("rowa: label", function() local r = rowNamed(BASE) actLabel = r and r.act end)
+        step("rowa: hover", function()
+            local n = nOf(BASE)()
+            local r = n and absR(rowText(n, "nm"))
+            if not check(r ~= nil, "POINT Base's row has a point to hover") then return end
+            local x, y = center(r)
+            return request(string.format("move %d %d", x, y)), 30, "hover Base"
+        end)
+        settle(1)
+        step("rowa: ENTER", function() say("KEY ENTER on Base's row (the row's action)") return request("key ENTER"), 30, "key ENTER" end)
+        waitFor("rowa: Configure", function() return screenOf("configure") ~= nil and cfgText("title") ~= nil end, 10)
+        step("rowa: judged", function()
+            check(tostring(actLabel):lower() == "configure" and screenOf("configure") ~= nil,
+                "ROWA A on Base's focused row ran the row's action (button %s): Configure open %s", tostring(actLabel), tostring(screenOf("configure") ~= nil))
+        end)
+        closeConfigure("Base (ROWA)")
+    end
+    -- the row's checkbox is a mouse control. A click on Dep's turns it off (the restart icon, ': 0' in mods.txt),
     -- the box holds no keyboard focus (it is no focus stop), and a second click turns it on again.
     local function depCb() local d = rowNamed(DEP) return d and cell(d.n, "cb") end
     clickOn("Dep's row checkbox (off)", depCb)
