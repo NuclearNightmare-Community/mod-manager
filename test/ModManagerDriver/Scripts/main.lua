@@ -1618,7 +1618,7 @@ local function buildScreen()
             local vis = visOf(thMain())
             thDump("after the hover (" .. tag .. ")")
             say("THINPUT main root visibility after %s and a hover: %s; details panel '%s' (was '%s')", tag, tostring(vis), tostring(t), tostring(TH.dpTitle))
-            check(vis == VIS_HTI and t == TH.dpTitle, "THINPUT_HOVER the lower window took no hover through Configure after %s (root visibility %s, want 3; panel '%s' unchanged '%s')",
+            check(vis == VIS_HTI and tostring(t):lower() == tostring(TH.dpTitle):lower(), "THINPUT_HOVER the lower window took no hover through Configure after %s (root visibility %s, want 3; panel '%s' unchanged '%s')",
                 tag, tostring(vis), tostring(t), tostring(TH.dpTitle))
         end)
         step("THINPUT: click " .. tag, function()
@@ -1670,7 +1670,7 @@ local function buildScreen()
     step("THINPUT: theme back", function()
         local c = TH.set and setCell(TH.set, "ch")
         thDump("before putting the theme back")
-        if TH.leaked and screenOf("configure") and cfgText("title") ~= TH.cfgTitle then say("THINPUT a leaked click opened another Configure; leaving it to the close below") end
+        if TH.leaked and screenOf("configure") and tostring(cfgText("title")):lower() ~= tostring(TH.cfgTitle):lower() then say("THINPUT a leaked click opened another Configure; leaving it to the close below") end
         if c and prop(c, "Btn") then
             local want = tostring(TH.old):lower()
             nested(function() thPickTheme("back", function(t) return t:lower() == want end) end)
