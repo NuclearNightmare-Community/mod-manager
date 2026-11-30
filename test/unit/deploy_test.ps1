@@ -75,11 +75,11 @@ $m = Get-Content (Join-Path $repo 'mod.json') -Raw | ConvertFrom-Json
 Ok ($m.id -eq 'nuclearnightmare-community.mod-manager' -and $m.name -eq 'ModManager' -and $m.displayName -eq 'Mod Manager' -and $m.scope -eq 'client') 'mod.json: id, name, displayName, scope'
 Ok ($m.version -match '^\d+\.\d+\.\d+$') 'mod.json: semver version'
 Ok ($m.name -cmatch '^[A-Za-z0-9][A-Za-z0-9_-]*$') 'mod.json: name is a folder name (no space: UE4SS removes spaces from mods.txt lines)'
-Ok ($m.dependsOn.Count -eq 1 -and $m.dependsOn[0].id -eq 'nuclearnightmare-community.nucleus' -and $m.dependsOn[0].version -eq '>=0.52.0') 'mod.json: dependsOn nuclearnightmare-community.nucleus >=0.52.0 (ds story 23: the mouse-only row checkbox)'
+Ok ($m.dependsOn.Count -eq 1 -and $m.dependsOn[0].id -eq 'nuclearnightmare-community.nucleus' -and $m.dependsOn[0].version -eq '>=0.52.0') 'mod.json: dependsOn nuclearnightmare-community.nucleus >=0.52.0 (ds story 27: bound actions; story 23 needed 0.51.1)'
 Ok ($m.ue4ss -eq 'v3.0.1-1181-g83330635' -and $m.game.version -eq 'V8.3' -and $m.game.build -eq '26967657') 'mod.json: ue4ss and game build'
 Ok ($null -eq $m.settings) 'mod.json: no settings (the gear is dimmed)'
 $mainLua = Get-Content (Join-Path $repo 'Scripts\main.lua') -Raw
-Ok ($mainLua -match 'local CORE, NEED, ME = "Nucleus", ">=0.52.0", "ModManager"') 'main.lua: NEED >=0.52.0 (ds story 23: the mouse-only row checkbox)'
+Ok ($mainLua -match 'local CORE, NEED, ME = "Nucleus", ">=0.52.0", "ModManager"') 'main.lua: NEED >=0.52.0 (ds story 27: bound actions; story 23 needed 0.51.1)'
 foreach ($f in $ModScripts) { Ok (Test-Path (Join-Path $repo "Scripts\$f")) "Scripts/$f exists" }
 # Every module a shipped script requires (core's nucleus.* aside) is shipped: rows.lua and manager.lua were once missed.
 foreach ($sf in Get-ChildItem (Join-Path $repo 'Scripts') -Filter '*.lua') {
