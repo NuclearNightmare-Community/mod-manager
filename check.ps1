@@ -29,7 +29,7 @@
       work (CIPROBE: the class, the subsystem, a number input type, a boolean simulated-click flag), the focus chip stays on
       the checkbox, over core's dark IconBack with the icon not in the chip's ink, after that ENTER (CHIP enter1, box
       off) and after a second ENTER (CHIP enter2, box on), a third ENTER turns it off again; a mouse click turns it back
-      on within 10 s (TGFIRSTCLICK) and the IconBack is collapsed after it (CHIP backoff); ROWA (A on Base's focused row opens its Configure, story 23) and ROWCB (a mouse click on Dep's row checkbox toggles it, the box no focus stop); so Dep is toggled off and on
+      on within 10 s (TGFIRSTCLICK) and the IconBack is collapsed after it (CHIP backoff); ROWA (A on Base's focused row opens its Configure, story 23) and ROWCB (a mouse click on Dep's row checkbox toggles it, the box no focus stop), CBHOVER and CBAWAY (UI design system story 29: the tick that click draws reaches 3:1 on the hover face with the pointer still on it, and on the normal face once it leaves; VM: the screenshots sp-mm-cb-tick-hover and sp-mm-cb-tick-away exist in -ShotDir, not older than the log by more than two hours); so Dep is toggled off and on
       three times in the run, nine TOGGLE lines in all.
     - FIXED: no [ModManager] line between the driver's FIXED begin and FIXED end (the lock and a pak's box log nothing).
     - QUIT: the game closed itself ("[run.ps1] RUN game exited") with "[ModManager] QUIT pending=" after the driver's
@@ -137,7 +137,7 @@ param(
     [ValidateSet('host', 'vm')] [string] $Target = 'host',
     [string] $CoreManifest, # Nucleus's deployed mod.json; default: -Instance's, else the workspace's mods/Nucleus/build/package
     [string] $CatalogIndex, # browse: the catalog's index.json to name packages by (default: the workspace's catalog/index.json)
-    [string] $ShotDir       # layout, icons, pause: the VM run's screenshots (default: <copy>\vm beside the log's mod-manager folder)
+    [string] $ShotDir       # layout, icons, pause, screen (story 29), browse: the VM run's screenshots (default: <copy>\vm beside the log's mod-manager folder)
 )
 if ($Scenario -eq 'unit') { & pwsh -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot 'test.ps1'); exit $LASTEXITCODE }
 . (Join-Path $PSScriptRoot 'deploy-lib.ps1')
@@ -215,6 +215,8 @@ $expect = @{
         "\[$D\] OK STATEBASE ", "\[$D\] OK PAKFIXED ", "\[$D\] OK LOCKPANEL ", "\[$D\] OK FIXEDINERT "
         # story 11: the first toggle before any Configure (cold T_Restart): ENTER on Dep's focused checkbox, then a mouse click
         "\[$D\] OK TGFIRSTCOLD ", "\[$D\] OK TGFIRSTFOCUS ", "\[$D\] OK TGFIRST ", "\[$D\] OK TGFIRSTCLICK ", "\[$D\] OK ROWA ", "\[$D\] OK ROWCB "
+        # UI design system story 29: the tick drawn by that click reads on the hover face under the pointer, and on the normal face after it leaves
+        "\[$D\] OK CBHOVER ", "\[$D\] OK CBAWAY "
         # core story 39 (0.15.4): no focus chip after the mouse open; the chip on Base's row button, then (RIGHT) on the details panel's CONFIGURE; no chip WARN
         # (UI design system story 4: Mod Manager's windows are nucleus, so "the chip" is nucleus's flat chip in the accent)
         "\[$D\] OK CHIP open ", "\[$D\] OK CHIP tg ", "\[$D\] OK CHIP cfg "
@@ -1033,6 +1035,19 @@ if ($Scenario -eq 'screen') {
     # ---- TGFIRST before any Configure (story 11): a Configure first may warm core's restart texture and hide the freeze
     $itf, $icf = (IndexOf "\[$D\] OK TGFIRST "), (IndexOf "\[$M\] CONFIGURE ")
     if ($itf -ge 0 -and $icf -gt $itf) { Pass 'TGFIRST came before the first CONFIGURE' } else { Fail "TGFIRST came before the first CONFIGURE (TGFIRST at line $itf, CONFIGURE at line $icf)" }
+
+    # ---- UI design system story 29 (VM): the screenshots of the tick under the pointer and after it left
+    if ($Target -eq 'vm') {
+        if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
+        $logStart = (Get-Item -LiteralPath $Log).LastWriteTime.AddHours(-2)
+        foreach ($sh in 'mm-cb-tick-hover', 'mm-cb-tick-away') {
+            $f = Join-Path $ShotDir "sp-$sh.png"
+            $it = if (Test-Path -LiteralPath $f) { Get-Item -LiteralPath $f } else { $null }
+            if (-not $it -or $it.Length -le 0) { Fail "screenshot sp-$sh.png in $ShotDir" }
+            elseif ($it.LastWriteTime -lt $logStart) { Fail "screenshot sp-$sh.png is older than the log (more than 2 hours before it was written): an earlier run's" }
+            else { Pass "screenshot sp-$sh.png" }
+        }
+    }
 
     # ---- QUIT: QUIT GAME after END result=PASS, then the game closed itself (no crash: the $always patterns)
     $iend, $iquit = (IndexOf "\[$D\] END result=PASS"), (IndexOf "\[$M\] QUIT pending=")

@@ -337,6 +337,30 @@ function CHIP.of(w)
     return on, string.format("the selection look: %s %s scale %s (chip: %s; %s)", cls, name, tostring(sb), what, rwhat)
 end
 function CHIP.hasFocus(w) local b = prop(w, "Btn") return b ~= nil and try(function() return b:HasKeyboardFocus() end) == true end
+-- UI design system story 29: CBFACE(w, state) -> ratio, what: the WCAG contrast of a core checkbox's Icon colour
+-- (Image ColorAndOpacity, linear) on Btn's brush tint for the state ("Normal" | "Hovered"; core's SetColors puts the
+-- face there), each composited over the nucleus panel (#17191b, linear) the card draws under it. nil when unreadable.
+local CB_PANEL = { r = lin(0x17), g = lin(0x19), b = lin(0x1b) }
+local function CBFACE(w, state)
+    local function rgba(c)
+        local r, g, b, a = try(function() return c.R end), try(function() return c.G end), try(function() return c.B end), try(function() return c.A end)
+        if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" or type(a) ~= "number" then return nil end
+        return { r = r, g = g, b = b, a = a }
+    end
+    local function over(a, u) return { r = a.r * a.a + u.r * (1 - a.a), g = a.g * a.a + u.g * (1 - a.a), b = a.b * a.a + u.b * (1 - a.a) } end
+    local function lum(c) return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b end
+    local ic, b = w and prop(w, "Icon"), w and prop(w, "Btn")
+    local icon = v(ic) and rgba(try(function() return ic.ColorAndOpacity end))
+    local face = v(b) and rgba(try(function() return b.WidgetStyle[state].TintColor.SpecifiedColor end))
+    if not (icon and face) then return nil, string.format("icon %s face %s unreadable", tostring(icon ~= nil), tostring(face ~= nil)) end
+    local under = over(face, CB_PANEL)
+    local top = over(icon, under)
+    local la, lb = lum(top), lum(under)
+    if la < lb then la, lb = lb, la end
+    local ratio = (la + 0.05) / (lb + 0.05)
+    return ratio, string.format("%.2f:1 (icon %.3f,%.3f,%.3f,%.2f on %s face %.3f,%.3f,%.3f,%.2f)", ratio, icon.r, icon.g, icon.b, icon.a,
+        state, face.r, face.g, face.b, face.a)
+end
 -- Core story 42 (0.17.1): the dark box behind a chipped checkbox's icon (core's button widget's IconBack). back(w) ->
 -- ok, what: ok when IconBack is shown (HitTestInvisible, 3) in core's theme.game.focusChipBack (read in this state;
 -- core 0.17.1: the panel's dark, linear 0.0052, 0.0070, 0.0091) and not in the chip's colour, and the Icon itself is
@@ -1112,7 +1136,28 @@ local function buildScreen()
     clickOn("Dep's row checkbox (back on)", depCb)
     fileWait("row checkbox: mods.txt back", "mods.txt", function(t) return t == R.txtFirst end)
     waitFor("row checkbox: Dep on", function() local d = rowNamed(DEP) return d ~= nil and d.icons == "-" and d.toggle == "on" and pendingHidden() end, 5)
+    -- UI design system story 29: the tick just drawn by that click, with the pointer still on the box, is visible on the
+    -- face it sits on (the hover face; nucleus: the accent, so the tick is the accent's ink, not the accent), and still
+    -- after the pointer leaves (the normal face). CBFACE reads the Icon's colour and Btn's brush tint for the state.
+    settle(1)
+    step("row checkbox: tick on the hover face", function()
+        local w = depCb()
+        local hov = w and try(function() return prop(w, "Btn"):IsHovered() end)
+        local ratio, what = CBFACE(w, "Hovered")
+        check(hov == true and ratio ~= nil and ratio >= 3, "CBHOVER the tick under the pointer (hovered %s) reads on the hover face: %s",
+            tostring(hov), what)
+    end)
+    shot("mm-cb-tick-hover")
     step("cursor away again", function() return request("move 5 5"), 30, "cursor away" end)
+    settle(1)
+    step("row checkbox: tick on the normal face", function()
+        local w = depCb()
+        local hov = w and try(function() return prop(w, "Btn"):IsHovered() end)
+        local ratio, what = CBFACE(w, "Normal")
+        check(hov == false and ratio ~= nil and ratio >= 3, "CBAWAY the tick with the pointer gone (hovered %s) reads on the normal face: %s",
+            tostring(hov), what)
+    end)
+    shot("mm-cb-tick-away")
     step("rows", function()
         R.rows = readRows()
         R.sig = sig(R.rows)
