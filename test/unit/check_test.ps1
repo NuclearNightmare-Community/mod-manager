@@ -19,6 +19,11 @@ $catalogIndex = Join-Path $tmp 'index.json'
 Set-Content $catalogIndex ('{ "packages": [ ' + ((@('nucleus|Nucleus (Mod Core)|Nucleus', 'mod-manager|Mod Manager|ModManager', 'hud-clock|HUD Clock|HudClock', 'waypoints|Map Waypoints+|Waypoints', 'whistle-mute|Whistle Emote Mute|WhistleMute') |
     ForEach-Object { $i, $n, $f = $_ -split '\|'; '{ "id": "nuclearnightmare-community.' + $i + '", "name": "' + $f + '", "displayName": "' + $n + '" }' }) -join ', ') + ' ] }')
 
+# UI design system story 29: the VM screen run's two screenshots (check.ps1 -ShotDir)
+$script:screenShots = Join-Path $tmp 'sshots'
+New-Item -ItemType Directory -Force $script:screenShots | Out-Null
+foreach ($sh in 'mm-cb-tick-hover', 'mm-cb-tick-away') { Set-Content (Join-Path $script:screenShots "sp-$sh.png") 'png' }
+
 $script:t = 0
 function L([string] $tag, [string] $msg) { $script:t++; "[2026-11-14 01:00:{0:D2}.{1:D7}] [Lua] [$tag] $msg" -f [int]($script:t / 1000 % 60), $script:t }
 function U([string] $msg) { $script:t++; "[2026-11-14 01:00:00.{0:D7}] $msg" -f $script:t }
@@ -28,6 +33,8 @@ function Run([string[]] $log, [string] $scenario, [string] $target = 'host') {
     Set-Content $p $log
     # v2 story 14: browse judges its screenshots too ($script:browseShots, set before the browse cases)
     $extra = if ($scenario -eq 'browse' -and $script:browseShots) { @('-ShotDir', $script:browseShots) } else { @() }
+    # UI design system story 29: a VM screen run judges its two screenshots ($script:screenShots)
+    if ($scenario -eq 'screen') { $extra = @('-ShotDir', $script:screenShots) }
     $out = & pwsh -NoProfile -NonInteractive -File $check -Log $p -Scenario $scenario -Target $target -CoreManifest $coreManifest -CatalogIndex $catalogIndex @extra 2>&1 | Out-String
     return @{ Code = $LASTEXITCODE; Out = $out }
 }
@@ -118,6 +125,8 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $D 'OK ROWCB a mouse click on Dep''s row checkbox turned Dep off (state Off after restart, icons restart); the box holds no keyboard focus (false)'
     $l += L $M 'TOGGLE ModManagerDep off'
     $l += L $M 'TOGGLE ModManagerDep on'
+    $l += L $D 'OK CBHOVER the tick under the pointer (hovered true) reads on the hover face: 4.61:1 (icon 1.000,1.000,1.000,1.00 on Hovered face 0.631,0.058,0.042,1.00)'
+    $l += L $D 'OK CBAWAY the tick with the pointer gone (hovered false) reads on the normal face: 3.69:1 (icon 0.631,0.058,0.042,1.00 on Normal face 0.012,0.014,0.017,1.00)'
     $l += L $D 'OK CHIP backoff Dep''s checkbox after the mouse click: IconBack true visibility 1 (want 1, Collapsed)'
     $l += L $M 'CONFIGURE 1 Nucleus'
     foreach ($r in $rows) { $l += L $D $r }
@@ -172,6 +181,18 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
 $good = Screen-Log
 Expect $good 'screen' 0 'screen: passes' 'All checks passed'
 Expect $good 'screen' 0 'vm screen: passes' 'All checks passed' 'vm'
+# UI design system story 29: a VM screen run without the tick screenshots (or with an earlier run's) fails; a host run
+# doesn't judge them
+$keepShots = $script:screenShots
+$script:screenShots = Join-Path $tmp 'sshots-none'
+New-Item -ItemType Directory -Force $script:screenShots | Out-Null
+Set-Content (Join-Path $script:screenShots 'sp-mm-cb-tick-hover.png') 'png'
+Expect $good 'screen' 1 'vm screen: no sp-mm-cb-tick-away screenshot fails (story 29)' 'FAIL: screenshot sp-mm-cb-tick-away.png' 'vm'
+Expect $good 'screen' 0 'host screen: the tick screenshots are not judged (story 29)' 'All checks passed'
+Set-Content (Join-Path $script:screenShots 'sp-mm-cb-tick-away.png') 'png'
+(Get-Item (Join-Path $script:screenShots 'sp-mm-cb-tick-away.png')).LastWriteTime = (Get-Date).AddDays(-1)
+Expect $good 'screen' 1 'vm screen: an earlier run''s tick screenshot fails (story 29)' 'sp-mm-cb-tick-away.png is older than the log' 'vm'
+$script:screenShots = $keepShots
 Expect (Screen-Log -files '[run.ps1] FILES unchanged') 'screen' 0 'screen: mods.txt unchanged passes too'
 # 0.1.1: core's card WARN fails by name; CARDFIT is required.
 $cardWarn = L $M "WARN window 'main': its content (2219 x 1031) is larger than the viewport allows; the card is clamped to 2267 x 1016"
@@ -247,7 +268,7 @@ Expect ($good | Where-Object { $_ -notmatch 'STATUS ModManagerDep dep \|' }) 'sc
 Expect ($good | Where-Object { $_ -notmatch 'TOGGLE ModManagerDep on' }) 'screen' 1 'screen: no TOGGLE Dep on fails' 'TOGGLE ModManagerDep on'
 Expect ($good + (L $M 'TOGGLE ModManagerFixture on')) 'screen' 1 'screen: an extra TOGGLE fails' '#9'
 # story 11: the first toggle's checks are required; without its two toggles the counts fail.
-foreach ($k in 'TGFIRSTCOLD', 'TGFIRSTFOCUS', 'TGFIRST ', 'TGFIRSTCLICK', 'ROWA', 'ROWCB') {
+foreach ($k in 'TGFIRSTCOLD', 'TGFIRSTFOCUS', 'TGFIRST ', 'TGFIRSTCLICK', 'ROWA', 'ROWCB', 'CBHOVER', 'CBAWAY') {
     Expect ($good | Where-Object { $_ -notmatch "OK $k" }) 'screen' 1 "screen: no $($k.Trim()) fails" "OK $($k.Trim())"
 }
 # core story 39: the three chip checks are required, and a focus chip or list row WARN fails.
