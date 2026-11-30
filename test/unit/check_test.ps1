@@ -127,6 +127,16 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $M 'TOGGLE ModManagerDep on'
     $l += L $D 'OK CBHOVER the tick under the pointer (hovered true) reads on the hover face: 4.61:1 (icon 1.000,1.000,1.000,1.00 on Hovered face 0.631,0.058,0.042,1.00)'
     $l += L $D 'OK CBAWAY the tick with the pointer gone (hovered false) reads on the normal face: 3.69:1 (icon 0.631,0.058,0.042,1.00 on Normal face 0.012,0.014,0.017,1.00)'
+    $l += L $D 'OK THINPUT_OPEN story 24 check'
+    $l += L $D 'OK THINPUT_THEME story 24 check'
+    $l += L $D 'OK THINPUT_LIST story 24 check'
+    $l += L $D 'OK THINPUT_POINT story 24 check'
+    $l += L $D 'OK THINPUT_HOVER story 24 check'
+    $l += L $D 'OK THINPUT_CLICK story 24 check'
+    $l += L $D 'OK THINPUT_RESTORE story 24 check'
+    $l += L $D 'OK THINPUT_CLOSED story 24 check'
+    $l += L $D 'OK THINPUT_CONTROL story 24 check'
+    $l += L $D 'OK THINPUT_RESTORED story 24 check'
     $l += L $D 'OK CHIP backoff Dep''s checkbox after the mouse click: IconBack true visibility 1 (want 1, Collapsed)'
     $l += L $M 'CONFIGURE 1 Nucleus'
     foreach ($r in $rows) { $l += L $D $r }
@@ -268,7 +278,7 @@ Expect ($good | Where-Object { $_ -notmatch 'STATUS ModManagerDep dep \|' }) 'sc
 Expect ($good | Where-Object { $_ -notmatch 'TOGGLE ModManagerDep on' }) 'screen' 1 'screen: no TOGGLE Dep on fails' 'TOGGLE ModManagerDep on'
 Expect ($good + (L $M 'TOGGLE ModManagerFixture on')) 'screen' 1 'screen: an extra TOGGLE fails' '#9'
 # story 11: the first toggle's checks are required; without its two toggles the counts fail.
-foreach ($k in 'TGFIRSTCOLD', 'TGFIRSTFOCUS', 'TGFIRST ', 'TGFIRSTCLICK', 'ROWA', 'ROWCB', 'CBHOVER', 'CBAWAY') {
+foreach ($k in 'TGFIRSTCOLD', 'TGFIRSTFOCUS', 'TGFIRST ', 'TGFIRSTCLICK', 'ROWA', 'ROWCB', 'CBHOVER', 'CBAWAY', 'THINPUT_OPEN', 'THINPUT_CLICK', 'THINPUT_RESTORED') {
     Expect ($good | Where-Object { $_ -notmatch "OK $k" }) 'screen' 1 "screen: no $($k.Trim()) fails" "OK $($k.Trim())"
 }
 # core story 39: the three chip checks are required, and a focus chip or list row WARN fails.
