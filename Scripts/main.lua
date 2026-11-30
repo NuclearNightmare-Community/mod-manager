@@ -49,7 +49,7 @@
 -- for every update of a mod that is on, with the missing or too old dependencies (Catalog.installSetMany). Pausing is
 -- worded PAUSE MODS / RESUME MODS (the user, 2026-11-23): PAUSE MODS in the footer, RESUME MODS only in the window's
 -- notice slot and the title-screen notice "MODS PAUSED (<n>) · RESUME".
-local CORE, NEED, ME = "Nucleus", ">=0.52.0", "ModManager"
+local CORE, NEED, ME = "Nucleus", ">=0.52.3", "ModManager"
 local ENTRY = "manage"
 local MAX_WARN_KEYS = 64     -- distinct warnings logged per session; then one line says the rest are dropped
 local MAX_LOGGED_ROWS = 512  -- distinct mods whose data is logged per session
@@ -704,9 +704,11 @@ local function start(core)
     -- A control's change arrives inside its hook too: saved and redrawn through soon. Nothing is saved if Configure
     -- shows another mod by then, or setting i is another key. UI design system story 4: Y (RESET ROW) and X (RESET ALL)
     -- come this way too, with the setting's default as the value.
-    view.onSetting = function(i, value)
+    view.onCfgStill = function(key) return key == cfgKey end -- story 26: a bound control's check
+    view.onSetting = function(i, value, boundKey)
         local e0 = view.settings and view.settings[i]
-        local key0, cfg0 = e0 and e0.key, cfgKey
+        -- story 26: the mod Configure was opened for when the control was drawn (the click-time cfgKey when unbound)
+        local key0, cfg0 = e0 and e0.key, boundKey ~= nil and boundKey or cfgKey
         local e, saved
         soon("the setting", function()
             e = view.settings and view.settings[i]

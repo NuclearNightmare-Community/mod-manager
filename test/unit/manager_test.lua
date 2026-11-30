@@ -1407,5 +1407,79 @@ do -- Story 27 (bound actions): a row's button and checkbox are bound to the mod
     eq(#U.refused, before, "story 27: a click after the refill passes the check")
 end
 
+do -- Story 26 (bound actions): the panel's buttons are bound to the mod the panel was drawn for, never to panelKey at the
+   -- click; a click on a stale panel is refused (Mod list changed, one ACTION stale); the list freezes under a window.
+    local U, m, L = new{ queue = true }
+    local got = {}
+    m.onConfigure = function(k) got[#got + 1] = "cfg:" .. k end
+    m.onInstall = function(id) got[#got + 1] = "in:" .. id end
+    m.onToggle = function(k) got[#got + 1] = "toggle:" .. k end
+    m:open(standard(), "en", SIZE)
+    drain(m)
+    ok(U.byId["m1"] ~= nil and U.byId["list"].freezeWhenCovered == true, "story 26: the list is created with freezeWhenCovered")
+    local a, b = m.shown[1], m.shown[2]
+    eq(m.panelKey, a.key, "story 26: the panel shows the first mod")
+    eq(U.byId["dp.inst"].target, a.key, "story 26: UPDATE is bound to the mod the panel shows")
+    ok(type(U.byId["dp.inst"].check) == "function", "story 26: with a check")
+    -- the panel follows to b (hover): the buttons are redrawn for b
+    m:focus(U.byId.m2.handle); drain(m)
+    eq(U.byId["dp.cfg"].target, b.key, "story 26: after the panel moved CONFIGURE is bound to the new mod")
+    eq(U.byId["dp.tog"].target, b.key, "story 26: TURN ON too")
+    eq(U.byId["dp.un"].target, b.key, "story 26: UNINSTALL too")
+    U.click("dp.cfg"); drain(m)
+    eq(table.concat(got, ","), "cfg:hudclock", "story 26: a click acts on the mod the button was drawn for")
+    eq(#U.refused, 0, "story 26: nothing refused")
+    -- panelKey moves (a refill, hover) without the buttons being redrawn yet: a click on the button drawn for b is refused
+    got = {}
+    m.panelKey = a.key
+    U.click("dp.cfg"); U.click("dp.tog"); drain(m)
+    eq(#got, 0, "story 26: a click on a stale panel runs nothing (not on a either)")
+    eq(#U.refused, 2, "story 26: core's gate refused both")
+    eq(U.refused[1].id .. "|" .. U.refused[1].target, "dp.cfg|" .. b.key, "story 26: the refusal names the button and its target")
+    eq(U.byId.msg.text, "Mod list changed", "story 26: the existing message")
+    eq(count(L, "^ACTION stale "), 2, "story 26: one ACTION stale line per refused click")
+    -- the mod is gone from the list: refused too
+    m.panelKey = b.key
+    local gone = m.shown[2]
+    table.remove(m.shown, 2)
+    local before = #U.refused
+    U.click("dp.cfg"); drain(m)
+    eq(#U.refused, before + 1, "story 26: a mod gone from the list: refused")
+    eq(#got, 0, "story 26: and nothing ran")
+    table.insert(m.shown, 2, gone)
+    m:fill(); drain(m)
+end
+
+do -- Story 26: while a window is above the list (Configure) fill() keeps the panel's mod; after it closes the panel follows.
+    local U, m = new{ queue = true }
+    m:open(standard(), "en", SIZE)
+    drain(m)
+    local a, b, c = m.shown[1], m.shown[2], m.shown[3]
+    m:focus(U.byId.m2.handle); drain(m)
+    eq(m.panelKey, b.key, "story 26: the panel shows b")
+    U.covered = true
+    ok(U.list.isFrozen(U.byId["list"].handle), "story 26: the list is frozen under a window")
+    m.focusRow = 3 -- a refill or a focus move while covered
+    m:fill(); drain(m)
+    eq(m.panelKey, b.key, "story 26: covered: the panel keeps its mod")
+    eq(U.byId["dp.title"].text, "HUD Clock", "story 26: covered: the panel's text is unchanged")
+    eq(U.byId["dp.cfg"].target, b.key, "story 26: covered: the buttons keep their mod")
+    -- the frozen mod leaves the list: the panel falls back as before
+    local gone = m.shown[2]
+    local d = standard()
+    table.remove(d.inv, 2)
+    m.d = d
+    m.focusRow = 1
+    m:fill(); drain(m)
+    ok(m.panelKey ~= b.key, "story 26: covered, the mod is gone: the panel moves to a mod that exists")
+    -- thawed: the panel follows the focused row again
+    U.covered = false
+    m.d = standard()
+    m.focusRow = 3
+    m:fill(); drain(m)
+    eq(m.panelKey, m.shown[3].key, "story 26: thawed: the panel follows the focus row")
+    ok(a ~= nil and c ~= nil and gone ~= nil, "story 26: fixtures")
+end
+
 io.stdout:write(("manager_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

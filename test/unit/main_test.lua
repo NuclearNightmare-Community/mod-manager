@@ -313,25 +313,25 @@ do -- Nucleus missing: exactly one [ModManager] line, the bootstrap's own.
     eq(#W.connects, 0, "no core: no connect")
     restore()
 end
-do -- Nucleus present: connect{ mod = "ModManager", need = ">=0.52.0" }, nothing logged before it answers.
+do -- Nucleus present: connect{ mod = "ModManager", need = ">=0.52.3" }, nothing logged before it answers.
     boot()
     eq(#W.connects, 1, "connect called once")
     local c = W.connects[1]
-    ok(c.mod == "ModManager" and c.need == ">=0.52.0", "connect{ mod = 'ModManager', need = '>=0.52.0' }", tostring(c.mod) .. " " .. tostring(c.need))
+    ok(c.mod == "ModManager" and c.need == ">=0.52.3", "connect{ mod = 'ModManager', need = '>=0.52.3' }", tostring(c.mod) .. " " .. tostring(c.need))
     eq(#W.printed, 0, "nothing printed during main.lua")
-    c.onFail("Nucleus 0.20.0 is older than ModManager needs (>=0.52.0). Update Nucleus.")
+    c.onFail("Nucleus 0.20.0 is older than ModManager needs (>=0.52.3). Update Nucleus.")
     eq(#W.printed, 0, "onFail adds no line (connect's is the only one)")
     eq(W.iterations, 0, "onFail scans nothing")
     eq(#W.writes, 0, "onFail writes nothing")
     restore()
 end
-do -- mod.json and main.lua: 0.14.0 installs with and needs Nucleus 0.52.0 (ds story 27: bound actions; v2 story 14 needed the drop-down and filter line from core 0.51.1,
+do -- mod.json and main.lua: 0.14.1 installs with and needs Nucleus 0.52.3 (ds story 26: bound panel actions and freezeWhenCovered; story 27: bound actions; v2 story 14 needed the drop-down and filter line from core 0.51.1,
     -- with core.has as the honest gate).
     local mj = assert(realOpen(ROOT .. "/mod.json", "rb")):read("a")
-    ok(mj:find('"version": ">=0.52.0"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.52.0")
-    ok(mj:find('"version": "0.14.0"', 1, true), "mod.json version 0.14.0")
+    ok(mj:find('"version": ">=0.52.3"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.52.3")
+    ok(mj:find('"version": "0.14.1"', 1, true), "mod.json version 0.14.1")
     local src = assert(realOpen(MAIN, "rb")):read("a")
-    ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.52.0", "ModManager"', 1, true), "main.lua NEED >=0.52.0 (ds story 27: bound actions; story 23 needed 0.51.1)")
+    ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.52.3", "ModManager"', 1, true), "main.lua NEED >=0.52.3 (ds story 27: bound actions; story 23 needed 0.51.1)")
 end
 
 -- ---------------------------------------------------------------- start
@@ -388,7 +388,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(#U.entries, 1, "one menu entry")
     local e = U.entries[1]
     ok(e.id == "manage" and e.style == "options" and e.label.en == "MANAGE MODS" and type(e.onClick) == "function", "entry{ id = 'manage', label = { en = 'MANAGE MODS' }, style = 'options' }")
-    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.52%.0$"), 1, "one READY line after onReady")
+    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.52%.3$"), 1, "one READY line after onReady")
     eq(W.iterations, 1, "onReady scans once (the session baseline)")
     eq(U.count("screen.open"), 0, "no window before a click")
     eq(#W.writes, 0, "onReady writes nothing")
@@ -803,7 +803,8 @@ do -- Settings: queued; Configure changed before the tick; a throw after the sav
     -- Configure changed (another mod's) before the tick: nothing saved, control 1 shows its own entry's value
     U.toggle("s1.cb")
     local q = W.queue -- (the setting's work stays queued while Base's Configure opens at once)
-    W.queue = nil; focusRow(U, rowOf(U, "Mod Manager Base")); U.byId["dp.cfg"].onClick(); W.queue = q
+    W.queue = nil; focusRow(U, rowOf(U, "Mod Manager Base")); U.click("dp.cfg"); W.queue = q
+    U.hookCalls = {} -- (the opens ran inline inside the click, the queue being off: not what this block checks)
     eq(U.byId["s1.cb"].checked, true, "Base's Configure: control 1 is Base's 'other' (true)")
     U.byId["s1.cb"].checked = false -- as if the click had left it so
     drain()
@@ -811,7 +812,8 @@ do -- Settings: queued; Configure changed before the tick; a throw after the sav
     eq(#lines("SET "), 1, "Configure changed: no new SET line")
     eq(U.byId["s1.cb"].checked, true, "Configure changed: control 1 shows its own entry's value")
     -- back on the fixture; describe breaks after the save: the value stands, guard's WARN only
-    W.queue = nil; focusRow(U, fx); U.byId["dp.cfg"].onClick(); W.queue = {}
+    W.queue = nil; focusRow(U, fx); U.click("dp.cfg"); W.queue = {}
+    U.hookCalls = {}
     eq(U.byId["s1.cb"].checked, true, "the fixture's flag still true")
     core.settings.describe = function() return setmetatable({}, { __index = function() error("boom describe") end }) end
     U.toggle("s1.cb")

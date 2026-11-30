@@ -273,7 +273,8 @@ function Manager:makeList()
     local ls = self.panelShown and self.boxes.list or self.boxes.wide
     self.listSz = ls
     self.list = self.ui.list.create{ id = "list", size = ls, place = { screen = self.win, corner = "top-left", gap = "tight" },
-        onFocus = function(_, row) self:onRowFocus(row) end, side = self.dp }
+        onFocus = function(_, row) self:onRowFocus(row) end, side = self.dp,
+        freezeWhenCovered = true } -- story 26: a window above (Configure) freezes the panel's mod: no onFocus while covered
 end
 
 -- ---------------------------------------------------------------- the window, once
@@ -474,8 +475,10 @@ function Manager:buildPanel()
     p.acts = ui.row.create{ id = "dp.acts", place = at() }
     self.vis["dp.acts"] = true
     local function act(id, key, fn)
-        local spec = { id = id, label = self:str(key), place = { row = p.acts }, onClick = function()
-            local k0 = self.panelKey -- the panel's mod at the click
+        -- Story 26 (bound actions): the click acts on the mod the button was drawn for (core's target = its key, set by
+        -- fillPanel), never on self.panelKey at the click; panelStill refuses a click on a stale panel.
+        local spec = { id = id, label = self:str(key), place = { row = p.acts }, onClick = function(_, k0)
+            if k0 == nil then return end
             later(self, self:str(key), function()
                 local it = self:itemOf(k0)
                 if not it then self:setMessage(self:str("modListChanged")) return end
@@ -575,6 +578,15 @@ end
 function Manager:slotStill(n, key)
     local it = self.shown[n]
     if key ~= nil and it and it.key == key then return true end
+    self:setMessage(self:str("modListChanged"))
+    info(self, "ACTION stale %s", key ~= nil and Catalog.token(key) or "-")
+    return false
+end
+
+-- Story 26: the details panel's click gate (core's `check`): the panel still shows the mod this button was drawn for and
+-- the list still has it. A stale panel is the row slots' path: MOD LIST CHANGED and one ACTION stale line.
+function Manager:panelStill(key)
+    if key ~= nil and self.panelKey == key and self:itemOf(key) then return true end
     self:setMessage(self:str("modListChanged"))
     info(self, "ACTION stale %s", key ~= nil and Catalog.token(key) or "-")
     return false
@@ -960,7 +972,14 @@ function Manager:fill()
     self:fillInfo()
     -- the panel: the focused item, else the first row. Core keeps the row that last held focus across a refill, so when
     -- a refill puts another mod into that row, focus returning to it fires no onFocus: the panel follows the row here.
-    local fr = self.focusRow and shown[self.focusRow]
+    -- Story 26: while a window is above the list (Configure) the panel keeps its mod, whatever the refill's focus row is.
+    local frozen = false
+    if self.list and type(self.ui.list.isFrozen) == "function" then
+        local okF, r = pcall(self.ui.list.isFrozen, self.list)
+        frozen = okF and r == true
+    end
+    local keep = frozen and self.panelKey ~= nil and self:itemOf(self.panelKey) ~= nil
+    local fr = (not keep) and self.focusRow and shown[self.focusRow]
     if fr then self.focusKey, self.panelKey = fr.key, fr.key end
     if not (self.panelKey and self:itemOf(self.panelKey)) then self.panelKey = shown[1] and shown[1].key or nil end
     self:fillPanel()
@@ -1128,9 +1147,13 @@ function Manager:fillPanel()
     local kind = it and it.inv and Screen.toggleKind(it.inv)
     local tog = kind ~= nil and kind ~= "lock"
     local un = it ~= nil and self.d.canUninstall == true and Catalog.canUninstall(it.cat, pend)
+    local bk = it and bindable(it.key) or nil -- story 26: the panel's buttons follow the mod the panel shows
+    local check = bk and function(k) return self:panelStill(k) end or nil
     local function btn(id, spec, h, on, label, extra)
+        if not on then spec.target, spec.check = nil, nil end -- hidden: unbound (bound again, re-created, when shown)
         if on then
             local dirty = spec.label ~= label
+            if spec.target ~= bk then spec.target, spec.check, dirty = bk, check, true end
             for k, v in pairs(extra or {}) do
                 if v == false and k == "tooltip" then v = nil end -- false: no tooltip
                 if spec[k] ~= v then spec[k] = v; dirty = true end

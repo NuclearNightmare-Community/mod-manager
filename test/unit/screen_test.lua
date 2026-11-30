@@ -322,5 +322,41 @@ do -- Story 27 (bound actions): the revoked window's buttons are bound to the mo
     eq(table.concat(got, ","), "un:x.b", "story 27: and acts on it")
     eq(#U.refused, 2, "story 27: no new refusal")
 end
+do -- Story 26 (bound actions): Configure's controls act for the mod it was opened for.
+    local U = FakeUi.new()
+    local v = Screen.new(U, S)
+    local fx = row{ folder = "ModManagerFixture", name = "ModManagerFixture", version = "9.9.9", settings = true }
+    v.data, v.size = { fx }, SIZE
+    local SET = {
+        { key = "flag", type = "bool", value = false, default = false, label = "Flag", changeable = "anytime" },
+        { key = "mode", type = "enum", value = "two", default = "one", values = { "one", "two", "three" }, label = "Mode", changeable = "anytime" },
+        { key = "example", type = "int", value = 1, default = 1, min = 1, max = 9, label = "Example", changeable = "anytime" },
+    }
+    v:openConfigure(1, SET)
+    eq(U.byId["s1.cb"].target, "modmanagerfixture", "story 26: the checkbox is bound to the mod Configure was opened for")
+    ok(type(U.byId["s1.cb"].check) == "function", "story 26: with a check")
+    local got = {}
+    v.onSetting = function(i, val, key) got[#got + 1] = i .. "=" .. tostring(val) .. "@" .. tostring(key) end
+    local open = true
+    v.onCfgStill = function(key) return open and key == "modmanagerfixture" end
+    U.toggle("s1.cb"); U.pick("s2.ch", 3); U.slide("s3.sl", 7)
+    eq(table.concat(got, " "), "1=true@modmanagerfixture 2=three@modmanagerfixture 3=7@modmanagerfixture", "story 26: every control passes the bound key to onSetting")
+    eq(#U.refused, 0, "story 26: nothing refused while Configure still shows its mod")
+    got = {}
+    open = false
+    eq(U.toggle("s1.cb"), false, "story 26: a checkbox click after Configure changed is refused")
+    eq(#got, 0, "story 26: nothing reached onSetting")
+    eq(U.refused[1].id .. "|" .. U.refused[1].target, "s1.cb|modmanagerfixture", "story 26: the refusal names the control and its mod")
+    -- a check that raises refuses; a row key core cannot bind (too long) leaves the control unbound
+    v.onCfgStill = function() error("boom") end
+    eq(U.toggle("s1.cb"), false, "story 26: a raising check refuses")
+    v:setControl(1, false)
+    local long = row{ folder = "Long", name = "Long", settings = true }
+    long.key = string.rep("k", 129)
+    v.data[2] = long
+    v:openConfigure(2, SET)
+    eq(U.byId["s1.cb"].target, nil, "story 26: a key over 128 bytes leaves the checkbox unbound")
+end
+
 io.stdout:write(("screen_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

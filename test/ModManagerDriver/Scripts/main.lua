@@ -1529,7 +1529,7 @@ local function buildScreen()
     -- control inside Configure's card neither hovers it (the details panel keeps its row) nor acts on it, and the main
     -- window's root stays HitTestInvisible (3). After Configure's BACK the same click reaches the row (control).
     -- Theme is put back. THINPUT VIS lines log every open window's root visibility and the Theme choice's.
-    local TH = {}
+    local TH, PB = {}, {}
     local function thMain() return screenOf("main") end
     local function thDump(tag)
         local parts = {}
@@ -1585,6 +1585,7 @@ local function buildScreen()
             if l and l:lower() == "theme" then TH.set = i end
         end
         TH.old = TH.set and choiceText(setCell(TH.set, "ch"))
+        PB.title0 = textOf(dpEl("dp.title")) -- story 26: the mod the details panel shows before the Theme changes
         check(screenOf("configure") ~= nil and TH.set ~= nil and TH.old ~= nil,
             "THINPUT_OPEN Nucleus's Configure has a Theme choice (row %s, reads %s)", tostring(TH.set), tostring(TH.old))
         thDump("Configure just opened")
@@ -1730,11 +1731,66 @@ local function buildScreen()
         check(tostring(now):lower() == tostring(TH.old):lower(), "THINPUT_RESTORE the Theme is back to %s (reads %s)", tostring(TH.old), tostring(now))
     end)
     thProbe("the Theme put back")
+    -- 6c. PANELBOUND (story 26, the user's steps 2026-11-29: change the Theme in Nucleus's Configure, then sweep rows and
+    -- click values): with Configure open after the live Theme changes (two refills of the list), the pointer sweeps over
+    -- Configure's controls and the main rows under its card with real mouse input; the details panel must still show the
+    -- mod it showed before (the list is frozen under Configure). After Configure's BACK, a click on the panel's CONFIGURE
+    -- opens the Configure of the mod the panel shows (the button is bound to it).
+    step("PANELBOUND: sweep points", function()
+        PB.pts = {}
+        for i = 1, 64 do
+            if not setRow(i) then break end
+            local c = setCell(i, "ch") or setCell(i, "cb") or setCell(i, "sl")
+            local r = c and shownW(c) and absR(c)
+            if r and #PB.pts < 4 then local x, y = center(r) PB.pts[#PB.pts + 1] = { x = x, y = y, what = "Configure control " .. i } end
+        end
+        if TH.pt then PB.pts[#PB.pts + 1] = { x = TH.pt.x, y = TH.pt.y, what = "a main row under Configure's card" } end
+        say("PANELBOUND sweeping %d points; the panel showed '%s' before the Theme change, shows '%s' now", #PB.pts, tostring(PB.title0), tostring(textOf(dpEl("dp.title"))))
+    end)
+    for k = 1, 5 do
+        step("PANELBOUND: sweep " .. k, function()
+            local pt = PB.pts and PB.pts[k]
+            if not pt then return end
+            say("MOVE PANELBOUND %s at (%d,%d)", pt.what, pt.x, pt.y)
+            return request(string.format("move %d %d", pt.x, pt.y)), 30, "PANELBOUND sweep"
+        end)
+        settle(0.8)
+    end
+    step("PANELBOUND: panel kept its mod", function()
+        local t = textOf(dpEl("dp.title"))
+        PB.kept = t
+        check(t ~= nil and PB.title0 ~= nil and tostring(t):lower() == tostring(PB.title0):lower(),
+            "PANELBOUND_KEEP the details panel kept '%s' under Configure through the Theme changes and the sweep (shows '%s')", tostring(PB.title0), tostring(t))
+    end)
     closeConfigure("Nucleus (THINPUT)")
     step("THINPUT: closed", function()
         thDump("after Configure's BACK")
         check(screenOf("configure") == nil and visOf(thMain()) == VIS_VISIBLE, "THINPUT_CLOSED Configure closed; the main window's root is Visible again (%s)", tostring(visOf(thMain())))
     end)
+    -- PANELBOUND, after the thaw: the panel's CONFIGURE opens the Configure of the mod the panel shows
+    step("PANELBOUND: panel after the close", function()
+        PB.title1 = textOf(dpEl("dp.title"))
+        PB.cfgShown = shownW(dpAct("dp.cfg"))
+        say("PANELBOUND the panel shows '%s' after Configure closed (CONFIGURE visible %s)", tostring(PB.title1), tostring(PB.cfgShown))
+    end)
+    step("PANELBOUND: click CONFIGURE", function()
+        if not PB.cfgShown then return end
+        local r = absR(dpAct("dp.cfg"))
+        if not check(r ~= nil, "POINT PANELBOUND the panel's CONFIGURE has a point to click") then return end
+        local x, y = center(r)
+        say("CLICK PANELBOUND the panel's CONFIGURE at (%d,%d)", x, y)
+        return request(string.format("click %d %d", x, y)), 40, "PANELBOUND click CONFIGURE"
+    end)
+    settle(2)
+    step("PANELBOUND: Configure of the panel's mod", function()
+        local function norm(x) return (tostring(x):lower():gsub("[^%w]", "")) end
+        local ct = screenOf("configure") and cfgText("title")
+        local a, b = norm(ct), norm(PB.title1)
+        check(PB.cfgShown and ct ~= nil and a ~= "" and (a == b or a:find(b, 1, true) ~= nil or b:find(a, 1, true) ~= nil),
+            "PANELBOUND_OPEN the panel's CONFIGURE opened the Configure of the mod it showed ('%s'; Configure '%s')", tostring(PB.title1), tostring(ct))
+        if screenOf("configure") then nested(function() closeConfigure("PANELBOUND") end) end
+    end)
+    settle(1)
     -- control: the same point now reaches the lower window
     step("THINPUT: control click", function()
         if not TH.pt then return end
