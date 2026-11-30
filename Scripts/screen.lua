@@ -434,10 +434,15 @@ function Screen:control(i, k, e, step)
     local place = { row = sc.row, fill = Screen.SETTING_FILL.control }
     local lobby = e.changeable == "lobby"
     local tip = lobby and self:str("lobbyOnly") or nil
+    -- Story 26 (bound actions): every control acts for the mod this Configure was opened for (self.cfgBound), not for what
+    -- the window shows by the time of the click. The checkbox is bound in core (target + check); the choice and the
+    -- slider (no target in core) pass the key on to onSetting, which refuses a change for another mod.
+    local k0 = self.cfgBound
     local h
     if k == "cb" then
         h = ui.checkbox.create{ id = p .. ".cb", checked = e.value == true, size = Screen.ICON, place = place, enabled = not lobby,
-            tooltip = tip, onChange = function(_, checked) self:onSettingChange(i, checked) end }
+            tooltip = tip, target = k0, check = k0 and function(key) return self:cfgStill(key) end or nil,
+            onChange = function(_, checked) self:onSettingChange(i, checked, k0) end }
     elseif k == "ch" then
         local opts, sel = {}, 1
         for j, v in ipairs(e.values) do
@@ -446,7 +451,7 @@ function Screen:control(i, k, e, step)
             if v == e.value then sel = j end
         end
         h = ui.choice.create{ id = p .. ".ch", options = opts, selected = sel, place = place, enabled = not lobby, tooltip = tip,
-            onChange = function(_, index) self:onSettingChange(i, e.values[index]) end }
+            onChange = function(_, index) self:onSettingChange(i, e.values[index], k0) end }
     elseif k == "sl" then
         local function inRange(v) return type(v) == "number" and v == v and v >= e.min and v <= e.max end
         h = ui.slider.create{ id = p .. ".sl", min = e.min, max = e.max, step = step,
@@ -455,7 +460,7 @@ function Screen:control(i, k, e, step)
             onChange = function(_, value)
                 if value == nil then value = e.default end -- Default: the declared default
                 if e.type == "int" and type(value) == "number" then value = math.tointeger(value) or value end
-                self:onSettingChange(i, value)
+                self:onSettingChange(i, value, k0)
             end }
     else
         h = ui.text.create{ id = p .. ".ro", text = self:valueText(e), place = place, style = { font = "body", overflow = "ellipsis" } }
@@ -465,8 +470,16 @@ function Screen:control(i, k, e, step)
     return h
 end
 
-function Screen:onSettingChange(i, value)
-    if self.onSetting then self.onSetting(i, value) end
+function Screen:onSettingChange(i, value, key)
+    if self.onSetting then self.onSetting(i, value, key) end
+end
+
+-- Story 26: a bound Configure control's click gate (core's `check`): Configure still shows the mod it was opened for
+-- (main.lua's onCfgStill answers; without it nothing is refused).
+function Screen:cfgStill(key)
+    if self.onCfgStill == nil then return true end
+    local ok, r = pcall(self.onCfgStill, key)
+    return ok and r == true
 end
 
 local VIS = { cb = "checkbox", ch = "choice", sl = "slider", ro = "text" }
@@ -551,6 +564,8 @@ function Screen:openConfigure(n, settings)
     if not row then return nil end
     local ui = self.ui
     self.cfgRow = n
+    local ck = row.key
+    self.cfgBound = type(ck) == "string" and #ck >= 1 and #ck <= 128 and ck or nil -- story 26: the controls' target
     self.cfgWin = ui.screen.open{ id = "configure", theme = "nucleus", title = Screen.cfgTitle(row), eyebrow = self:str("configureEyebrow"),
         size = { w = Screen.CFG_SIZE.w, h = Screen.CFG_SIZE.h }, actions = { x = function() self:resetAll() end, y = function() self:resetRow() end } }
     if not self.cfgMade then

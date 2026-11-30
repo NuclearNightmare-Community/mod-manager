@@ -437,7 +437,18 @@ function F.new()
         end
         return false
     end
-    U.list = { create = function(o) return create("list", o) end, setVisible = vis("list") }
+    -- Story 26 (core 0.52.0's freeze): freezeWhenCovered on create; isFrozen is true while U.covered is set (a window above
+    -- the list) or after setFrozen(h, true); a test sets U.covered to stand for Configure above the main window.
+    U.covered = false
+    U.list = { create = function(o)
+            assert(o.freezeWhenCovered == nil or type(o.freezeWhenCovered) == "boolean", "list.create: freezeWhenCovered is a boolean")
+            return create("list", o)
+        end, setVisible = vis("list"),
+        setFrozen = function(h, f) rec("list.setFrozen", h, f) assert(type(f) == "boolean") elOf(h).frozen = f end,
+        isFrozen = function(h)
+            local el = elOf(h)
+            return el.frozen == true or (el.freezeWhenCovered == true and U.covered == true)
+        end }
     -- UI design system story 4: core.ui.notice (Nucleus 0.37.0; core story 59): level info | warn | error, text at most
     -- 160 bytes, an action { label 1-32 bytes, onClick }; set changes only the keys given ({} raises). U.noticeClick(id)
     -- is a click on its action.
