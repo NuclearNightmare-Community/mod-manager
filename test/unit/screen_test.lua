@@ -272,5 +272,55 @@ do -- v2 story 6: the revoked window: rows, UPDATE TO only with a fix, the reaso
     U.back("revoked")
     eq(v:isRevokedOpen(), false, "revoked: BACK (LATER) closes it")
 end
+do -- Story 27 (bound actions): the TURN OFF confirm's button is bound to the ask it was opened for.
+    local U = FakeUi.new()
+    local v = Screen.new(U, S)
+    local pending, got = 1, {}
+    v.checkConfirm = function(a) return a == pending end
+    v.onConfirm = function(a) got[#got + 1] = a end
+    v:openConfirm("Turn off X?", 1)
+    eq(U.byId["confirm.ok"].target, 1, "story 27: TURN OFF is bound to the ask")
+    ok(U.click("confirm.ok"), "story 27: the pending ask runs")
+    eq(got[1], 1, "story 27: the handler gets the ask")
+    pending = 2
+    ok(not U.click("confirm.ok"), "story 27: an ask that is no longer pending is refused")
+    eq(#got, 1, "story 27: nothing ran")
+    v:openConfirm("Turn off Y?", 2)
+    eq(U.byId["confirm.ok"].target, 2, "story 27: the next ask rebinds the button")
+    ok(U.click("confirm.ok") and got[2] == 2, "story 27: and runs")
+    v:openConfirm("Turn off Z?")
+    eq(U.byId["confirm.ok"].target, nil, "story 27: no ask number, no target")
+end
+
+do -- Story 27 (bound actions): the revoked window's buttons are bound to the mod id the row was filled for.
+    local U = FakeUi.new()
+    local v = Screen.new(U, S)
+    local list = { { id = "x.a", name = "Alpha", version = "0.4.0", reason = "r", fix = "0.3.1" }, { id = "x.b", name = "Bravo", version = "1.0.0", reason = "r" } }
+    v:openRevoked(list)
+    eq(U.byId["rv.r1.upd"].target, "x.a", "story 27: UPDATE TO is bound to the row's mod id")
+    eq(U.byId["rv.r1.un"].target, "x.a", "story 27: UNINSTALL is bound to it too")
+    eq(U.byId["rv.r2.un"].target, "x.b", "story 27: row 2's own id")
+    ok(type(U.byId["rv.r1.un"].check) == "function", "story 27: a check function")
+    local got = {}
+    v.onRevokedUpdate = function(id) got[#got + 1] = "upd:" .. id end
+    v.onRevokedUninstall = function(id) got[#got + 1] = "un:" .. id end
+    U.click("rv.r1.upd"); U.click("rv.r2.un")
+    eq(table.concat(got, ","), "upd:x.a,un:x.b", "story 27: a matching click acts on the bound id")
+    eq(#U.refused, 0, "story 27: nothing refused")
+    -- the list under the window changed without the rows being refilled yet: the click is refused, nothing runs
+    got = {}
+    v.revList = { list[2] }
+    ok(not U.click("rv.r1.un"), "story 27: a stale click on row 1 is refused")
+    ok(not U.click("rv.r2.un"), "story 27: a click on a row past the list is refused")
+    eq(#got, 0, "story 27: nothing ran")
+    eq(#U.refused, 2, "story 27: two refusals")
+    -- a refill rebinds the slot
+    v:fillRevoked({ list[2] })
+    eq(U.byId["rv.r1.un"].target, "x.b", "story 27: after a refill row 1 is bound to Bravo")
+    eq(U.byId["rv.r1.upd"].target, "x.b", "story 27: UPDATE TO too")
+    U.click("rv.r1.un")
+    eq(table.concat(got, ","), "un:x.b", "story 27: and acts on it")
+    eq(#U.refused, 2, "story 27: no new refusal")
+end
 io.stdout:write(("screen_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

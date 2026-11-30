@@ -71,5 +71,48 @@ do -- The uninstall confirm: its title, its line, UNINSTALL; deferred click; dis
     ok(not U.open.uninstall, "closeUninstall")
 end
 
+do -- Story 27 (bound actions): each confirm's button is bound to the ask it was opened for; a replaced or cancelled ask is refused.
+    local U = FakeUi.new()
+    local b = Browse.new(U, S)
+    local pending, got = 1, {}
+    b.checkInstall = function(a) return a == pending end
+    b.checkUninstall = function(a) return a == pending end
+    b.onInstallConfirm = function(a) got[#got + 1] = "in:" .. tostring(a) end
+    b.onUninstallConfirm = function(a) got[#got + 1] = "un:" .. tostring(a) end
+    b:openInstall{ title = "Install X?", size = "S", ask = 1 }
+    eq(U.byId["in.ok"].target, 1, "story 27: INSTALL is bound to the ask")
+    ok(U.click("in.ok"), "story 27: a click on the pending ask runs")
+    eq(table.concat(got, ","), "in:1", "story 27: the handler gets the ask")
+    -- a second ask replaces the first: the button follows it, and a click that belongs to the first is refused
+    pending = 2
+    local ok1 = U.byId["in.ok"].check
+    b:openInstall{ title = "Install Y?", size = "S", ask = 2 }
+    eq(U.byId["in.ok"].target, 2, "story 27: a second ask rebinds the button")
+    ok(U.click("in.ok"), "story 27: the new ask runs")
+    eq(got[#got], "in:2", "story 27: with its own number")
+    ok(ok1(1) == false, "story 27: the first ask's check is false once replaced")
+    pending = nil
+    ok(not U.click("in.ok"), "story 27: a cancelled ask: the click is refused")
+    eq(#got, 2, "story 27: nothing ran")
+    eq(#U.refused, 1, "story 27: one refusal")
+    b:setInstalling(true)
+    b:openInstall{ title = "Install Z?", size = "S", ask = 3 }
+    eq(U.byId["in.ok"].enabled, false, "story 27: a rebind while a job runs keeps the button disabled")
+    b:setInstalling(false)
+    eq(U.byId["in.ok"].enabled, true, "story 27: and enabled after it")
+    -- the uninstall confirm
+    pending = 5
+    b:openUninstall{ title = "Uninstall X?", ask = 5 }
+    eq(U.byId["un.ok"].target, 5, "story 27: UNINSTALL is bound to the ask")
+    ok(U.click("un.ok"), "story 27: the pending uninstall runs")
+    eq(got[#got], "un:5", "story 27: with its number")
+    pending = 6
+    ok(not U.click("un.ok"), "story 27: another ask pending: refused")
+    eq(#U.refused, 2, "story 27: the second refusal")
+    -- without an ask number the button is unbound (as before)
+    b:openUninstall{ title = "Uninstall Y?" }
+    eq(U.byId["un.ok"].target, nil, "story 27: no ask, no target")
+end
+
 io.stdout:write(("browse_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

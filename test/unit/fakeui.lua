@@ -87,6 +87,14 @@ function F.new()
             U.els[el.handle] = el
         end
         for k, v in pairs(opts) do el[k] = v end
+        -- Story 27 (core 0.52.0's bound actions): target (a string of 1-128 bytes or an integer) and check on a button or
+        -- checkbox; the same id again replaces both (a create without them unbinds)
+        if kind == "button" or kind == "checkbox" then
+            local t = opts.target
+            assert(t == nil or (type(t) == "string" and #t >= 1 and #t <= 128) or math.type(t) == "integer", kind .. ".create: bad target")
+            assert(opts.check == nil or (t ~= nil and type(opts.check) == "function"), kind .. ".create: check needs a target and is a function")
+            el.target, el.check = t, opts.check
+        end
         if opts.enabled == nil and (kind == "checkbox" or kind == "choice" or kind == "slider" or kind == "button" or kind == "textbox" or kind == "dropdown") then el.enabled = true end
         if kind == "text" then
             assert(opts.text == nil or #tostring(opts.text) <= 256, "text.create: over 256 characters (core would WARN)")
@@ -543,6 +551,16 @@ function F.new()
             return handle("entry", o.id)
         end,
     }
+    -- Story 27: core's click gate for a bound element: check(target) false, raising or not a boolean refuses the click
+    -- (the handler does not run); U.refused lists { id, target } per refusal (core logs one WARN each).
+    U.refused = {}
+    function U.gate(el)
+        if el.target == nil or el.check == nil then return true end
+        local ok, res = pcall(el.check, el.target)
+        if ok and res == true then return true end
+        U.refused[#U.refused + 1] = { id = el.id, target = el.target }
+        return false
+    end
     -- A player's input: BACK (or Escape) on a window; a click on a checkbox or a button; an arrow of a choice; a slider's commit.
     function U.back(id) closeWith(id, "close") end
     function U.lose() for i = #U.order, 1, -1 do closeOne(U.order[i], "lost") end end
@@ -550,8 +568,9 @@ function F.new()
         local el = U.byId[id]
         assert(el and el.kind == "checkbox", "no checkbox " .. id)
         if not el.enabled or not el.visible then return false end
+        if not U.gate(el) then return false end -- a refused click leaves the box as it was
         el.checked = not el.checked
-        inHook(el.onChange, el.handle, el.checked)
+        if el.target ~= nil then inHook(el.onChange, el.handle, el.checked, el.target) else inHook(el.onChange, el.handle, el.checked) end
         return true
     end
     function U.pick(id, index)
@@ -603,7 +622,8 @@ function F.new()
         local el = U.byId[id]
         assert(el and el.kind == "button", "no button " .. id)
         if not el.visible or el.enabled == false then return false end
-        inHook(el.onClick)
+        if not U.gate(el) then return false end
+        if el.target ~= nil then inHook(el.onClick, el.handle, el.target) else inHook(el.onClick) end
         return true
     end
     -- ---------------------------------------------------------------- focus (core's focus model, simplified)

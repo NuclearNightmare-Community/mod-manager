@@ -1363,5 +1363,49 @@ do -- Language change: the labels relabel at the next open, the options with the
     S.TABLES.xx = nil
 end
 
+do -- Story 27 (bound actions): a row's button and checkbox are bound to the mod the slot was filled for; a click on a
+   -- recycled slot is refused by core's gate (the check), shows Mod list changed and runs nothing.
+    local U, m, L = new{ queue = true }
+    local got = {}
+    m.onInstall = function(id) got[#got + 1] = "in:" .. id end
+    m.onToggle = function(k) got[#got + 1] = "toggle:" .. k end
+    m:open(standard(), "en", SIZE)
+    drain(m)
+    eq(U.byId["m1.act"].target, "i:nucleus", "story 27: m1's button is bound to the mod it shows")
+    eq(U.byId["m2.act"].target, m.shown[2].key, "story 27: m2's button is bound to its item key")
+    ok(type(U.byId["m2.act"].check) == "function", "story 27: a check function")
+    eq(U.byId["m2.cb"].target, m.shown[2].key, "story 27: m2's checkbox is bound too")
+    -- normal: the click runs the handler with the target
+    U.click("m1.act"); drain(m)
+    eq(table.concat(got, ","), "in:nuclearnightmare-community.nucleus", "story 27: a matching click acts on the bound mod")
+    eq(#U.refused, 0, "story 27: nothing refused")
+    -- recycled slot: m2 now shows another mod but was not rebound (a refill still pending): refused, message, nothing runs
+    local keep = m.shown[2]
+    m.shown[2] = m.shown[3]
+    got = {}
+    U.click("m2.act"); drain(m)
+    eq(#got, 0, "story 27: a recycled slot: the button runs nothing")
+    eq(#U.refused, 1, "story 27: one refusal")
+    eq(U.refused[1].id .. "|" .. tostring(U.refused[1].target), "m2.act|" .. keep.key, "story 27: the refusal names the control and its target")
+    eq(U.byId.msg.text, "Mod list changed", "story 27: the existing message")
+    eq(count(L, "^ACTION stale "), 1, "story 27: one ACTION stale line")
+    m:setMessage("")
+    ok(not U.toggle("m2.cb"), "story 27: a recycled slot: the checkbox click is refused")
+    eq(#got, 0, "story 27: nothing toggled")
+    eq(#U.refused, 2, "story 27: the second refusal")
+    eq(U.byId["m2.cb"].checked, false, "story 27: the refused checkbox keeps its state")
+    m.shown[2] = keep
+    -- the list changed and refilled: the bindings follow the slot
+    local d = standard()
+    table.remove(d.inv, 1)
+    m.d = d
+    m:fill(); drain(m)
+    eq(U.byId["m1.act"].target, m.shown[1].key, "story 27: after a refill m1's button is bound to the mod it now shows")
+    ok(U.byId["m1.act"].target ~= "i:nucleus", "story 27: and not to the old one")
+    local before = #U.refused
+    U.click("m1.act"); drain(m)
+    eq(#U.refused, before, "story 27: a click after the refill passes the check")
+end
+
 io.stdout:write(("manager_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

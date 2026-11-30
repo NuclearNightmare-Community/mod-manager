@@ -529,9 +529,11 @@ function Manager:makeRow(n)
     -- word so it sits there); the image shows for the lock, a pak-fixed and a paused row. A click: the key at the click,
     -- deferred, then the panel's TURN OFF / ON path (runToggle). Story 23: mouse-only (focusable = false): keys and the pad
     -- never land on it, so A is the row's action and TURN OFF / ON stay in the panel.
-    c.cbSpec = { id = p .. ".cb", place = { row = c.row }, size = Manager.ICON, checked = true, focusable = false, onChange = function()
-        local it = self.shown[n]
-        local key = it and it.key -- the item at the click: a refill before the deferred run must not act on another mod
+    -- Story 27 (bound actions): the click acts on the mod this slot was filled for (core's target, set by fillRow /
+    -- fillInstalledRow through bindRow), not on what the slot shows by now; c.check refuses a click on a recycled slot
+    -- (MOD LIST CHANGED, as the deferred run's own check does).
+    c.check = function(key) return self:slotStill(n, key) end
+    c.cbSpec = { id = p .. ".cb", place = { row = c.row }, size = Manager.ICON, checked = true, focusable = false, onChange = function(_, _, key)
         later(self, "the row's checkbox", function() self:runToggle(key, n) end)
     end }
     c.cbH = ui.checkbox.create(c.cbSpec)
@@ -558,9 +560,7 @@ function Manager:makeRow(n)
     c.ftH = ui.text.create{ id = p .. ".ft", text = "", place = { row = c.row }, style = { font = "caption" } }
     c.wSpec = { id = p .. ".w", place = { row = c.row }, size = Manager.ICON }
     c.w = ui.image.create(c.wSpec)
-    c.actSpec = { id = p .. ".act", label = self:str("details"), place = { row = c.row }, onClick = function()
-        local it = self.shown[n]
-        local key = it and it.key -- the item at the click: a refill before the deferred run must not act on another mod
+    c.actSpec = { id = p .. ".act", label = self:str("details"), place = { row = c.row }, onClick = function(_, key)
         if key then later(self, "the row's button", function() self:runAct(key) end) end
     end }
     c.actH = ui.button.create(c.actSpec)
@@ -569,6 +569,19 @@ function Manager:makeRow(n)
     self.made = n
     return c
 end
+
+-- Story 27: a row slot's click gate (core's `check`): the slot still shows the mod its control was bound to. A recycled
+-- slot is the existing stale path: MOD LIST CHANGED and one ACTION stale line (core logs its own WARN for the refusal).
+function Manager:slotStill(n, key)
+    local it = self.shown[n]
+    if key ~= nil and it and it.key == key then return true end
+    self:setMessage(self:str("modListChanged"))
+    info(self, "ACTION stale %s", key ~= nil and Catalog.token(key) or "-")
+    return false
+end
+
+-- Story 27: the target for a control, or nil (unbound, the old click-time read) when the key is not a bindable string.
+local function bindable(key) return type(key) == "string" and #key >= 1 and #key <= 128 and key or nil end
 
 -- A cell's part shown or hidden, only on change.
 local function cellShow(self, c, part, kind, h, on)
@@ -744,7 +757,16 @@ function Manager:fillInstalledRow(c, it)
     local box = self:boxOf(it, sk)
     cellShow(self, c, "sm", "image", c.smH, not box)
     cellShow(self, c, "cb", "checkbox", c.cbH, box)
-    if box then ui.checkbox.set(c.cbH, Manager.STATE[sk].image.icon == "checkbox-on") end
+    if box then
+        local bk = bindable(it.key)
+        if c.cbKey ~= bk or c.cbBound == nil then -- story 27: the checkbox follows the mod the slot shows (the same id again)
+            c.cbSpec.target, c.cbSpec.check = bk, bk and c.check or nil
+            c.cbSpec.checked = Manager.STATE[sk].image.icon == "checkbox-on"
+            ui.checkbox.create(c.cbSpec)
+            c.cbKey, c.cbBound = bk, true
+        end
+        ui.checkbox.set(c.cbH, Manager.STATE[sk].image.icon == "checkbox-on")
+    end
     cellShow(self, c, "sw", "text", c.swH, true)
     fillTile(self, c, it)
     fillName(self, c, it)
@@ -803,10 +825,12 @@ function Manager:fillRow(c, it)
     local act = self:actOf(it)
     local label = self:str(ACT_KEY[act])
     local dim = act == "configure" and not (it.inv and it.inv.settings) or false
-    if c.act ~= label or c.dim ~= dim then
+    local bk = bindable(it.key) -- story 27: the button follows the mod the slot shows
+    if c.act ~= label or c.dim ~= dim or c.actKey ~= bk or c.actBound == nil then
         c.actSpec.label, c.actSpec.dimmed = label, dim
+        c.actSpec.target, c.actSpec.check = bk, bk and c.check or nil
         ui.button.create(c.actSpec)
-        c.act, c.dim = label, dim
+        c.act, c.dim, c.actKey, c.actBound = label, dim, bk, true
     end
     if not c.visible then ui.row.setVisible(c.row, true); c.visible = true end
     return act, stKey, flKey
