@@ -271,7 +271,7 @@ $expect = @{
         "\[$D\] SCENARIO hints\s*$"
         "\[$D\] END result=PASS"
         "\[$D\] OK HINTROWS ", "\[$D\] OK HINTKB ", "\[$D\] OK HINTENABLED ", "\[$D\] OK HINTCLICKDET ", "\[$D\] OK HINTLABEL ", "\[$D\] OK HINTCLICKDET2 "
-        "\[$D\] OK HINTCLICKSEARCH ", "\[$D\] OK HINTCLICKFULL ", "\[$D\] OK HINTGREY ", "\[$D\] OK HINTGREYCLICK ", "\[$D\] OK HINTGREYSHOWN "
+        "\[$D\] OK HINTCLICKSEARCH ", "\[$D\] OK HINTCLICKFULL ", "\[$D\] OK HINTGREY ", "\[$D\] OK HINTGREYCLICK ", "\[$D\] OK HINTGREYSHOWN ", "\[$D\] OK HINTCLEAR "
         "\[$D\] OK HINTPAD ", "\[$D\] OK HINTBACKKB ", "\[$D\] OK HINTCFGROWS ", "\[$D\] OK HINTCFGKB ", "\[$D\] OK HINTCFGGREY ", "\[$D\] OK HINTCFGON "
         "\[$D\] OK HINTCLICKROW ", "\[$D\] OK HINTCLICKALL ", "\[$D\] OK HINTCFGGREY2 ", "\[$D\] OK HINTCFGGREYCLICK ", "\[$D\] OK HINTCFGPAD "
         "\[$M\] FULLTEXT "
