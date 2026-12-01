@@ -501,5 +501,55 @@ do -- v2 story 13: mod.json compat.floor is read as the row's floor (core's: the
     eq(rowOf(res, "Plain").floor, nil, "no compat: no floor")
 end
 
+do -- map mods v1 story 1: mod.json's "map" block makes a row a map: name, credits path and text; the pak joins the row.
+    local F = stockFs()
+    local mapJson = function(map)
+        return manifest{ id = "nuclearnightmare-community.bunker", name = "Bunker", version = "0.1.0", scope = "both", map = map }
+    end
+    F.folder("Bunker", mapJson{ level = "/Game/Mods/Bunker/Maps/Main", name = "The Bunker", credits = "CREDITS.md" },
+        { ["CREDITS.md"] = "# Credits\r\n\r\nThe Bunker by Someone.\tAssets: Fab, Standard License.\n" })
+    F.pak("Bunker_P.pak")
+    F.folder("NoCredits", mapJson{ level = "/Game/Mods/NoCredits/X", name = "Missing", credits = "CREDITS.md" })
+    F.folder("BadPath", mapJson{ level = "/Game/Mods/BadPath/X", name = "Esc", credits = "../Bunker/CREDITS.md" })
+    F.folder("BadName", mapJson{ level = "/Game/Mods/BadName/X", name = " lead", credits = "CREDITS.md" }, { ["CREDITS.md"] = "x" })
+    F.folder("NotObj", manifest{ id = "nuclearnightmare-community.notobj", name = "NotObj", version = "1.0.0", map = "yes" })
+    F.folder("Plain", manifest{ version = "1.0.0" })
+    F.folder("Big", mapJson{ level = "/Game/Mods/Big/X", name = "Big", credits = "docs/c.TXT" }, { ["docs\\c.TXT"] = string.rep("a", I.MAX_CREDITS_BYTES + 1) })
+    local res = I.scan(F, PATHS)
+    local b = rowOf(res, "Bunker")
+    ok(b and b.map ~= nil, "map: a map block gives the row a map")
+    eq(b.map.name, "The Bunker", "map: the shown name")
+    eq(b.map.credits, "CREDITS.md", "map: the credits path")
+    eq(b.map.creditsText, "# Credits The Bunker by Someone. Assets: Fab, Standard License.", "map: the credits text as one clean line")
+    eq(#b.paks, 1, "map: Bunker_P.pak joins the row")
+    eq(b.state, "off", "map: off without a mods.txt line")
+    eq(b.scope, "both", "map: scope both")
+    eq(rowOf(res, "Plain").map, nil, "map: a mod without the block has none")
+    local n = rowOf(res, "NoCredits")
+    ok(n.map ~= nil and n.map.creditsText == nil and n.map.credits == "CREDITS.md", "map: missing credits file: still a map row, no text")
+    ok(warnsLike(res, "NoCredits's map credits file could not be read") == 1, "map: missing credits warns once")
+    local e = rowOf(res, "BadPath")
+    ok(e.map ~= nil and e.map.credits == nil and e.map.creditsText == nil, "map: a credits path outside the folder is never read")
+    for _, r in ipairs(F.reads) do ok(not r:find("%.%."), "map: no read of a path with ..: " .. r) end
+    ok(warnsLike(res, "BadPath/mod.json map.credits is not a .md or .txt path") == 1, "map: bad credits path warns")
+    eq(rowOf(res, "BadName").map, nil, "map: an invalid name is not a map")
+    ok(warnsLike(res, "BadName/mod.json map.name is ignored") == 1, "map: bad name warns")
+    eq(rowOf(res, "NotObj").map, nil, "map: a map that is not an object is not a map")
+    ok(warnsLike(res, "NotObj/mod.json map is not an object") == 1, "map: non-object warns")
+    ok(rowOf(res, "Big").map ~= nil and rowOf(res, "Big").map.creditsText == nil, "map: credits over the byte cap: no text, row kept")
+    for _, c in ipairs{ "CREDITS.md", "a/b.txt", "docs/CREDITS.TXT", "a.b/c_d-e.md" } do ok(I.creditsPath(c) == c, "creditsPath accepts " .. c) end
+    for _, c in ipairs{ "", "../x.md", "/x.md", "a//x.md", "a\\x.md", "x.html", "x", "a./x.md", "C:/x.md", "x.md/", string.rep("a", 198) .. ".md" } do
+        ok(I.creditsPath(c) == nil, "creditsPath refuses '" .. c .. "'")
+    end
+    ok(I.creditsPath(5) == nil and I.creditsPath(nil) == nil, "creditsPath refuses non-strings")
+    eq(I.creditsLine("\239\187\191a\0b\r\n\r\n c "), "a b c", "creditsLine: BOM, controls and spaces")
+    eq(I.creditsLine("   \n"), nil, "creditsLine: blank -> nil")
+    eq(I.creditsLine("\255\254"), nil, "creditsLine: not UTF-8 -> nil")
+    eq(utf8.len(I.creditsLine(string.rep("\195\169", 1000))), I.MAX_CREDITS_CHARS, "creditsLine: cut to the character cap")
+    -- on with a mods.txt line
+    F.modsTxt(STOCK_TXT .. "Bunker : 1\r\n")
+    eq(rowOf(I.scan(F, PATHS), "Bunker").state, "on", "map: a mods.txt line turns the row on")
+end
+
 io.stdout:write(("inventory_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -495,6 +495,28 @@ do -- Y focuses the search box; typing filters; a commit focuses the first row; 
     ok(not U.byId["dp.none"].visible and U.byId["dp.title"].text == "HUD Clock", "the panel shows it")
 end
 
+do -- map mods v1 story 1: a map mod's panel shows its Map marker and shown name, and its credits in the description lines.
+    local U, m = new()
+    local bunker = inv("Bunker", { id = "x.bunker", name = "Bunker", version = "0.1.0", state = "off", scope = "both" })
+    bunker.map = { name = "The Bunker", credits = "CREDITS.md", creditsText = "The Bunker by Someone. Assets: Fab, Standard License." }
+    local bare = inv("Bare", { id = "x.bare", name = "Bare", version = "0.1.0", state = "off", scope = "both" })
+    bare.map = { name = "Bare Map", credits = "CREDITS.md" }
+    local plain = inv("Plain", { id = "x.plain", name = "Plain", version = "1.0.0", state = "on", scope = "client" })
+    m:open(data({ bare, bunker, plain }, {}), "en", SIZE)
+    -- rows are listed by name: Bare, Bunker, Plain
+    m:focus(U.byId.m2.handle)
+    eq(U.byId["dp.title"].text, "Bunker", "map: the panel shows the map mod")
+    eq(U.byId["dp.cat.v"].text, "Map: The Bunker", "map: the Map marker and the shown name")
+    ok(U.byId["dp.cat"].visible, "map: the category row shows")
+    eq(U.byId["dp.d1"].text .. " " .. U.byId["dp.d2"].text, "Credits: The Bunker by Someone. Assets: Fab, Standard License.", "map: the credits in the description lines")
+    ok(U.byId["dp.tog"].visible and U.byId["dp.tog"].label == "TURN ON" and U.byId["dp.tog"].enabled ~= false, "map: TURN ON works for the map row")
+    m:focus(U.byId.m1.handle)
+    eq(U.byId["dp.cat.v"].text, "Map: Bare Map", "map: a map without credits text: still a Map row")
+    eq(U.byId["dp.d1"].text, "Credits: not available", "map: the credits line says they are not available")
+    m:focus(U.byId.m3.handle)
+    eq(U.byId["dp.cat.v"].text, "-", "map: a plain mod has no Map marker")
+end
+
 do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, locked, pak-fixed, UNINSTALL, NEEDS, SOURCE.
     local U, m = new()
     local got = {}

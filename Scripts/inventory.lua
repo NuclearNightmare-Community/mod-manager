@@ -11,7 +11,10 @@
 --              id | nil (mod.json id, normalized), deps = { { id, need | nil }, ... } (every dependsOn entry whose id
 --              normalizes; bare "nucleus" is core's legacy alias), enabledTxt (Mods/<F>/enabled.txt exists),
 --              gameVersion | nil, gameBuild | nil, scope = "host" | "client" | "host-plus" | "both" | "unknown",
---              floor | nil (v2 story 13: mod.json compat.floor as text; core's says the oldest need it still serves) }
+--              floor | nil (v2 story 13: mod.json compat.floor as text; core's says the oldest need it still serves),
+--              map | nil (map mods v1 story 1: mod.json's "map" block, { name = <the name shown in the MAP choice>,
+--              credits = <the credits file's path in the mod folder> | nil, creditsText = <its text, one line, cut> | nil };
+--              nil for a mod without a usable block) }
 --   (story 12: scope is mod.json's top-level scope on an exact, case-sensitive match, else "unknown"; never warned
 --   about, never shown raw. Pak-only rows and folders without a readable mod.json are "unknown".)
 --   I.gameFs(modsDir) -> fs, paths | nil, err   the adapter (game thread; one IterateGameDirectories per call);
@@ -112,6 +115,33 @@ function I.scopeOf(v)
     return "unknown"
 end
 
+-- Map mods v1 story 1: a mod.json "map" block's credits path: 1-200 characters, / separators, segments [A-Za-z0-9._-]+
+-- not ending in a dot (so never . or ..), ending .md or .txt in any case: a path inside the mod folder, never outside.
+-- Returns the path, or nil.
+I.MAX_CREDITS_BYTES = 65536
+I.MAX_CREDITS_CHARS = 400
+function I.creditsPath(v)
+    if type(v) ~= "string" or #v < 1 or #v > 200 then return nil end
+    if not v:lower():find("%.md$") and not v:lower():find("%.txt$") then return nil end
+    for seg in (v .. "/"):gmatch("([^/]*)/") do
+        if seg == "" or not seg:match("^[A-Za-z0-9._-]+$") or seg:sub(-1) == "." then return nil end
+    end
+    return v
+end
+
+-- A credits file's text as one line for the panel: control characters and line breaks become spaces, runs of spaces
+-- collapse, at most I.MAX_CREDITS_CHARS characters; nil when nothing readable is left (not UTF-8, empty).
+function I.creditsLine(text)
+    if type(text) ~= "string" then return nil end
+    if text:sub(1, 3) == "\239\187\191" then text = text:sub(4) end
+    if not utf8.len(text) then return nil end
+    text = text:gsub("[%z\1-\31\127]", " "):gsub("\194[\128-\159]", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    if text == "" then return nil end
+    local n = utf8.len(text)
+    if n > I.MAX_CREDITS_CHARS then text = text:sub(1, utf8.offset(text, I.MAX_CREDITS_CHARS + 1) - 1) end
+    return text
+end
+
 -- Reads Mods/<folder>/mod.json. Returns the row's fields from it, plus warnings.
 local function readManifest(fs, modsDir, folder, warn)
     local out = {}
@@ -147,6 +177,29 @@ local function readManifest(fs, modsDir, folder, warn)
     end
     if m.id ~= nil then out.id = coreIdOf(m.id) end
     out.scope = I.scopeOf(m.scope)
+    -- map mods v1 story 1: a "map" block makes the mod a map (name shown, credits file). Its level is Nucleus's business
+    -- (never read here, never used as a path). A block without a valid name is ignored with a warning.
+    if m.map ~= nil then
+        if J.isObject(objects, m.map) then
+            local mn, why = I.displayText(m.map.name)
+            if mn then
+                local cp = I.creditsPath(m.map.credits)
+                local line
+                if cp then
+                    local ctext = fs.readFile(join(join(modsDir, folder), (cp:gsub("/", "\\"))), I.MAX_CREDITS_BYTES)
+                    line = I.creditsLine(ctext)
+                    if not line then warn("credits:" .. folder, string.format("%s's map credits file could not be read; the row shows no credits", folder)) end
+                else
+                    warn("credits:" .. folder, string.format("%s/mod.json map.credits is not a .md or .txt path inside the mod folder; the row shows no credits", folder))
+                end
+                out.map = { name = mn, credits = cp, creditsText = line }
+            else
+                warn("map:" .. folder, string.format("%s/mod.json map.name is ignored (%s); the mod is not listed as a map", folder, why))
+            end
+        else
+            warn("map:" .. folder, string.format("%s/mod.json map is not an object; the mod is not listed as a map", folder))
+        end
+    end
     -- v2 story 13: compat.floor (core's mod.json: the oldest need it still serves), read only, never validated as a need
     if J.isObject(objects, m.compat) and type(m.compat.floor) == "string" then out.floor = I.dataText(m.compat.floor) end
     if m.game ~= nil then
@@ -259,7 +312,7 @@ function I.scan(fs, paths)
             local row = { key = lower, folder = folder, name = m.name or m.fallbackName or folder, version = m.version,
                 pakOnly = false, state = state, settings = m.settings == true, need = m.need, build = m.build, paks = {},
                 pakDirs = {}, id = m.id, deps = m.deps or {}, enabledTxt = enabledTxt, gameVersion = m.gameVersion,
-                gameBuild = m.gameBuild, scope = m.scope or "unknown", floor = m.floor }
+                gameBuild = m.gameBuild, scope = m.scope or "unknown", floor = m.floor, map = m.map }
             rows[#rows + 1] = row
             byKey[lower] = row
         end
