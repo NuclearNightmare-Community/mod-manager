@@ -1226,17 +1226,20 @@ end
 function Manager:togglePanel() self:setPanel(not self.panelShown) end
 
 -- ---------------------------------------------------------------- the key hints and the footer
--- The hint bar's items: A <the focused row's action> (when a row is focused or shown), X HIDE / SHOW DETAILS (a click
--- toggles), Y SEARCH (a click focuses the search box), LB/RB TABS. The keyboard map (story 38: F2 details, Ctrl+F search, F1
--- full text) has no chips here yet: they are story 39.
+-- The hint bar's items: A <the focused row's action> (when a row is focused or shown), X / F2 HIDE / SHOW DETAILS (a
+-- click toggles), Y / Ctrl+F SEARCH (a click focuses the search box), F1 FULL TEXT (a click shows the focused mod's whole
+-- description; greyed while no mod is shown), LB/RB (Q / E) TABS. UI design system story 39 (one keyboard map): the
+-- keyboard shows F2, Ctrl+F and F1 as chips (kb) instead of the pad's X and Y; no item is hidden.
 function Manager:hintItems()
     local items = {}
     local it = (self.focusKey and self:itemOf(self.focusKey)) or (self.panelKey and self:itemOf(self.panelKey))
     if it then items[#items + 1] = { key = "a", label = self:str(ACT_KEY[self:actOf(it)]) } end
-    items[#items + 1] = { key = "x", label = self:str(self.panelShown and "hideDetails" or "showDetails"),
+    items[#items + 1] = { key = "x", kb = "f2", label = self:str(self.panelShown and "hideDetails" or "showDetails"),
         onClick = function() later(self, "X", function() if self:isOpen() then self:togglePanel() end end) end }
-    items[#items + 1] = { key = "y", label = self:str("search"),
+    items[#items + 1] = { key = "y", kb = "ctrlf", label = self:str("search"),
         onClick = function() later(self, "Y", function() if self:isOpen() then self:focus(self.q) end end) end }
+    items[#items + 1] = { key = "kb", kb = "f1", label = self:str("fullText"), disabled = it == nil,
+        onClick = function() later(self, "F1", function() if self:isOpen() then self:fullText() end end) end }
     items[#items + 1] = { key = "lbrb", label = self:str("tabs") }
     return items
 end
@@ -1257,7 +1260,7 @@ function Manager:applyPrompt()
     if not self.hints then return end
     local items = self:hintItems()
     local parts = {}
-    for _, x in ipairs(items) do parts[#parts + 1] = x.key .. "=" .. x.label end
+    for _, x in ipairs(items) do parts[#parts + 1] = x.key .. "=" .. x.label .. (x.disabled and "!" or "") end
     local sig = table.concat(parts, "|")
     if self.hintSig ~= sig then
         self.hintSig = sig
@@ -1502,7 +1505,7 @@ function Manager:actions()
     local search = function() later(self, "Y", function() if self:isOpen() then self:focus(self.q) end end) end
     return {
         x = toggle, y = search, -- the pad's X and Y
-        -- UI design system story 38: the keyboard map (Ctrl+F, F2, F1); the printable X and Y are no keys any more
+        -- UI design system story 39: the keyboard map (Ctrl+F, F2, F1); the printable X and Y are no keys any more
         search = search, details = toggle,
         fulltext = function() later(self, "F1", function() if self:isOpen() then self:fullText() end end) end,
     }

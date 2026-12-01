@@ -313,13 +313,13 @@ do -- Nucleus missing: exactly one [ModManager] line, the bootstrap's own.
     eq(#W.connects, 0, "no core: no connect")
     restore()
 end
-do -- Nucleus present: connect{ mod = "ModManager", need = ">=0.54.0" }, nothing logged before it answers.
+do -- Nucleus present: connect{ mod = "ModManager", need = ">=0.56.0" }, nothing logged before it answers.
     boot()
     eq(#W.connects, 1, "connect called once")
     local c = W.connects[1]
-    ok(c.mod == "ModManager" and c.need == ">=0.54.0", "connect{ mod = 'ModManager', need = '>=0.54.0' }", tostring(c.mod) .. " " .. tostring(c.need))
+    ok(c.mod == "ModManager" and c.need == ">=0.56.0", "connect{ mod = 'ModManager', need = '>=0.56.0' }", tostring(c.mod) .. " " .. tostring(c.need))
     eq(#W.printed, 0, "nothing printed during main.lua")
-    c.onFail("Nucleus 0.20.0 is older than ModManager needs (>=0.54.0). Update Nucleus.")
+    c.onFail("Nucleus 0.20.0 is older than ModManager needs (>=0.56.0). Update Nucleus.")
     eq(#W.printed, 0, "onFail adds no line (connect's is the only one)")
     eq(W.iterations, 0, "onFail scans nothing")
     eq(#W.writes, 0, "onFail writes nothing")
@@ -328,10 +328,10 @@ end
 do -- mod.json and main.lua: 0.14.1 installs with and needs Nucleus 0.52.3 (ds story 26: bound panel actions and freezeWhenCovered; story 27: bound actions; v2 story 14 needed the drop-down and filter line from core 0.51.1,
     -- with core.has as the honest gate).
     local mj = assert(realOpen(ROOT .. "/mod.json", "rb")):read("a")
-    ok(mj:find('"version": ">=0.54.0"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.54.0")
-    ok(mj:find('"version": "0.16.0"', 1, true), "mod.json version 0.16.0")
+    ok(mj:find('"version": ">=0.56.0"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus >=0.56.0")
+    ok(mj:find('"version": "0.17.0"', 1, true), "mod.json version 0.17.0")
     local src = assert(realOpen(MAIN, "rb")):read("a")
-    ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.54.0", "ModManager"', 1, true), "main.lua NEED >=0.54.0 (ds story 27: bound actions; story 23 needed 0.51.1)")
+    ok(src:find('local CORE, NEED, ME = "Nucleus", ">=0.56.0", "ModManager"', 1, true), "main.lua NEED >=0.56.0 (ds story 27: bound actions; story 23 needed 0.51.1)")
 end
 
 -- ---------------------------------------------------------------- start
@@ -388,7 +388,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(#U.entries, 1, "one menu entry")
     local e = U.entries[1]
     ok(e.id == "manage" and e.style == "options" and e.label.en == "MANAGE MODS" and type(e.onClick) == "function", "entry{ id = 'manage', label = { en = 'MANAGE MODS' }, style = 'options' }")
-    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.54%.0$"), 1, "one READY line after onReady")
+    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.56%.0$"), 1, "one READY line after onReady")
     eq(W.iterations, 1, "onReady scans once (the session baseline)")
     eq(U.count("screen.open"), 0, "no window before a click")
     eq(#W.writes, 0, "onReady writes nothing")

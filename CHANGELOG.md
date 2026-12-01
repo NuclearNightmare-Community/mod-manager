@@ -4,6 +4,15 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-01
+
+Game: Nuclear Nightmare V8.3 (build 26967657). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.56.0 or newer.
+
+### Added
+
+- UI design system story 39 (clickable hints that show the keyboard keys; needs Nucleus 0.56.0, so `dependsOn` is `>=0.56.0`). Every hint item is a button while its action is enabled and greyed (never hidden, nothing runs) while it is not. While the keyboard is the current device the main window's hints show **F2** (HIDE / SHOW DETAILS), **Ctrl+F** (SEARCH), **F1** (FULL TEXT, new: greyed while no mod is shown; a click shows the focused mod's whole description, as F1) and Q / E (TABS), and Configure's show **Del** (RESET ROW, greyed while the focused setting is at its default or none is focused) and **Shift+Del** (RESET ALL, greyed while nothing differs from its default); while the pad is current the pad's glyphs show as before (FULL TEXT is keyboard-only and is not drawn on a pad). The bars redraw when the input device changes, without reopening.
+- Tests: `manager_test` and `screen_test` (the chips' keys, enabled and greyed clicks, the follow-the-focus greying), the driver's scenario `hints` (VM only: a click on each enabled hint, a click on a greyed one, screenshots of both bars with the keyboard and the pad current).
+
 ## [0.16.0] - 2026-12-01
 
 Game: Nuclear Nightmare V8.3 (build 26967657). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.54.0 or newer.

@@ -358,8 +358,8 @@ do -- Story 26 (bound actions): Configure's controls act for the mod it was open
     eq(U.byId["s1.cb"].target, nil, "story 26: a key over 128 bytes leaves the checkbox unbound")
 end
 
-do -- UI design system story 38 (one keyboard map): Configure's Delete (RESET ROW) and Shift+Delete (RESET ALL): window
-    -- actions.
+do -- UI design system story 39 (one keyboard map): Configure's Delete (RESET ROW) and Shift+Delete (RESET ALL): window
+    -- actions, hint chips, and the items greyed (never hidden) while there is nothing to reset.
     local U = FakeUi.new()
     local v = Screen.new(U, S)
     local fx = row{ folder = "KbFixture", name = "KbFixture", version = "1.0.0", settings = true }
@@ -373,15 +373,28 @@ do -- UI design system story 38 (one keyboard map): Configure's Delete (RESET RO
     v:openConfigure(1, SET)
     local a = U.actions.configure
     ok(type(a.resetRow) == "function" and type(a.resetTab) == "function" and type(a.x) == "function" and type(a.y) == "function",
-        "38: Configure's actions: resetRow and resetTab (Delete, Shift+Delete) beside the pad's x and y")
+        "39: Configure's actions: resetRow and resetTab (Delete, Shift+Delete) beside the pad's x and y")
+    local function items() return U.hints.items(U.byId["cfg.hints"].handle) end
+    local function sum() local o = {} for _, x in ipairs(items()) do o[#o + 1] = x.key .. ":" .. tostring(x.kb) .. ":" .. tostring(x.disabled == true) end return table.concat(o, ",") end
+    -- nothing focused: RESET ROW greyed, RESET ALL enabled (one setting differs)
+    eq(sum(), "a:nil:false,y:del:true,x:shiftdel:false", "39: no setting focused: RESET ROW greyed, RESET ALL enabled; Del and Shift+Del chips")
+    ok(U.hintClick("y") == false and #got == 0, "39: a click on the greyed RESET ROW runs nothing")
+    -- the custom setting focused: RESET ROW enabled
     v:onSettingFocus({ id = "s1" })
-    ok(U.key("resetRow") and got[#got] == "1=false", "38 DEL: Delete resets the focused setting", got[#got])
-    -- a setting at its default focused: nothing to reset
+    eq(sum(), "a:nil:false,y:del:false,x:shiftdel:false", "39: the custom setting focused: RESET ROW enabled")
+    ok(U.key("resetRow") and got[#got] == "1=false", "39 DEL: Delete resets the focused setting", got[#got])
+    -- a setting at its default focused: greyed again
     v:onSettingFocus({ id = "s2" })
+    eq(sum(), "a:nil:false,y:del:true,x:shiftdel:false", "39: a setting at its default focused: RESET ROW greyed")
     local n0 = #got
-    ok(U.key("resetRow") and #got == n0, "38 DEL: nothing to reset: the key sets nothing")
+    ok(U.key("resetRow") and #got == n0, "39 DEL: nothing to reset: the key sets nothing")
     -- Shift+Delete: every custom setting
-    ok(U.key("resetTab") and got[#got] == "1=false", "38 SHIFTDEL: RESET ALL resets every custom setting", got[#got])
+    ok(U.key("resetTab") and got[#got] == "1=false", "39 SHIFTDEL: RESET ALL resets every custom setting", got[#got])
+    -- nothing custom left: both greyed after the values come back
+    SET[1].value = false
+    v:fillSettings(SET)
+    eq(sum(), "a:nil:false,y:del:true,x:shiftdel:true", "39: nothing custom: both reset items greyed, still shown")
+    ok(U.hintClick("x") == false, "39: a click on the greyed RESET ALL runs nothing")
 end
 
 io.stdout:write(("screen_test: %d passed, %d failed\n"):format(passed, failed))

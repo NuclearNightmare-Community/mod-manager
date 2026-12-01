@@ -151,6 +151,7 @@ S.TABLES = {
         modListChanged = "Mod list changed",           -- a click on a mod the list no longer shows
         turnOn = "TURN ON",
         hideDetails = "HIDE DETAILS", showDetails = "SHOW DETAILS", -- X's caption
+        fullText = "FULL TEXT",                      -- UI design system story 39: F1's key hint
         search = "SEARCH", tabs = "TABS",            -- v2 story 13: Y's and LB/RB's key hints (core draws B BACK)
         searchLabel = "Search",                        -- the active-filter plate's label (the hint above is the key hint)
         -- v2 story 11, worded by v2 story 13 (user, 2026-11-23: "pause" is only the all-mods switch): the footer's PAUSE
