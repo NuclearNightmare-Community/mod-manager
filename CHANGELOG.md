@@ -4,6 +4,8 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-01
+
 ### Added
 
 - Map mods v1 story 1 (`_bmad-output/specs/spec-map-mods-v1/` in the workspace): a mod whose `mod.json` has a `map` block (`level`, `name`, `credits`) is listed as a map. The details panel's category line reads `Map: <shown name>` (then the catalog's categories), and the description's last lines show the credits file's text (`Credits: ...`), read from the mod folder (a `.md` or `.txt` path inside it, at most 64 KiB, shown as one line of at most 400 characters; a missing or unreadable file shows `Credits: not available` and the row stays listed). The map's pak joins its folder's row, so TURN ON / OFF works as for any mod. The block's `level` is never read here and no path is built from the block's text outside the mod folder. Tests: the block, its credits path rules and the credits text in `inventory_test`, the panel in `manager_test`.
