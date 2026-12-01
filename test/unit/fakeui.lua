@@ -417,7 +417,7 @@ function F.new()
             assert(type(x.label) == "string" and #x.label >= 1 and #x.label <= 32, "hints: label " .. tostring(x.label))
             assert(x.onClick == nil or type(x.onClick) == "function", "hints: onClick")
             assert(x.disabled == nil or type(x.disabled) == "boolean", "hints: disabled")
-            assert(x.kb == nil or KB_KEYS[x.kb], "hints: kb " .. tostring(x.kb)) -- core 0.53.0
+            assert(x.kb == nil or KB_KEYS[x.kb], "hints: kb " .. tostring(x.kb)) -- core 0.54.0
         end
     end
     U.hints = {
@@ -531,7 +531,7 @@ function F.new()
             if o.actions ~= nil then
                 assert(type(o.actions) == "table", "screen.open: actions must be a table")
                 for k, v in pairs(o.actions) do
-                    -- core 0.53.0 (UI design system story 38): the keyboard map's actions
+                    -- core 0.54.0 (UI design system story 38): the keyboard map's actions
                     assert(k == "x" or k == "y" or k == "lb" or k == "rb" or k == "search" or k == "details" or k == "fulltext" or k == "resetRow" or k == "resetTab",
                         "screen.open: unknown action " .. tostring(k))
                     if k == "lb" or k == "rb" then

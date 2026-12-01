@@ -4,20 +4,20 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-01
+
+Game: Nuclear Nightmare V8.3 (build 26967657). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.54.0 or newer.
+
+### Added
+
+- UI design system story 38 (one keyboard map; needs Nucleus 0.54.0, so `dependsOn` is `>=0.54.0`). The keys are the same on every page: **F2** hides or shows the details panel, **Ctrl+F** focuses the search box, **F1** shows the focused mod's whole description (core's confirm dialog), **Q / E** step the tabs (and type while the search box types); in Configure **Delete** resets the focused setting and **Shift+Delete** resets every setting that differs from its default. The printable X, Y and R no longer act (the pad's X, Y and R3 still do). Every key is the search box's while it types. The key hints' chips and clicks are story 39 (the hints show their labels without a key on the keyboard until then).
+- Tests: `manager_test` (the window's actions, F1 with and without core's confirm), `screen_test` (Configure's Delete and Shift+Delete), the driver's scenario `keys` (VM only).
+
 ## [0.15.0] - 2026-12-01
 
 ### Added
 
 - Map mods v1 story 1 (`_bmad-output/specs/spec-map-mods-v1/` in the workspace): a mod whose `mod.json` has a `map` block (`level`, `name`, `credits`) is listed as a map. The details panel's category line reads `Map: <shown name>` (then the catalog's categories), and the description's last lines show the credits file's text (`Credits: ...`), read from the mod folder (a `.md` or `.txt` path inside it, at most 64 KiB, shown as one line of at most 400 characters; a missing or unreadable file shows `Credits: not available` and the row stays listed). The map's pak joins its folder's row, so TURN ON / OFF works as for any mod. The block's `level` is never read here and no path is built from the block's text outside the mod folder. Tests: the block, its credits path rules and the credits text in `inventory_test`, the panel in `manager_test`.
-
-## [0.15.0] - 2026-11-30
-
-Game: Nuclear Nightmare V8.3 (build 26967657). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.53.0 or newer.
-
-### Added
-
-- UI design system story 38 (one keyboard map; needs Nucleus 0.53.0, so `dependsOn` is `>=0.53.0`). The keys are the same on every page: **F2** hides or shows the details panel, **Ctrl+F** focuses the search box, **F1** shows the focused mod's whole description (core's confirm dialog), **Q / E** step the tabs (and type while the search box types); in Configure **Delete** resets the focused setting and **Shift+Delete** resets every setting that differs from its default. The printable X, Y and R no longer act (the pad's X, Y and R3 still do). Every key is the search box's while it types. The key hints' chips and clicks are story 39 (the hints show their labels without a key on the keyboard until then).
-- Tests: `manager_test` (the window's actions, F1 with and without core's confirm), `screen_test` (Configure's Delete and Shift+Delete), the driver's scenario `keys` (VM only).
 
 ## [0.14.1] - 2026-11-30
 
