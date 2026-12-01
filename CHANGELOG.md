@@ -2,6 +2,16 @@
 
 All notable changes to the Mod Manager are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.15.0] - 2026-11-30
+
+Game: Nuclear Nightmare V8.3 (build 26967657). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.53.0 or newer.
+
+### Added
+
+- UI design system story 32 (one keyboard map and clickable hints; needs Nucleus 0.53.0, so `dependsOn` is `>=0.53.0`). The keys are the same on every page: **F2** hides or shows the details panel, **Ctrl+F** focuses the search box, **F1** shows the focused mod's whole description (core's confirm dialog), **Q / E** step the tabs (and type while the search box types); in Configure **Delete** resets the focused setting and **Shift+Delete** resets every setting that differs from its default. The printable X and Y no longer act (the pad's X and Y still do). Every key is the search box's while it types.
+- The key hints show those keys as text chips on the keyboard (`[F2] HIDE DETAILS`, `[Ctrl+F] SEARCH`, `[F1] FULL TEXT`; Configure's `[Del] RESET ROW`, `[Shift+Del] RESET ALL`) and the pad's glyphs on a pad. Every hint is a button when its action can run: Configure's RESET ROW and RESET ALL are greyed (never hidden) while nothing differs from its default, and FULL TEXT is greyed while no mod is shown; a click on a greyed item does nothing.
+- Tests: `manager_test` (the window's actions, the hints' chips, F1 with and without core's confirm, the greyed FULL TEXT), `screen_test` (Configure's Delete and Shift+Delete, the greyed reset hints).
+
 ## [0.14.1] - 2026-11-30
 
 Game: Nuclear Nightmare V8.3 (build 26967657). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.52.3 or newer. 0.14.0 was not released on its own: everything in its section below ships with 0.14.1.

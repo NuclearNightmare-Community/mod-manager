@@ -123,7 +123,7 @@
   staged=none", no NOTICE paused, the PZ*3 checks (mods.txt byte-identical, the pak back, no record, settings), END
   result=PASS. The screenshots sp-pz-staged, sp-pz-notice, sp-p13-paused and sp-pz-session3 exist in -ShotDir.
   Exit code 1 when any check fails; otherwise prints "All checks passed."
-  Scenarios: screen, no-core, old-core, restart, apply, browse, install, update, layout, icons, pause (run.ps1 drives them); unit needs no log: it runs test.ps1.
+  Scenarios: screen, no-core, old-core, restart, apply, browse, keys, install, update, layout, icons, pause (run.ps1 drives them); unit needs no log: it runs test.ps1.
   -Target vm: a log from run.ps1 -Target vm. The VM's game shares the CPU with the host, so core's "hud slow tick"
   WARN under the Mod Manager's tag is soft there.
 .EXAMPLE
@@ -132,7 +132,7 @@
 param(
     [string] $Instance,
     [string] $Log,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout', 'icons', 'pause', 'unit')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'install', 'update', 'layout', 'icons', 'pause', 'unit')]
     [string] $Scenario = 'screen',
     [ValidateSet('host', 'vm')] [string] $Target = 'host',
     [string] $CoreManifest, # Nucleus's deployed mod.json; default: -Instance's, else the workspace's mods/Nucleus/build/package
@@ -254,6 +254,16 @@ $expect = @{
         "\[$D\] OK ENTRYLOOK menu3 ", "\[$D\] OK ENTRYLOOK menu4 "
         "!\[$M\] WARN .*column.*still hidden"
         "\[$M\] CONFIGURE \d+ "
+    )
+    # UI design system story 32: one keyboard map on the real window (VM): F2, F1, Ctrl+F, Q / E in and out of the search
+    # box, Delete and Shift+Delete in Configure; the printable X, Y and R act as nothing.
+    'keys' = $running + @(
+        "\[$D\] SCENARIO keys\s*$"
+        "\[$D\] END result=PASS"
+        "\[$D\] OK KEYROWS ", "\[$D\] OK KEYF2HIDE ", "\[$D\] OK KEYF2SHOW ", "\[$D\] OK KEYPRINTABLE ", "\[$D\] OK KEYE ", "\[$D\] OK KEYQ "
+        "\[$D\] OK KEYCTRLF ", "\[$D\] OK KEYTYPING ", "\[$D\] OK KEYF1 ", "\[$D\] OK KEYCFGROWS ", "\[$D\] OK KEYMARKS "
+        "\[$D\] OK KEYDELETE ", "\[$D\] OK KEYSHIFTDEL "
+        "\[$M\] FULLTEXT "
     )
     # Mod Manager v2 story 4: Browse against the live catalog (VM).
     'browse' = $running + @(
@@ -691,7 +701,7 @@ if ($Scenario -eq 'layout') {
         "\[$D\] OK LYCOUNT ", "\[$D\] OK LYHINTS ", "\[$D\] OK LYBACKRIGHT ", "\[$D\] OK LYNOBACK ", "\[$D\] OK LYNEEDS ", "\[$D\] OK LYVERLINE "
         "#5|\[$D\] OK LYSHOW ", "#5|\[$D\] OK LYCOUNTSHOW ", "#5|\[$D\] OK LYDDSHOW ", "\[$D\] OK LYDDSHOW2 ", "#6|\[$D\] OK DDFIT ", "#6|\[$D\] OK DDCLIP "
         # v2 story 14: the row on one line, CATEGORY's list, the line with two plates, R: cleared, focus kept, nothing else
-        "\[$D\] OK LYFIT ", "\[$D\] OK LYDDCAT ", "\[$D\] OK LYLINE ", "\[$D\] OK LYCLEAR ", "\[$D\] OK LYRFOCUS ", "\[$D\] OK LYRNOOP "
+        "\[$D\] OK LYFIT ", "\[$D\] OK LYDDCAT ", "\[$D\] OK LYLINE ", "\[$D\] OK LYCLEAR ", "\[$D\] OK LYRNOKEY ", "\[$D\] OK LYRFOCUS ", "\[$D\] OK LYRNOOP "
         "#1|\[$M\] CLEAR tab=installed\s*$"
         "\[$M\] FILTERS tab=installed shown=\d+ total=\d+ active=Show: On \| Category: [A-Za-z][A-Za-z &]+\s*$"
         "\[$M\] COUNTS show \d+,\d+,\d+,\d+,\d+\s*$", "\[$M\] COUNTS cat \d+(,\d+){14}\s*$"
@@ -737,7 +747,7 @@ if ($Scenario -eq 'layout') {
     $distinct = @($rects | Sort-Object -Unique)
     if ($rects.Count -ge 8 -and $distinct.Count -eq 1) { Pass "the $($rects.Count) FIXSIZE lines name one card rectangle $($distinct[0])" }
     else { Fail "FIXSIZE: $($rects.Count) line(s), $($distinct.Count) rectangle(s) ($($distinct -join ', ')); want at least 8 lines, one rectangle" }
-    # ---- v2 story 14: R (the filter line's CLEAR on the keyboard) reached nothing else: from the driver's KEY R to its
+    # ---- v2 story 14: R (story 32: no key any more) and the CLEAR click reached nothing else: from the driver's KEY R to its
     # LYCLEAR check, only the Mod Manager's clear and refill lines (no ERROR, no WARN, no other mod's or the game's line)
     $ir = -1
     for ($i = 0; $i -lt $s1.Count; $i++) { if ($s1[$i] -match "\[$D\] KEY R\s*$") { $ir = $i; break } }

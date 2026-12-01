@@ -408,13 +408,16 @@ function F.new()
         inHook(el.onSelect, id, "click")
         return true
     end
-    local HINT_KEYS = { a = true, x = true, y = true, lb = true, rb = true, lbrb = true, dpad = true }
+    local HINT_KEYS = { a = true, x = true, y = true, lb = true, rb = true, lbrb = true, dpad = true, kb = true }
+    local KB_KEYS = { del = true, shiftdel = true, ctrlf = true, f1 = true, f2 = true }
     local function validHints(items)
         assert(type(items) == "table" and #items <= 8, "hints: items")
         for _, x in ipairs(items) do
             assert(HINT_KEYS[x.key], "hints: key " .. tostring(x.key))
             assert(type(x.label) == "string" and #x.label >= 1 and #x.label <= 32, "hints: label " .. tostring(x.label))
             assert(x.onClick == nil or type(x.onClick) == "function", "hints: onClick")
+            assert(x.disabled == nil or type(x.disabled) == "boolean", "hints: disabled")
+            assert(x.kb == nil or KB_KEYS[x.kb], "hints: kb " .. tostring(x.kb)) -- core 0.53.0
         end
     end
     U.hints = {
@@ -432,7 +435,7 @@ function F.new()
     function U.hintClick(key)
         for _, e in pairs(U.byId) do
             if e.kind == "hintbar" and not e.removed then
-                for _, x in ipairs(e.items or {}) do if x.key == key and x.onClick then inHook(x.onClick, e.handle) return true end end
+                for _, x in ipairs(e.items or {}) do if (x.key == key or x.kb == key) and x.onClick and not x.disabled then inHook(x.onClick, e.handle) return true end end
             end
         end
         return false
@@ -528,7 +531,9 @@ function F.new()
             if o.actions ~= nil then
                 assert(type(o.actions) == "table", "screen.open: actions must be a table")
                 for k, v in pairs(o.actions) do
-                    assert(k == "x" or k == "y" or k == "lb" or k == "rb", "screen.open: unknown action " .. tostring(k))
+                    -- core 0.53.0 (UI design system story 32): the keyboard map's actions
+                    assert(k == "x" or k == "y" or k == "lb" or k == "rb" or k == "search" or k == "details" or k == "fulltext" or k == "resetRow" or k == "resetTab",
+                        "screen.open: unknown action " .. tostring(k))
                     if k == "lb" or k == "rb" then
                         for _, e in pairs(U.byId) do assert(not (e.kind == "tabbar" and e.win == o.id and e.keysOn and not e.removed), "screen.open: actions.lb / rb next to a keyed tab bar") end
                     end
