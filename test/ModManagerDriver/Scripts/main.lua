@@ -3871,11 +3871,9 @@ local function buildHints()
     end)
     shot("hints-fulltext")
     key("ESCAPE")
-    -- 5. no mod shown: FULL TEXT greyed, still there; a click runs nothing (the keys need the window's focus: a row first)
+    -- 5. no mod shown: FULL TEXT greyed, still there; a click runs nothing (the search box by the SEARCH hint again)
     away()
-    step("hints: focus a row", function() return request("key DOWN"), 30, "key DOWN" end)
-    settle(1)
-    key("CTRLF")
+    clickOn("the SEARCH hint (again)", function() local it = find("main", "hints", "SEARCH") return it and it.w end)
     step("hints: search typing", function()
         if boxTyping() then return end
         return request("key ENTER"), 30, "key ENTER"
