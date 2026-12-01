@@ -143,6 +143,9 @@ S.TABLES = {
         dpFor = "For game %s",                         -- the panel's version line, joined by " · " with the state word
         -- UI design system story 4: the panel's captions (CATEGORY is category's), each beside its value
         whoNeedsCaption = "Who Needs It",              -- its value: story 12's scope words
+        mapMarker = "Map: %s",                         -- the panel's category line for a map mod (its name in the MAP choice)
+        mapCredits = "Credits: %s",                    -- the panel's description lines for a map mod: its credits file's text
+        mapNoCredits = "Credits: not available",       -- a map mod whose credits file is missing or unreadable
         source = "Source: %s",                         -- the catalog's repo, text only
         noModSelected = "No mod selected",
         modListChanged = "Mod list changed",           -- a click on a mod the list no longer shows

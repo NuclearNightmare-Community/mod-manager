@@ -1033,6 +1033,16 @@ function Manager:panelLines(it)
     local cats = {}
     for _, c in ipairs(it.categories or {}) do cats[#cats + 1] = self:str("cat." .. c) end
     l.cat = #cats > 0 and table.concat(cats, ", ") or self:str("unknown")
+    -- map mods v1 story 1: a map mod's category line starts with its Map marker and the name shown in the MAP choice,
+    -- and its credits take the description's last lines (the description keeps the first two)
+    local map = it.inv and it.inv.map
+    if map then
+        l.cat = self:fmt("mapMarker", map.name) .. (#cats > 0 and (" · " .. table.concat(cats, ", ")) or "")
+        local credits = map.creditsText and self:fmt("mapCredits", map.creditsText) or self:str("mapNoCredits")
+        local d = Catalog.wrap(it.desc or "", Manager.DESC_WIDTH, 2)
+        for _, line in ipairs(Catalog.wrap(credits, Manager.DESC_WIDTH, Manager.DESC_LINES - #d)) do d[#d + 1] = line end
+        l.desc = d
+    end
     local name, means = Screen.scopeWords(self, { scope = it.scope })
     l.who = name .. " - " .. means
     -- NEEDS: the catalog version's dependencies, else the installed mod.json's, in words (rows.lua needText)
