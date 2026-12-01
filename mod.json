@@ -4,7 +4,7 @@
   "displayName": "Mod Manager",
   "description": "Adds a way to browse, install, uninstall, and configure mods from within the game.",
   "categories": ["tools", "ui"],
-  "version": "0.14.1",
+  "version": "0.15.0",
   "scope": "client",
   "game": { "version": "V8.3", "build": "26967657" },
   "ue4ss": "v3.0.1-1181-g83330635",
