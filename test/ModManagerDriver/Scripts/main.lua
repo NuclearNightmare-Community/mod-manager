@@ -1463,7 +1463,8 @@ local function buildScreen()
         return request(string.format("move %d %d", x, y)), 30, "hover Mode"
     end)
     settle(1)
-    step("reset: Y", function() say("KEY Y (RESET ROW on Mode)") return request("key Y"), 30, "key Y" end)
+    -- UI design system story 38: the keyboard's reset row is Delete (the printable Y no longer acts)
+    step("reset: Delete", function() say("KEY DELETE (RESET ROW on Mode)") return request("key DELETE"), 30, "key DELETE" end)
     -- (core keeps no default value in settings.json: the SET line says the reset was saved)
     waitFor("SET mode=one", function() return (logCount("[" .. MOD .. "] SET ModManagerFixture mode=one") or 0) >= 1 end, 10)
     settle(1)
@@ -1473,7 +1474,7 @@ local function buildScreen()
         local mk = i and texOf(prop(setCell(i, "mk"), "Img"))
         local gone = i ~= nil and not markShown(prop(setCell(i, "mk"), "Img"))
         check(n == 1 and (logCount("[" .. MOD .. "] SET ModManagerFixture mode=one") or 0) == 1 and gone and tostring(choiceText(setCell(i, "ch"))):lower() == "one",
-            "CFGRESET Y on Mode: one SET (%d), mode=one, the marker gone (%s), the choice reads %s", n, tostring(mk), tostring(i and choiceText(setCell(i, "ch"))))
+            "CFGRESET Delete on Mode: one SET (%d), mode=one, the marker gone (%s), the choice reads %s", n, tostring(mk), tostring(i and choiceText(setCell(i, "ch"))))
     end)
     step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
     settle(0.5)
@@ -2857,11 +2858,11 @@ local function buildLayout()
         end
         return nil
     end
-    -- Typing needs the search box's text field to hold the keyboard focus: Y puts the focus on the box; if core leaves
-    -- it on the field (not typing yet), ENTER (Accept) starts typing.
+    -- Typing needs the search box's text field to hold the keyboard focus: Ctrl+F puts the focus on the box; if core
+    -- leaves it on the field (not typing yet), ENTER (Accept) starts typing.
     local function boxTyping() local b = prop(fltEl("q"), "Box") return b ~= nil and try(function() return b:HasKeyboardFocus() end) == true end
     local function searchKey()
-        key("Y")
+        key("CTRLF")
         step("search: typing", function()
             if boxTyping() then return end
             say("KEY ENTER (the search field to typing)")
@@ -3010,14 +3011,14 @@ local function buildLayout()
         end)
         away()
         shot("p13-panel")
-        -- 5. X: the panel hidden, then shown again
-        key("X")
-        step("layout: X", function() check(not shownW(mainEl("dp")), "LYXHIDE X hides the details panel") end)
+        -- 5. F2: the panel hidden, then shown again (story 38: the printable X is no key any more)
+        key("F2")
+        step("layout: F2", function() check(not shownW(mainEl("dp")), "LYXHIDE F2 hides the details panel") end)
         fixsize("x")
         away()
         shot("p13-nodetails")
-        key("X")
-        step("layout: X again", function() check(shownW(mainEl("dp")), "LYXSHOW X shows the details panel again") end)
+        key("F2")
+        step("layout: F2 again", function() check(shownW(mainEl("dp")), "LYXSHOW F2 shows the details panel again") end)
         fixsize("x again")
         -- 5b. SHOW: ON (its open list: shot f14-show-open), OFF, UPDATES (shot p13-updates), PROBLEMS, ALL; the row fits
         DD.fits("LYFIT", { "f.show.l", "f.show", "f.cat.l", "f.cat", "upall" })
@@ -3063,13 +3064,20 @@ local function buildLayout()
         shot("f14-line-installed")
         hoverRow("row 1 (before R)", function() return 1 end)
         step("layout: before R", function() R.rRow, R.rWorld = focusRow(), worldName() say("RFOCUS before row %s", tostring(R.rRow)) end)
+        -- Story 32: the printable R does nothing now; the filter line's CLEAR is a click.
         step("key R", function() say("KEY R") return request("key R"), 30, "key R" end)
         settle(1.5)
-        step("layout: R cleared", function()
+        step("layout: R does nothing", function()
+            local l = DD.line()
+            check(l ~= nil and l.clear and #l.plates >= 1 and (logCount("[" .. MOD .. "] CLEAR tab=installed") or 0) == 0,
+                "LYRNOKEY the printable R clears nothing: %s, %d CLEAR line(s)", DD.lineText(l), logCount("[" .. MOD .. "] CLEAR tab=installed") or 0)
+        end)
+        clickOn("the filter line's CLEAR", function() local w = mainEl("fline") return w and childTagged(prop(w, "Action"), "#clear:fline") end)
+        step("layout: CLEAR cleared", function()
             local l = DD.line()
             local n = #bwNames()
             check(l ~= nil and l.shown == n and l.total == n and #l.plates == 0 and not l.clear and DD.text("f.show") == "All" and DD.text("f.cat") == "All",
-                "LYCLEAR R reset every filter: %s, SHOW %s, CATEGORY %s, %d rows", DD.lineText(l), tostring(DD.text("f.show")), tostring(DD.text("f.cat")), n)
+                "LYCLEAR CLEAR reset every filter: %s, SHOW %s, CATEGORY %s, %d rows", DD.lineText(l), tostring(DD.text("f.show")), tostring(DD.text("f.cat")), n)
             check(R.rRow ~= nil and focusRow() == R.rRow, "LYRFOCUS focus stays on row %s (now %s)", tostring(R.rRow), tostring(focusRow()))
             check(screenOf("main") ~= nil and worldName() == R.rWorld and (logCount("[" .. MOD .. "] CLEAR tab=installed") or 0) == 1,
                 "LYRNOOP the window and the menu as they were after R (world %s), one CLEAR line", worldName():match("/Game/[^ ]+") or "?")
@@ -3652,7 +3660,125 @@ local function tick()
     busy = false
 end
 
-local build = ({ screen = buildScreen, restart = buildRestart, apply = buildApply, browse = buildBrowse, install = buildInstall, update = buildUpdate,
+-- ---------------------------------------------------------------- keys (UI design system story 38; VM only)
+-- One keyboard map on the real window: F2 hides and shows the details panel, F1 shows the focused mod's whole description,
+-- Ctrl+F focuses the search box, Q / E step the tabs (and type while the search box types), Delete and Shift+Delete reset a
+-- Configure row and every setting; the printable X, Y and R act as nothing, in or out of the search box.
+local function buildKeys()
+    local function key(k)
+        step("key " .. k, function() say("KEY %s", k) return request("key " .. k), 30, "key " .. k end)
+        settle(1)
+    end
+    local function away() step("cursor away", function() return request("move 5 5"), 30, "cursor away" end) settle(1) end
+    local function boxTyping() local b = prop(fltEl("q"), "Box") return b ~= nil and try(function() return b:HasKeyboardFocus() end) == true end
+    local function browseOpens() return logCount("[" .. MOD .. "] BROWSE open ") or 0 end
+    local R = {}
+    waitWorld("menu1", "NewMainMenu", 120)
+    pastStartup()
+    waitFor("the entry", function() return menu() ~= nil and entryOf(menu()) ~= nil end, 60)
+    settle(2)
+    openMain("keys")
+    step("keys: rows", function()
+        local rows = readRows()
+        check(#rows >= 3, "KEYROWS %d installed rows", #rows)
+        for _, r in ipairs(rows) do if r.name == "ModManagerFixture" then R.fixture = r.n end end
+        R.opens0 = browseOpens()
+    end)
+    away()
+    -- 1. F2: the details panel hidden, then shown; the printable X acts as nothing
+    key("F2")
+    step("keys: F2", function() check(not shownW(mainEl("dp")), "KEYF2HIDE F2 hides the details panel") end)
+    key("F2")
+    step("keys: F2 again", function() check(shownW(mainEl("dp")), "KEYF2SHOW F2 shows the details panel again") end)
+    key("X")
+    key("Y")
+    key("R")
+    step("keys: printable", function()
+        check(shownW(mainEl("dp")) and not boxTyping() and browseOpens() == R.opens0, "KEYPRINTABLE X, Y and R act as nothing (the details panel shown, the search box not typing)")
+    end)
+    -- 2. Q / E step the tabs with no text box typing: E opens BROWSE, Q returns to INSTALLED
+    key("E")
+    step("keys: E", function() check(browseOpens() > R.opens0 and shownW(fltEl("f.for")), "KEYE E steps to the BROWSE tab") end)
+    key("Q")
+    step("keys: Q", function() check(not shownW(fltEl("f.for")), "KEYQ Q steps back to the INSTALLED tab") end)
+    -- 3. F1: the focused row's whole description in core's confirm
+    away()
+    step("keys: focus a row", function() return request("key DOWN"), 30, "key DOWN" end)
+    settle(1)
+    key("F1")
+    step("keys: F1", function()
+        check((logCount("[" .. MOD .. "] FULLTEXT ") or 0) >= 1,
+            "KEYF1 F1 showed the focused mod's whole description")
+    end)
+    shot("keys-f1")
+    key("ESCAPE")
+    -- 4. Ctrl+F focuses the search box (ENTER starts typing when core leaves the focus on the field)
+    key("CTRLF")
+    step("keys: search typing", function()
+        if boxTyping() then return end
+        say("KEY ENTER (the search field to typing)")
+        return request("key ENTER"), 30, "key ENTER"
+    end)
+    settle(1)
+    step("keys: Ctrl+F", function() check(boxTyping(), "KEYCTRLF Ctrl+F put the typing focus on the search box") end)
+    -- 5. Typing: letters are typed (a search that matches nothing), Q and E type and step no tab
+    step("type xyr", function() return request("type xyr"), 30, "type xyr" end)
+    settle(1)
+    key("Q")
+    key("E")
+    step("keys: typing", function()
+        local b = prop(fltEl("q"), "Box")
+        local text = b and try(function() return b:GetText():ToString() end)
+        check(boxTyping() and not shownW(fltEl("f.for")) and browseOpens() == R.opens0 + 1 and text == "xyrqe",
+            "KEYTYPING Q and E in the search box typed (the box reads '%s') and stepped no tab (INSTALLED stays, BROWSE opened %d time(s) in all)", tostring(text), browseOpens() - R.opens0)
+    end)
+    shot("keys-typing")
+    -- the search cleared again (BACKSPACE x5, ENTER): the rows are back for the steps below
+    for _ = 1, 5 do key("BACK") end
+    key("ENTER")
+    away()
+    -- 6. Delete and Shift+Delete in Configure: a changed setting is reset by Delete; every changed one by Shift+Delete
+    configureOf(function() return R.fixture end, "fixture")
+    step("keys: configure rows", function()
+        R.set = {}
+        for i = 1, 64 do
+            if not setRow(i) then break end
+            local label = textOf(setCell(i, "lbl"))
+            if label then R.set[label] = i end
+        end
+        check(R.set["Flag"] ~= nil and R.set["Restart flag"] ~= nil, "KEYCFGROWS Configure lists Flag and Restart flag")
+    end)
+    clickOn("the Flag checkbox", function() local i = R.set["Flag"] return i and setCell(i, "cb") end)
+    clickOn("the Restart flag checkbox", function() local i = R.set["Restart flag"] return i and setCell(i, "cb") end)
+    step("keys: two marks", function()
+        local n = 0
+        for _, label in ipairs({ "Flag", "Restart flag" }) do if markShown(prop(setCell(R.set[label], "mk"), "Img")) then n = n + 1 end end
+        check(n == 2, "KEYMARKS two settings are off their default (%d markers)", n)
+    end)
+    step("keys: hover Flag", function()
+        local r = absR(setCell(R.set["Flag"], "cb"))
+        if not check(r ~= nil, "POINT Flag's checkbox has a point to hover") then return end
+        local x, y = center(r)
+        return request(string.format("move %d %d", x, y)), 30, "hover Flag"
+    end)
+    settle(1)
+    key("DELETE")
+    step("keys: Delete", function()
+        local a, b = markShown(prop(setCell(R.set["Flag"], "mk"), "Img")), markShown(prop(setCell(R.set["Restart flag"], "mk"), "Img"))
+        check(not a and b, "KEYDELETE Delete reset the focused row only (Flag's marker gone: %s, Restart flag's still shown: %s)", tostring(not a), tostring(b))
+    end)
+    key("SHIFTDELETE")
+    step("keys: Shift+Delete", function()
+        local a, b = markShown(prop(setCell(R.set["Flag"], "mk"), "Img")), markShown(prop(setCell(R.set["Restart flag"], "mk"), "Img"))
+        check(not a and not b, "KEYSHIFTDEL Shift+Delete reset every changed setting (markers gone: %s, %s)", tostring(not a), tostring(not b))
+    end)
+    away()
+    shot("keys-configure")
+    closeConfigure("keys")
+    step("keys: end", function() finish() end)
+end
+
+local build = ({ screen = buildScreen, restart = buildRestart, apply = buildApply, browse = buildBrowse, keys = buildKeys, install = buildInstall, update = buildUpdate,
     layout = buildLayout, icons = buildIcons, pause = buildPause, ["no-core"] = buildNoEntry, ["old-core"] = buildNoEntry })[SCENARIO]
 if not build then
     say("END result=FAIL checks=0 failures=1 reason=unknown-scenario %s", SCENARIO)

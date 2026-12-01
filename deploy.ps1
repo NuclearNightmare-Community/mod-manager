@@ -63,7 +63,7 @@
 param(
     [Parameter(Mandatory)] [string] $Instance,
     [switch] $Test,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'install', 'update', 'layout', 'icons', 'pause')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'install', 'update', 'layout', 'icons', 'pause')]
     [string] $Scenario = 'screen',
     [switch] $Force,
     [switch] $Remove,

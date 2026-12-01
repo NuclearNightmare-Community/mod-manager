@@ -4,6 +4,15 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-01
+
+Game: Nuclear Nightmare V8.3 (build 26967657). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.54.0 or newer.
+
+### Added
+
+- UI design system story 38 (one keyboard map; needs Nucleus 0.54.0, so `dependsOn` is `>=0.54.0`). The keys are the same on every page: **F2** hides or shows the details panel, **Ctrl+F** focuses the search box, **F1** shows the focused mod's whole description (core's confirm dialog), **Q / E** step the tabs (and type while the search box types); in Configure **Delete** resets the focused setting and **Shift+Delete** resets every setting that differs from its default. The printable X, Y and R no longer act (the pad's X, Y and R3 still do). Every key is the search box's while it types. The key hints' chips and clicks are story 39 (the hints show their labels without a key on the keyboard until then).
+- Tests: `manager_test` (the window's actions, F1 with and without core's confirm), `screen_test` (Configure's Delete and Shift+Delete), the driver's scenario `keys` (VM only).
+
 ## [0.15.0] - 2026-12-01
 
 ### Added

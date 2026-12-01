@@ -1227,7 +1227,8 @@ function Manager:togglePanel() self:setPanel(not self.panelShown) end
 
 -- ---------------------------------------------------------------- the key hints and the footer
 -- The hint bar's items: A <the focused row's action> (when a row is focused or shown), X HIDE / SHOW DETAILS (a click
--- toggles), Y SEARCH (a click focuses the search box), LB/RB TABS.
+-- toggles), Y SEARCH (a click focuses the search box), LB/RB TABS. The keyboard map (story 38: F2 details, Ctrl+F search, F1
+-- full text) has no chips here yet: they are story 39.
 function Manager:hintItems()
     local items = {}
     local it = (self.focusKey and self:itemOf(self.focusKey)) or (self.panelKey and self:itemOf(self.panelKey))
@@ -1238,6 +1239,19 @@ function Manager:hintItems()
         onClick = function() later(self, "Y", function() if self:isOpen() then self:focus(self.q) end end) end }
     items[#items + 1] = { key = "lbrb", label = self:str("tabs") }
     return items
+end
+
+-- UI design system story 38: F1 / FULL TEXT: the focused (else the shown) mod's whole description in core's confirm dialog
+-- (the details panel and the rows cut it). Nothing when no mod is shown, or an older core has no confirm.
+function Manager:fullText()
+    local it = (self.focusKey and self:itemOf(self.focusKey)) or (self.panelKey and self:itemOf(self.panelKey))
+    local c = self.ui.confirm
+    if not (it and type(c) == "table" and type(c.open) == "function") then return false end
+    local text = Catalog.clean(it.desc or "", Catalog.MAX_DESCRIPTION_KEPT)
+    if text == "" then text = self:str("unknown") end
+    local ok, err = pcall(c.open, { title = cut(it.name or "", 64), text = cut(text, 400), onConfirm = function() end, screen = self.win })
+    if ok then info(self, "FULLTEXT %s", cut(it.name or "", 64)) else info(self, "F1 full text: %s", tostring(err)) end
+    return ok
 end
 function Manager:applyPrompt()
     if not self.hints then return end
@@ -1484,9 +1498,13 @@ function Manager:relabel()
 end
 
 function Manager:actions()
+    local toggle = function() later(self, "X", function() if self:isOpen() then self:togglePanel() end end) end
+    local search = function() later(self, "Y", function() if self:isOpen() then self:focus(self.q) end end) end
     return {
-        x = function() later(self, "X", function() if self:isOpen() then self:togglePanel() end end) end,
-        y = function() later(self, "Y", function() if self:isOpen() then self:focus(self.q) end end) end,
+        x = toggle, y = search, -- the pad's X and Y
+        -- UI design system story 38: the keyboard map (Ctrl+F, F2, F1); the printable X and Y are no keys any more
+        search = search, details = toggle,
+        fulltext = function() later(self, "F1", function() if self:isOpen() then self:fullText() end end) end,
     }
 end
 

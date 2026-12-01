@@ -567,7 +567,9 @@ function Screen:openConfigure(n, settings)
     local ck = row.key
     self.cfgBound = type(ck) == "string" and #ck >= 1 and #ck <= 128 and ck or nil -- story 26: the controls' target
     self.cfgWin = ui.screen.open{ id = "configure", theme = "nucleus", title = Screen.cfgTitle(row), eyebrow = self:str("configureEyebrow"),
-        size = { w = Screen.CFG_SIZE.w, h = Screen.CFG_SIZE.h }, actions = { x = function() self:resetAll() end, y = function() self:resetRow() end } }
+        size = { w = Screen.CFG_SIZE.w, h = Screen.CFG_SIZE.h }, actions = {
+            x = function() self:resetAll() end, y = function() self:resetRow() end, -- the pad's X and Y
+            resetRow = function() self:resetRow() end, resetTab = function() self:resetAll() end } } -- UI design system story 38: Delete, Shift+Delete
     if not self.cfgMade then
         self:buildConfigure()
         self.cfgMade = true

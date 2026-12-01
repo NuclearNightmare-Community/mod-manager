@@ -358,5 +358,31 @@ do -- Story 26 (bound actions): Configure's controls act for the mod it was open
     eq(U.byId["s1.cb"].target, nil, "story 26: a key over 128 bytes leaves the checkbox unbound")
 end
 
+do -- UI design system story 38 (one keyboard map): Configure's Delete (RESET ROW) and Shift+Delete (RESET ALL): window
+    -- actions.
+    local U = FakeUi.new()
+    local v = Screen.new(U, S)
+    local fx = row{ folder = "KbFixture", name = "KbFixture", version = "1.0.0", settings = true }
+    v.data, v.size = { fx }, SIZE
+    local SET = {
+        { key = "flag", type = "bool", value = true, default = false, label = "Flag", changeable = "anytime" },
+        { key = "example", type = "int", value = 1, default = 1, min = 1, max = 9, label = "Example", changeable = "anytime" },
+    }
+    local got = {}
+    v.onSetting = function(i, val) got[#got + 1] = i .. "=" .. tostring(val) end
+    v:openConfigure(1, SET)
+    local a = U.actions.configure
+    ok(type(a.resetRow) == "function" and type(a.resetTab) == "function" and type(a.x) == "function" and type(a.y) == "function",
+        "38: Configure's actions: resetRow and resetTab (Delete, Shift+Delete) beside the pad's x and y")
+    v:onSettingFocus({ id = "s1" })
+    ok(U.key("resetRow") and got[#got] == "1=false", "38 DEL: Delete resets the focused setting", got[#got])
+    -- a setting at its default focused: nothing to reset
+    v:onSettingFocus({ id = "s2" })
+    local n0 = #got
+    ok(U.key("resetRow") and #got == n0, "38 DEL: nothing to reset: the key sets nothing")
+    -- Shift+Delete: every custom setting
+    ok(U.key("resetTab") and got[#got] == "1=false", "38 SHIFTDEL: RESET ALL resets every custom setting", got[#got])
+end
+
 io.stdout:write(("screen_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

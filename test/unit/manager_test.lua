@@ -1503,5 +1503,31 @@ do -- Story 26: while a window is above the list (Configure) fill() keeps the pa
     ok(a ~= nil and c ~= nil and gone ~= nil, "story 26: fixtures")
 end
 
+do -- UI design system story 38 (one keyboard map): Ctrl+F, F2 and F1 are window actions, the hints show their chips, and
+    -- the printable X and Y are no actions of the keyboard (the pad's actions.x and actions.y stay).
+    local U, m = new()
+    m:open(standard(), "en", SIZE)
+    local a = U.actions.main
+    ok(type(a.search) == "function" and type(a.details) == "function" and type(a.fulltext) == "function" and type(a.x) == "function" and type(a.y) == "function",
+        "38: the window's actions: search, details, fulltext and the pad's x and y")
+    -- F2 toggles the details, as X
+    local shown = m.panelShown
+    U.key("details")
+    eq(m.panelShown, not shown, "38 F2: the details toggle")
+    U.key("details")
+    eq(m.panelShown, shown, "38 F2 again: toggled back")
+    -- Ctrl+F focuses the search box, as Y
+    local focused = {}
+    local f0 = m.focus
+    m.focus = function(self, h) focused[#focused + 1] = h f0(self, h) end
+    U.key("search")
+    ok(focused[#focused] == m.q, "38 CTRLF: the search box takes focus", tostring(focused[#focused]))
+    -- F1: the focused mod's whole description in core's confirm
+    local opened = {}
+    m.ui.confirm = { open = function(o) opened[#opened + 1] = o return true end }
+    U.key("fulltext")
+    ok(#opened == 1 and #opened[1].text >= 1 and #opened[1].text <= 400 and #opened[1].title >= 1, "38 F1: the confirm shows the title and the text", #opened)
+end
+
 io.stdout:write(("manager_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
