@@ -2,6 +2,12 @@
 
 All notable changes to the Mod Manager are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Map mods v1 story 1 (`_bmad-output/specs/spec-map-mods-v1/` in the workspace): a mod whose `mod.json` has a `map` block (`level`, `name`, `credits`) is listed as a map. The details panel's category line reads `Map: <shown name>` (then the catalog's categories), and the description's last lines show the credits file's text (`Credits: ...`), read from the mod folder (a `.md` or `.txt` path inside it, at most 64 KiB, shown as one line of at most 400 characters; a missing or unreadable file shows `Credits: not available` and the row stays listed). The map's pak joins its folder's row, so TURN ON / OFF works as for any mod. The block's `level` is never read here and no path is built from the block's text outside the mod folder. Tests: the block, its credits path rules and the credits text in `inventory_test`, the panel in `manager_test`.
+
 ## [0.15.0] - 2026-11-30
 
 Game: Nuclear Nightmare V8.3 (build 26967657). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.53.0 or newer.

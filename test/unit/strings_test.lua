@@ -97,7 +97,8 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     needOff = "%s · turned off", needUnknown = "%s · unknown version need",
     needFloor = "Made for an older Nucleus: this mod needs an update",
     alwaysCore = "Always on: other mods need it. Remove it with the installer.",
-    alwaysSelf = "Always on: it runs this window. Remove it with the installer.", undo = "UNDO", searchLabel = "Search" }
+    alwaysSelf = "Always on: it runs this window. Remove it with the installer.", undo = "UNDO", searchLabel = "Search",
+    mapMarker = "Map: %s", mapCredits = "Credits: %s", mapNoCredits = "Credits: not available" }
 for k, v in pairs(want) do eq(S.TABLES.en[k], v, "en." .. k) end
 for k, v in pairs(S.TABLES.en) do
     ok(want[k] ~= nil, "en." .. k .. " is a string the spec names")
