@@ -268,13 +268,13 @@ $expect = @{
     # UI design system story 39: the clickable hint bars on the real windows (VM): the chips with the keyboard current, a click on each
     # enabled hint, a click on a greyed one, the pad's bar (no chips, no FULL TEXT), Configure's RESET ROW and RESET ALL.
     'hints' = $running + @(
-        "[$D] SCENARIO hintss*$"
-        "[$D] END result=PASS"
-        "[$D] OK HINTROWS ", "[$D] OK HINTKB ", "[$D] OK HINTENABLED ", "[$D] OK HINTCLICKDET ", "[$D] OK HINTLABEL ", "[$D] OK HINTCLICKDET2 "
-        "[$D] OK HINTCLICKSEARCH ", "[$D] OK HINTCLICKFULL ", "[$D] OK HINTGREY ", "[$D] OK HINTGREYCLICK ", "[$D] OK HINTGREYSHOWN "
-        "[$D] OK HINTPAD ", "[$D] OK HINTBACKKB ", "[$D] OK HINTCFGROWS ", "[$D] OK HINTCFGKB ", "[$D] OK HINTCFGGREY ", "[$D] OK HINTCFGON "
-        "[$D] OK HINTCLICKROW ", "[$D] OK HINTCLICKALL ", "[$D] OK HINTCFGGREY2 ", "[$D] OK HINTCFGGREYCLICK ", "[$D] OK HINTCFGPAD "
-        "[$M] FULLTEXT "
+        "\[$D\] SCENARIO hints\s*$"
+        "\[$D\] END result=PASS"
+        "\[$D\] OK HINTROWS ", "\[$D\] OK HINTKB ", "\[$D\] OK HINTENABLED ", "\[$D\] OK HINTCLICKDET ", "\[$D\] OK HINTLABEL ", "\[$D\] OK HINTCLICKDET2 "
+        "\[$D\] OK HINTCLICKSEARCH ", "\[$D\] OK HINTCLICKFULL ", "\[$D\] OK HINTGREY ", "\[$D\] OK HINTGREYCLICK ", "\[$D\] OK HINTGREYSHOWN "
+        "\[$D\] OK HINTPAD ", "\[$D\] OK HINTBACKKB ", "\[$D\] OK HINTCFGROWS ", "\[$D\] OK HINTCFGKB ", "\[$D\] OK HINTCFGGREY ", "\[$D\] OK HINTCFGON "
+        "\[$D\] OK HINTCLICKROW ", "\[$D\] OK HINTCLICKALL ", "\[$D\] OK HINTCFGGREY2 ", "\[$D\] OK HINTCFGGREYCLICK ", "\[$D\] OK HINTCFGPAD "
+        "\[$M\] FULLTEXT "
     )
     # Mod Manager v2 story 4: Browse against the live catalog (VM).
     'browse' = $running + @(
