@@ -3892,9 +3892,19 @@ local function buildHints()
         check((logCount("[" .. MOD .. "] FULLTEXT ") or 0) == H.ft1, "HINTGREYCLICK a click on the greyed hint ran nothing")
         check(find("main", "hints", "FULL TEXT") ~= nil, "HINTGREYSHOWN the greyed hint is still shown after the click")
     end)
-    -- the search cleared again
+    -- the search cleared again (the greyed click left the box: the SEARCH hint puts the focus back, ENTER types)
+    clickOn("the SEARCH hint (to clear)", function() local it = find("main", "hints", "SEARCH") return it and it.w end)
+    step("hints: search typing (to clear)", function()
+        if boxTyping() then return end
+        return request("key ENTER"), 30, "key ENTER"
+    end)
+    settle(1)
     for _ = 1, 6 do key("BACK") end
     key("ENTER")
+    step("hints: search cleared", function()
+        local rows = readRows()
+        check(#rows >= 3 and not boxTyping(), "HINTCLEAR the search is cleared again (%d rows)", #rows)
+    end)
     away()
     -- 6. the pad current: glyphs, no chips, no FULL TEXT
     device("gamepad")
