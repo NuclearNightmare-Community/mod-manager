@@ -95,7 +95,7 @@
 #>
 param(
     [Parameter(Mandatory)] [string] $Instance,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'install', 'update', 'layout', 'icons', 'pause')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause')]
     [string] $Scenario = 'screen',
     [int] $TimeoutSec = 0, # 0: screen 1200 s (about 90 requests and two map loads), restart 600 s (two launches), apply 1200 s (four launches and three helper runs), browse 600 s (two live refreshes), install 900 s (two launches, a download and an apply), update 900 s (two launches, three stages and an apply), layout 1200 s (two launches, four stages, a toggle and an apply), icons 900 s (one launch, the icons and one stage), pause 900 s (three launches and two applies), others 420 s; x1.5 in the VM
     [ValidateSet('host', 'vm')] [string] $Target = 'vm',
@@ -103,9 +103,10 @@ param(
     [string] $CoreRepo # -Target vm: a core checkout (a worktree) whose deploy.ps1 and build/package are staged instead of the workspace's mods\Nucleus (as the Custom Game Settings runner)
 )
 $ErrorActionPreference = 'Stop'
-$hostTimeout = switch ($Scenario) { 'screen' { 1200 } 'restart' { 600 } 'apply' { 1200 } 'browse' { 600 } 'keys' { 900 } 'install' { 900 } 'update' { 900 } 'layout' { 1200 } 'icons' { 900 } 'pause' { 900 } default { 420 } }
+$hostTimeout = switch ($Scenario) { 'screen' { 1200 } 'restart' { 600 } 'apply' { 1200 } 'browse' { 600 } 'keys' { 900 } 'hints' { 900 } 'install' { 900 } 'update' { 900 } 'layout' { 1200 } 'icons' { 900 } 'pause' { 900 } default { 420 } }
 if ($Scenario -in 'restart', 'apply', 'install', 'update', 'layout', 'icons', 'pause' -and $Target -ne 'vm') { throw "The $Scenario scenario runs only in the VM (-Target vm): the host runner does not follow a game that starts itself again." }
 if ($Scenario -eq 'keys' -and $Target -ne 'vm') { throw "The keys scenario runs only in the VM (-Target vm): its driver asks for 'key CTRLF' and 'key SHIFTDELETE' (real Ctrl and Shift state), which only the VM runner serves." }
+if ($Scenario -eq 'hints' -and $Target -ne 'vm') { throw "The hints scenario runs only in the VM (-Target vm): its driver asks for real clicks, 'key CTRLF', typing and screenshots, and sets the device through core's device request, which only the VM run is meant for." }
 if ($Scenario -eq 'browse' -and $Target -ne 'vm') { throw "The browse scenario runs only in the VM (-Target vm): its driver asks for 'key RIGHT', 'type <text>' and screenshots, which only the VM runner serves (the host runner serves key ENTER, UP and DOWN, clicks, moves and wheels)." }
 if ($TimeoutSec -le 0 -and $Target -eq 'host') { $TimeoutSec = $hostTimeout }
 $CoreName = 'Nucleus'

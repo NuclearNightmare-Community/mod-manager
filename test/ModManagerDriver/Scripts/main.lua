@@ -1370,6 +1370,7 @@ local function buildScreen()
             "CFGDATA fixture: no version, need, build, RUNS ON or problem lines; the note line %s", tostring(textOf(cfgEl("note"))))
         local hs = {}
         for i = 1, 3 do hs[i] = tostring(labelOf(childTagged(prop(cfgS, "HintLeft"), string.format("#hint:cfg.hints:%d:1", i)))) end
+        for i = 1, 3 do hs[i] = (hs[i]:gsub("^%[[^%]]*%] ", "")) end -- story 39: the keyboard chips
         check(table.concat(hs, ",") == "CHANGE,RESET ROW,RESET ALL" and shownW(cfgHintBack()), "CFGHINTS Configure's hints %s and B BACK", table.concat(hs, ","))
         local card = absR(prop(cfgS, "Card"))
         local sc = scale()
@@ -2968,7 +2969,8 @@ local function buildLayout()
             check(l ~= nil and l.text == string.format("Showing %d of %d", #rows, #rows) and #l.plates == 0 and not l.clear,
                 "LYCOUNT the filter line reads %s (want SHOWING %d OF %d, no plate, no CLEAR)", DD.lineText(l), #rows, #rows)
             local hx, hy, hb = labelOf(hintEl(2)), labelOf(hintEl(3)), hintBack()
-            check(hx == "HIDE DETAILS" and hy == "SEARCH" and shownW(hb), "LYHINTS core's key hints: X %s, Y %s, B BACK %s", tostring(hx), tostring(hy), tostring(shownW(hb)))
+            local function unchip(t) return t and (t:gsub("^%[[^%]]*%] ", "")) end -- story 39: the keyboard chips
+            check(unchip(hx) == "HIDE DETAILS" and unchip(hy) == "SEARCH" and shownW(hb), "LYHINTS core's key hints: X %s, Y %s, B BACK %s", tostring(hx), tostring(hy), tostring(shownW(hb)))
             local h1, rb = absR(hintEl(1)), absR(hb)
             check(h1 ~= nil and rb ~= nil and rb.l > h1.r and rb.b <= (R.card0 or rb).b + 1, "LYBACKRIGHT B BACK at the right, inside the card (%s, %s)", rs(h1), rs(rb))
             check(not shownW(closeOf("main")), "LYNOBACK no separate BACK button")
@@ -3778,7 +3780,198 @@ local function buildKeys()
     step("keys: end", function() finish() end)
 end
 
-local build = ({ screen = buildScreen, restart = buildRestart, apply = buildApply, browse = buildBrowse, keys = buildKeys, install = buildInstall, update = buildUpdate,
+-- ---------------------------------------------------------------- hints (UI design system story 39; VM only)
+-- The clickable hint bars on the real windows. With the keyboard current the main window's hints read [F2] HIDE DETAILS,
+-- [Ctrl+F] SEARCH, [F1] FULL TEXT and the tab keys; a click on each enabled hint runs what its key runs; FULL TEXT is greyed
+-- (still there, a click runs nothing) while no mod shows. With the pad current (the driver's device request: the VM sends
+-- no pad input) the same bar shows the pad's glyphs, no chips and no FULL TEXT. Configure: [Del] RESET ROW and
+-- [Shift+Del] RESET ALL, greyed while there is nothing to reset, clicked when there is. Screenshots of both bars and both devices.
+local function buildHints()
+    local devSeq = 0
+    local function device(dev)
+        step("device " .. dev, function()
+            devSeq = devSeq + 1
+            local val = string.format("%d %s %s", devSeq, dev, MOD)
+            say("DEVICEREQ %s", val)
+            ModRef:SetSharedVariable(CORE:lower() .. ".ui.devicetest", val)
+            return after(1.5), 6, "device " .. dev
+        end)
+    end
+    local function away() step("cursor away", function() return request("move 5 5"), 30, "cursor away" end) settle(1) end
+    local function key(k)
+        step("key " .. k, function() say("KEY %s", k) return request("key " .. k), 30, "key " .. k end)
+        settle(1)
+    end
+    -- The bar's items as drawn: { label, vis, w } per hint widget that has a label, in order (B BACK is left out).
+    local function bar(win, id)
+        local s = screenOf(win)
+        local box = s and prop(s, "HintLeft")
+        local out, n = {}, box and (try(function() return box:GetChildrenCount() end) or 0) or 0
+        for i = 0, n - 1 do
+            local c = try(function() return box:GetChildAt(i) end)
+            local t = v(c) and ctag(c) or nil
+            if t and t:find("#hint:" .. id .. ":", 1, true) and not t:find(":back", 1, true) then
+                local l = labelOf(c)
+                if l and l ~= "" then out[#out + 1] = { label = l, vis = visOf(c), w = c } end
+            end
+        end
+        return out
+    end
+    local function find(win, id, text)
+        for _, it in ipairs(bar(win, id)) do if it.label:find(text, 1, true) then return it end end
+        return nil
+    end
+    local function names(win, id) local t = {} for _, it in ipairs(bar(win, id)) do t[#t + 1] = it.label end return table.concat(t, "|") end
+    local function boxTyping() local b = prop(fltEl("q"), "Box") return b ~= nil and try(function() return b:HasKeyboardFocus() end) == true end
+    local H = {}
+    waitWorld("menu1", "NewMainMenu", 120)
+    pastStartup()
+    waitFor("the entry", function() return menu() ~= nil and entryOf(menu()) ~= nil end, 60)
+    settle(2)
+    openMain("hints")
+    step("hints: rows", function()
+        local rows = readRows()
+        check(#rows >= 3, "HINTROWS %d installed rows", #rows)
+        for _, r in ipairs(rows) do if r.name == "ModManagerFixture" then H.fixture = r.n end end
+    end)
+    device("none")
+    away()
+    -- 1. keyboard: the chips
+    step("hints: keyboard bar", function()
+        local list = names("main", "hints")
+        say("HINTBAR keyboard %s", list)
+        check(find("main", "hints", "[F2] HIDE DETAILS") and find("main", "hints", "[Ctrl+F] SEARCH") and find("main", "hints", "[F1] FULL TEXT"),
+            "HINTKB the keyboard bar shows the F2, Ctrl+F and F1 chips (%s)", list)
+        local ft = find("main", "hints", "FULL TEXT")
+        check(ft ~= nil and ft.vis ~= VIS_COLLAPSED and ft.vis ~= VIS_HTI, "HINTENABLED FULL TEXT is a button while a mod shows")
+    end)
+    shot("hints-main-kb")
+    -- 2. a click on [F2] HIDE DETAILS hides the panel, again shows it
+    clickOn("the DETAILS hint", function() local it = find("main", "hints", "DETAILS") return it and it.w end)
+    step("hints: details hidden", function() check(not shownW(mainEl("dp")), "HINTCLICKDET a click on the DETAILS hint hid the details panel") end)
+    step("hints: label follows", function() check(find("main", "hints", "[F2] SHOW DETAILS") ~= nil, "HINTLABEL the hint reads SHOW DETAILS now (%s)", names("main", "hints")) end)
+    clickOn("the DETAILS hint again", function() local it = find("main", "hints", "DETAILS") return it and it.w end)
+    step("hints: details shown", function() check(shownW(mainEl("dp")), "HINTCLICKDET2 a second click showed the panel again") end)
+    -- 3. a click on [Ctrl+F] SEARCH puts the focus on the search box
+    clickOn("the SEARCH hint", function() local it = find("main", "hints", "SEARCH") return it and it.w end)
+    step("hints: search focus", function()
+        if boxTyping() then return end
+        say("KEY ENTER (the search field to typing)")
+        return request("key ENTER"), 30, "key ENTER"
+    end)
+    settle(1)
+    step("hints: search", function() check(boxTyping(), "HINTCLICKSEARCH a click on the SEARCH hint put the focus on the search box") end)
+    key("ESCAPE")
+    -- 4. a click on [F1] FULL TEXT shows the shown mod's whole description
+    away()
+    step("hints: fulltext0", function() H.ft0 = logCount("[" .. MOD .. "] FULLTEXT ") or 0 end)
+    clickOn("the FULL TEXT hint", function() local it = find("main", "hints", "FULL TEXT") return it and it.w end)
+    step("hints: fulltext", function()
+        check((logCount("[" .. MOD .. "] FULLTEXT ") or 0) == H.ft0 + 1, "HINTCLICKFULL a click on the FULL TEXT hint showed the whole description")
+    end)
+    shot("hints-fulltext")
+    key("ESCAPE")
+    -- 5. no mod shown: FULL TEXT greyed, still there; a click runs nothing
+    key("CTRLF")
+    step("hints: search typing", function()
+        if boxTyping() then return end
+        return request("key ENTER"), 30, "key ENTER"
+    end)
+    settle(1)
+    step("type nomatch", function() return request("type qzqzqz"), 30, "type qzqzqz" end)
+    settle(2)
+    step("hints: greyed", function()
+        local ft = find("main", "hints", "FULL TEXT")
+        check(ft ~= nil and ft.vis == VIS_HTI, "HINTGREY FULL TEXT stays in the bar, greyed and not clickable (vis %s)", tostring(ft and ft.vis))
+        H.ft1 = logCount("[" .. MOD .. "] FULLTEXT ") or 0
+    end)
+    shot("hints-main-greyed")
+    clickOn("the greyed FULL TEXT hint", function() local it = find("main", "hints", "FULL TEXT") return it and it.w end)
+    step("hints: greyed click", function()
+        check((logCount("[" .. MOD .. "] FULLTEXT ") or 0) == H.ft1, "HINTGREYCLICK a click on the greyed hint ran nothing")
+        check(find("main", "hints", "FULL TEXT") ~= nil, "HINTGREYSHOWN the greyed hint is still shown after the click")
+    end)
+    -- the search cleared again
+    for _ = 1, 6 do key("BACK") end
+    key("ENTER")
+    away()
+    -- 6. the pad current: glyphs, no chips, no FULL TEXT
+    device("gamepad")
+    step("hints: pad bar", function()
+        local list = names("main", "hints")
+        say("HINTBAR gamepad %s", list)
+        check(find("main", "hints", "HIDE DETAILS") and find("main", "hints", "SEARCH") and not list:find("[", 1, true) and not list:find("FULL TEXT", 1, true),
+            "HINTPAD the pad bar shows HIDE DETAILS and SEARCH with no chip and no FULL TEXT (%s)", list)
+    end)
+    shot("hints-main-pad")
+    device("none")
+    step("hints: keyboard again", function()
+        check(find("main", "hints", "[F2] HIDE DETAILS") ~= nil, "HINTBACKKB the chips are back with the keyboard current (%s)", names("main", "hints"))
+    end)
+    -- 7. Configure: [Del] RESET ROW and [Shift+Del] RESET ALL
+    configureOf(function() return H.fixture end, "fixture")
+    step("hints: configure rows", function()
+        H.set = {}
+        for i = 1, 64 do
+            if not setRow(i) then break end
+            local label = textOf(setCell(i, "lbl"))
+            if label then H.set[label] = i end
+        end
+        check(H.set["Flag"] ~= nil and H.set["Restart flag"] ~= nil, "HINTCFGROWS Configure lists Flag and Restart flag")
+    end)
+    step("hints: configure bar", function()
+        local list = names("configure", "cfg.hints")
+        say("HINTBAR configure %s", list)
+        local row, all = find("configure", "cfg.hints", "RESET ROW"), find("configure", "cfg.hints", "RESET ALL")
+        check(find("configure", "cfg.hints", "CHANGE") and row and all and row.label == "[Del] RESET ROW" and all.label == "[Shift+Del] RESET ALL",
+            "HINTCFGKB Configure's bar reads [Del] RESET ROW and [Shift+Del] RESET ALL (%s)", list)
+        check(row and all and row.vis == VIS_HTI and all.vis == VIS_HTI, "HINTCFGGREY both reset hints are greyed while nothing differs (vis %s, %s)",
+            tostring(row and row.vis), tostring(all and all.vis))
+    end)
+    shot("hints-cfg-greyed")
+    clickOn("the Flag checkbox", function() local i = H.set["Flag"] return i and setCell(i, "cb") end)
+    clickOn("the Restart flag checkbox", function() local i = H.set["Restart flag"] return i and setCell(i, "cb") end)
+    step("hints: two marks", function()
+        local n = 0
+        for _, label in ipairs({ "Flag", "Restart flag" }) do if markShown(prop(setCell(H.set[label], "mk"), "Img")) then n = n + 1 end end
+        local row, all = find("configure", "cfg.hints", "RESET ROW"), find("configure", "cfg.hints", "RESET ALL")
+        check(n == 2 and all and all.vis ~= VIS_HTI and row and row.vis ~= VIS_HTI,
+            "HINTCFGON two settings differ and both reset hints are buttons (%d markers, vis %s, %s)", n, tostring(row and row.vis), tostring(all and all.vis))
+    end)
+    shot("hints-cfg-kb")
+    -- RESET ROW resets the focused (last clicked) setting only
+    clickOn("the RESET ROW hint", function() local it = find("configure", "cfg.hints", "RESET ROW") return it and it.w end)
+    step("hints: reset row", function()
+        local a, b = markShown(prop(setCell(H.set["Flag"], "mk"), "Img")), markShown(prop(setCell(H.set["Restart flag"], "mk"), "Img"))
+        check(a ~= b, "HINTCLICKROW a click on RESET ROW reset one setting only (Flag marker %s, Restart flag marker %s)", tostring(a), tostring(b))
+    end)
+    clickOn("the RESET ALL hint", function() local it = find("configure", "cfg.hints", "RESET ALL") return it and it.w end)
+    step("hints: reset all", function()
+        local a, b = markShown(prop(setCell(H.set["Flag"], "mk"), "Img")), markShown(prop(setCell(H.set["Restart flag"], "mk"), "Img"))
+        local all = find("configure", "cfg.hints", "RESET ALL")
+        check(not a and not b, "HINTCLICKALL a click on RESET ALL reset every changed setting (markers gone: %s, %s)", tostring(not a), tostring(not b))
+        check(all ~= nil and all.vis == VIS_HTI, "HINTCFGGREY2 RESET ALL is greyed again, still shown (vis %s)", tostring(all and all.vis))
+    end)
+    -- a click on the greyed RESET ALL changes nothing
+    clickOn("the greyed RESET ALL hint", function() local it = find("configure", "cfg.hints", "RESET ALL") return it and it.w end)
+    step("hints: greyed reset", function()
+        local a, b = markShown(prop(setCell(H.set["Flag"], "mk"), "Img")), markShown(prop(setCell(H.set["Restart flag"], "mk"), "Img"))
+        check(not a and not b and find("configure", "cfg.hints", "RESET ALL") ~= nil, "HINTCFGGREYCLICK a click on the greyed hint ran nothing, the hint stays")
+    end)
+    device("gamepad")
+    step("hints: configure pad", function()
+        local list = names("configure", "cfg.hints")
+        say("HINTBAR configure gamepad %s", list)
+        check(not list:find("[", 1, true) and find("configure", "cfg.hints", "RESET ROW") and find("configure", "cfg.hints", "RESET ALL"),
+            "HINTCFGPAD Configure's bar with the pad current: no chips, both reset hints (%s)", list)
+    end)
+    shot("hints-cfg-pad")
+    device("none")
+    closeConfigure("hints")
+    step("hints: end", function() finish() end)
+end
+
+local build = ({ screen = buildScreen, restart = buildRestart, apply = buildApply, browse = buildBrowse, keys = buildKeys, hints = buildHints, install = buildInstall, update = buildUpdate,
     layout = buildLayout, icons = buildIcons, pause = buildPause, ["no-core"] = buildNoEntry, ["old-core"] = buildNoEntry })[SCENARIO]
 if not build then
     say("END result=FAIL checks=0 failures=1 reason=unknown-scenario %s", SCENARIO)

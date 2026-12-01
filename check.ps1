@@ -123,7 +123,7 @@
   staged=none", no NOTICE paused, the PZ*3 checks (mods.txt byte-identical, the pak back, no record, settings), END
   result=PASS. The screenshots sp-pz-staged, sp-pz-notice, sp-p13-paused and sp-pz-session3 exist in -ShotDir.
   Exit code 1 when any check fails; otherwise prints "All checks passed."
-  Scenarios: screen, no-core, old-core, restart, apply, browse, keys, install, update, layout, icons, pause (run.ps1 drives them); unit needs no log: it runs test.ps1.
+  Scenarios: screen, no-core, old-core, restart, apply, browse, keys, hints, install, update, layout, icons, pause (run.ps1 drives them); unit needs no log: it runs test.ps1.
   -Target vm: a log from run.ps1 -Target vm. The VM's game shares the CPU with the host, so core's "hud slow tick"
   WARN under the Mod Manager's tag is soft there.
 .EXAMPLE
@@ -132,7 +132,7 @@
 param(
     [string] $Instance,
     [string] $Log,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'install', 'update', 'layout', 'icons', 'pause', 'unit')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause', 'unit')]
     [string] $Scenario = 'screen',
     [ValidateSet('host', 'vm')] [string] $Target = 'host',
     [string] $CoreManifest, # Nucleus's deployed mod.json; default: -Instance's, else the workspace's mods/Nucleus/build/package
@@ -264,6 +264,17 @@ $expect = @{
         "\[$D\] OK KEYCTRLF ", "\[$D\] OK KEYTYPING ", "\[$D\] OK KEYF1 ", "\[$D\] OK KEYCFGROWS ", "\[$D\] OK KEYMARKS "
         "\[$D\] OK KEYDELETE ", "\[$D\] OK KEYSHIFTDEL "
         "\[$M\] FULLTEXT "
+    )
+    # UI design system story 39: the clickable hint bars on the real windows (VM): the chips with the keyboard current, a click on each
+    # enabled hint, a click on a greyed one, the pad's bar (no chips, no FULL TEXT), Configure's RESET ROW and RESET ALL.
+    'hints' = $running + @(
+        "[$D] SCENARIO hintss*$"
+        "[$D] END result=PASS"
+        "[$D] OK HINTROWS ", "[$D] OK HINTKB ", "[$D] OK HINTENABLED ", "[$D] OK HINTCLICKDET ", "[$D] OK HINTLABEL ", "[$D] OK HINTCLICKDET2 "
+        "[$D] OK HINTCLICKSEARCH ", "[$D] OK HINTCLICKFULL ", "[$D] OK HINTGREY ", "[$D] OK HINTGREYCLICK ", "[$D] OK HINTGREYSHOWN "
+        "[$D] OK HINTPAD ", "[$D] OK HINTBACKKB ", "[$D] OK HINTCFGROWS ", "[$D] OK HINTCFGKB ", "[$D] OK HINTCFGGREY ", "[$D] OK HINTCFGON "
+        "[$D] OK HINTCLICKROW ", "[$D] OK HINTCLICKALL ", "[$D] OK HINTCFGGREY2 ", "[$D] OK HINTCFGGREYCLICK ", "[$D] OK HINTCFGPAD "
+        "[$M] FULLTEXT "
     )
     # Mod Manager v2 story 4: Browse against the live catalog (VM).
     'browse' = $running + @(
