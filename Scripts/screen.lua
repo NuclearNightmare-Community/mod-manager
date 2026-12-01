@@ -309,37 +309,13 @@ function Screen.cfgListSize()
     return { w = Screen.CFG_BODY.w, h = Screen.CFG_BODY.h - Screen.CFG_NOTE_H }
 end
 
--- Configure's key hints: A CHANGE, Y / Delete RESET ROW, X / Shift+Delete RESET ALL (a click runs it too); core draws B BACK
--- at the right. UI design system story 32: the keyboard shows Del and Shift+Del as chips; an item with nothing to reset is
--- greyed (disabled: a click and the key do nothing), never hidden.
+-- Configure's key hints: A CHANGE, Y RESET ROW, X RESET ALL (a click runs it too); core draws B BACK at the right.
 function Screen:cfgHintItems()
-    local i = self.cfgFocus
-    local e = i and self.settings and self.settings[i]
-    local canRow = Screen.resettable(e) and Screen.isCustom(e)
-    local canAll = false
-    for j, x in ipairs(self.settings or {}) do
-        if j > Screen.MAX_SETTINGS then break end
-        if Screen.resettable(x) and Screen.isCustom(x) then canAll = true break end
-    end
     return {
         { key = "a", label = self:str("change") },
-        { key = "y", kb = "del", label = self:str("resetRow"), disabled = not canRow, onClick = function() self:resetRow() end },
-        { key = "x", kb = "shiftdel", label = self:str("resetAll"), disabled = not canAll, onClick = function() self:resetAll() end },
+        { key = "y", label = self:str("resetRow"), onClick = function() self:resetRow() end },
+        { key = "x", label = self:str("resetAll"), onClick = function() self:resetAll() end },
     }
-end
--- The signature of the items' labels and enabled state (a change sets the bar again).
-function Screen:cfgHintSig()
-    local items = self:cfgHintItems()
-    return items[1].label .. "|" .. items[2].label .. (items[2].disabled and "!" or "") .. "|" .. items[3].label .. (items[3].disabled and "!" or "")
-end
--- The bar follows the focused setting and the values: set again only when the signature changed. Never raises.
-function Screen:refreshCfgHints()
-    local cfg = self.cfg
-    if not (cfg and cfg.hints) then return end
-    local sig = self:cfgHintSig()
-    if cfg.hintSig == sig then return end
-    cfg.hintSig = sig
-    pcall(self.ui.hints.set, cfg.hints, self:cfgHintItems())
 end
 
 -- The note line, or the NOT SAVED message in its place while one stands (nil: the note again).
@@ -359,7 +335,6 @@ end
 function Screen:onSettingFocus(row)
     local id = row and row.id
     self.cfgFocus = type(id) == "string" and tonumber(id:match("^s(%d+)$")) or nil
-    self:refreshCfgHints()
 end
 
 -- UI design system story 4: a setting's value as the player set it (a restart setting's saved value while its change
@@ -560,7 +535,6 @@ function Screen:fillSettings(settings)
         local sc = self.sCells[i]
         if sc.visible then ui.row.setVisible(sc.row, false); sc.visible = false end
     end
-    self:refreshCfgHints() -- UI design system story 32: RESET ROW / RESET ALL grey while there is nothing to reset
 end
 
 -- Setting i's control back to value, without a callback (a refused or failed set).
@@ -595,7 +569,7 @@ function Screen:openConfigure(n, settings)
     self.cfgWin = ui.screen.open{ id = "configure", theme = "nucleus", title = Screen.cfgTitle(row), eyebrow = self:str("configureEyebrow"),
         size = { w = Screen.CFG_SIZE.w, h = Screen.CFG_SIZE.h }, actions = {
             x = function() self:resetAll() end, y = function() self:resetRow() end, -- the pad's X and Y
-            resetRow = function() self:resetRow() end, resetTab = function() self:resetAll() end } } -- UI design system story 32: Delete, Shift+Delete
+            resetRow = function() self:resetRow() end, resetTab = function() self:resetAll() end } } -- UI design system story 38: Delete, Shift+Delete
     if not self.cfgMade then
         self:buildConfigure()
         self.cfgMade = true
@@ -603,9 +577,15 @@ function Screen:openConfigure(n, settings)
         local cfg = self.cfg
         if cfg.noteText ~= self:str("cfgNote") then ui.text.set(cfg.note, self:str("cfgNote")); cfg.noteText = self:str("cfgNote") end
     end
+    local items = self:cfgHintItems()
+    local sig = items[1].label .. "|" .. items[2].label .. "|" .. items[3].label
+    if self.cfg.hintSig ~= sig then
+        if self.cfg.hintSig ~= nil then ui.hints.set(self.cfg.hints, items) end
+        self.cfg.hintSig = sig
+    end
     self.cfgFocus = nil
     self:setCfgMessage(nil)
-    self:fillSettings(settings or {}) -- ends with refreshCfgHints
+    self:fillSettings(settings or {})
     return self.cfgWin
 end
 

@@ -531,7 +531,7 @@ function F.new()
             if o.actions ~= nil then
                 assert(type(o.actions) == "table", "screen.open: actions must be a table")
                 for k, v in pairs(o.actions) do
-                    -- core 0.53.0 (UI design system story 32): the keyboard map's actions
+                    -- core 0.53.0 (UI design system story 38): the keyboard map's actions
                     assert(k == "x" or k == "y" or k == "lb" or k == "rb" or k == "search" or k == "details" or k == "fulltext" or k == "resetRow" or k == "resetTab",
                         "screen.open: unknown action " .. tostring(k))
                     if k == "lb" or k == "rb" then

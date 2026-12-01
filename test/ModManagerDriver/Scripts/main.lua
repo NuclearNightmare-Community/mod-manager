@@ -1463,7 +1463,7 @@ local function buildScreen()
         return request(string.format("move %d %d", x, y)), 30, "hover Mode"
     end)
     settle(1)
-    -- UI design system story 32: the keyboard's reset row is Delete (the printable Y no longer acts)
+    -- UI design system story 38: the keyboard's reset row is Delete (the printable Y no longer acts)
     step("reset: Delete", function() say("KEY DELETE (RESET ROW on Mode)") return request("key DELETE"), 30, "key DELETE" end)
     -- (core keeps no default value in settings.json: the SET line says the reset was saved)
     waitFor("SET mode=one", function() return (logCount("[" .. MOD .. "] SET ModManagerFixture mode=one") or 0) >= 1 end, 10)
@@ -3011,7 +3011,7 @@ local function buildLayout()
         end)
         away()
         shot("p13-panel")
-        -- 5. F2: the panel hidden, then shown again (story 32: the printable X is no key any more)
+        -- 5. F2: the panel hidden, then shown again (story 38: the printable X is no key any more)
         key("F2")
         step("layout: F2", function() check(not shownW(mainEl("dp")), "LYXHIDE F2 hides the details panel") end)
         fixsize("x")
@@ -3660,7 +3660,7 @@ local function tick()
     busy = false
 end
 
--- ---------------------------------------------------------------- keys (UI design system story 32; VM only)
+-- ---------------------------------------------------------------- keys (UI design system story 38; VM only)
 -- One keyboard map on the real window: F2 hides and shows the details panel, F1 shows the focused mod's whole description,
 -- Ctrl+F focuses the search box, Q / E step the tabs (and type while the search box types), Delete and Shift+Delete reset a
 -- Configure row and every setting; the printable X, Y and R act as nothing, in or out of the search box.

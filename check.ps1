@@ -255,7 +255,7 @@ $expect = @{
         "!\[$M\] WARN .*column.*still hidden"
         "\[$M\] CONFIGURE \d+ "
     )
-    # UI design system story 32: one keyboard map on the real window (VM): F2, F1, Ctrl+F, Q / E in and out of the search
+    # UI design system story 38: one keyboard map on the real window (VM): F2, F1, Ctrl+F, Q / E in and out of the search
     # box, Delete and Shift+Delete in Configure; the printable X, Y and R act as nothing.
     'keys' = $running + @(
         "\[$D\] SCENARIO keys\s*$"
@@ -747,7 +747,7 @@ if ($Scenario -eq 'layout') {
     $distinct = @($rects | Sort-Object -Unique)
     if ($rects.Count -ge 8 -and $distinct.Count -eq 1) { Pass "the $($rects.Count) FIXSIZE lines name one card rectangle $($distinct[0])" }
     else { Fail "FIXSIZE: $($rects.Count) line(s), $($distinct.Count) rectangle(s) ($($distinct -join ', ')); want at least 8 lines, one rectangle" }
-    # ---- v2 story 14: R (story 32: no key any more) and the CLEAR click reached nothing else: from the driver's KEY R to its
+    # ---- v2 story 14: R (story 38: no key any more) and the CLEAR click reached nothing else: from the driver's KEY R to its
     # LYCLEAR check, only the Mod Manager's clear and refill lines (no ERROR, no WARN, no other mod's or the game's line)
     $ir = -1
     for ($i = 0; $i -lt $s1.Count; $i++) { if ($s1[$i] -match "\[$D\] KEY R\s*$") { $ir = $i; break } }

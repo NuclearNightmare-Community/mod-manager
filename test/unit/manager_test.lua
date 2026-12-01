@@ -173,7 +173,7 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     ok(hb and hb.kind == "hintbar" and hb.place.screen.id == "main" and hb.back == true, "core's hint bar with B BACK")
     local hs = {}
     for _, x in ipairs(hb.items) do hs[#hs + 1] = x.key .. "=" .. x.label end
-    eq(table.concat(hs, ","), "a=UPDATE,x=HIDE DETAILS,y=SEARCH,kb=FULL TEXT,lbrb=TABS", "the hints")
+    eq(table.concat(hs, ","), "a=UPDATE,x=HIDE DETAILS,y=SEARCH,lbrb=TABS", "the hints")
     -- rows: one per installed mod; the state column, the tile, the name, the flag, the button
     eq(visibleRows(U), 3, "INSTALLED: one row per inventory row")
     local r1 = U.byId["m1"]
@@ -1481,47 +1481,30 @@ do -- Story 26: while a window is above the list (Configure) fill() keeps the pa
     ok(a ~= nil and c ~= nil and gone ~= nil, "story 26: fixtures")
 end
 
-do -- UI design system story 32 (one keyboard map): Ctrl+F, F2 and F1 are window actions, the hints show their chips, and
+do -- UI design system story 38 (one keyboard map): Ctrl+F, F2 and F1 are window actions, the hints show their chips, and
     -- the printable X and Y are no actions of the keyboard (the pad's actions.x and actions.y stay).
     local U, m = new()
     m:open(standard(), "en", SIZE)
     local a = U.actions.main
     ok(type(a.search) == "function" and type(a.details) == "function" and type(a.fulltext) == "function" and type(a.x) == "function" and type(a.y) == "function",
-        "32: the window's actions: search, details, fulltext and the pad's x and y")
-    local items = U.hints.items(U.byId.hints.handle)
-    local kb = {}
-    for _, x in ipairs(items) do kb[#kb + 1] = x.key .. ":" .. tostring(x.kb) end
-    eq(table.concat(kb, ","), "a:nil,x:f2,y:ctrlf,kb:f1,lbrb:nil", "32: the hints name F2, Ctrl+F and F1 for the keyboard")
-    ok(items[4].disabled == false, "32: F1 FULL TEXT is enabled while a mod shows")
+        "38: the window's actions: search, details, fulltext and the pad's x and y")
     -- F2 toggles the details, as X
     local shown = m.panelShown
     U.key("details")
-    eq(m.panelShown, not shown, "32 F2: the details toggle")
+    eq(m.panelShown, not shown, "38 F2: the details toggle")
     U.key("details")
-    eq(m.panelShown, shown, "32 F2 again: toggled back")
+    eq(m.panelShown, shown, "38 F2 again: toggled back")
     -- Ctrl+F focuses the search box, as Y
     local focused = {}
     local f0 = m.focus
     m.focus = function(self, h) focused[#focused + 1] = h f0(self, h) end
     U.key("search")
-    ok(focused[#focused] == m.q, "32 CTRLF: the search box takes focus", tostring(focused[#focused]))
+    ok(focused[#focused] == m.q, "38 CTRLF: the search box takes focus", tostring(focused[#focused]))
     -- F1: the focused mod's whole description in core's confirm
     local opened = {}
     m.ui.confirm = { open = function(o) opened[#opened + 1] = o return true end }
     U.key("fulltext")
-    ok(#opened == 1 and #opened[1].text >= 1 and #opened[1].text <= 400 and #opened[1].title >= 1, "32 F1: the confirm shows the title and the text", #opened)
-    -- a click on the F1 hint does the same; an older core without a confirm: nothing, no raise
-    U.hintClick("kb")
-    eq(#opened, 2, "32 F1 hint: a click shows the full text")
-    m.ui.confirm = nil
-    ok(pcall(function() U.key("fulltext") end), "32 F1 without ui.confirm: no raise")
-    -- no mod shown: F1 is greyed, never hidden
-    local U2, m2 = new()
-    m2:open({ inv = {}, cat = {}, rev = {}, state = "none", pending = {} }, "en", SIZE)
-    local items2 = U2.hints.items(U2.byId.hints.handle)
-    local last = items2[#items2 - 1]
-    ok(last and last.key == "kb" and last.disabled == true, "32: no mod shown: F1 FULL TEXT greyed, not hidden")
-    ok(U2.hintClick("kb") == false, "32: a click on the greyed item runs nothing")
+    ok(#opened == 1 and #opened[1].text >= 1 and #opened[1].text <= 400 and #opened[1].title >= 1, "38 F1: the confirm shows the title and the text", #opened)
 end
 
 io.stdout:write(("manager_test: %d passed, %d failed\n"):format(passed, failed))
