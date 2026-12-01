@@ -2862,7 +2862,7 @@ local function buildLayout()
     -- leaves it on the field (not typing yet), ENTER (Accept) starts typing.
     local function boxTyping() local b = prop(fltEl("q"), "Box") return b ~= nil and try(function() return b:HasKeyboardFocus() end) == true end
     local function searchKey()
-        key("CTRL+F")
+        key("CTRLF")
         step("search: typing", function()
             if boxTyping() then return end
             say("KEY ENTER (the search field to typing)")
@@ -3701,27 +3701,8 @@ local function buildKeys()
     step("keys: E", function() check(browseOpens() > R.opens0 and shownW(fltEl("f.for")), "KEYE E steps to the BROWSE tab") end)
     key("Q")
     step("keys: Q", function() check(not shownW(fltEl("f.for")), "KEYQ Q steps back to the INSTALLED tab") end)
-    -- 3. Ctrl+F focuses the search box (ENTER starts typing when core leaves the focus on the field)
-    key("CTRL+F")
-    step("keys: search typing", function()
-        if boxTyping() then return end
-        say("KEY ENTER (the search field to typing)")
-        return request("key ENTER"), 30, "key ENTER"
-    end)
-    settle(1)
-    step("keys: Ctrl+F", function() check(boxTyping(), "KEYCTRLF Ctrl+F put the typing focus on the search box") end)
-    -- 4. Typing: letters are typed (a search that matches nothing), Q and E type and step no tab
-    step("type xyr", function() return request("type xyr"), 30, "type xyr" end)
-    settle(1)
-    key("Q")
-    key("E")
-    step("keys: typing", function()
-        check(boxTyping() and not shownW(fltEl("f.for")) and browseOpens() == R.opens0 + 1, "KEYTYPING Q and E in the search box step no tab (INSTALLED stays, BROWSE opened %d time(s) in all)", browseOpens() - R.opens0)
-    end)
-    shot("keys-typing")
-    key("ESCAPE")
+    -- 3. F1: the focused row's whole description in core's confirm
     away()
-    -- 5. F1: the focused row's whole description in core's confirm
     step("keys: focus a row", function() return request("key DOWN"), 30, "key DOWN" end)
     settle(1)
     key("F1")
@@ -3731,6 +3712,31 @@ local function buildKeys()
     end)
     shot("keys-f1")
     key("ESCAPE")
+    -- 4. Ctrl+F focuses the search box (ENTER starts typing when core leaves the focus on the field)
+    key("CTRLF")
+    step("keys: search typing", function()
+        if boxTyping() then return end
+        say("KEY ENTER (the search field to typing)")
+        return request("key ENTER"), 30, "key ENTER"
+    end)
+    settle(1)
+    step("keys: Ctrl+F", function() check(boxTyping(), "KEYCTRLF Ctrl+F put the typing focus on the search box") end)
+    -- 5. Typing: letters are typed (a search that matches nothing), Q and E type and step no tab
+    step("type xyr", function() return request("type xyr"), 30, "type xyr" end)
+    settle(1)
+    key("Q")
+    key("E")
+    step("keys: typing", function()
+        local b = prop(fltEl("q"), "Box")
+        local text = b and try(function() return b:GetText():ToString() end)
+        check(boxTyping() and not shownW(fltEl("f.for")) and browseOpens() == R.opens0 + 1 and text == "xyrqe",
+            "KEYTYPING Q and E in the search box typed (the box reads '%s') and stepped no tab (INSTALLED stays, BROWSE opened %d time(s) in all)", tostring(text), browseOpens() - R.opens0)
+    end)
+    shot("keys-typing")
+    -- the search cleared again (BACKSPACE x5, ENTER): the rows are back for the steps below
+    for _ = 1, 5 do key("BACK") end
+    key("ENTER")
+    away()
     -- 6. Delete and Shift+Delete in Configure: a changed setting is reset by Delete; every changed one by Shift+Delete
     configureOf(function() return R.fixture end, "fixture")
     step("keys: configure rows", function()
@@ -3761,7 +3767,7 @@ local function buildKeys()
         local a, b = markShown(prop(setCell(R.set["Flag"], "mk"), "Img")), markShown(prop(setCell(R.set["Restart flag"], "mk"), "Img"))
         check(not a and b, "KEYDELETE Delete reset the focused row only (Flag's marker gone: %s, Restart flag's still shown: %s)", tostring(not a), tostring(b))
     end)
-    key("SHIFT+DELETE")
+    key("SHIFTDELETE")
     step("keys: Shift+Delete", function()
         local a, b = markShown(prop(setCell(R.set["Flag"], "mk"), "Img")), markShown(prop(setCell(R.set["Restart flag"], "mk"), "Img"))
         check(not a and not b, "KEYSHIFTDEL Shift+Delete reset every changed setting (markers gone: %s, %s)", tostring(not a), tostring(not b))
