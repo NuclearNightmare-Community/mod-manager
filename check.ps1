@@ -145,10 +145,10 @@ $CoreName = 'Nucleus'
 $manifest = Get-Content (Join-Path $PSScriptRoot 'mod.json') -Raw | ConvertFrom-Json
 $name = $manifest.name
 $M = [regex]::Escape($name); $D = [regex]::Escape("${name}Driver"); $K = [regex]::Escape($CoreName)
-# The runtime need main.lua passes to connect (READY need=..., old-core's refusal). It may differ from mod.json's dependsOn (what an install brings); since v2 story 11 both are
-# >=0.34.0 (core.pause).
-$mainSrc = Get-Content (Join-Path $PSScriptRoot 'Scripts\main.lua') -Raw
-if ($mainSrc -match 'local CORE, NEED, ME = "[^"]+", "([^"]+)"') { $needVer = $Matches[1] }
+# The runtime need main.lua passes to connect (READY need=..., old-core's refusal): Scripts/need.lua, generated from
+# mod.json's dependsOn (tools/release/need.ps1); mod.json's own entry when the file is missing.
+$needSrc = if (Test-Path (Join-Path $PSScriptRoot 'Scripts\need.lua')) { Get-Content (Join-Path $PSScriptRoot 'Scripts\need.lua') -Raw } else { '' }
+if ($needSrc -match 'need\s*=\s*"([^"]+)"') { $needVer = $Matches[1] }
 else { $needVer = (@($manifest.dependsOn | Where-Object { Test-CoreId $_.id })[0]).version }
 $NeedRx = [regex]::Escape($needVer)
 if (-not $Log) {
