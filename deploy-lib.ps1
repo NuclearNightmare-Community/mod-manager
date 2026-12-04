@@ -11,7 +11,7 @@
 
 # The Scripts/ files a deploy installs and a release ships under ue4ss/Mods/<name>/Scripts/ (deploy.ps1 and
 # build.ps1 both use this list).
-$ModScripts = 'main.lua', 'json.lua', 'inventory.lua', 'strings.lua', 'screen.lua', 'status.lua', 'modstxt.lua', 'files.lua', 'state.lua', 'catalog.lua', 'browse.lua', 'rows.lua', 'manager.lua'
+$ModScripts = 'main.lua', 'json.lua', 'inventory.lua', 'strings.lua', 'screen.lua', 'status.lua', 'modstxt.lua', 'files.lua', 'state.lua', 'catalog.lua', 'browse.lua', 'rows.lua', 'manager.lua', 'need.lua'
 # v2 story 13: the img/ files a deploy installs and a release ships under ue4ss/Mods/<name>/img/ (our own art: img/draw.ps1).
 $ModImages = 'paused.png', 'custom.png'
 
@@ -226,4 +226,34 @@ function Get-FilesLine($before, $after) {
     }
     if ($what) { return "[run.ps1] FILES changed: $($what -join '; ')" }
     return '[run.ps1] FILES unchanged'
+}
+
+# Update-NeedLua <repo>: the core version this mod needs is mod.json's dependsOn; Scripts/need.lua (generated, committed)
+# carries it to the Lua. When the workspace's tools/release/need.ps1 is found (<ws>/mods/<name>[/.worktrees/<x>] by git's
+# common dir), run it so need.lua matches mod.json. Not found (CI, a clone at a release tag): touch nothing. Either way,
+# throw when mod.json depends on core and Scripts/need.lua is missing.
+function Update-NeedLua {
+    param([Parameter(Mandatory)] [string] $Repo)
+    $tool = $null
+    $common = git -C $Repo rev-parse --path-format=absolute --git-common-dir 2>$null
+    if ($LASTEXITCODE -eq 0 -and $common) {
+        $main = Split-Path -Parent ($common | Select-Object -First 1)
+        $mods = Split-Path -Parent $main
+        if ($mods -and (Split-Path -Leaf $mods) -eq 'mods') {
+            $cand = Join-Path (Join-Path (Split-Path -Parent $mods) 'tools\release') 'need.ps1'
+            if (Test-Path -LiteralPath $cand -PathType Leaf) { $tool = $cand }
+        }
+    }
+    if ($tool) {
+        $out = & pwsh -NoProfile -NonInteractive -File $tool -Repo $Repo 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "need.ps1 failed: $($out -join ' ')" }
+    }
+    $mj = Join-Path $Repo 'mod.json'
+    if (Test-Path -LiteralPath $mj -PathType Leaf) {
+        $mod = Get-Content -LiteralPath $mj -Raw | ConvertFrom-Json
+        $dep = @($mod.dependsOn | Where-Object { Test-CoreId $_.id })
+        if ($dep.Count -gt 0 -and -not (Test-Path -LiteralPath (Join-Path $Repo 'Scripts\need.lua') -PathType Leaf)) {
+            throw "Scripts/need.lua is missing: mod.json depends on core. Run tools/release/need.ps1 -Repo <repo> and commit it."
+        }
+    }
 }
