@@ -65,8 +65,9 @@ local DECISIONS = { run = true, hold = true, ask = true }
 local SETTINGS = { ask = true, allow = true, block = true }
 function Status.parsePolicy(reply)
     if type(reply) ~= "string" or #reply > 512 then return nil end
-    local class, decision, setting = reply:match("^([%a%-]+) (%a+) (%a+)")
+    local class, decision, setting, rest = reply:match("^([%a%-]+) (%a+) (%a+)(.*)$")
     if not (class and CLASSES[class] and DECISIONS[decision] and SETTINGS[setting]) then return nil end
+    if rest ~= "" and rest:sub(1, 1) ~= " " then return nil end -- the setting is a whole word
     return { class = class, decision = decision, setting = setting }
 end
 
@@ -127,7 +128,6 @@ function Status.compute(rows, ctx)
                 -- story 45: what core does with it (an off mod runs nothing, and core itself is never held)
                 local p = row.state ~= "off" and ctx.policy and ctx.policy[row.key] or nil
                 local pl = policyLine(p, fmt)
-                st.policy = pl and p or nil
                 st.kinds[#st.kinds + 1] = "build"; st.tips.build = tip(pl and { b, pl } or { b }); st.lines[#st.lines + 1] = b
                 if pl then st.lines[#st.lines + 1] = pl end
             end

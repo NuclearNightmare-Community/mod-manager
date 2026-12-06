@@ -3159,6 +3159,22 @@ do -- No core.pause (an older core): no PAUSE MODS, no notice, no PAUSE line.
     eq(#lines("PAUSE"), 0, "no PAUSE line")
     restore()
 end
+do -- game update V8.3.3 story 45: Nucleus's own row has the CONFIGURE that shows and changes core's unverified-version setting
+    boot{ files = { [MODS .. "\\Nucleus\\mod.json"] = (MJ.Nucleus:gsub('"dependsOn":%[%]', '"dependsOn":[],"settings":{"unverified":{}}')) } }
+    local core = newCore()
+    core.settings.decls.Nucleus = { settings = { { key = "unverified", type = "enum", value = "ask", default = "ask", values = { "ask", "allow", "block" },
+        label = "Run mods on unverified game versions", changeable = "anytime" } } }
+    connect(core)
+    core.ui.entries[1].onClick()
+    local U = core.ui
+    cfgN(U, rowOf(U, "Nucleus"))
+    ok(U.open.configure, "Nucleus's Configure opens")
+    ok(U.byId["s1.ch"] and U.byId["s1.ch"].visible, "its first control is the enum choice (ask, allow, block)")
+    eq(core.settings.describes >= 1, true, "core's settings were read for Nucleus")
+    eq(#lines("WARN"), 0, "no WARN")
+    restore()
+end
+
 -- ---------------------------------------------------------------- game update V8.3.3 story 45: core's unverified-state
 do -- a flagged, on mod is asked once per scan; the reply's line joins the STATUS; core, off mods and verified mods are not asked
     local function run(reply, callOk)
