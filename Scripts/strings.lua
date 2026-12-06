@@ -28,6 +28,13 @@ S.TABLES = {
         -- story 6: the toggle, the status slot, the confirm and alert windows, Quit, Configure's settings
         pakFixed = "Blueprint mods can't be switched from the game yet", -- a pak's disabled box
         madeFor = "Made for game %s (build %s). This game: %s (build %s).", -- the build icon's tooltip
+        -- game update V8.3.3 story 45: what Nucleus does with a mod made for another game (one line after madeFor)
+        policyOptedIn = "It runs: its author expects it to keep working on other game versions.",
+        policyAllow = "It runs: Nucleus's setting runs mods on unverified game versions.",
+        policyAnswered = "It runs: you chose RUN IT for this game version.",
+        policyBlock = "Held back: Nucleus's setting runs only verified mods. Change it on Nucleus's page.",
+        policyOff = "Held back: you chose KEEP IT OFF for this game version.",
+        policyAsk = "Waiting for your answer: Nucleus asks on the title menu.",
         -- the dependency icon's lines (v2 story 13: each takes rows.lua's needText, the need in words)
         needsMissing = "Needs %s", needsOff = "Needs %s", needsVersion = "Needs %s",
         turnsOn = "Turns on after a restart",        -- the restart icon's lines

@@ -3159,5 +3159,55 @@ do -- No core.pause (an older core): no PAUSE MODS, no notice, no PAUSE line.
     eq(#lines("PAUSE"), 0, "no PAUSE line")
     restore()
 end
+do -- game update V8.3.3 story 45: Nucleus's own row has the CONFIGURE that shows and changes core's unverified-version setting
+    boot{ files = { [MODS .. "\\Nucleus\\mod.json"] = (MJ.Nucleus:gsub('"dependsOn":%[%]', '"dependsOn":[],"settings":{"unverified":{}}')) } }
+    local core = newCore()
+    core.settings.decls.Nucleus = { settings = { { key = "unverified", type = "enum", value = "ask", default = "ask", values = { "ask", "allow", "block" },
+        label = "Run mods on unverified game versions", changeable = "anytime" } } }
+    connect(core)
+    core.ui.entries[1].onClick()
+    local U = core.ui
+    cfgN(U, rowOf(U, "Nucleus"))
+    ok(U.open.configure, "Nucleus's Configure opens")
+    ok(U.byId["s1.ch"] and U.byId["s1.ch"].visible, "its first control is the enum choice (ask, allow, block)")
+    eq(core.settings.describes >= 1, true, "core's settings were read for Nucleus")
+    eq(#lines("WARN"), 0, "no WARN")
+    restore()
+end
+
+-- ---------------------------------------------------------------- game update V8.3.3 story 45: core's unverified-state
+do -- a flagged, on mod is asked once per scan; the reply's line joins the STATUS; core, off mods and verified mods are not asked
+    local function run(reply, callOk)
+        boot()
+        W.files[MODS .. "\\ModManagerBase\\mod.json"] =MJ.ModManagerBase:gsub("V8%.2%.3", "V8.1.0"):gsub("26601774", "26000000")
+        local core = newCore()
+        local asked = {}
+        core.call = function(op, folder)
+            asked[#asked + 1] = op .. ":" .. tostring(folder)
+            if reply == "raise" then error("boom call") end
+            return callOk ~= false, reply
+        end
+        connect(core)
+        W.footer = "NUCLEAR NIGHTMARE EA V8.2.3"
+        core.ui.entries[1].onClick()
+        return core, asked
+    end
+    local core, asked = run("unverified ask ask not asked yet")
+    eq(table.concat(asked, ","), "unverified-state:ModManagerBase", "only the flagged on mod is asked (not Nucleus, the off fixture, or the verified ones)")
+    eq(#lines("POLICY ModManagerBase unverified ask ask"), 1, "POLICY line")
+    ok(#lines("STATUS ModManagerBase build | Made for game V8%.1%.0 %(build 26000000%)%..*Waiting for your answer: Nucleus asks on the title menu%.") == 1, "the STATUS names the build and the wait", lines("STATUS ModManagerBase")[1])
+    eq(#lines("WARN"), 0, "no WARN")
+    restore()
+    run("unverified hold ask you chose to keep it off"); ok(#lines("Held back: you chose KEEP IT OFF") == 1, "held (off)"); restore()
+    run("opted-in hold block the setting is Block"); ok(#lines("Held back: Nucleus's setting runs only verified") == 1, "held (Block)"); restore()
+    run("opted-in run ask the author says so"); ok(#lines("It runs: its author expects") == 1, "opted in"); restore()
+    run("unverified run allow setting"); ok(#lines("It runs: Nucleus's setting runs mods") == 1, "allow"); restore()
+    run("unverified run ask you answered"); ok(#lines("It runs: you chose RUN IT") == 1, "answered"); restore()
+    run("unknown run ask nothing to compare"); eq(#lines("STATUS ModManagerBase build | Made for game [^/]*$"), 1, "unknown: today's line only"); restore()
+    run("garbage reply"); eq(#lines("POLICY ModManagerBase none"), 1, "a bad reply: none"); eq(#lines("It runs"), 0, "no line"); restore()
+    run("err:unknown-op", false); eq(#lines("POLICY ModManagerBase none"), 1, "an older core: none"); eq(#lines("WARN"), 0, "no WARN for an older core"); restore()
+    run("raise"); eq(#lines("POLICY ModManagerBase none"), 1, "a raising call: none"); eq(#lines("ERROR"), 0, "no ERROR"); restore()
+end
+
 io.stdout:write(("main_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

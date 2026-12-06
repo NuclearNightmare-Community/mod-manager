@@ -16,6 +16,12 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     -- story 6
     pakFixed = "Blueprint mods can't be switched from the game yet",
     madeFor = "Made for game %s (build %s). This game: %s (build %s).",
+    policyOptedIn = "It runs: its author expects it to keep working on other game versions.",
+    policyAllow = "It runs: Nucleus's setting runs mods on unverified game versions.",
+    policyAnswered = "It runs: you chose RUN IT for this game version.",
+    policyBlock = "Held back: Nucleus's setting runs only verified mods. Change it on Nucleus's page.",
+    policyOff = "Held back: you chose KEEP IT OFF for this game version.",
+    policyAsk = "Waiting for your answer: Nucleus asks on the title menu.",
     needsMissing = "Needs %s", needsOff = "Needs %s", needsVersion = "Needs %s",
     turnsOn = "Turns on after a restart", turnsOff = "Turns off after a restart", settingRestart = "A setting applies after a restart",
     confirm = "Turn off %s? %s need it.", andMore = "%s and %d more", turnOff = "TURN OFF",

@@ -374,9 +374,32 @@ local function start(core)
 
     -- Statuses for the current rows: icons, tooltips and lines on each row (row.st), the pending count, and one
     -- STATUS line per row whenever its status changes.
+    -- Game update V8.3.3 story 45: what core does with each mod made for another game (the read-only unverified-state op,
+    -- Nucleus's story 44; an older core answers with an error and nothing is added). Only the flagged, non-core rows are asked.
+    local MAX_POLICY_ASKS = 64
+    local policyLogged = {}
+    local function policyOf(rows)
+        if type(core.call) ~= "function" then return nil end
+        local out, asked = {}, 0
+        for _, r in ipairs(rows) do
+            if r.folder and r.key ~= Inv.CORE_FOLDER:lower() and r.state ~= "off" and asked < MAX_POLICY_ASKS
+                and Status.differs(r, session.running) then
+                asked = asked + 1
+                local okP, okC, reply = pcall(core.call, "unverified-state", r.folder)
+                local p = okP and okC == true and Status.parsePolicy(reply) or nil
+                out[r.key] = p
+                local text = p and (p.class .. " " .. p.decision .. " " .. p.setting) or "none"
+                if policyLogged[r.key] ~= text then
+                    policyLogged[r.key] = text
+                    log.info("POLICY %s %s", r.folder, text)
+                end
+            end
+        end
+        return out
+    end
     local function computeStatus(rows)
         local st = Status.compute(rows, { baseline = session.baseline, running = session.running,
-            settingsPending = session.settingsPending, fmt = fmt })
+            settingsPending = session.settingsPending, policy = policyOf(rows), fmt = fmt })
         local pending = 0
         for _, r in ipairs(rows) do
             r.st = st[r.key]
