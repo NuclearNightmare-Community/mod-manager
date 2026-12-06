@@ -4,6 +4,10 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+### Changed
+
+- `mod.json` and the test fixtures (`ModManagerBase`, `ModManagerDep`, `ModManagerLong`) name Nuclear Nightmare V8.3.3 (build 27145386), so core no longer shows the build alert on the current game (game update story 12, F12-1). For players: Mod Manager no longer reports a game-version mismatch on V8.3.3.
+
 ## [0.17.0] - 2026-12-01
 
 Game: Nuclear Nightmare V8.3 (build 26967657). UE4SS: v3.0.1-1181-g83330635. Needs Nucleus 0.56.0 or newer.
