@@ -277,15 +277,18 @@ $expect = @{
         "\[$M\] FULLTEXT "
     )
     # Story 26 (F12-3): core made for another game build (the driver sets the installed mod.json's game.build): the alert on the first OPEN, BACK
-    # closes it, the main window and the keys work after it. ALERTFOCUS records where the keyboard focus is (the user decides
-    # whether the alert should hold it); the check judges only that the window is usable by keys.
+    # closes it, the main window and the keys work after it. ALERTFOCUS records where the keyboard focus is and ALERTHOLDS asserts it is the alert's BACK (user decision 2026-12-06,
+    # game update story 45); the window is also judged usable by keys.
     'alert' = @($running | Where-Object { $_ -notmatch '] ALERT$' }) + @(
         "\[$D\] SCENARIO alert\s*$"
         "\[$D\] ALERTSETUP set "
         "\[$D\] END result=PASS"
         "#1|\[$M\] ALERT nucleus-build\s*$"
         "\[$D\] OK ALERTSHOWN ", "\[$D\] OK ALERTTEXT ", "\[$D\] OK ALERTCLOSED ", "\[$D\] OK ALERTMAIN ", "\[$D\] OK ALERTBACKFOCUS ", "\[$D\] OK ALERTKEYS ", "\[$D\] OK ALERTCHIP "
-        "\[$D\] ALERTFOCUS "
+        "\[$D\] ALERTFOCUS ", "\[$D\] OK ALERTHOLDS "
+        # game update story 45: ModManagerBase (on, made for V8.2.3 / 1000001) is asked of core once; its STATUS adds the policy line
+        "#1|\[$M\] POLICY ModManagerBase unverified ask ask\s*$"
+        "\[$M\] STATUS ModManagerBase build \| Made for game V8\.2\.3 \(build 1000001\)\. This game: .* / Waiting for your answer: Nucleus asks on the title menu\.\s*$"
     )
     # Mod Manager v2 story 4: Browse against the live catalog (VM).
     'browse' = $running + @(

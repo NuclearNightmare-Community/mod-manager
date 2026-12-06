@@ -5,12 +5,14 @@
 --   Status.baseline(rows[, into]) -> { [key] = on } each folder row's on/off at the first scan (what UE4SS started);
 --                                                   rows first seen later are added as they are
 --   Status.compute(rows, ctx) -> { [key] = st }     ctx = { baseline, running = { version, build }, settingsPending =
---                                                   { [key] = true }, fmt = function(key, ...) -> string }
+--                                                   { [key] = true }, policy = { [key] = Status.parsePolicy(..) }, fmt = function(key, ...) -> string }
 --     st = { kinds = { "build" | "dep" | "restart" | "revoked", ... } (in that order; v2 story 6: revoked when
 --            row.revoked = { reason } is set), tips = { build =, dep =, restart =, revoked = },
 --            lines = { <every problem line, in order> }, pending = "on" | "off" | "setting" | nil }
 --   Status.dependents(rows, row) -> { name, ... }   other folder rows that are on and list row's id in dependsOn
 --   Status.confirmNames(names, fmt) -> text          at most 5 names, then "AND <n> MORE"
+--   Status.differs(row, running) -> boolean        made for another game than the running one
+--   Status.parsePolicy(reply) -> { class, decision, setting } | nil   core's unverified-state reply, fixed words only
 --   Status.alertKey(nucleusRow, running) -> key
 --   Status.cut(s, max) -> s                          at most max bytes, on a UTF-8 boundary
 --
@@ -47,14 +49,40 @@ function Status.baseline(rows, into)
     return b
 end
 
-local function buildTip(row, running, fmt)
+-- Whether the row was made for another game than the running one: the build when both sides know it, else the version.
+function Status.differs(row, running)
     local rv, rb = running and running.version, running and running.build
     local mv, mb = row.gameVersion, row.gameBuild
-    local differs
-    if mb and rb then differs = mb ~= rb
-    elseif mv and rv then differs = mv ~= rv
-    else return nil end
-    if not differs then return nil end
+    if mb and rb then return mb ~= rb end
+    if mv and rv then return mv ~= rv end
+    return false
+end
+
+-- Game update V8.3.3 story 45: core's reply to unverified-state:<Folder> (core.call's "ok:" already cut):
+-- "<class> <decision> <setting> <reason>". Fixed words only; anything else is nil (no policy line).
+local CLASSES = { verified = true, ["opted-in"] = true, unverified = true, unknown = true }
+local DECISIONS = { run = true, hold = true, ask = true }
+local SETTINGS = { ask = true, allow = true, block = true }
+function Status.parsePolicy(reply)
+    if type(reply) ~= "string" or #reply > 512 then return nil end
+    local class, decision, setting = reply:match("^([%a%-]+) (%a+) (%a+)")
+    if not (class and CLASSES[class] and DECISIONS[decision] and SETTINGS[setting]) then return nil end
+    return { class = class, decision = decision, setting = setting }
+end
+
+-- The one line that says what core does with a mod made for another game, or nil (verified or unknown: nothing to say).
+local function policyLine(p, fmt)
+    if type(p) ~= "table" or (p.class ~= "unverified" and p.class ~= "opted-in") then return nil end
+    if p.decision == "ask" then return fmt("policyAsk") end
+    if p.decision == "hold" then return fmt(p.setting == "block" and "policyBlock" or "policyOff") end
+    if p.class == "opted-in" then return fmt("policyOptedIn") end
+    return fmt(p.setting == "allow" and "policyAllow" or "policyAnswered")
+end
+
+local function buildTip(row, running, fmt)
+    if not Status.differs(row, running) then return nil end
+    local rv, rb = running and running.version, running and running.build
+    local mv, mb = row.gameVersion, row.gameBuild
     return fmt("madeFor", shown(mv or "-"), shown(mb or "-"), shown(rv or "-"), shown(rb or "-"))
 end
 
@@ -96,7 +124,12 @@ function Status.compute(rows, ctx)
         if row.folder then
             local b = buildTip(row, ctx.running, fmt)
             if b then
-                st.kinds[#st.kinds + 1] = "build"; st.tips.build = tip({ b }); st.lines[#st.lines + 1] = b
+                -- story 45: what core does with it (an off mod runs nothing, and core itself is never held)
+                local p = row.state ~= "off" and ctx.policy and ctx.policy[row.key] or nil
+                local pl = policyLine(p, fmt)
+                st.policy = pl and p or nil
+                st.kinds[#st.kinds + 1] = "build"; st.tips.build = tip(pl and { b, pl } or { b }); st.lines[#st.lines + 1] = b
+                if pl then st.lines[#st.lines + 1] = pl end
             end
             local d = depLines(row, byId, fmt)
             if #d > 0 then

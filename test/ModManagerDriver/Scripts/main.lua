@@ -144,6 +144,17 @@ if SCENARIO == "alert" then
     local w = n1 == 1 and n2 == 1 and io.open(path, "wb")
     if w then w:write(new); w:close(); say("ALERTSETUP set %s's mod.json game to V8.2.3 / 1000001", CORE)
     else say("FAIL ALERTSETUP could not set game.version and game.build in %s (%s)", path, text and "no game.version / game.build string in it" or "unreadable") end
+    -- game update V8.3.3 story 45: ModManagerBase (on) is made for another game too, so core's unverified-state is asked for it
+    local bpath = (modsDir or "") .. "\\ModManagerBase\\mod.json"
+    local bf = io.open(bpath, "rb")
+    local btext = bf and bf:read("*a")
+    if bf then bf:close() end
+    local bnew, b1 = (btext or ""):gsub('("game"%s*:%s*{[^}]*"version"%s*:%s*")[^"]*(")', "%1V8.2.3%2", 1)
+    local b2
+    bnew, b2 = bnew:gsub('("game"%s*:%s*{[^}]*"build"%s*:%s*")[^"]*(")', "%11000001%2", 1)
+    local bw = b1 == 1 and b2 == 1 and io.open(bpath, "wb")
+    if bw then bw:write(bnew); bw:close(); say("ALERTSETUP set ModManagerBase's mod.json game to V8.2.3 / 1000001")
+    else say("FAIL ALERTSETUP could not set the game fields in %s", bpath) end
 end
 
 local REQ, DONE = scriptDir .. "\\request.txt", scriptDir .. "\\done.txt"
@@ -4039,7 +4050,10 @@ local function buildAlert()
         check(c ~= nil, "ALERTSHOWN the nucleus-build alert opened on the first OPEN")
         check(type(text) == "string" and text:find("was made for game", 1, true) ~= nil and text:find("V8.2.3", 1, true) ~= nil and text:find("1000001", 1, true) ~= nil and text:find("This game is", 1, true) ~= nil,
             "ALERTTEXT the alert names the game core was made for (V8.2.3, 1000001) and this one (%s)", tostring(text))
-        say("ALERTFOCUS with the alert up: %s (main window open %s, rows %s)", focusWhere(), tostring(screenOf("main") ~= nil), tostring(screenOf("main") ~= nil and rowW(1) ~= nil))
+        local up = focusWhere()
+        say("ALERTFOCUS with the alert up: %s (main window open %s, rows %s)", up, tostring(screenOf("main") ~= nil), tostring(screenOf("main") ~= nil and rowW(1) ~= nil))
+        -- user decision 2026-12-06 (game update story 45): the alert keeps the keyboard focus while it is open
+        check(up == "alert BACK", "ALERTHOLDS the alert holds the keyboard focus on its BACK while open (%s)", up)
     end)
     shot("mm-alert")
     clickOn("the alert's BACK", function() return closeOf("alert") end)

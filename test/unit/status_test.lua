@@ -162,5 +162,35 @@ do -- v2 story 13: core's compat floor end to end: a need below it is a dependen
     eq(require("rows").MAX_TIP, Status.MAX_TIP, "Rows.MAX_TIP equals Status.MAX_TIP")
 end
 
+do -- game update V8.3.3 story 45: core's unverified-state reply (strict words) and the policy line after the build line
+    local P = Status.parsePolicy
+    eq(P("unverified ask ask not asked yet").decision, "ask", "parse: ask")
+    eq(P("opted-in run allow x").class, "opted-in", "parse: opted-in")
+    ok(P("verified run core-exempt core is never held back") == nil, "parse: core's own reply has no setting word")
+    ok(P("evil run ask") == nil and P("unverified go ask") == nil and P("unverified run maybe") == nil, "parse: a word off the lists")
+    ok(P(nil) == nil and P(5) == nil and P("") == nil and P(("a"):rep(600)) == nil, "parse: not a string, empty, too long")
+    local function tipFor(reply, state)
+        local r = rows()
+        for _, x in ipairs(r) do if x.folder == "ModManagerBase" then x.gv, x.gameVersion = "V0.0.0", "V0.0.0"; x.gameBuild = "1"; x.state = state or "on" end end
+        local st = Status.compute(r, { baseline = {}, running = RUN, policy = { modmanagerbase = P(reply) }, fmt = fmt })
+        return st.modmanagerbase
+    end
+    local base = tipFor("unverified ask ask x")
+    eq(table.concat(base.kinds, ","), "build", "kinds stay build only")
+    ok(base.tips.build:find("Made for game V0.0.0 (build 1)", 1, true) and base.tips.build:find("Waiting for your answer", 1, true), "ask: tip names the build and the wait", base.tips.build)
+    eq(#base.lines, 2, "ask: two lines")
+    ok(tipFor("unverified hold block x").tips.build:find("Held back: Nucleus's setting runs only verified", 1, true), "block")
+    ok(tipFor("unverified hold ask x").tips.build:find("Held back: you chose KEEP IT OFF", 1, true), "answered off")
+    ok(tipFor("opted-in run ask x").tips.build:find("It runs: its author expects", 1, true), "opted in")
+    ok(tipFor("unverified run allow x").tips.build:find("It runs: Nucleus's setting runs mods", 1, true), "allow")
+    ok(tipFor("unverified run ask x").tips.build:find("It runs: you chose RUN IT", 1, true), "RUN IT")
+    eq(#tipFor("unknown run ask x").lines, 1, "class unknown: no policy line")
+    eq(#tipFor("verified run ask x").lines, 1, "class verified: no policy line")
+    eq(#tipFor("unverified ask ask x", "off").lines, 1, "an off mod: no policy line")
+    eq(#tipFor(nil).lines, 1, "no policy: today's line")
+    ok(Status.differs({ gameVersion = "V1", gameBuild = "2" }, { version = "V1", build = "3" }) and not Status.differs({ gameVersion = "V1" }, { version = "V1" })
+        and not Status.differs({}, RUN) and not Status.differs({ gameVersion = "V1" }, nil), "differs: build wins when both known, version else, nothing known = no")
+end
+
 io.stdout:write(("status_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
