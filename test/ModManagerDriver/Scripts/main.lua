@@ -26,6 +26,9 @@
 --             every menu sampled each frame for pop-in, NOPOPIN menu1..4, HIDDENFIRST menu2..4; a menu<k>-return shot once
 --             its entry is in);
 --             the entry again, the same rows (DW-59); END; then QUIT GAME, which closes the game.
+--   alert:    story 26 (F12-3, VM only): core's mod.json names another game build; the first OPEN shows the nucleus-build alert
+--             (ALERTSHOWN, ALERTTEXT, shot mm-alert), BACK closes it (ALERTCLOSED), the main window is up (ALERTMAIN), ALERTFOCUS lines
+--             record where the keyboard focus is, and the keys reach Dep's TURN OFF (ALERTKEYS); END.
 --   restart:  story 8, two sessions (VM only; the runner lets the game relaunch itself once). Session 1 (no
 --             restart-facts.txt next to this file): ModManagerRestart loaded; its row on, nothing pending, no RESTART NOW;
 --             its box clicked off: the restart icon, the banner, QUIT GAME and RESTART NOW (right above QUIT GAME);
@@ -123,6 +126,24 @@ if SCENARIO == "old-core" then
     else
         say("FAIL OLDCORE could not read the version from %s's installed mod.json", CORE)
     end
+end
+
+-- alert (story 26): core made for another game build. The driver loads before the Mod Manager scans, so it sets the installed
+-- core's mod.json game.build itself (the VM copy's restore puts the file back; the VM pre-flight compares the stage's mod.json
+-- with the source's before the game starts, so run.ps1 can't edit it).
+if SCENARIO == "alert" then
+    local modsDir = scriptDir:match("^(.*)[/\\][^/\\]+[/\\][Ss]cripts$")
+    local path = (modsDir or "") .. "\\" .. CORE .. "\\mod.json"
+    local f = io.open(path, "rb")
+    local text = f and f:read("*a")
+    if f then f:close() end
+    -- (the running game's build is unknown on V8.3.3, so the Mod Manager compares the versions: both fields are changed)
+    local new, n1 = (text or ""):gsub('("game"%s*:%s*{[^}]*"version"%s*:%s*")[^"]*(")', "%1V8.2.3%2", 1)
+    local n2
+    new, n2 = new:gsub('("game"%s*:%s*{[^}]*"build"%s*:%s*")[^"]*(")', "%11000001%2", 1)
+    local w = n1 == 1 and n2 == 1 and io.open(path, "wb")
+    if w then w:write(new); w:close(); say("ALERTSETUP set %s's mod.json game to V8.2.3 / 1000001", CORE)
+    else say("FAIL ALERTSETUP could not set game.version and game.build in %s (%s)", path, text and "no game.version / game.build string in it" or "unreadable") end
 end
 
 local REQ, DONE = scriptDir .. "\\request.txt", scriptDir .. "\\done.txt"
@@ -3982,8 +4003,95 @@ local function buildHints()
     step("hints: end", function() finish() end)
 end
 
+-- ---------------------------------------------------------------- alert (story 26, F12-3; VM only)
+-- Core's mod.json names another game (the driver sets it when it loads), so the first OPEN shows the nucleus-build alert.
+-- It records today's behaviour (ALERTFOCUS lines: where the keyboard focus is with the alert up and after BACK) and
+-- judges that BACK closes the alert, the main window is then usable (title, rows) and the keys reach a mod's TURN OFF.
+-- Whether the alert should hold keyboard focus over the main window is the user's call; nothing here changes it.
+local function buildAlert()
+    local DEP = "Mod Manager Dep"
+    local function focusWhere()
+        if screenOf("main") then
+            for n = 1, 256 do
+                if not rowW(n) then break end
+                if hasKeyFocus(cell(n, "act")) then return "m" .. n .. ".act" end
+            end
+            for _, id in ipairs({ "dp.inst", "dp.cfg", "dp.tog", "dp.un" }) do
+                if hasKeyFocus(dpAct(id)) then return id end
+            end
+            if hasKeyFocus(hintBack()) then return "main BACK" end
+        end
+        local cl = screenOf("alert") and closeOf("alert")
+        if cl and hasKeyFocus(cl) then return "alert BACK" end
+        return "none"
+    end
+    waitWorld("menu1", "NewMainMenu", 120)
+    pastStartup()
+    waitFor("the entry", function() return menu() ~= nil and entryOf(menu()) ~= nil end, 60)
+    settle(3)
+    entryChecks("menu1")
+    clickOn("the entry", function() return (entryOf(menu())) end)
+    waitFor("the alert", function() return screenOf("alert") ~= nil end, 20)
+    settle(2)
+    step("alert: shown", function()
+        local _, c = screenOf("alert")
+        local text = c and textOf(childTagged(c, "alert.text"))
+        check(c ~= nil, "ALERTSHOWN the nucleus-build alert opened on the first OPEN")
+        check(type(text) == "string" and text:find("was made for game", 1, true) ~= nil and text:find("V8.2.3", 1, true) ~= nil and text:find("1000001", 1, true) ~= nil and text:find("This game is", 1, true) ~= nil,
+            "ALERTTEXT the alert names the game core was made for (V8.2.3, 1000001) and this one (%s)", tostring(text))
+        say("ALERTFOCUS with the alert up: %s (main window open %s, rows %s)", focusWhere(), tostring(screenOf("main") ~= nil), tostring(screenOf("main") ~= nil and rowW(1) ~= nil))
+    end)
+    shot("mm-alert")
+    clickOn("the alert's BACK", function() return closeOf("alert") end)
+    waitFor("the alert closed", function() return screenOf("alert") == nil end, 10)
+    settle(1)
+    step("alert: after BACK", function()
+        check(screenOf("alert") == nil, "ALERTCLOSED BACK closed the alert")
+        check(screenOf("main") ~= nil and rowW(1) ~= nil and panelTitle("main") == "Mod Manager" and titleShown("main"),
+            "ALERTMAIN the main window is up behind it: title %s, row 1 %s", tostring(panelTitle("main")), tostring(rowW(1) ~= nil))
+        local at = focusWhere()
+        say("ALERTFOCUS after BACK (a click): %s", at)
+        check(at ~= "none" and at ~= "alert BACK", "ALERTBACKFOCUS after BACK the main window holds the keyboard focus (%s)", at)
+    end)
+    shot("mm-alert-after")
+    step("alert: cursor away", function() return request("move 5 5"), 30, "cursor away" end)
+    local function toDep(tries)
+        step("alert: DOWN " .. tries, function()
+            if tries > 12 then say("KEY DOWN gave up after 12 tries (the panel shows %s)", tostring(textOf(dpEl("dp.title")))) return end
+            if textOf(dpEl("dp.title")) == DEP then return end
+            say("KEY DOWN (the panel shows %s, want %s; focus %s)", tostring(textOf(dpEl("dp.title"))), DEP, focusWhere())
+            local done = request("key DOWN")
+            nested(function() settle(1) toDep(tries + 1) end)
+            return done, 30, "key DOWN"
+        end)
+    end
+    toDep(1)
+    local function toTog(tries)
+        step("alert: RIGHT " .. tries, function()
+            if tries > 5 then say("KEY RIGHT gave up after 5 tries (focus %s)", focusWhere()) return end
+            if hasKeyFocus(dpAct("dp.tog")) then return end
+            say("KEY RIGHT (toward the panel's TURN OFF, %d; focus %s)", tries, focusWhere())
+            local done = request("key RIGHT")
+            nested(function() settle(1) toTog(tries + 1) end)
+            return done, 30, "key RIGHT"
+        end)
+    end
+    toTog(1)
+    step("alert: keys", function()
+        say("ALERTFOCUS after the keys: %s (panel %s)", focusWhere(), tostring(textOf(dpEl("dp.title"))))
+        check(hasKeyFocus(dpAct("dp.tog")) and textOf(dpEl("dp.title")) == DEP,
+            "ALERTKEYS the keys reach the panel's TURN OFF for %s after the alert (focus %s, panel %s)", DEP, focusWhere(), tostring(textOf(dpEl("dp.title"))))
+    end)
+    step("alert: chip", function()
+        local on, what = CHIP.of(dpAct("dp.tog"))
+        check(on, "ALERTCHIP the focused TURN OFF shows the focus look (%s)", tostring(what))
+    end)
+    shot("mm-alert-keys")
+    step("alert: end", function() finish() end)
+end
+
 local build = ({ screen = buildScreen, restart = buildRestart, apply = buildApply, browse = buildBrowse, keys = buildKeys, hints = buildHints, install = buildInstall, update = buildUpdate,
-    layout = buildLayout, icons = buildIcons, pause = buildPause, ["no-core"] = buildNoEntry, ["old-core"] = buildNoEntry })[SCENARIO]
+    layout = buildLayout, icons = buildIcons, pause = buildPause, ["no-core"] = buildNoEntry, ["old-core"] = buildNoEntry, alert = buildAlert })[SCENARIO]
 if not build then
     say("END result=FAIL checks=0 failures=1 reason=unknown-scenario %s", SCENARIO)
     return

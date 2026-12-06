@@ -123,7 +123,7 @@
   staged=none", no NOTICE paused, the PZ*3 checks (mods.txt byte-identical, the pak back, no record, settings), END
   result=PASS. The screenshots sp-pz-staged, sp-pz-notice, sp-p13-paused and sp-pz-session3 exist in -ShotDir.
   Exit code 1 when any check fails; otherwise prints "All checks passed."
-  Scenarios: screen, no-core, old-core, restart, apply, browse, keys, hints, install, update, layout, icons, pause (run.ps1 drives them); unit needs no log: it runs test.ps1.
+  Scenarios: screen, no-core, old-core, alert, restart, apply, browse, keys, hints, install, update, layout, icons, pause (run.ps1 drives them); unit needs no log: it runs test.ps1.
   -Target vm: a log from run.ps1 -Target vm. The VM's game shares the CPU with the host, so core's "hud slow tick"
   WARN under the Mod Manager's tag is soft there.
 .EXAMPLE
@@ -132,7 +132,7 @@
 param(
     [string] $Instance,
     [string] $Log,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause', 'unit')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause', 'alert', 'unit')]
     [string] $Scenario = 'screen',
     [ValidateSet('host', 'vm')] [string] $Target = 'host',
     [string] $CoreManifest, # Nucleus's deployed mod.json; default: -Instance's, else the workspace's mods/Nucleus/build/package
@@ -275,6 +275,17 @@ $expect = @{
         "\[$D\] OK HINTPAD ", "\[$D\] OK HINTBACKKB ", "\[$D\] OK HINTCFGROWS ", "\[$D\] OK HINTCFGKB ", "\[$D\] OK HINTCFGGREY ", "\[$D\] OK HINTCFGON "
         "\[$D\] OK HINTCLICKROW ", "\[$D\] OK HINTCLICKALL ", "\[$D\] OK HINTCFGGREY2 ", "\[$D\] OK HINTCFGGREYCLICK ", "\[$D\] OK HINTCFGPAD "
         "\[$M\] FULLTEXT "
+    )
+    # Story 26 (F12-3): core made for another game build (the driver sets the installed mod.json's game.build): the alert on the first OPEN, BACK
+    # closes it, the main window and the keys work after it. ALERTFOCUS records where the keyboard focus is (the user decides
+    # whether the alert should hold it); the check judges only that the window is usable by keys.
+    'alert' = @($running | Where-Object { $_ -notmatch '] ALERT$' }) + @(
+        "\[$D\] SCENARIO alert\s*$"
+        "\[$D\] ALERTSETUP set "
+        "\[$D\] END result=PASS"
+        "#1|\[$M\] ALERT nucleus-build\s*$"
+        "\[$D\] OK ALERTSHOWN ", "\[$D\] OK ALERTTEXT ", "\[$D\] OK ALERTCLOSED ", "\[$D\] OK ALERTMAIN ", "\[$D\] OK ALERTBACKFOCUS ", "\[$D\] OK ALERTKEYS ", "\[$D\] OK ALERTCHIP "
+        "\[$D\] ALERTFOCUS "
     )
     # Mod Manager v2 story 4: Browse against the live catalog (VM).
     'browse' = $running + @(
