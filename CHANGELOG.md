@@ -4,6 +4,10 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+### Added
+
+- Tests: the driver's scenario `alert` (VM only; `run.ps1 -Scenario alert`): core's `mod.json` names another game build, so the first OPEN shows the nucleus-build alert; it checks the alert's text, that BACK closes it and the main window is then up, records where the keyboard focus is (`ALERTFOCUS`) and checks that the keys reach a mod's TURN OFF (game update story 26, F12-3). It records today's behaviour and changes nothing in the alert. The driver rewrites the installed core's `mod.json` game fields for the run (VM stage only; `deploy.ps1` refuses the scenario without `-Staged`). Nothing for players.
+
 ### Changed
 
 - `mod.json` and the test fixtures (`ModManagerBase`, `ModManagerDep`, `ModManagerLong`) name Nuclear Nightmare V8.3.3 (build 27145386), so core no longer shows the build alert on the current game (game update story 12, F12-1). For players: Mod Manager no longer reports a game-version mismatch on V8.3.3.

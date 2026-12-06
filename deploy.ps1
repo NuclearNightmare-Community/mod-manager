@@ -63,7 +63,7 @@
 param(
     [Parameter(Mandatory)] [string] $Instance,
     [switch] $Test,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause', 'alert')]
     [string] $Scenario = 'screen',
     [switch] $Force,
     [switch] $Remove,
@@ -109,6 +109,7 @@ if ($Test -and $Scenario -eq 'install') {
 }
 # Story 6 (v2): the update scenario installs its own HudClock and WhistleMute (VM stage only); v2 story 9's layout
 # scenario uses the same fixture.
+if ($Test -and $Scenario -eq 'alert' -and -not $Staged) { Stop-Deploy "the alert scenario runs only in the VM (run.ps1 -Scenario alert), which deploys into its stage with -Staged: the driver rewrites core's mod.json." }
 $usesUpdateFixture = $Test -and $Scenario -in 'update', 'layout', 'icons'
 if ($usesUpdateFixture) {
     if (-not $Staged) { Stop-Deploy "the $Scenario scenario runs only in the VM (run.ps1 -Scenario $Scenario), which deploys into its stage with -Staged." }

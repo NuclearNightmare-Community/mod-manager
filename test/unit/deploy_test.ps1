@@ -372,6 +372,8 @@ try {
             [IO.File]::WriteAllText($modsTxt, ((Txt) -replace "HudClock : 1`r`nWhistleMute : 1`r`n", ''))
             # v2 story 11: -Scenario pause: HudClock (with HudClock_P.pak), WhistleMute and Waypoints from the mod repos, on;
             # Base and Dep off; only the .disabled fixture pak; pause-keep.txt names the driver.
+            $d = Deploy @('-Test', '-Scenario', 'alert')
+            Ok ($d.Code -eq 1 -and $d.Out -match 'the alert scenario runs only in the VM') 'deploy -Scenario alert without -Staged: refused' $d.Out
             $d = Deploy @('-Test', '-Scenario', 'pause')
             Ok ($d.Code -eq 1 -and $d.Out -match 'the pause scenario runs only in the VM') 'deploy -Scenario pause without -Staged: refused' $d.Out
             $d = Deploy @('-Test', '-Scenario', 'pause', '-Staged')
