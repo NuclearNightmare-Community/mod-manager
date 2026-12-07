@@ -3258,6 +3258,7 @@ do
     eq(W.files[ANS], KEY .. "=run\n", "RUN ANYWAY: the answer run is recorded")
     ok(isOn(U, rowOf(U, "Mod Manager Dep")), "RUN ANYWAY: on")
     eq(#lines("UNVERIFIED ModManagerDep run anyway"), 1, "RUN ANYWAY logged")
+    ok(not W.files[STATE]:find('"policyOff":["ModManagerDep"]', 1, true), "RUN ANYWAY: no longer in policyOff", W.files[STATE])
     restore()
     -- ... and the next open keeps it on (answer run), after a restart
     core, U = run57("block", { answers = KEY .. "=run\n" })

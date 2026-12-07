@@ -639,6 +639,7 @@ local function start(core)
         local okW, err = writeToggle(fs, paths, row, on)
         if not okW then failToggle(row, on, err) return end
         State.setOff(session.state, row.folder, not on)
+        if on then State.setPolicyOff(session.state, row.folder, false) end -- story 57: turned on, no longer held by the setting
         saveState(fs, paths)
         mgr:setMessage(nil)
         log.info("TOGGLE %s %s", row.folder, on and "on" or "off")
@@ -740,6 +741,8 @@ local function start(core)
     askSeq = 0
     function mmAskNext()
         if ask or not mm.active then return end
+        local okO, open = pcall(mgr.isOpen, mgr)
+        if okO and open ~= true then session.askQueue = {} return end -- the window was closed meanwhile: asked again at the next open
         while #session.askQueue > 0 do
             local folder = table.remove(session.askQueue, 1)
             local row
@@ -853,7 +856,10 @@ local function start(core)
             if answer == "off" then
                 local _, row = invOf(a.key)
                 local okW, err = true, nil
-                if row and row.state == "on" then okW, err = writeToggle(fs, paths, row, false) end
+                pz.read()
+                local held = pz.switchStaged() or (pz.set and pz.set[(a.folder or ""):lower()])
+                if row and row.state == "on" and not held then okW, err = writeToggle(fs, paths, row, false)
+                elseif held then okW = false; err = "paused or a switch is staged" end -- like the manual toggle: nothing written
                 if okW and row then
                     State.setPolicyOff(session.state, a.folder, true)
                     saveState(fs, paths)
