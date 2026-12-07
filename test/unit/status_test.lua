@@ -203,6 +203,12 @@ do -- game update V8.3.3 story 45: core's unverified-state reply (strict words) 
     eq(#depTip("off").lines, 1, "no core, off: no policy line")
     ok(Status.usesCore({ deps = { { id = CORE, need = ">=1" } } }) and not Status.usesCore({ deps = { { id = BASE } } })
         and not Status.usesCore({ deps = {} }) and not Status.usesCore({}) and not Status.usesCore(nil), "usesCore: only a dependsOn naming core")
+    ok(Status.usesCore({ usesCore = true, deps = {} }) and not Status.usesCore({ deps = { "x", 5 } }), "usesCore: the inventory's flag counts; a non-table entry is skipped")
+    do -- a wrong-typed dependsOn: neither a policy line nor 'runs regardless'
+        local r = rows()
+        for _, x in ipairs(r) do if x.folder == "ModManagerDep" then x.gv, x.gameVersion = "V0.0.0", "V0.0.0"; x.gameBuild = "1"; x.depsWrong = true end end
+        eq(#Status.compute(r, { baseline = {}, running = RUN, fmt = fmt }).modmanagerdep.lines, 1, "depsWrong: the madeFor line only")
+    end
     do
         local r = rows()
         for _, x in ipairs(r) do if x.folder == "Nucleus" then x.gv, x.gameVersion = "V0.0.0", "V0.0.0"; x.gameBuild = "1" end end

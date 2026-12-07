@@ -75,8 +75,10 @@ end
 
 -- Game update V8.3.3 story 49: core can hold or ask only a mod that connects to it, i.e. whose dependsOn names core's id.
 function Status.usesCore(row)
-    for _, d in ipairs(type(row) == "table" and row.deps or {}) do
-        if d.id == Inv.CORE_ID then return true end
+    if type(row) ~= "table" then return false end
+    if row.usesCore == true then return true end -- set by the inventory before its dependency cap
+    for _, d in ipairs(type(row.deps) == "table" and row.deps or {}) do
+        if type(d) == "table" and d.id == Inv.CORE_ID then return true end
     end
     return false
 end
@@ -140,7 +142,7 @@ function Status.compute(rows, ctx)
                 local pl
                 if row.state ~= "off" and row.key ~= CORE_FOLDER:lower() then
                     if Status.usesCore(row) then pl = policyLine(ctx.policy and ctx.policy[row.key] or nil, fmt)
-                    else pl = fmt("policyNone") end
+                    elseif not row.depsWrong then pl = fmt("policyNone") end -- a wrong-typed dependsOn says nothing either way
                 end
                 st.kinds[#st.kinds + 1] = "build"; st.tips.build = tip(pl and { b, pl } or { b }); st.lines[#st.lines + 1] = b
                 if pl then st.lines[#st.lines + 1] = pl end

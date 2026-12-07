@@ -457,6 +457,17 @@ do -- Story 6: the row's id, every dependency (bare nucleus the legacy alias), e
     for i = 1, 40 do many[i] = { id = "owner.m" .. i } end
     F.folder("Many", manifest{ dependsOn = many })
     eq(#rowOf(I.scan(F, PATHS), "Many").deps, I.MAX_DEPS, "at most 32 dependencies")
+    -- game update story 49: core past the cap still counts as used (and the alias too); a wrong-typed dependsOn is flagged
+    eq(rowOf(I.scan(F, PATHS), "Many").usesCore, false, "40 other dependencies: not a core user")
+    many[40] = { id = "nuclearnightmare-community.nucleus", version = ">=0.1.0" }
+    F.folder("Many", manifest{ dependsOn = many })
+    local mrow = rowOf(I.scan(F, PATHS), "Many")
+    ok(mrow.usesCore and #mrow.deps == I.MAX_DEPS, "core as the 40th dependency: usesCore though dropped from deps")
+    F.folder("Alias", manifest{ dependsOn = { { id = "Nucleus", version = ">=0.1.0" } } })
+    eq(rowOf(I.scan(F, PATHS), "Alias").usesCore, true, "the legacy alias counts")
+    F.folder("BadDeps", manifest{ dependsOn = "nucleus" })
+    local bd = rowOf(I.scan(F, PATHS), "BadDeps")
+    ok(bd.depsWrong and not bd.usesCore, "a wrong-typed dependsOn: depsWrong")
 end
 
 do -- Story 6: the adapter's write primitives over io and os (writeFile: written, flushed, closed; rename; remove).
