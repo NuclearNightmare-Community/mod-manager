@@ -128,6 +128,8 @@ if SCENARIO == "old-core" then
     end
 end
 
+local ANSWERS_BEFORE -- alert scenario (story 57): { path, text | false } of Mods/Nucleus/unverified.txt as found
+
 -- alert (story 26): core made for another game build. The driver loads before the Mod Manager scans, so it sets the installed
 -- core's mod.json game.build itself (the VM copy's restore puts the file back; the VM pre-flight compares the stage's mod.json
 -- with the source's before the game starts, so run.ps1 can't edit it).
@@ -166,6 +168,12 @@ if SCENARIO == "alert" then
     local dw = d1 == 1 and d2 == 1 and io.open(dpath, "wb")
     if dw then dw:write(dnew); dw:close(); say("ALERTSETUP set ModManagerDep's mod.json game to V8.2.3 / 1000001")
     else say("FAIL ALERTSETUP could not set the game fields in %s", dpath) end
+    -- game update V8.3.3 story 57: Dep is also what Mod Manager itself asks about (setting Ask, the default). The answers file
+    -- (Mods/Nucleus/unverified.txt) is put back at the end of the scenario; its first content is kept here.
+    local apath = (modsDir or "") .. "\\" .. CORE .. "\\unverified.txt"
+    local af = io.open(apath, "rb")
+    ANSWERS_BEFORE = { path = apath, text = af and af:read("*a") or false }
+    if af then af:close() end
 end
 
 local REQ, DONE = scriptDir .. "\\request.txt", scriptDir .. "\\done.txt"
@@ -4070,6 +4078,27 @@ local function buildAlert()
     clickOn("the alert's BACK", function() return closeOf("alert") end)
     waitFor("the alert closed", function() return screenOf("alert") == nil end, 10)
     settle(1)
+    -- game update V8.3.3 story 57: setting Ask, no answer: Mod Manager asks about Dep (made for another game, no Nucleus) after the alert
+    waitFor("the ask window", function() return screenOf("ask") ~= nil end, 20)
+    settle(1)
+    step("alert: ask shown", function()
+        local _, c = screenOf("ask")
+        local text = c and textOf(childTagged(c, "ask.text"))
+        check(c ~= nil and type(text) == "string" and text:find(DEP .. " was made for V8.2.3 (build 1000001). You are running", 1, true) ~= nil,
+            "ASKSHOWN Mod Manager asks about %s after the alert (%s)", DEP, tostring(text))
+        check(c ~= nil and v(childTagged(c, "ask.run")) and v(childTagged(c, "ask.off")), "ASKBUTTONS RUN IT and KEEP IT OFF are on the window")
+    end)
+    shot("mm-alert-ask")
+    clickOn("RUN IT", function() local _, c = screenOf("ask") return childTagged(c, "ask.run") end)
+    waitFor("the ask closed", function() return screenOf("ask") == nil end, 10)
+    settle(1)
+    step("alert: ask answered", function()
+        local f = ANSWERS_BEFORE and io.open(ANSWERS_BEFORE.path, "rb")
+        local text = f and f:read("*a") or ""
+        if f then f:close() end
+        check(screenOf("ask") == nil and text:find("ModManagerDep [bv][%w%.%-_]+=run\n") ~= nil,
+            "ASKANSWER RUN IT closed the window and recorded the answer run in unverified.txt (%s)", text:gsub("\n", " | "))
+    end)
     step("alert: after BACK", function()
         check(screenOf("alert") == nil, "ALERTCLOSED BACK closed the alert")
         check(screenOf("main") ~= nil and rowW(1) ~= nil and panelTitle("main") == "Mod Manager" and titleShown("main"),
@@ -4112,6 +4141,17 @@ local function buildAlert()
         check(on, "ALERTCHIP the focused TURN OFF shows the focus look (%s)", tostring(what))
     end)
     shot("mm-alert-keys")
+    step("alert: answers restored", function()
+        local b = ANSWERS_BEFORE
+        if not b then return end
+        if b.text then
+            local w = io.open(b.path, "wb")
+            if w then w:write(b.text); w:close() end
+        else
+            os.remove(b.path)
+        end
+        say("ALERTANSWERS unverified.txt put back (%s)", b.text and "as it was" or "removed")
+    end)
     step("alert: end", function() finish() end)
 end
 

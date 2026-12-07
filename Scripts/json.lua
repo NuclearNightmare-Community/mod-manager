@@ -8,7 +8,7 @@
 --   J.isObject(objects, t) -> boolean    t was a JSON object (an array is a plain sequence)
 --
 --   J.encodeString(s) -> a JSON string literal (story 6: the state file's writer)
---   J.encodeState(off, seen) -> '{"version":1,"off":[...],"seen":[...]}'   exactly the shape of Mods/ModManager/state.json
+--   J.encodeState(off, seen[, policyOff]) -> '{"version":1,"off":[...],"seen":[...][,"policyOff":[...]]}'   exactly the shape of Mods/ModManager/state.json
 --
 -- Errors: duplicate keys, trailing commas, comments, NaN/Infinity, leading zeros, control characters in strings, lone
 -- surrogates, invalid UTF-8, anything after the value. A UTF-8 byte order mark at the start is skipped.
@@ -264,8 +264,11 @@ local function stringArray(list)
     return "[" .. table.concat(out, ",") .. "]"
 end
 
-function J.encodeState(off, seen)
-    return '{"version":1,"off":' .. stringArray(off) .. ',"seen":' .. stringArray(seen) .. "}"
+-- Game update V8.3.3 story 57: policyOff (the folders Mod Manager turned off for the unverified-versions setting) is
+-- written only when there is one, so a state without it keeps its old shape.
+function J.encodeState(off, seen, policyOff)
+    local extra = (policyOff and #policyOff > 0) and (',"policyOff":' .. stringArray(policyOff)) or ""
+    return '{"version":1,"off":' .. stringArray(off) .. ',"seen":' .. stringArray(seen) .. extra .. "}"
 end
 
 return J

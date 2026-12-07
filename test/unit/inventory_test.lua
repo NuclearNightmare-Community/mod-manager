@@ -468,6 +468,13 @@ do -- Story 6: the row's id, every dependency (bare nucleus the legacy alias), e
     F.folder("BadDeps", manifest{ dependsOn = "nucleus" })
     local bd = rowOf(I.scan(F, PATHS), "BadDeps")
     ok(bd.depsWrong and not bd.usesCore, "a wrong-typed dependsOn: depsWrong")
+    -- game update V8.3.3 story 57: game.unverified "allow" is carried, anything else is not
+    F.folder("OptIn", manifest{ game = { version = "V1", build = "2", unverified = "allow" } })
+    F.folder("OptInNo", manifest{ game = { version = "V1", build = "2", unverified = "Allow" } })
+    F.folder("OptInNone", manifest{ game = { version = "V1", build = "2" } })
+    local scan57 = I.scan(F, PATHS)
+    ok(rowOf(scan57, "OptIn").gameUnverified == true, "game.unverified allow: gameUnverified")
+    ok(rowOf(scan57, "OptInNo").gameUnverified == false and rowOf(scan57, "OptInNone").gameUnverified == false, "other values: not opted in")
 end
 
 do -- Story 6: the adapter's write primitives over io and os (writeFile: written, flushed, closed; rename; remove).

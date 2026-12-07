@@ -75,6 +75,11 @@ if not ok then print(("[%s] %s is not installed. %s will not run.\n"):format(ME,
 
 local NEED = require("need").need -- generated from mod.json dependsOn (tools/release/need.ps1); never a literal here
 local S = require("strings")
+-- Game update V8.3.3 story 57: core's pure unverified-answers module (answerKey, parseAnswers, encodeAnswers). Absent on an
+-- older core: the setting is then not applied to mods that don't use Nucleus.
+local okUnv, Unv = pcall(require, CORE:lower() .. ".unverified")
+if not (okUnv and type(Unv) == "table" and type(Unv.answerKey) == "function" and type(Unv.parseAnswers) == "function"
+    and type(Unv.encodeAnswers) == "function" and type(Unv.MAX_FILE) == "number" and type(Unv.MAX_ANSWERS) == "number") then Unv = nil end
 local Inv = require("inventory")
 local Screen = require("screen")
 local Status = require("status")
@@ -398,9 +403,32 @@ local function start(core)
         end
         return out
     end
+    -- Game update V8.3.3 story 57: the unverified-versions setting applied by Mod Manager itself to mods that don't use
+    -- Nucleus. mm = what this open read: the setting (from core's unverified-state reply) and the answers (core's
+    -- Mods/Nucleus/unverified.txt); active only when both could be read, else everything here is inert.
+    local mm = { active = false, setting = nil, answers = {} }
+    local mmEnforce, mmAskNext, mmWriteAnswer, soon -- set below, after the toggle code
+    local ANSWERS_FILE = "unverified.txt"
+    local MAX_ASK_QUEUE = 32
+    -- The rows Mod Manager waits on or has turned off for the setting; sets row.policyOff on the latter.
+    local function mmMarks(rows)
+        local marks = {}
+        for _, r in ipairs(rows) do
+            r.policyOff = nil
+            if mm.active and Status.eligible(r, session.running) then
+                local d = Status.heldBy(mm.setting, mm.answers[Unv.answerKey(r.folder, session.running)])
+                if r.state == "on" and d == "ask" then marks[r.key] = "wait"
+                elseif r.state == "off" and d == "hold" and State.isPolicyOff(session.state, r.folder) then
+                    marks[r.key] = mm.setting == "block" and "block" or "ask"
+                    r.policyOff = true
+                end
+            end
+        end
+        return marks
+    end
     local function computeStatus(rows)
         local st = Status.compute(rows, { baseline = session.baseline, running = session.running,
-            settingsPending = session.settingsPending, policy = policyOf(rows), fmt = fmt })
+            settingsPending = session.settingsPending, policy = policyOf(rows), mmPolicy = mmMarks(rows), fmt = fmt })
         local pending = 0
         for _, r in ipairs(rows) do
             r.st = st[r.key]
@@ -448,13 +476,14 @@ local function start(core)
                 log.info("ALERT nucleus-build")
                 State.addSeen(session.state, key)
                 if fs then saveState(fs, paths) end
-                return
+                return true
             end
         end
     end
 
     -- The data the main window shows: a scan, the restart marks of the settings, the statuses.
-    local function loadRows(withSettings, fs0, paths0)
+    -- pre(rows, fs, paths) -> true when it changed the disk (mods.txt): the scan is taken again before the statuses.
+    local function loadRows(withSettings, fs0, paths0, pre)
         local st = applyStatus()
         if st then
             if st.staged ~= session.applyStaged then log.info("APPLY staged %s", st.staged) end
@@ -462,6 +491,11 @@ local function start(core)
         end
         pz.read() -- v2 story 11
         local result, fs, paths = scan(fs0, paths0)
+        if pre and fs then
+            local okP, changed = pcall(pre, result.rows, fs, paths)
+            if not okP then warnOnce("policy-pre", "the unverified-versions setting could not be applied: %s", tostring(changed):match("^[^\n]*"))
+            elseif changed then result, fs, paths = scan(fs, paths) end
+        end
         -- v2 story 6: each installed mod's update (the version cell) and revocation (the red badge) from the verified
         -- catalog; a mod staged this session shows neither
         local byId, revById = {}, {}
@@ -506,11 +540,13 @@ local function start(core)
         local fs0, paths0 = gameFs()
         session.running = runningGame(fs0, paths0)
         if rebuildModel then rebuildModel() end
-        local result, fs, paths = loadRows(true, fs0, paths0)
+        session.askQueue, session.mmFailed = {}, false
+        local result, fs, paths = loadRows(true, fs0, paths0, function(...) return mmEnforce(...) end)
         logRows(result.rows)
         view.data = result.rows
         view.size = layoutSize() -- the dialogs' list sizes (Configure, the revoked window)
         mgr:open(mgrData(result.rows), lang, view.size)
+        if session.mmFailed then mgr:setMessage(fmt("couldNotSave")) end
         -- Story 8: whether this game can be started again the way it was launched (asked once per session: the exe and
         -- its folder don't change while it runs).
         if not session.restartAsked then
@@ -540,7 +576,11 @@ local function start(core)
             local okK, r, why = pcall(applyApi.ack, res.txn)
             log.info("APPLY ack %s", (okK and r == true) and "ok" or Screen.clean(tostring(okK and why or r), 64))
         end
-        maybeAlert(result.rows, fs, paths)
+        -- story 57: the Nucleus build alert first, then the ask windows one at a time (after the alert is closed)
+        local shownAlert = maybeAlert(result.rows, fs, paths)
+        if #session.askQueue > 0 then
+            if shownAlert then session.askWait = true else soon("ASK", function() mmAskNext() end) end
+        end
     end
 
     -- After a write, a setting, a stage or a finished refresh: rescan, then the rows, states and panel in place.
@@ -600,10 +640,124 @@ local function start(core)
         local okW, err = writeToggle(fs, paths, row, on)
         if not okW then failToggle(row, on, err) return end
         State.setOff(session.state, row.folder, not on)
+        if on then State.setPolicyOff(session.state, row.folder, false) end -- story 57: turned on, no longer held by the setting
         saveState(fs, paths)
         mgr:setMessage(nil)
         log.info("TOGGLE %s %s", row.folder, on and "on" or "off")
         refresh()
+    end
+
+    -- ---------------------------------------------------------------- game update V8.3.3 story 57: the unverified-versions setting
+    -- for mods that don't use Nucleus (core can hold only the ones that connect to it). The setting is core's, read from its
+    -- unverified-state reply; the answers are core's Mods/Nucleus/unverified.txt (core's nucleus.unverified parses and encodes
+    -- it). Everything here is inert without that module, a readable answers file and a good reply.
+    local function answersPath(paths) return paths.mods .. "\\" .. Inv.CORE_FOLDER .. "\\" .. ANSWERS_FILE end
+
+    -- Reads the setting and the answers for this open; mm.active says whether both came.
+    local function mmRead(rows, fs, paths)
+        local was = mm.active and mm.setting
+        mm.active, mm.setting, mm.answers = false, nil, {}
+        if not Unv or type(core.call) ~= "function" then return end
+        local probe
+        for _, r in ipairs(rows) do
+            if Status.eligible(r, session.running) then probe = r break end
+        end
+        if not probe then return end
+        local okP, okC, reply = pcall(core.call, "unverified-state", probe.folder)
+        local p = okP and okC == true and Status.parsePolicy(reply) or nil
+        if not p then return end
+        local path = answersPath(paths)
+        local answers = {}
+        local okE, exists = pcall(fs.exists, path)
+        if not okE then return end
+        if exists then
+            local okR, text = pcall(fs.readFile, path, Unv.MAX_FILE)
+            if not (okR and type(text) == "string") then
+                warnOnce("answers-read", "Mods/%s/%s could not be read; the setting is not applied to mods that don't use %s", Inv.CORE_FOLDER, ANSWERS_FILE, Inv.CORE_FOLDER)
+                return
+            end
+            local okA, map = pcall(Unv.parseAnswers, text)
+            if not (okA and type(map) == "table") then return end
+            answers = map
+        end
+        mm.active, mm.setting, mm.answers = true, p.setting, answers
+        if was ~= p.setting then log.info("UNVERIFIED setting %s", p.setting) end
+    end
+
+    -- Records the answer for folder on this game build: read, change, atomic write (core's own file; a corrupt line is
+    -- dropped by core's parse). true | nil, why.
+    function mmWriteAnswer(fs, paths, folder, value)
+        if not Unv then return nil, "no answers module" end
+        if value ~= "run" and value ~= "off" then return nil, "bad answer" end
+        local path = answersPath(paths)
+        local map = {}
+        if fs.exists(path) then
+            local text, err = fs.readFile(path, Unv.MAX_FILE)
+            if type(text) ~= "string" then return nil, "reading " .. ANSWERS_FILE .. ": " .. tostring(err) end
+            map = Unv.parseAnswers(text)
+        end
+        local key = Unv.answerKey(folder, session.running)
+        local n = 0
+        for _ in pairs(map) do n = n + 1 end
+        if map[key] == nil and n >= Unv.MAX_ANSWERS then return nil, ANSWERS_FILE .. " is full" end
+        map[key] = value
+        local okW, errW = Files.atomicWrite(fs, path, Unv.encodeAnswers(map))
+        if not okW then return nil, errW end
+        mm.answers[key] = value
+        return true
+    end
+
+    -- At the open, after the baseline: turns off every on mod the setting holds (Block with no run answer, an answered
+    -- KEEP IT OFF) and queues the ones Ask has no answer for. true when mods.txt changed.
+    function mmEnforce(rows, fs, paths)
+        mmRead(rows, fs, paths)
+        if not mm.active then return false end
+        pz.read()
+        if pz.switchStaged() then return false end
+        local changed = false
+        for _, r in ipairs(rows) do
+            if r.state == "on" and Status.eligible(r, session.running) and not (pz.set and pz.set[r.folder:lower()]) then
+                local d = Status.heldBy(mm.setting, mm.answers[Unv.answerKey(r.folder, session.running)])
+                if d == "hold" then
+                    local okW, err = writeToggle(fs, paths, r, false)
+                    if okW then
+                        State.setPolicyOff(session.state, r.folder, true)
+                        changed = true
+                        log.info("UNVERIFIED %s turned off (setting %s)", r.folder, mm.setting)
+                    else
+                        warnOnce("policy-off:" .. r.folder, "could not turn %s off for the setting: %s", r.folder, tostring(err))
+                        session.mmFailed = true
+                    end
+                elseif d == "ask" and #session.askQueue < MAX_ASK_QUEUE then
+                    session.askQueue[#session.askQueue + 1] = r.folder
+                end
+            end
+        end
+        if changed then saveState(fs, paths) end
+        return changed
+    end
+
+    -- The window for the next queued mod (one at a time), when it is still on, unanswered and made for another game.
+    local ask, askSeq -- { n, folder, key } while the ask window shows
+    askSeq = 0
+    function mmAskNext()
+        if ask or not mm.active then return end
+        local okO, open = pcall(mgr.isOpen, mgr)
+        if okO and open ~= true then session.askQueue = {} return end -- the window was closed meanwhile: asked again at the next open
+        while #session.askQueue > 0 do
+            local folder = table.remove(session.askQueue, 1)
+            local row
+            for _, r in ipairs(view.data or {}) do if r.folder == folder then row = r break end end
+            if row and row.state == "on" and Status.eligible(row, session.running)
+                and Status.heldBy(mm.setting, mm.answers[Unv.answerKey(row.folder, session.running)]) == "ask" then
+                askSeq = askSeq + 1
+                ask = { n = askSeq, folder = row.folder, key = row.key }
+                local function at(v, b) return fmt("gameAt", Screen.clean(v or "-", 64), Screen.clean(b or "-", 64)) end
+                view:openAsk(fmt("askText", Screen.clean(row.name, 64), at(row.gameVersion, row.gameBuild), at(session.running.version, session.running.build)), ask.n)
+                log.info("ASK %s", row.folder)
+                return
+            end
+        end
     end
 
     -- TURN OFF / TURN ON in the details panel (after core's hook): the row's state flips; turning off a mod others need
@@ -617,6 +771,14 @@ local function start(core)
         if pz.switchStaged() then log.info("TOGGLE refuse %s switch-staged", row.folder) mgr:setMessage(fmt("switchStaged")) return end
         if pz.set[(row.folder or row.name or ""):lower()] then log.info("TOGGLE refuse %s paused", row.folder) mgr:setMessage(fmt("pausedTip")) return end
         local on = not Status.isOn(row)
+        if on and row.policyOff == true and mm.active then
+            -- story 57: RUN ANYWAY on a mod the setting turned off: the answer is recorded first, then it is turned on
+            local fs, paths = gameFs()
+            if not fs then failToggle(row, on, "the game folder could not be read") return end
+            local okA, errA = mmWriteAnswer(fs, paths, row.folder, "run")
+            if not okA then failToggle(row, on, errA) return end
+            log.info("UNVERIFIED %s run anyway", row.folder)
+        end
         if not on then
             local deps = Status.dependents(view.data, row)
             if #deps > 0 then
@@ -636,7 +798,7 @@ local function start(core)
     -- run 2026-11-17; the first toggle froze the game, hand test 2026-11-17). So a callback only records what was
     -- clicked and calls soon; the deferred work re-checks that it still applies. With no scheduler (or one that
     -- refuses) the work runs at once. onFail runs (guarded) when fn faulted, after guard's one WARN.
-    local function soon(what, fn, onFail)
+    function soon(what, fn, onFail)
         local function run()
             if not guard(what, fn) and onFail then pcall(onFail) end
         end
@@ -671,8 +833,62 @@ local function start(core)
             pcall(mgr.setMessage, mgr, fmt("couldNotSave"))
         end)
     end
+    -- Story 57: RUN IT / KEEP IT OFF. The answer is recorded first (a failed write: one WARN, the message line, nothing else
+    -- changes and it is asked again at the next open); KEEP IT OFF then turns the mod off like Block does.
+    view.checkAsk = function(n) return ask ~= nil and ask.n == n end
+    view.onAsk = function(answer, n)
+        local a0 = ask
+        if n ~= nil and (a0 == nil or a0.n ~= n) then return end
+        soon("ASK", function()
+            if ask ~= a0 or not a0 then return end
+            local a = a0
+            ask = nil -- before the close: the watch below must not read it as BACK
+            view:closeAsk()
+            local fs, paths = gameFs()
+            if not fs then failToggle({ folder = a.folder }, false, "the game folder could not be read") session.askQueue = {} return end
+            local okA, errA = mmWriteAnswer(fs, paths, a.folder, answer)
+            if not okA then
+                warnOnce("answer:" .. a.folder, "could not save the answer for %s: %s", a.folder, tostring(errA))
+                mgr:setMessage(fmt("couldNotSave"))
+                session.askQueue = {}
+                return
+            end
+            log.info("ASK %s answered %s", a.folder, answer)
+            if answer == "off" then
+                local _, row = invOf(a.key)
+                local okW, err = true, nil
+                pz.read()
+                local held = pz.switchStaged() or (pz.set and pz.set[(a.folder or ""):lower()])
+                if row and row.state == "on" and not held then okW, err = writeToggle(fs, paths, row, false)
+                elseif held then okW = false; err = "paused or a switch is staged" end -- like the manual toggle: nothing written
+                if okW and row then
+                    State.setPolicyOff(session.state, a.folder, true)
+                    saveState(fs, paths)
+                    log.info("UNVERIFIED %s turned off (answer off)", a.folder)
+                elseif not okW then
+                    warnOnce("policy-off:" .. a.folder, "could not turn %s off for the answer: %s", a.folder, tostring(err))
+                    mgr:setMessage(fmt("couldNotSave"))
+                end
+            end
+            refresh()
+            mmAskNext()
+        end, function()
+            pcall(mgr.setMessage, mgr, fmt("couldNotSave"))
+        end)
+    end
     -- Any other close of the confirm window (BACK, Escape, a parent closed, the menu lost): nothing is written.
     local okW, errW = pcall(ui.screen.watch, function(_, info)
+        -- story 57: the ask window closed with BACK (or lost): nothing recorded, asked again at the next open, no more asks now
+        if type(info) == "table" and info.id == "ask" and info.event ~= "opened" and ask then
+            log.info("ASK %s cancelled (%s)", ask.folder, tostring(info.reason or info.event))
+            ask = nil
+            session.askQueue = {}
+        end
+        -- story 57: the Nucleus build alert is closed: the asks that waited for it
+        if type(info) == "table" and info.id == "alert" and info.event ~= "opened" and session.askWait then
+            session.askWait = false
+            soon("ASK", function() mmAskNext() end)
+        end
         if type(info) == "table" and info.id == "confirm" and info.event ~= "opened" and confirm then
             local c = confirm
             confirm = nil

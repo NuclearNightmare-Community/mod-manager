@@ -73,5 +73,24 @@ do -- load: missing, valid, corrupt, unreadable; save: atomic
     ok(not okS and err and fs.files[P] == '{"version":1,"off":["ModManagerDep"],"seen":[]}', "a failed save: the previous file intact")
 end
 
+-- game update V8.3.3 story 57: policyOff, optional, validated like off
+do
+    local st = St.decode('{"version":1,"off":[],"seen":[],"policyOff":["A","bad name","a","B"]}')
+    eq(table.concat(st.policyOff, ","), "A,B", "policyOff: invalid names and case duplicates dropped")
+    eq(#St.decode('{"version":1,"off":[],"seen":[]}').policyOff, 0, "policyOff absent: empty")
+    ok(St.decode('{"version":1,"off":[],"seen":[],"policyOff":"x"}') == nil, "policyOff not a list: refused")
+    eq(St.encode(St.empty()), '{"version":1,"off":[],"seen":[]}', "an empty policyOff keeps the old shape")
+    local s2 = St.empty()
+    St.setPolicyOff(s2, "Foo", true); St.setPolicyOff(s2, "foo", true)
+    eq(St.encode(s2), '{"version":1,"off":[],"seen":[],"policyOff":["foo"]}', "setPolicyOff replaces, written after seen")
+    ok(St.isPolicyOff(s2, "FOO"), "isPolicyOff, case-insensitive")
+    eq(#St.decode(St.encode(s2)).policyOff, 1, "round trip")
+    St.setPolicyOff(s2, "Foo", false)
+    ok(not St.isPolicyOff(s2, "foo"), "setPolicyOff false removes")
+    local big = St.empty()
+    for i = 1, St.MAX_OFF + 20 do St.setPolicyOff(big, "M" .. i, true) end
+    eq(#big.policyOff, St.MAX_OFF, "policyOff is capped, the oldest dropped")
+end
+
 io.stdout:write(("state_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

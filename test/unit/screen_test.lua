@@ -292,6 +292,26 @@ do -- Story 27 (bound actions): the TURN OFF confirm's button is bound to the as
     eq(U.byId["confirm.ok"].target, nil, "story 27: no ask number, no target")
 end
 
+do -- Game update V8.3.3 story 57: the ask window (RUN IT / KEEP IT OFF), both buttons bound to the ask
+    local U = FakeUi.new()
+    local v = Screen.new(U, S)
+    local pending, got = 1, {}
+    v.checkAsk = function(a) return a == pending end
+    v.onAsk = function(answer, a) got[#got + 1] = answer .. a end
+    v:openAsk("X was made for Y.", 1)
+    ok(U.open.ask, "ask: the window opens")
+    eq(U.byId["ask.run"].label, "RUN IT", "ask: RUN IT"); eq(U.byId["ask.off"].label, "KEEP IT OFF", "ask: KEEP IT OFF")
+    ok(U.click("ask.run") and U.click("ask.off") and got[1] == "run1" and got[2] == "off1", "ask: both answer with the ask number")
+    pending = 2
+    ok(not U.click("ask.run") and not U.click("ask.off"), "ask: a gone ask is refused"); eq(#got, 2, "ask: nothing ran")
+    v:openAsk("Z", 2)
+    ok(U.click("ask.off") and got[3] == "off2" and U.byId["ask.text"].text == "Z", "ask: the next ask rebinds")
+    v:closeAsk()
+    ok(not U.open.ask, "ask: closed")
+    v:openAsk(string.rep("x", 400), 3)
+    ok(#U.byId["ask.text"].text <= Screen.MAX_TEXT, "ask: the text is cut to core's cap")
+end
+
 do -- Story 27 (bound actions): the revoked window's buttons are bound to the mod id the row was filled for.
     local U = FakeUi.new()
     local v = Screen.new(U, S)

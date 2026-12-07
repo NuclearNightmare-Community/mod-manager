@@ -52,7 +52,7 @@ end
 -- .mm-tmp / .mm-bak.
 local function allowed(p)
     local function under(base) return p == base or p == base .. ".mm-tmp" or p == base .. ".mm-bak" end
-    if under(TXT) or under(STATE) then return true end
+    if under(TXT) or under(STATE) or under(MODS .. "\\Nucleus\\unverified.txt") then return true end
     local f = p:match("^" .. MODS:gsub("%p", "%%%0") .. "\\([A-Za-z0-9_-]+)\\enabled%.txt$") or p:match("^" .. MODS:gsub("%p", "%%%0") .. "\\([A-Za-z0-9_-]+)\\enabled%.txt%.disabled$")
     return f ~= nil
 end
@@ -3198,23 +3198,193 @@ do -- a flagged, on mod is asked once per scan; the reply's line joins the STATU
         return core, asked
     end
     local core, asked = run("unverified ask ask not asked yet")
-    eq(table.concat(asked, ","), "unverified-state:ModManagerBase", "only the flagged on mod is asked (not Nucleus, the off fixture, or the verified ones)")
+    eq(table.concat(asked, ","), "unverified-state:ModManagerDep,unverified-state:ModManagerBase", "Dep once for the setting (story 57), then only the flagged Nucleus user (not Nucleus, the off fixture, or the verified ones)")
     eq(#lines("POLICY ModManagerBase unverified ask ask"), 1, "POLICY line")
     eq(#lines("POLICY ModManagerDep"), 0, "no POLICY line for a mod that doesn't use core")
-    ok(#lines("STATUS ModManagerDep build | Made for game V8%.1%.0 %(build 26000000%)%..*Runs regardless: this mod doesn't use Nucleus, so the setting doesn't apply%.") == 1,
-        "its STATUS says it runs regardless", lines("STATUS ModManagerDep")[1])
+    ok(#lines("STATUS ModManagerDep build | Made for game V8%.1%.0 %(build 26000000%)%..*Waiting for your answer: Mod Manager asks when it opens%.") == 1,
+        "story 57: Dep's STATUS says Mod Manager waits for the answer (setting Ask)", lines("STATUS ModManagerDep")[1])
     ok(#lines("STATUS ModManagerBase build | Made for game V8%.1%.0 %(build 26000000%)%..*Waiting for your answer: Nucleus asks on the title menu%.") == 1, "the STATUS names the build and the wait", lines("STATUS ModManagerBase")[1])
     eq(#lines("WARN"), 0, "no WARN")
     restore()
     run("unverified hold ask you chose to keep it off"); ok(#lines("Held back: you chose KEEP IT OFF") == 1, "held (off)"); restore()
     run("opted-in hold block the setting is Block"); ok(#lines("Held back: Nucleus's setting runs only verified") == 1, "held (Block)"); restore()
     run("opted-in run ask the author says so"); ok(#lines("It runs: its author expects") == 1, "opted in"); restore()
-    run("unverified run allow setting"); ok(#lines("It runs: Nucleus's setting runs mods") == 1, "allow"); restore()
+    run("unverified run allow setting"); ok(#lines("It runs: Nucleus's setting runs mods") == 1, "allow")
+    ok(#lines("STATUS ModManagerDep build | Made for game V8%.1%.0 %(build 26000000%)%..*Runs regardless: this mod doesn't use Nucleus, so the setting doesn't apply%.") == 1,
+        "story 49: under Allow Dep's STATUS still says it runs regardless", lines("STATUS ModManagerDep")[1]); restore()
     run("unverified run ask you answered"); ok(#lines("It runs: you chose RUN IT") == 1, "answered"); restore()
     run("unknown run ask nothing to compare"); eq(#lines("STATUS ModManagerBase build | Made for game [^/]*$"), 1, "unknown: today's line only"); restore()
     run("garbage reply"); eq(#lines("POLICY ModManagerBase none"), 1, "a bad reply: none"); eq(#lines("It runs"), 0, "no line"); restore()
     run("err:unknown-op", false); eq(#lines("POLICY ModManagerBase none"), 1, "an older core: none"); eq(#lines("WARN"), 0, "no WARN for an older core"); restore()
     run("raise"); eq(#lines("POLICY ModManagerBase none"), 1, "a raising call: none"); eq(#lines("ERROR"), 0, "no ERROR"); restore()
+end
+
+-- ---------------------------------------------------------------- game update V8.3.3 story 57: the setting for mods without Nucleus
+do
+    local ANS = MODS .. "\\Nucleus\\unverified.txt"
+    local DEP57 = MJ.ModManagerDep:gsub("V8%.2%.3", "V8.1.0"):gsub("26601774", "26000000")
+    local function run57(setting, o)
+        o = o or {}
+        boot{ files = { [ANS] = o.answers } }
+        W.files[MODS .. "\\ModManagerDep\\mod.json"] = o.dep or DEP57
+        if o.bare then W.files[MODS .. "\\ModManagerDep\\mod.json"] = nil; W.folders.ModManagerDep = {} end
+        local core = newCore()
+        local asked = {}
+        core.call = function(op, folder)
+            asked[#asked + 1] = op .. ":" .. tostring(folder)
+            if o.reply then return o.reply(op, folder) end
+            return true, "unverified " .. (setting == "allow" and "run" or "hold") .. " " .. setting .. " x"
+        end
+        connect(core)
+        core.ui.entries[1].onClick()
+        return core, core.ui, asked
+    end
+    local DEPOFF = TXT0:gsub("ModManagerDep : 1", "ModManagerDep : 0")
+    local KEY = "ModManagerDep vV8.2.3"
+
+    -- Block, no answer: turned off in mods.txt where it was, the row says so, RUN ANYWAY, restart pending
+    local core, U = run57("block")
+    eq(W.files[TXT], DEPOFF, "Block: Dep's line is 0 where it was (every other byte kept)")
+    local dep = rowOf(U, "Mod Manager Dep")
+    ok(#lines("STATUS ModManagerDep build,restart | Made for game V8%.1%.0 %(build 26000000%)%..*Turned off: made for 26000000, setting Block%.") == 1, "Block: the row says Turned off", lines("STATUS ModManagerDep")[1])
+    ok(#lines("STATUS ModManagerDep .*Turns off after a restart") == 1, "Block: a restart is pending")
+    ok(U.byId.quit.visible, "Block: the restart prompt (QUIT GAME) shows")
+    ok(W.files[STATE]:find('"policyOff":["ModManagerDep"]', 1, true), "Block: remembered in state.json policyOff", W.files[STATE])
+    ok(not W.files[STATE]:find('"off":["ModManagerDep"', 1, true), "Block: not added to the hand-made off list")
+    eq(#lines("UNVERIFIED ModManagerDep turned off %(setting block%)"), 1, "Block: logged")
+    eq(#lines("WARN"), 0, "Block: no WARN")
+    eq(#badWrites(), 0, "Block: only allowed paths written")
+    pick(U, "Mod Manager Dep")
+    eq(U.byId["dp.tog"].label, "RUN ANYWAY", "Block: the panel's turn-on button reads RUN ANYWAY")
+    U.click("dp.tog")
+    eq(W.files[TXT], TXT0, "RUN ANYWAY: the line flips back to 1")
+    eq(W.files[ANS], KEY .. "=run\n", "RUN ANYWAY: the answer run is recorded")
+    ok(isOn(U, rowOf(U, "Mod Manager Dep")), "RUN ANYWAY: on")
+    eq(#lines("UNVERIFIED ModManagerDep run anyway"), 1, "RUN ANYWAY logged")
+    ok(not W.files[STATE]:find('"policyOff":["ModManagerDep"]', 1, true), "RUN ANYWAY: no longer in policyOff", W.files[STATE])
+    restore()
+    -- ... and the next open keeps it on (answer run), after a restart
+    core, U = run57("block", { answers = KEY .. "=run\n" })
+    eq(W.files[TXT], TXT0, "Block + run answer: untouched")
+    eq(#lines("STATUS ModManagerDep .*Turned off"), 0, "Block + run answer: no turned-off line")
+    eq(#lines("UNVERIFIED ModManagerDep turned off"), 0, "Block + run answer: nothing logged")
+    restore()
+    -- a turned-off mod, after a restart: still says so and offers RUN ANYWAY
+    core, U = run57("block")
+    restore()
+    boot{ files = { [TXT] = DEPOFF, [STATE] = '{"version":1,"off":[],"seen":[],"policyOff":["ModManagerDep"]}' } }
+    W.files[MODS .. "\\ModManagerDep\\mod.json"] = DEP57
+    core = newCore(); core.call = function() return true, "unverified hold block x" end
+    connect(core); core.ui.entries[1].onClick(); U = core.ui
+    ok(#lines("STATUS ModManagerDep .*Turned off: made for 26000000, setting Block") == 1, "after the restart the row still says why")
+    pick(U, "Mod Manager Dep"); eq(U.byId["dp.tog"].label, "RUN ANYWAY", "after the restart: RUN ANYWAY")
+    U.click("dp.tog")
+    eq(W.files[TXT], TXT0, "after the restart: RUN ANYWAY turns it on in mods.txt")
+    ok(U.byId.quit.visible, "after the restart: the restart prompt shows (turns on after a restart)")
+    eq(W.files[ANS], KEY .. "=run\n", "after the restart: the answer is recorded")
+    restore()
+    -- Allow: nothing changes
+    core, U, asked = run57("allow")
+    eq(W.files[TXT], TXT0, "Allow: mods.txt unchanged")
+    eq(W.files[ANS], nil, "Allow: no answers file written")
+    ok(not U.open.ask, "Allow: no window")
+    eq(#lines("STATUS ModManagerDep .*Runs regardless"), 1, "Allow: Runs regardless as story 49")
+    restore()
+    -- Ask, unanswered: one window, the row waits
+    core, U = run57("ask")
+    ok(U.open.ask, "Ask: the window opens")
+    eq(W.files[TXT], TXT0, "Ask: nothing written before the answer")
+    ok(U.byId["ask.text"].text:find("Mod Manager Dep was made for V8.1.0 (build 26000000). You are running V8.2.3 (build -).", 1, true), "Ask: the text names the mod and both games", U.byId["ask.text"].text)
+    eq(U.byId["ask.run"].label, "RUN IT", "Ask: RUN IT"); eq(U.byId["ask.off"].label, "KEEP IT OFF", "Ask: KEEP IT OFF")
+    eq(#lines("STATUS ModManagerDep .*Waiting for your answer: Mod Manager asks when it opens"), 1, "Ask: the row waits")
+    U.click("ask.run")
+    ok(not U.open.ask, "RUN IT closes the window")
+    eq(W.files[ANS], KEY .. "=run\n", "RUN IT: the answer run")
+    eq(W.files[TXT], TXT0, "RUN IT: nothing else changes")
+    eq(#lines("STATUS ModManagerDep .*Waiting"), 1, "RUN IT: no new waiting line")
+    eq(#badWrites(), 0, "RUN IT: only allowed paths written")
+    restore()
+    -- Ask, KEEP IT OFF
+    core, U = run57("ask")
+    U.click("ask.off")
+    ok(not U.open.ask, "KEEP IT OFF closes the window")
+    eq(W.files[ANS], KEY .. "=off\n", "KEEP IT OFF: the answer off")
+    eq(W.files[TXT], DEPOFF, "KEEP IT OFF: Dep is 0 in mods.txt")
+    ok(U.byId.quit.visible, "KEEP IT OFF: the restart prompt shows")
+    ok(#lines("STATUS ModManagerDep .*Turned off: made for 26000000, you chose KEEP IT OFF") == 1, "KEEP IT OFF: the row says so", lines("STATUS ModManagerDep")[#lines("STATUS ModManagerDep")])
+    pick(U, "Mod Manager Dep"); eq(U.byId["dp.tog"].label, "RUN ANYWAY", "KEEP IT OFF: RUN ANYWAY in the panel")
+    restore()
+    -- an answered off mod that is on again at the next open (setting Ask): turned off again, not asked
+    core, U = run57("ask", { answers = KEY .. "=off\n" })
+    ok(not U.open.ask, "answered off: not asked again")
+    eq(W.files[TXT], DEPOFF, "answered off: turned off again")
+    restore()
+    -- BACK: nothing recorded, asked at the next open
+    core, U = run57("ask")
+    U.back("ask")
+    eq(W.files[ANS], nil, "BACK: no answer written")
+    eq(W.files[TXT], TXT0, "BACK: nothing changed")
+    eq(#lines("ASK ModManagerDep cancelled"), 1, "BACK: logged")
+    U.open.main = nil; U.entries[1].onClick()
+    ok(U.open.ask, "BACK: asked again at the next open")
+    restore()
+    -- the answers file cannot be written: WARN once, nothing else changes
+    boot{}
+    W.files[MODS .. "\\ModManagerDep\\mod.json"] = DEP57
+    core = newCore(); core.call = function() return true, "unverified ask ask x" end
+    connect(core); core.ui.entries[1].onClick(); U = core.ui
+    W.failWrite = "unverified%.txt"
+    U.click("ask.off")
+    eq(#lines("WARN could not save the answer for ModManagerDep"), 1, "write failure: one WARN")
+    eq(W.files[TXT], TXT0, "write failure: mods.txt unchanged")
+    eq(W.files[ANS], nil, "write failure: no answer")
+    eq(U.byId.msg.text, "Could not save the change", "write failure: the message line")
+    restore()
+    -- Block, mods.txt cannot be written: WARN once, the row unchanged, the message line
+    boot{}
+    W.files[MODS .. "\\ModManagerDep\\mod.json"] = DEP57
+    W.failWrite = "mods%.txt"
+    core = newCore(); core.call = function() return true, "unverified hold block x" end
+    connect(core); core.ui.entries[1].onClick(); U = core.ui
+    eq(W.files[TXT], TXT0, "Block, write fails: mods.txt unchanged")
+    eq(#lines("WARN could not turn ModManagerDep off for the setting"), 1, "Block, write fails: one WARN")
+    eq(U.byId.msg.text, "Could not save the change", "Block, write fails: the message line")
+    ok(not (W.files[STATE] or ""):find("policyOff", 1, true), "Block, write fails: not remembered")
+    restore()
+    -- never touched: opted in, a mod that uses Nucleus, no mod.json, Nucleus and Mod Manager (Block)
+    core, U = run57("block", { dep = DEP57:gsub('"game":{', '"game":{"unverified":"allow",') })
+    eq(W.files[TXT], TXT0, "opted in: untouched")
+    restore()
+    core, U = run57("block", { dep = DEP57:gsub('"dependsOn":%[', '"dependsOn":[{"id":"nuclearnightmare-community.nucleus","version":">=0.1.0"},') })
+    eq(W.files[TXT], TXT0, "uses Nucleus: untouched by Mod Manager (core's job)")
+    restore()
+    core, U = run57("block", { bare = true })
+    eq(W.files[TXT], TXT0, "no mod.json: untouched")
+    eq(#lines("WARN"), 0, "no mod.json: no WARN")
+    restore()
+    -- an older core: no nucleus.unverified, a bad reply, an error: inert (story 49's text stays)
+    package.loaded["nucleus.unverified"] = nil
+    package.preload["nucleus.unverified"] = function() error("module 'nucleus.unverified' not found") end
+    boot{}
+    W.files[MODS .. "\\ModManagerDep\\mod.json"] = DEP57
+    core = newCore(); core.call = function() return true, "unverified hold block x" end
+    connect(core); core.ui.entries[1].onClick(); U = core.ui
+    package.preload["nucleus.unverified"] = nil
+    eq(W.files[TXT], TXT0, "older core (no module): untouched")
+    eq(#lines("STATUS ModManagerDep .*Runs regardless"), 1, "older core: Runs regardless stays")
+    eq(#lines("WARN"), 0, "older core: no WARN")
+    restore()
+    core, U = run57("block", { reply = function() return true, "garbage" end })
+    eq(W.files[TXT], TXT0, "bad reply: untouched"); eq(#lines("STATUS ModManagerDep .*Runs regardless"), 1, "bad reply: Runs regardless"); restore()
+    core, U = run57("block", { reply = function() return nil, "err:unknown-op" end })
+    eq(W.files[TXT], TXT0, "an error reply: untouched"); restore()
+    core, U = run57("block", { answers = string.rep("x", 20000) })
+    eq(W.files[TXT], TXT0, "an unreadable answers file: inert, untouched"); eq(#lines("WARN"), 1, "an unreadable answers file: one WARN"); restore()
+    -- corrupt lines in the answers file are dropped by the next write
+    core, U = run57("ask", { answers = "garbage line\nOther vV8.2.3=run\n" })
+    U.click("ask.run")
+    eq(W.files[ANS], KEY .. "=run\nOther vV8.2.3=run\n", "a corrupt line is dropped on the next write, the rest kept")
+    restore()
 end
 
 io.stdout:write(("main_test: %d passed, %d failed\n"):format(passed, failed))
