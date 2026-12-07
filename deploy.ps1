@@ -71,6 +71,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'deploy-lib.ps1')
+Update-NeedLua $PSScriptRoot # Scripts/need.lua from mod.json dependsOn (only where the workspace's tool is found)
 
 $CoreName = 'Nucleus' # core's folder and mods.txt name: the one place this script spells it
 $here     = $PSScriptRoot

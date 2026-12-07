@@ -49,7 +49,7 @@
 -- for every update of a mod that is on, with the missing or too old dependencies (Catalog.installSetMany). Pausing is
 -- worded PAUSE MODS / RESUME MODS (the user, 2026-11-23): PAUSE MODS in the footer, RESUME MODS only in the window's
 -- notice slot and the title-screen notice "MODS PAUSED (<n>) · RESUME".
-local CORE, NEED, ME = "Nucleus", ">=0.56.0", "ModManager"
+local CORE, ME = "Nucleus", "ModManager"
 local ENTRY = "manage"
 local MAX_WARN_KEYS = 64     -- distinct warnings logged per session; then one line says the rest are dropped
 local MAX_LOGGED_ROWS = 512  -- distinct mods whose data is logged per session
@@ -73,6 +73,7 @@ package.path = scriptDir .. "/?.lua;" .. package.path .. ";" .. mods .. "/" .. C
 local ok, client = pcall(require, CORE:lower() .. ".client")
 if not ok then print(("[%s] %s is not installed. %s will not run.\n"):format(ME, CORE, ME)) return end
 
+local NEED = require("need").need -- generated from mod.json dependsOn (tools/release/need.ps1); never a literal here
 local S = require("strings")
 -- Game update V8.3.3 story 57: core's pure unverified-answers module (answerKey, parseAnswers, encodeAnswers). Absent on an
 -- older core: the setting is then not applied to mods that don't use Nucleus.

@@ -21,6 +21,7 @@ $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 . (Join-Path $here 'deploy-lib.ps1')
 
+Update-NeedLua $here # Scripts/need.lua from mod.json dependsOn (only where the workspace's tool is found)
 $manifest = Get-Content (Join-Path $here 'mod.json') -Raw | ConvertFrom-Json
 $name = $manifest.name
 if ($name -isnot [string] -or $name -cnotmatch '^[A-Za-z0-9][A-Za-z0-9_-]*\z') { throw "mod.json name '$name' is not a folder name" }

@@ -75,11 +75,16 @@ $m = Get-Content (Join-Path $repo 'mod.json') -Raw | ConvertFrom-Json
 Ok ($m.id -eq 'nuclearnightmare-community.mod-manager' -and $m.name -eq 'ModManager' -and $m.displayName -eq 'Mod Manager' -and $m.scope -eq 'client') 'mod.json: id, name, displayName, scope'
 Ok ($m.version -match '^\d+\.\d+\.\d+$') 'mod.json: semver version'
 Ok ($m.name -cmatch '^[A-Za-z0-9][A-Za-z0-9_-]*$') 'mod.json: name is a folder name (no space: UE4SS removes spaces from mods.txt lines)'
-Ok ($m.dependsOn.Count -eq 1 -and $m.dependsOn[0].id -eq 'nuclearnightmare-community.nucleus' -and $m.dependsOn[0].version -eq '>=0.56.0') 'mod.json: dependsOn nuclearnightmare-community.nucleus >=0.56.0 (ds story 27: bound actions; story 23 needed 0.51.1)'
+Ok ($m.dependsOn.Count -eq 1 -and $m.dependsOn[0].id -eq 'nuclearnightmare-community.nucleus' -and $m.dependsOn[0].version -match '^>=\d+\.\d+\.\d+$') 'mod.json: dependsOn nuclearnightmare-community.nucleus >=X.Y.Z'
 Ok ($m.ue4ss -eq 'v3.0.1-1181-g83330635' -and $m.game.version -eq 'V8.3.3' -and $m.game.build -eq '27145386') 'mod.json: ue4ss and game build'
 Ok ($null -eq $m.settings) 'mod.json: no settings (the gear is dimmed)'
 $mainLua = Get-Content (Join-Path $repo 'Scripts\main.lua') -Raw
-Ok ($mainLua -match 'local CORE, NEED, ME = "Nucleus", ">=0.56.0", "ModManager"') 'main.lua: NEED >=0.56.0 (ds story 27: bound actions; story 23 needed 0.51.1)'
+# Release scripts story 2: the runtime need is Scripts/need.lua, generated from mod.json's dependsOn, never a literal in main.lua.
+$needLua = [IO.File]::ReadAllText((Join-Path $repo 'Scripts\need.lua')).Replace("`r`n", "`n")
+Eq $needLua ("-- Generated from mod.json dependsOn by tools/release/need.ps1 (the build and deploy step runs it). Do not edit.`n" + "return { core = `"$CoreId`", need = `"$($m.dependsOn[0].version)`" }`n") 'need.lua: equals what tools/release/need.ps1 writes for mod.json dependsOn'
+Ok ($mainLua -match 'local NEED = require\("need"\)\.need' -and $mainLua -notmatch 'local CORE, NEED') 'main.lua: NEED comes from require("need").need, no literal'
+Ok ($ModScripts -contains 'need.lua') 'ModScripts: need.lua is installed and shipped'
+Ok ((Get-Content (Join-Path $repo 'build.ps1') -Raw) -match '(?m)^Update-NeedLua ' -and (Get-Content (Join-Path $repo 'deploy.ps1') -Raw) -match '(?m)^Update-NeedLua ') 'build.ps1 and deploy.ps1 call Update-NeedLua'
 foreach ($f in $ModScripts) { Ok (Test-Path (Join-Path $repo "Scripts\$f")) "Scripts/$f exists" }
 # Every module a shipped script requires (core's nucleus.* aside) is shipped: rows.lua and manager.lua were once missed.
 foreach ($sf in Get-ChildItem (Join-Path $repo 'Scripts') -Filter '*.lua') {
@@ -102,6 +107,48 @@ $base = Get-Content (Join-Path $repo 'test\ModManagerBase\mod.json') -Raw | Conv
 $depm = Get-Content (Join-Path $repo 'test\ModManagerDep\mod.json') -Raw | ConvertFrom-Json
 Ok ($base.id -eq 'nuclearnightmare-community.mod-manager-base' -and $base.version -eq '1.0.0' -and $base.displayName -eq 'Mod Manager Base' -and $base.game.version -eq 'V8.3.3') 'fixture Base: id, 1.0.0, Mod Manager Base, V8.3.3'
 Ok ($depm.id -eq 'nuclearnightmare-community.mod-manager-dep' -and $depm.displayName -eq 'Mod Manager Dep' -and $depm.dependsOn[0].id -eq $base.id -and $depm.dependsOn[0].version -eq '>=1.0.0') 'fixture Dep: needs Base >=1.0.0'
+
+# ---------------------------------------------------------------- Update-NeedLua (release scripts story 2)
+$nuTmp = Join-Path ([IO.Path]::GetTempPath()) ("mm-need-" + [guid]::NewGuid().ToString('N'))
+try {
+    function New-NeedRepo([string] $Root, [string] $Name, [bool] $WithTool, [bool] $WithNeed, [bool] $Core = $true) {
+        $r = Join-Path $Root "mods\$Name"
+        $null = New-Item -ItemType Directory -Force (Join-Path $r 'Scripts')
+        git -C $r init -q 2>$null
+        $deps = if ($Core) { '[ { "id": "nuclearnightmare-community.nucleus", "version": ">=0.9.0" } ]' } else { '[]' }
+        [IO.File]::WriteAllText((Join-Path $r 'mod.json'), "{ `"id`": `"x.y`", `"dependsOn`": $deps }")
+        if ($WithNeed) { [IO.File]::WriteAllText((Join-Path $r 'Scripts\need.lua'), 'STALE') }
+        if ($WithTool) {
+            $null = New-Item -ItemType Directory -Force (Join-Path $Root 'tools\release')
+            # A stand-in for the workspace's generator: writes a marker so the test sees it ran, with the -Repo it was given.
+            [IO.File]::WriteAllText((Join-Path $Root 'tools\release\need.ps1'), 'param([string] $Repo) [IO.File]::WriteAllText((Join-Path $Repo "Scripts\need.lua"), "GENERATED"); exit 0')
+        }
+        $r
+    }
+    $r1 = New-NeedRepo (Join-Path $nuTmp 'a') 'x' $true $true
+    Update-NeedLua $r1
+    Eq ([IO.File]::ReadAllText((Join-Path $r1 'Scripts\need.lua'))) 'GENERATED' 'Update-NeedLua: tool found -> a stale need.lua is regenerated'
+    $r2 = New-NeedRepo (Join-Path $nuTmp 'b') 'x' $false $true
+    Update-NeedLua $r2
+    Eq ([IO.File]::ReadAllText((Join-Path $r2 'Scripts\need.lua'))) 'STALE' 'Update-NeedLua: tool absent -> files untouched'
+    $r3 = New-NeedRepo (Join-Path $nuTmp 'c') 'x' $false $false
+    Throws { Update-NeedLua $r3 } 'Scripts/need.lua is missing' 'Update-NeedLua: core dependsOn and no need.lua -> throws'
+    Ok (-not (Test-Path (Join-Path $r3 'Scripts\need.lua'))) 'Update-NeedLua: tool absent -> nothing written'
+    $r4 = New-NeedRepo (Join-Path $nuTmp 'd') 'x' $false $false $false
+    Update-NeedLua $r4
+    Ok $true 'Update-NeedLua: no core dependsOn and no need.lua -> fine'
+    $r5 = New-NeedRepo (Join-Path $nuTmp 'e') 'x' $true $false
+    Update-NeedLua $r5
+    Ok (Test-Path (Join-Path $r5 'Scripts\need.lua')) 'Update-NeedLua: tool found -> a missing need.lua is written'
+    # A repo whose workspace folder is not named mods gets no tool.
+    $r6 = Join-Path $nuTmp 'f\other\x'
+    $null = New-Item -ItemType Directory -Force (Join-Path $r6 'Scripts'); git -C $r6 init -q 2>$null
+    $null = New-Item -ItemType Directory -Force (Join-Path $nuTmp 'f\tools\release')
+    [IO.File]::WriteAllText((Join-Path $nuTmp 'f\tools\release\need.ps1'), 'param([string] $Repo) throw "must not run"')
+    [IO.File]::WriteAllText((Join-Path $r6 'mod.json'), '{ "dependsOn": [] }')
+    Update-NeedLua $r6
+    Ok $true 'Update-NeedLua: repo not under a mods folder -> tool not used'
+} finally { Remove-Item -LiteralPath $nuTmp -Recurse -Force -ErrorAction SilentlyContinue }
 
 # ---------------------------------------------------------------- Mod Manager v2 story 3: the apply scenario's plans
 $fa = Get-ApplyFixtures 'ModManager'
