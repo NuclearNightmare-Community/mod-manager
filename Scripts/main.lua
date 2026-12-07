@@ -921,8 +921,10 @@ local function start(core)
         if not row then mgr:setMessage(fmt("modListChanged")) return end
         if row.answered ~= true or forget then return end
         forgetSeq = forgetSeq + 1
-        forget = { n = forgetSeq, folder = row.folder, key = row.key }
-        view:openForget(fmt("forgetText", Screen.clean(row.name, 64)), forget.n)
+        local f = { n = forgetSeq, folder = row.folder, key = row.key }
+        forget = f
+        local okO, errO = pcall(view.openForget, view, fmt("forgetText", Screen.clean(row.name, 64)), f.n)
+        if not okO then forget = nil error(errO, 0) end -- no window: nothing pending (guard logs it and shows couldNotForget)
         log.info("FORGET ask %s", row.folder)
     end
     mgr.onForget = function(key)
@@ -954,7 +956,8 @@ local function start(core)
                 mgr:setMessage(fmt("couldNotForget"))
                 return
             end
-            local okD, errD = dropAnswers(fs, paths, row.folder)
+            local okC, okD, errD = pcall(dropAnswers, fs, paths, row.folder)
+            if not okC then okD, errD = nil, tostring(okD):match("^[^\n]*") end
             pcall(mmRead, view.data or {}, fs, paths)
             if not okD then
                 warnOnce("forget-save:" .. row.folder, "FORGET MY ANSWER: could not remove the answer for %s from %s: %s", row.folder, ANSWERS_FILE, tostring(errD))
