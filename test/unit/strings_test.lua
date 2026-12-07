@@ -22,6 +22,7 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     policyBlock = "Held back: Nucleus's setting runs only verified mods. Change it on Nucleus's page.",
     policyOff = "Held back: you chose KEEP IT OFF for this game version.",
     policyAsk = "Waiting for your answer: Nucleus asks on the title menu.",
+    policyNone = "Runs regardless: this mod doesn't use Nucleus, so the setting doesn't apply.",
     needsMissing = "Needs %s", needsOff = "Needs %s", needsVersion = "Needs %s",
     turnsOn = "Turns on after a restart", turnsOff = "Turns off after a restart", settingRestart = "A setting applies after a restart",
     confirm = "Turn off %s? %s need it.", andMore = "%s and %d more", turnOff = "TURN OFF",

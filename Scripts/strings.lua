@@ -35,6 +35,7 @@ S.TABLES = {
         policyBlock = "Held back: Nucleus's setting runs only verified mods. Change it on Nucleus's page.",
         policyOff = "Held back: you chose KEEP IT OFF for this game version.",
         policyAsk = "Waiting for your answer: Nucleus asks on the title menu.",
+        policyNone = "Runs regardless: this mod doesn't use Nucleus, so the setting doesn't apply.", -- story 49: no dependsOn on core
         -- the dependency icon's lines (v2 story 13: each takes rows.lua's needText, the need in words)
         needsMissing = "Needs %s", needsOff = "Needs %s", needsVersion = "Needs %s",
         turnsOn = "Turns on after a restart",        -- the restart icon's lines

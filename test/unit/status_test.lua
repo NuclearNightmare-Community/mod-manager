@@ -189,6 +189,26 @@ do -- game update V8.3.3 story 45: core's unverified-state reply (strict words) 
     eq(#tipFor("verified run ask x").lines, 1, "class verified: no policy line")
     eq(#tipFor("unverified ask ask x", "off").lines, 1, "an off mod: no policy line")
     eq(#tipFor(nil).lines, 1, "no policy: today's line")
+    -- story 49: a mod whose dependsOn doesn't name core can't be held or asked: it says it runs regardless
+    local function depTip(state)
+        local r = rows()
+        for _, x in ipairs(r) do if x.folder == "ModManagerDep" then x.gv, x.gameVersion = "V0.0.0", "V0.0.0"; x.gameBuild = "1"; x.state = state or "on" end end
+        -- a policy for it would be a mistake: it must be ignored
+        return Status.compute(r, { baseline = {}, running = RUN, policy = { modmanagerdep = P("unverified hold block x") }, fmt = fmt }).modmanagerdep
+    end
+    local dt = depTip()
+    eq(#dt.lines, 2, "no core: madeFor line plus the regardless line")
+    ok(dt.lines[2] == "Runs regardless: this mod doesn't use Nucleus, so the setting doesn't apply." and dt.tips.build:find("Runs regardless", 1, true), "no core: the line, in the tip too", dt.tips.build)
+    ok(not dt.tips.build:find("Held back", 1, true), "no core: no Held back")
+    eq(#depTip("off").lines, 1, "no core, off: no policy line")
+    ok(Status.usesCore({ deps = { { id = CORE, need = ">=1" } } }) and not Status.usesCore({ deps = { { id = BASE } } })
+        and not Status.usesCore({ deps = {} }) and not Status.usesCore({}) and not Status.usesCore(nil), "usesCore: only a dependsOn naming core")
+    do
+        local r = rows()
+        for _, x in ipairs(r) do if x.folder == "Nucleus" then x.gv, x.gameVersion = "V0.0.0", "V0.0.0"; x.gameBuild = "1" end end
+        local n = Status.compute(r, { baseline = {}, running = RUN, fmt = fmt }).nucleus
+        ok(n and not (n.tips.build or ""):find("Runs regardless", 1, true), "core's own row never says it runs regardless")
+    end
     ok(Status.differs({ gameVersion = "V1", gameBuild = "2" }, { version = "V1", build = "3" }) and not Status.differs({ gameVersion = "V1" }, { version = "V1" })
         and not Status.differs({}, RUN) and not Status.differs({ gameVersion = "V1" }, nil), "differs: build wins when both known, version else, nothing known = no")
 end

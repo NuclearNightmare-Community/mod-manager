@@ -383,7 +383,7 @@ local function start(core)
         local out, asked = {}, 0
         for _, r in ipairs(rows) do
             if r.folder and r.key ~= Inv.CORE_FOLDER:lower() and r.state ~= "off" and asked < MAX_POLICY_ASKS
-                and Status.differs(r, session.running) then
+                and Status.usesCore(r) and Status.differs(r, session.running) then
                 asked = asked + 1
                 local okP, okC, reply = pcall(core.call, "unverified-state", r.folder)
                 local p = okP and okC == true and Status.parsePolicy(reply) or nil
