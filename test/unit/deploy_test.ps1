@@ -236,12 +236,12 @@ try {
     # Core too old, floor, not core's manifest, disabled.
     New-Item -ItemType Directory -Force (Join-Path $mods 'Nucleus\Scripts') | Out-Null
     [IO.File]::WriteAllText($modsTxt, $coreTxt)
-    Set-Core '0.51.0'
+    Set-Core '0.52.0'
     $d = Deploy @()
-    Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus 0.51.0 is installed, but ModManager needs >=0.56.0; update Nucleus\.') 'deploy: core 0.51.0 -> refused, naming both versions' $d.Out
+    Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus 0.52.0 is installed, but ModManager needs >=0.53.0; update Nucleus\.') 'deploy: core 0.52.0 -> refused, naming both versions' $d.Out
     Set-Core '0.57.0' '0.57.0'
     $d = Deploy @()
-    Ok ($d.Code -eq 1 -and $d.Out -match 'ModManager was made for Nucleus >=0.56.0, which this Nucleus 0.57.0 no longer supports') 'deploy: floor above the need -> refused' $d.Out
+    Ok ($d.Code -eq 1 -and $d.Out -match 'ModManager was made for Nucleus >=0.53.0, which this Nucleus 0.57.0 no longer supports') 'deploy: floor above the need -> refused' $d.Out
     Set-Core '0.56.0' $null 'other.nucleus'
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match "is not Nucleus's manifest") 'deploy: a manifest with another id -> refused' $d.Out

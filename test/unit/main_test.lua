@@ -331,7 +331,7 @@ do -- mod.json and main.lua: 0.14.1 installs with and needs Nucleus 0.52.3 (ds s
     -- with core.has as the honest gate).
     local mj = assert(realOpen(ROOT .. "/mod.json", "rb")):read("a")
     ok(mj:find('"version": "' .. NEEDV .. '"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus matches need.lua's need")
-    ok(mj:find('"version": "0.17.0"', 1, true), "mod.json version 0.17.0")
+    ok(mj:find('"version": "0.15.0"', 1, true), "mod.json version 0.15.0")
     local src = assert(realOpen(MAIN, "rb")):read("a")
     ok(src:find('local NEED = require("need").need', 1, true) and not src:find('local CORE, NEED', 1, true), "main.lua reads NEED through require('need'), no literal")
     ok(NEEDV:match("^>=%d+%.%d+%.%d+$") ~= nil, "need.lua's need is >=X.Y.Z", NEEDV)
@@ -391,7 +391,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(#U.entries, 1, "one menu entry")
     local e = U.entries[1]
     ok(e.id == "manage" and e.style == "options" and e.label.en == "MANAGE MODS" and type(e.onClick) == "function", "entry{ id = 'manage', label = { en = 'MANAGE MODS' }, style = 'options' }")
-    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.56%.0$"), 1, "one READY line after onReady")
+    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.53%.0$"), 1, "one READY line after onReady")
     eq(W.iterations, 1, "onReady scans once (the session baseline)")
     eq(U.count("screen.open"), 0, "no window before a click")
     eq(#W.writes, 0, "onReady writes nothing")
