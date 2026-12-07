@@ -289,6 +289,9 @@ $expect = @{
         # game update story 45: ModManagerBase (on, made for V8.2.3 / 1000001) is asked of core once; its STATUS adds the policy line
         "#1|\[$M\] POLICY ModManagerBase unverified ask ask\s*$"
         "\[$M\] STATUS ModManagerBase build \| Made for game V8\.2\.3 \(build 1000001\)\. This game: .* / Waiting for your answer: Nucleus asks on the title menu\.\s*$"
+        # game update story 49: ModManagerDep (made for the same other game, but its dependsOn doesn't name core) is never asked and says so
+        "\[$M\] STATUS ModManagerDep build \| Made for game V8\.2\.3 \(build 1000001\)\. This game: .* / Runs regardless: this mod doesn't use Nucleus, so the setting doesn't apply\.\s*$"
+        "!\[$M\] POLICY ModManagerDep "
     )
     # Mod Manager v2 story 4: Browse against the live catalog (VM).
     'browse' = $running + @(

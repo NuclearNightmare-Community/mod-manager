@@ -11,6 +11,7 @@
 --              id | nil (mod.json id, normalized), deps = { { id, need | nil }, ... } (every dependsOn entry whose id
 --              normalizes; bare "nucleus" is core's legacy alias), enabledTxt (Mods/<F>/enabled.txt exists),
 --              gameVersion | nil, gameBuild | nil, scope = "host" | "client" | "host-plus" | "both" | "unknown",
+--              usesCore (game update story 49: dependsOn names core, even past the MAX_DEPS cap), depsWrong (dependsOn wrong-typed),
 --              floor | nil (v2 story 13: mod.json compat.floor as text; core's says the oldest need it still serves),
 --              map | nil (map mods v1 story 1: mod.json's "map" block, { name = <the name shown in the MAP choice>,
 --              credits = <the credits file's path in the mod folder> | nil, creditsText = <its text, one line, cut> | nil };
@@ -227,12 +228,14 @@ local function readManifest(fs, modsDir, folder, warn)
                     if not out.need then wrong[#wrong + 1] = "dependsOn version" end
                 end
                 local did = J.isObject(objects, d) and I.depId(d.id) or nil
+                if did == I.CORE_ID then out.usesCore = true end -- before the MAX_DEPS cap below (game update story 49)
                 if did and #out.deps < I.MAX_DEPS then
                     out.deps[#out.deps + 1] = { id = did, need = type(d.version) == "string" and I.dataText(d.version) or nil }
                 end
             end
         else
             wrong[#wrong + 1] = "dependsOn"
+            out.depsWrong = true
         end
     end
     if m.settings ~= nil then
@@ -312,7 +315,8 @@ function I.scan(fs, paths)
             local row = { key = lower, folder = folder, name = m.name or m.fallbackName or folder, version = m.version,
                 pakOnly = false, state = state, settings = m.settings == true, need = m.need, build = m.build, paks = {},
                 pakDirs = {}, id = m.id, deps = m.deps or {}, enabledTxt = enabledTxt, gameVersion = m.gameVersion,
-                gameBuild = m.gameBuild, scope = m.scope or "unknown", floor = m.floor, map = m.map }
+                gameBuild = m.gameBuild, scope = m.scope or "unknown", floor = m.floor, map = m.map,
+                usesCore = m.usesCore == true, depsWrong = m.depsWrong == true }
             rows[#rows + 1] = row
             byKey[lower] = row
         end

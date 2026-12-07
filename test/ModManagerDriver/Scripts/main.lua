@@ -155,6 +155,17 @@ if SCENARIO == "alert" then
     local bw = b1 == 1 and b2 == 1 and io.open(bpath, "wb")
     if bw then bw:write(bnew); bw:close(); say("ALERTSETUP set ModManagerBase's mod.json game to V8.2.3 / 1000001")
     else say("FAIL ALERTSETUP could not set the game fields in %s", bpath) end
+    -- story 49: ModManagerDep (on; dependsOn Base only, never core) is made for another game too: core isn't asked, the row says it runs regardless
+    local dpath = (modsDir or "") .. "\\ModManagerDep\\mod.json"
+    local df = io.open(dpath, "rb")
+    local dtext = df and df:read("*a")
+    if df then df:close() end
+    local dnew, d1 = (dtext or ""):gsub('("game"%s*:%s*{[^}]*"version"%s*:%s*")[^"]*(")', "%1V8.2.3%2", 1)
+    local d2
+    dnew, d2 = dnew:gsub('("game"%s*:%s*{[^}]*"build"%s*:%s*")[^"]*(")', "%11000001%2", 1)
+    local dw = d1 == 1 and d2 == 1 and io.open(dpath, "wb")
+    if dw then dw:write(dnew); dw:close(); say("ALERTSETUP set ModManagerDep's mod.json game to V8.2.3 / 1000001")
+    else say("FAIL ALERTSETUP could not set the game fields in %s", dpath) end
 end
 
 local REQ, DONE = scriptDir .. "\\request.txt", scriptDir .. "\\done.txt"

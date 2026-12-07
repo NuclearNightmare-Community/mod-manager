@@ -3180,6 +3180,8 @@ do -- a flagged, on mod is asked once per scan; the reply's line joins the STATU
     local function run(reply, callOk)
         boot()
         W.files[MODS .. "\\ModManagerBase\\mod.json"] =MJ.ModManagerBase:gsub("V8%.2%.3", "V8.1.0"):gsub("26601774", "26000000")
+        -- story 49: Dep (dependsOn Base only, no core) is made for another game too, but is never asked
+        W.files[MODS .. "\\ModManagerDep\\mod.json"] = MJ.ModManagerDep:gsub("V8%.2%.3", "V8.1.0"):gsub("26601774", "26000000")
         local core = newCore()
         local asked = {}
         core.call = function(op, folder)
@@ -3195,6 +3197,9 @@ do -- a flagged, on mod is asked once per scan; the reply's line joins the STATU
     local core, asked = run("unverified ask ask not asked yet")
     eq(table.concat(asked, ","), "unverified-state:ModManagerBase", "only the flagged on mod is asked (not Nucleus, the off fixture, or the verified ones)")
     eq(#lines("POLICY ModManagerBase unverified ask ask"), 1, "POLICY line")
+    eq(#lines("POLICY ModManagerDep"), 0, "no POLICY line for a mod that doesn't use core")
+    ok(#lines("STATUS ModManagerDep build | Made for game V8%.1%.0 %(build 26000000%)%..*Runs regardless: this mod doesn't use Nucleus, so the setting doesn't apply%.") == 1,
+        "its STATUS says it runs regardless", lines("STATUS ModManagerDep")[1])
     ok(#lines("STATUS ModManagerBase build | Made for game V8%.1%.0 %(build 26000000%)%..*Waiting for your answer: Nucleus asks on the title menu%.") == 1, "the STATUS names the build and the wait", lines("STATUS ModManagerBase")[1])
     eq(#lines("WARN"), 0, "no WARN")
     restore()

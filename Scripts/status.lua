@@ -12,6 +12,7 @@
 --   Status.dependents(rows, row) -> { name, ... }   other folder rows that are on and list row's id in dependsOn
 --   Status.confirmNames(names, fmt) -> text          at most 5 names, then "AND <n> MORE"
 --   Status.differs(row, running) -> boolean        made for another game than the running one
+--   Status.usesCore(row) -> boolean                the row's dependsOn names core (only such a mod can be held or asked; story 49)
 --   Status.parsePolicy(reply) -> { class, decision, setting } | nil   core's unverified-state reply, fixed words only
 --   Status.alertKey(nucleusRow, running) -> key
 --   Status.cut(s, max) -> s                          at most max bytes, on a UTF-8 boundary
@@ -22,6 +23,7 @@ local Status = {}
 local CORE_FOLDER = "Nucleus"
 local SV = require(CORE_FOLDER:lower() .. ".semver") -- core's pure semver module (nucleus.semver), as modid in inventory.lua
 local Rows = require("rows") -- v2 story 13: a need in words (Rows.needText)
+local Inv = require("inventory") -- Inv.CORE_ID: core's mod id (story 49)
 
 Status.MAX_TIP = 512     -- core's tooltip cap (bytes)
 Status.MAX_SHOWN = 64    -- an id or a version inside a text (bytes)
@@ -69,6 +71,16 @@ function Status.parsePolicy(reply)
     if not (class and CLASSES[class] and DECISIONS[decision] and SETTINGS[setting]) then return nil end
     if rest ~= "" and rest:sub(1, 1) ~= " " then return nil end -- the setting is a whole word
     return { class = class, decision = decision, setting = setting }
+end
+
+-- Game update V8.3.3 story 49: core can hold or ask only a mod that connects to it, i.e. whose dependsOn names core's id.
+function Status.usesCore(row)
+    if type(row) ~= "table" then return false end
+    if row.usesCore == true then return true end -- set by the inventory before its dependency cap
+    for _, d in ipairs(type(row.deps) == "table" and row.deps or {}) do
+        if type(d) == "table" and d.id == Inv.CORE_ID then return true end
+    end
+    return false
 end
 
 -- The one line that says what core does with a mod made for another game, or nil (verified or unknown: nothing to say).
@@ -126,8 +138,12 @@ function Status.compute(rows, ctx)
             local b = buildTip(row, ctx.running, fmt)
             if b then
                 -- story 45: what core does with it (an off mod runs nothing, and core itself is never held)
-                local p = row.state ~= "off" and ctx.policy and ctx.policy[row.key] or nil
-                local pl = policyLine(p, fmt)
+                -- story 49: a mod that doesn't use core is never held or asked, so it says so instead
+                local pl
+                if row.state ~= "off" and row.key ~= CORE_FOLDER:lower() then
+                    if Status.usesCore(row) then pl = policyLine(ctx.policy and ctx.policy[row.key] or nil, fmt)
+                    elseif not row.depsWrong then pl = fmt("policyNone") end -- a wrong-typed dependsOn says nothing either way
+                end
                 st.kinds[#st.kinds + 1] = "build"; st.tips.build = tip(pl and { b, pl } or { b }); st.lines[#st.lines + 1] = b
                 if pl then st.lines[#st.lines + 1] = pl end
             end
