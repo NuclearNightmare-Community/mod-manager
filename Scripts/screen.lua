@@ -183,6 +183,33 @@ function Screen:closeAsk()
     if self.askWin and self.ui.screen.isOpen(self.askWin) then self.ui.screen.close(self.askWin) end
 end
 
+-- Game update V8.3.3 story 58: the FORGET MY ANSWER confirm, on top: one FORGET button bound to ask (an integer, the
+-- caller's number for this ask); checkForget(ask) says whether it is still the pending one; onForget(ask) is the click.
+-- BACK closes it (the caller's watch sees the close).
+function Screen:openForget(text, ask)
+    local ui = self.ui
+    text = cut(text, Screen.MAX_TEXT)
+    self.forgetWin = ui.screen.open{ id = "forget", theme = "nucleus" }
+    local target = math.type(ask) == "integer" and ask or nil
+    local check = target and function(a) return self.checkForget ~= nil and self.checkForget(a) == true end or nil
+    if not self.forgetMade then
+        local function at() return { screen = self.forgetWin, corner = "top-left", gap = "normal" } end
+        self.forgetText = ui.text.create{ id = "forget.text", text = text, place = at(), style = { font = "body" } }
+        self.forgetSpec = { id = "forget.ok", label = self:str("forget"), place = at(), target = target, check = check,
+            onClick = function(_, a) if self.onForget then self.onForget(a) end end }
+        ui.button.create(self.forgetSpec)
+        self.forgetMade = true
+    else
+        ui.text.set(self.forgetText, text)
+        self.forgetSpec.target, self.forgetSpec.check = target, check
+        ui.button.create(self.forgetSpec)
+    end
+    return self.forgetWin
+end
+function Screen:closeForget()
+    if self.forgetWin and self.ui.screen.isOpen(self.forgetWin) then self.ui.screen.close(self.forgetWin) end
+end
+
 function Screen:openAlert(text)
     local ui = self.ui
     text = cut(text, Screen.MAX_TEXT)

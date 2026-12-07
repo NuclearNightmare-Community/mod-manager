@@ -27,6 +27,8 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     turnedOffAsk = "Turned off: made for %s, you chose KEEP IT OFF.",
     waitingAsk = "Waiting for your answer: Mod Manager asks when it opens.",
     runAnyway = "RUN ANYWAY", runIt = "RUN IT", keepOff = "KEEP IT OFF",
+    forgetAnswer = "FORGET MY ANSWER", forget = "FORGET", forgetText = "Forget your answer for %s? You are asked about it again.",
+    forgotten = "Forgot your answer for %s: you are asked again", couldNotForget = "Could not forget the answer",
     askText = "%s was made for %s. You are running %s. Nobody has verified it on this game, so it may not work.\n\nRun it anyway? Your answer is kept for this game version.",
     needsMissing = "Needs %s", needsOff = "Needs %s", needsVersion = "Needs %s",
     turnsOn = "Turns on after a restart", turnsOff = "Turns off after a restart", settingRestart = "A setting applies after a restart",
@@ -125,7 +127,7 @@ local CAPS = { manage = true, eyebrow = true, configureEyebrow = true, change = 
     configure = true, turnOff = true, quit = true, restart = true, details = true, refresh = true, install = true,
     update = true, review = true, updateTo = true, uninstall = true, tabInstalled = true, tabBrowse = true, turnOn = true,
     hideDetails = true, showDetails = true, search = true, tabs = true, fullText = true, pauseMods = true, resumeMods = true,
-    modsPaused = true, updateAll = true, undo = true, runAnyway = true, runIt = true, keepOff = true }
+    modsPaused = true, updateAll = true, undo = true, runAnyway = true, runIt = true, keepOff = true, forgetAnswer = true, forget = true }
 local TITLE = { title = true, revokedTitle = true, installTitle = true, updateTitle = true, uninstallTitle = true,
     updateAllTitle = true, version = true, category = true, scopeFilter = true, forFilter = true, showFilter = true,
     scopeLabel = true, whoNeedsCaption = true, needsHeading = true, nucleus = true, gameBuild = true, all = true,

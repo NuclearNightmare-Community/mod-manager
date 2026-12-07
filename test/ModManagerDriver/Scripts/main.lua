@@ -4141,6 +4141,26 @@ local function buildAlert()
         check(on, "ALERTCHIP the focused TURN OFF shows the focus look (%s)", tostring(what))
     end)
     shot("mm-alert-keys")
+    -- game update V8.3.3 story 58: the answer RUN IT wrote is forgotten from the panel (core never saw that line: Mod Manager removes it)
+    step("alert: forget shown", function()
+        check(shownW(dpAct("dp.fg")),
+            "FORGETSHOWN FORGET MY ANSWER is on the panel of %s, which has a remembered answer", DEP)
+    end)
+    shot("mm-alert-forget")
+    clickOn("FORGET MY ANSWER", function() return dpAct("dp.fg") end)
+    waitFor("the forget window", function() return screenOf("forget") ~= nil end, 20)
+    clickOn("FORGET", function() local _, c = screenOf("forget") return childTagged(c, "forget.ok") end)
+    waitFor("the forget closed", function() return screenOf("forget") == nil end, 10)
+    settle(1)
+    step("alert: forgotten", function()
+        local f = ANSWERS_BEFORE and io.open(ANSWERS_BEFORE.path, "rb")
+        local text = f and f:read("*a") or ""
+        if f then f:close() end
+        check(screenOf("forget") == nil and text:find("^ModManagerDep ") == nil and text:find("\nModManagerDep ") == nil,
+            "FORGETDONE FORGET closed the window and no line of %s is left in unverified.txt (%s)", DEP, text:gsub("\n", " | "))
+        check(not shownW(dpAct("dp.fg")), "FORGETGONE the FORGET MY ANSWER button is gone")
+    end)
+    shot("mm-alert-forgotten")
     step("alert: answers restored", function()
         local b = ANSWERS_BEFORE
         if not b then return end

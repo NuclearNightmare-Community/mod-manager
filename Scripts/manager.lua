@@ -32,7 +32,7 @@
 -- session (m.iconBad) and every element showing it goes back to the letter tile. Logs ICON show <row|panel> <id>
 -- as=<icon|letter> and ICON failed <id> <reason>, only on change and for at most MAX_ICON_LOGS ids.
 -- Callbacks the caller sets (each runs after core's hook, through defer): onInstall(id) (INSTALL or UPDATE),
--- onUpdateAll(ids) (UPDATE ALL), onUninstall(id), onConfigure(invKey), onToggle(invKey), onRevoked(id) (DETAILS on a
+-- onUpdateAll(ids) (UPDATE ALL), onUninstall(id), onConfigure(invKey), onToggle(invKey), onForget(invKey) (FORGET MY ANSWER, story 58), onRevoked(id) (DETAILS on a
 -- revoked row: the revoked window), onRefresh(), onQuit(), onRestart(), onPause() (PAUSE MODS), onEnable() (RESUME
 -- MODS), onBeforeTab(tab) -> data | nil (before a switch fills), onTab(tab) (after it), onFilled(tab, shown, matched,
 -- total, all) (after every fill), onDetails(item, lines) (DETAILS showed the panel); defer(what, fn); after(ms, what, fn)
@@ -499,6 +499,10 @@ function Manager:buildPanel()
     p.togSpec, p.tog = act("dp.tog", "turnOff", function(it)
         info(self, "ACTION toggle %s", Catalog.token(it.logId))
         if self.onToggle and it.inv then self.onToggle(it.inv.key) end
+    end)
+    p.fgSpec, p.fg = act("dp.fg", "forgetAnswer", function(it)
+        info(self, "ACTION forget %s", Catalog.token(it.logId))
+        if self.onForget and it.inv then self.onForget(it.inv.key) end
     end)
     p.unSpec, p.un = act("dp.un", "uninstall", function(it)
         info(self, "ACTION uninstall %s", Catalog.token(it.logId))
@@ -1184,13 +1188,16 @@ function Manager:fillPanel()
     if it and it.inv and it.inv.policyOff == true and not on then label = self:str("runAnyway") end
     local tip = paused and self:str("pausedTip") or (kind == "fixed" and self:str("pakFixed")) or false
     btn("dp.tog", p.togSpec, p.tog, tog, label, { tooltip = tip })
+    -- game update V8.3.3 story 58: FORGET MY ANSWER on a mod with a remembered answer (row.answered, from main.lua)
+    local fg = it ~= nil and it.inv ~= nil and it.inv.answered == true
+    btn("dp.fg", p.fgSpec, p.fg, fg, self:str("forgetAnswer"))
     btn("dp.un", p.unSpec, p.un, un, self:str("uninstall"))
     -- disabled: INSTALL / UPDATE / UNINSTALL while a job runs; TURN OFF / ON on a pak-fixed row
     local function enable(k, h, e) if p.enabled[k] ~= e then ui.button.setEnabled(h, e); p.enabled[k] = e end end
     if act ~= nil then enable("inst", p.inst, not self.installing) end
     if un then enable("un", p.un, not self.installing) end
     if tog then enable("tog", p.tog, kind == "box" and not paused) end
-    self:show("row", "dp.acts", p.acts, act ~= nil or cfg or tog or un)
+    self:show("row", "dp.acts", p.acts, act ~= nil or cfg or tog or un or fg)
     -- the log: which mod the panel shows, and whether it is visible
     local sig = (it and Catalog.token(it.logId) or "none") .. " visible=" .. (self.panelShown and "1" or "0")
     if self.panelLogged ~= sig then self.panelLogged = sig; info(self, "PANEL %s", sig) end
@@ -1465,7 +1472,7 @@ function Manager:details(it)
     local l = self:fillPanel()
     if self.onDetails then self.onDetails(it, l and #l.desc or 0) end
     local p = self.p
-    for _, kh in ipairs({ { "dp.inst", p.inst }, { "dp.cfg", p.cfg }, { "dp.tog", p.tog }, { "dp.un", p.un } }) do
+    for _, kh in ipairs({ { "dp.inst", p.inst }, { "dp.cfg", p.cfg }, { "dp.tog", p.tog }, { "dp.fg", p.fg }, { "dp.un", p.un } }) do
         if self.vis[kh[1]] and self:focus(kh[2]) then break end
     end
 end

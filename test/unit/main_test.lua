@@ -3387,5 +3387,109 @@ do
     restore()
 end
 
+-- ---------------------------------------------------------------- game update V8.3.3 story 58: FORGET MY ANSWER
+do
+    local ANS = MODS .. "\\Nucleus\\unverified.txt"
+    local DEP = MJ.ModManagerDep:gsub("V8%.2%.3", "V8.1.0"):gsub("26601774", "26000000")
+    local KEY = "ModManagerDep vV8.2.3"
+    local function run58(answers, resetReply, setting)
+        boot{ files = { [ANS] = answers } }
+        W.files[MODS .. "\\ModManagerDep\\mod.json"] = DEP
+        local core = newCore()
+        local asked = {}
+        core.call = function(op, folder)
+            asked[#asked + 1] = op .. ":" .. tostring(folder)
+            if op == "unverified-reset" then
+                if resetReply then return resetReply(folder) end
+                return true, "forgot 0 " .. tostring(folder)
+            end
+            return true, "unverified run " .. (setting or "allow") .. " x"
+        end
+        connect(core)
+        core.ui.entries[1].onClick()
+        return core, core.ui, asked
+    end
+    local function nReset(asked) local n = 0 for _, a in ipairs(asked) do if a:find("^unverified%-reset") then n = n + 1 end end return n end
+
+    -- answered, core knows the line: the op is sent once, core drops it, the button is gone
+    local core, U, asked = run58(KEY .. "=run\n", function(f) W.files[ANS] = ""; return true, "forgot 1 " .. f end)
+    pick(U, "Mod Manager Dep")
+    ok(U.byId["dp.fg"].visible and U.byId["dp.fg"].label == "FORGET MY ANSWER", "story 58: the button shows on an answered mod")
+    U.click("dp.fg")
+    ok(U.open.forget, "story 58: the confirm window opens")
+    eq(nReset(asked), 0, "story 58: nothing sent before FORGET")
+    ok(U.byId["forget.text"].text:find("Forget your answer for Mod Manager Dep?", 1, true), "story 58: the confirm names the mod", U.byId["forget.text"].text)
+    U.click("forget.ok")
+    ok(not U.open.forget, "story 58: FORGET closes the window")
+    eq(nReset(asked), 1, "story 58: the op is sent once")
+    ok(not (W.files[ANS] or ""):find("ModManagerDep"), "story 58: no line of the folder is left")
+    ok(not U.byId["dp.fg"].visible, "story 58: the button is gone")
+    eq(U.byId.msg.text, "Forgot your answer for Mod Manager Dep: you are asked again", "story 58: the message")
+    eq(#lines("WARN"), 0, "story 58: no WARN")
+    restore()
+
+    -- several builds, core unaware (a line Mod Manager wrote): Mod Manager removes both, the others stay
+    core, U, asked = run58("ModManagerDep vV8.1.0=run\nmodmanagerdep vV9=off\nOther vV8.2.3=run\n")
+    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.click("forget.ok")
+    eq(W.files[ANS], "Other vV8.2.3=run\n", "story 58: both builds forgotten, a line of another mod kept")
+    ok(not U.byId["dp.fg"].visible, "story 58: the button is gone after Mod Manager's own removal")
+    eq(#badWrites(), 0, "story 58: only allowed paths written")
+    restore()
+
+    -- BACK: nothing sent, nothing written
+    core, U, asked = run58(KEY .. "=run\n")
+    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.back("forget")
+    eq(nReset(asked), 0, "story 58: BACK sends nothing"); eq(W.files[ANS], KEY .. "=run\n", "story 58: BACK writes nothing")
+    ok(U.byId["dp.fg"].visible, "story 58: BACK keeps the button")
+    restore()
+
+    -- core error: couldNotForget, nothing written, one WARN
+    core, U, asked = run58(KEY .. "=run\n", function() return nil, "err:unknown-op" end)
+    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.click("forget.ok")
+    eq(U.byId.msg.text, "Could not forget the answer", "story 58: a core error says so")
+    eq(W.files[ANS], KEY .. "=run\n", "story 58: a core error writes nothing")
+    eq(#lines("WARN FORGET MY ANSWER"), 1, "story 58: one WARN")
+    restore()
+    core, U = run58(KEY .. "=run\n", function() error("boom") end)
+    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.click("forget.ok")
+    eq(U.byId.msg.text, "Could not forget the answer", "story 58: a raising call says so")
+    eq(W.files[ANS], KEY .. "=run\n", "story 58: a raising call writes nothing")
+    restore()
+    core, U = run58(KEY .. "=run\n", function() return true, "forgot 1 SomethingElse" end)
+    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.click("forget.ok")
+    eq(U.byId.msg.text, "Could not forget the answer", "story 58: a reply for another folder doesn't count")
+    restore()
+
+    -- the removal cannot be written: WARN once, couldNotSave, the button stays
+    core, U, asked = run58(KEY .. "=run\n")
+    pick(U, "Mod Manager Dep"); U.click("dp.fg")
+    W.failWrite = "unverified%.txt"
+    U.click("forget.ok")
+    eq(U.byId.msg.text, "Could not save the change", "story 58: a failed removal says couldNotSave")
+    eq(#lines("WARN FORGET MY ANSWER: could not remove"), 1, "story 58: one WARN")
+    ok(U.byId["dp.fg"].visible, "story 58: the button stays")
+    restore()
+
+    -- no button: not answered, Nucleus, Mod Manager
+    core, U = run58("Other vV8.2.3=run\n")
+    pick(U, "Mod Manager Dep"); ok(not U.byId["dp.fg"].visible, "story 58: no button without an answer")
+    restore()
+    core, U = run58("Nucleus vV8.2.3=run\nModManager vV8.2.3=run\n")
+    pick(U, "Nucleus"); ok(not U.byId["dp.fg"].visible, "story 58: no button on Nucleus")
+    eq(#lines("WARN"), 0, "story 58: no WARN")
+    restore()
+
+    -- an older core: no module, no button
+    package.loaded["nucleus.unverified"] = nil
+    package.preload["nucleus.unverified"] = function() error("module 'nucleus.unverified' not found") end
+    boot{ files = { [ANS] = KEY .. "=run\n" } }
+    W.files[MODS .. "\\ModManagerDep\\mod.json"] = DEP
+    core = newCore(); core.call = function() return true, "unverified run allow x" end
+    connect(core); core.ui.entries[1].onClick(); U = core.ui
+    package.preload["nucleus.unverified"] = nil
+    pick(U, "Mod Manager Dep"); ok(not U.byId["dp.fg"].visible, "story 58: an older core: no button")
+    restore()
+end
+
 io.stdout:write(("main_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
