@@ -555,6 +555,18 @@ do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, l
     ok(U.byId["dp.tog"].visible and U.byId["dp.tog"].enabled == false and U.byId["dp.tog"].tooltip == "Blueprint mods can't be switched from the game yet", "pak: TURN OFF disabled, its tooltip")
     ok(U.byId["dp.cfg"].dimmed == true, "pak: CONFIGURE dimmed")
     ok(not U.byId["dp.un"].visible, "pak: no UNINSTALL")
+    -- game update V8.3.3 story 58: FORGET MY ANSWER only on a row with a remembered answer
+    ok(not U.byId["dp.fg"].visible, "story 58: no FORGET MY ANSWER without an answer")
+    m.onForget = function(k) got[#got + 1] = "forget:" .. k end
+    m.shown[2].inv.answered = true
+    m:focus(U.byId.m2.handle)
+    ok(U.byId["dp.fg"].visible and U.byId["dp.fg"].label == "FORGET MY ANSWER", "story 58: FORGET MY ANSWER on an answered row")
+    U.click("dp.fg")
+    eq(got[#got], "forget:hudclock", "story 58: the click gives the row's key")
+    m.shown[2].inv.answered = nil
+    m:focus(U.byId.m3.handle); m:focus(U.byId.m2.handle)
+    ok(not U.byId["dp.fg"].visible, "story 58: gone when the answer is")
+    got[#got] = nil
     -- installing: INSTALL / UPDATE / UNINSTALL disabled
     m:focus(U.byId.m1.handle)
     m:setInstalling(true)

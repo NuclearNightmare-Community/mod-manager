@@ -406,7 +406,7 @@ local function start(core)
     -- Game update V8.3.3 story 57: the unverified-versions setting applied by Mod Manager itself to mods that don't use
     -- Nucleus. mm = what this open read: the setting (from core's unverified-state reply) and the answers (core's
     -- Mods/Nucleus/unverified.txt); active only when both could be read, else everything here is inert.
-    local mm = { active = false, setting = nil, answers = {} }
+    local mm = { active = false, setting = nil, answers = {}, seen = {} } -- seen (story 58): lowercase folders with any line in the answers file
     local mmEnforce, mmAskNext, mmWriteAnswer, soon -- set below, after the toggle code
     local ANSWERS_FILE = "unverified.txt"
     local MAX_ASK_QUEUE = 32
@@ -415,6 +415,9 @@ local function start(core)
         local marks = {}
         for _, r in ipairs(rows) do
             r.policyOff = nil
+            -- story 58: a folder row (not core, not Mod Manager, not a pak) with a remembered answer: FORGET MY ANSWER
+            r.answered = (r.folder and not r.pakOnly and r.key ~= Inv.CORE_FOLDER:lower() and r.key ~= Inv.SELF_FOLDER:lower()
+                and mm.seen[r.folder:lower()] == true) or nil
             if mm.active and Status.eligible(r, session.running) then
                 local d = Status.heldBy(mm.setting, mm.answers[Unv.answerKey(r.folder, session.running)])
                 if r.state == "on" and d == "ask" then marks[r.key] = "wait"
@@ -653,11 +656,37 @@ local function start(core)
     -- it). Everything here is inert without that module, a readable answers file and a good reply.
     local function answersPath(paths) return paths.mods .. "\\" .. Inv.CORE_FOLDER .. "\\" .. ANSWERS_FILE end
 
-    -- Reads the setting and the answers for this open; mm.active says whether both came.
+    -- The answers file read and parsed (bounded, under pcall): map | nil, unreadable (the file is there but can't be read).
+    local function readAnswers(fs, paths)
+        local path = answersPath(paths)
+        local okE, exists = pcall(fs.exists, path)
+        if not okE then return nil, false end
+        if not exists then return {}, false end
+        local okR, text = pcall(fs.readFile, path, Unv.MAX_FILE)
+        if not (okR and type(text) == "string") then return nil, true end
+        local okA, map = pcall(Unv.parseAnswers, text)
+        if not (okA and type(map) == "table") then return nil, false end
+        return map, false
+    end
+    -- Story 58: the lowercase folders an answers map has lines for (keys are "<folder> <game>").
+    local function seenOf(map)
+        local seen = {}
+        for key in pairs(map) do
+            local f = type(key) == "string" and key:match("^(%S+) ") or nil
+            if f then seen[f:lower()] = true end
+        end
+        return seen
+    end
+
+    -- Reads the setting and the answers for this open; mm.active says whether both came. mm.seen (story 58) comes from the
+    -- file alone, whatever the setting reply says.
     local function mmRead(rows, fs, paths)
         local was = mm.active and mm.setting
-        mm.active, mm.setting, mm.answers = false, nil, {}
-        if not Unv or type(core.call) ~= "function" then return end
+        mm.active, mm.setting, mm.answers, mm.seen = false, nil, {}, {}
+        if not Unv then return end
+        local answers, unreadable = readAnswers(fs, paths)
+        if answers then mm.seen = seenOf(answers) end
+        if type(core.call) ~= "function" then return end
         local probe
         for _, r in ipairs(rows) do
             if Status.eligible(r, session.running) then probe = r break end
@@ -666,20 +695,10 @@ local function start(core)
         local okP, okC, reply = pcall(core.call, "unverified-state", probe.folder)
         local p = okP and okC == true and Status.parsePolicy(reply) or nil
         if not p then return end
-        local path = answersPath(paths)
-        local answers = {}
-        local okE, exists = pcall(fs.exists, path)
-        if not okE then return end
-        if exists then
-            local okR, text = pcall(fs.readFile, path, Unv.MAX_FILE)
-            if not (okR and type(text) == "string") then
-                warnOnce("answers-read", "Mods/%s/%s could not be read; the setting is not applied to mods that don't use %s", Inv.CORE_FOLDER, ANSWERS_FILE, Inv.CORE_FOLDER)
-                return
-            end
-            local okA, map = pcall(Unv.parseAnswers, text)
-            if not (okA and type(map) == "table") then return end
-            answers = map
+        if unreadable then
+            warnOnce("answers-read", "Mods/%s/%s could not be read; the setting is not applied to mods that don't use %s", Inv.CORE_FOLDER, ANSWERS_FILE, Inv.CORE_FOLDER)
         end
+        if not answers then return end
         mm.active, mm.setting, mm.answers = true, p.setting, answers
         if was ~= p.setting then log.info("UNVERIFIED setting %s", p.setting) end
     end
@@ -704,6 +723,7 @@ local function start(core)
         local okW, errW = Files.atomicWrite(fs, path, Unv.encodeAnswers(map))
         if not okW then return nil, errW end
         mm.answers[key] = value
+        mm.seen[folder:lower()] = true
         return true
     end
 
@@ -876,6 +896,83 @@ local function start(core)
             pcall(mgr.setMessage, mgr, fmt("couldNotSave"))
         end)
     end
+    -- ---------------------------------------------------------------- game update V8.3.3 story 58: FORGET MY ANSWER
+    -- The details panel's button asks first (FORGET / BACK, bound to the ask's number like the story 57 ask window). FORGET
+    -- sends core's unverified-reset op for the folder; core forgets only the answers it loaded at its start, so the file is
+    -- read again and any line of that folder still in it (one Mod Manager wrote this session) is removed here.
+    local forget, forgetSeq = nil, 0 -- { n, folder, key } while the forget window shows
+    local function validFolder(f) return type(f) == "string" and #f >= 1 and #f <= 64 and f:match("^[A-Za-z0-9_-]+$") ~= nil end
+    -- Drops every line of folder (any game build, case-insensitive) from the answers file: true | nil, why. Writes only
+    -- when a line of that folder is in it.
+    local function dropAnswers(fs, paths, folder)
+        local map = readAnswers(fs, paths)
+        if not map then return nil, ANSWERS_FILE .. " could not be read" end
+        local want, drop = folder:lower(), {}
+        for key in pairs(map) do
+            local f = key:match("^(%S+) ")
+            if f and f:lower() == want then drop[#drop + 1] = key end
+        end
+        if #drop == 0 then return true end
+        for _, key in ipairs(drop) do map[key] = nil end
+        return Files.atomicWrite(fs, answersPath(paths), Unv.encodeAnswers(map))
+    end
+    local function onForgetOpen(key)
+        local _, row = invOf(key)
+        if not row then mgr:setMessage(fmt("modListChanged")) return end
+        if row.answered ~= true or forget then return end
+        forgetSeq = forgetSeq + 1
+        local f = { n = forgetSeq, folder = row.folder, key = row.key }
+        forget = f
+        local okO, errO = pcall(view.openForget, view, fmt("forgetText", Screen.clean(row.name, 64)), f.n)
+        if not okO then forget = nil error(errO, 0) end -- no window: nothing pending (guard logs it and shows couldNotForget)
+        log.info("FORGET ask %s", row.folder)
+    end
+    mgr.onForget = function(key)
+        if not guard("FORGET MY ANSWER", onForgetOpen, key) then pcall(mgr.setMessage, mgr, fmt("couldNotForget")) end
+    end
+    view.checkForget = function(n) return forget ~= nil and forget.n == n end
+    view.onForget = function(n)
+        local f0 = forget
+        if n ~= nil and (f0 == nil or f0.n ~= n) then return end
+        soon("FORGET", function()
+            if forget ~= f0 or not f0 then return end
+            forget = nil -- before the close: the watch below must not read it as BACK
+            view:closeForget()
+            local _, row = invOf(f0.key)
+            if not row then mgr:setMessage(fmt("modListChanged")) return end
+            if not validFolder(row.folder) then
+                warnOnce("forget-name:" .. f0.key, "FORGET MY ANSWER: the folder name %s is not one Nucleus accepts; nothing sent", Screen.clean(tostring(row.folder), 64))
+                mgr:setMessage(fmt("couldNotForget"))
+                return
+            end
+            local fs, paths = gameFs()
+            if not (fs and Unv and type(core.call) == "function") then mgr:setMessage(fmt("couldNotForget")) return end
+            local okP, okC, reply = pcall(core.call, "unverified-reset", row.folder)
+            local n, name
+            if okP and okC == true and type(reply) == "string" and #reply <= 512 then n, name = reply:match("^forgot (%d+) (.+)$") end
+            if not n or name ~= row.folder then
+                warnOnce("forget:" .. row.folder, "FORGET MY ANSWER: %s could not be forgotten (%s)", row.folder,
+                    Screen.clean(tostring(okP and (okC == true and reply or okC) or okC), 64))
+                mgr:setMessage(fmt("couldNotForget"))
+                return
+            end
+            local okC, okD, errD = pcall(dropAnswers, fs, paths, row.folder)
+            if not okC then okD, errD = nil, tostring(okD):match("^[^\n]*") end
+            pcall(mmRead, view.data or {}, fs, paths)
+            if not okD then
+                warnOnce("forget-save:" .. row.folder, "FORGET MY ANSWER: could not remove the answer for %s from %s: %s", row.folder, ANSWERS_FILE, tostring(errD))
+                refresh()
+                mgr:setMessage(fmt("couldNotSave"))
+                return
+            end
+            log.info("FORGET %s core forgot %s", row.folder, n)
+            refresh()
+            mgr:setMessage(fmt("forgotten", Screen.clean(row.name, 64)))
+        end, function()
+            pcall(mgr.setMessage, mgr, fmt("couldNotForget"))
+        end)
+    end
+
     -- Any other close of the confirm window (BACK, Escape, a parent closed, the menu lost): nothing is written.
     local okW, errW = pcall(ui.screen.watch, function(_, info)
         -- story 57: the ask window closed with BACK (or lost): nothing recorded, asked again at the next open, no more asks now
@@ -883,6 +980,11 @@ local function start(core)
             log.info("ASK %s cancelled (%s)", ask.folder, tostring(info.reason or info.event))
             ask = nil
             session.askQueue = {}
+        end
+        -- story 58: the forget window closed with BACK (or lost): nothing sent, nothing written
+        if type(info) == "table" and info.id == "forget" and info.event ~= "opened" and forget then
+            log.info("FORGET %s cancelled (%s)", forget.folder, tostring(info.reason or info.event))
+            forget = nil
         end
         -- story 57: the Nucleus build alert is closed: the asks that waited for it
         if type(info) == "table" and info.id == "alert" and info.event ~= "opened" and session.askWait then

@@ -44,6 +44,12 @@ S.TABLES = {
         askText = "%s was made for %s. You are running %s. Nobody has verified it on this game, so it may not work.\n\nRun it anyway? Your answer is kept for this game version.",
         runIt = "RUN IT",
         keepOff = "KEEP IT OFF",
+        -- game update V8.3.3 story 58: the per-mod FORGET MY ANSWER button (details panel) and its confirm window
+        forgetAnswer = "FORGET MY ANSWER",
+        forgetText = "Forget your answer for %s? You are asked about it again.",
+        forget = "FORGET",
+        forgotten = "Forgot your answer for %s: you are asked again",
+        couldNotForget = "Could not forget the answer",
         -- the dependency icon's lines (v2 story 13: each takes rows.lua's needText, the need in words)
         needsMissing = "Needs %s", needsOff = "Needs %s", needsVersion = "Needs %s",
         turnsOn = "Turns on after a restart",        -- the restart icon's lines

@@ -312,6 +312,26 @@ do -- Game update V8.3.3 story 57: the ask window (RUN IT / KEEP IT OFF), both b
     ok(#U.byId["ask.text"].text <= Screen.MAX_TEXT, "ask: the text is cut to core's cap")
 end
 
+do -- Game update V8.3.3 story 58: the forget confirm (one FORGET button bound to the ask)
+    local U = FakeUi.new()
+    local v = Screen.new(U, S)
+    local pending, got = 1, {}
+    v.checkForget = function(a) return a == pending end
+    v.onForget = function(a) got[#got + 1] = a end
+    v:openForget("Forget X?", 1)
+    ok(U.open.forget, "forget: the window opens")
+    eq(U.byId["forget.ok"].label, "FORGET", "forget: FORGET")
+    ok(U.click("forget.ok") and got[1] == 1, "forget: the click carries the ask number")
+    pending = 2
+    ok(not U.click("forget.ok"), "forget: a gone ask is refused"); eq(#got, 1, "forget: nothing ran")
+    v:openForget("Z", 2)
+    ok(U.click("forget.ok") and got[2] == 2 and U.byId["forget.text"].text == "Z", "forget: the next ask rebinds")
+    v:closeForget()
+    ok(not U.open.forget, "forget: closed")
+    v:openForget(string.rep("x", 400), 3)
+    ok(#U.byId["forget.text"].text <= Screen.MAX_TEXT, "forget: the text is cut to core's cap")
+end
+
 do -- Story 27 (bound actions): the revoked window's buttons are bound to the mod id the row was filled for.
     local U = FakeUi.new()
     local v = Screen.new(U, S)

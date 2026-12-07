@@ -296,7 +296,7 @@ $expect = @{
         "#1|\[$M\] ASK ModManagerDep\s*$"
         "#1|\[$M\] ASK ModManagerDep answered run\s*$"
         "!\[$M\] UNVERIFIED ModManagerDep turned off"
-        "\[$D\] OK ASKSHOWN ", "\[$D\] OK ASKBUTTONS ", "\[$D\] OK ASKANSWER ", "\[$D\] ALERTANSWERS unverified.txt put back "
+        "\[$D\] OK ASKSHOWN ", "\[$D\] OK ASKBUTTONS ", "\[$D\] OK ASKANSWER ", "\[$D\] OK FORGETSHOWN ", "\[$D\] OK FORGETDONE ", "\[$D\] OK FORGETGONE ", "#1|\[$M\] FORGET ModManagerDep core forgot \d+\s*$", "\[$D\] ALERTANSWERS unverified.txt put back "
     )
     # Mod Manager v2 story 4: Browse against the live catalog (VM).
     'browse' = $running + @(
