@@ -36,6 +36,14 @@ S.TABLES = {
         policyOff = "Held back: you chose KEEP IT OFF for this game version.",
         policyAsk = "Waiting for your answer: Nucleus asks on the title menu.",
         policyNone = "Runs regardless: this mod doesn't use Nucleus, so the setting doesn't apply.", -- story 49: no dependsOn on core
+        -- game update V8.3.3 story 57: Mod Manager applies the setting to mods that don't use Nucleus (mods.txt, at its open)
+        turnedOffBlock = "Turned off: made for %s, setting Block.",
+        turnedOffAsk = "Turned off: made for %s, you chose KEEP IT OFF.",
+        waitingAsk = "Waiting for your answer: Mod Manager asks when it opens.",
+        runAnyway = "RUN ANYWAY",
+        askText = "%s was made for %s. You are running %s. Nobody has verified it on this game, so it may not work.\n\nRun it anyway? Your answer is kept for this game version.",
+        runIt = "RUN IT",
+        keepOff = "KEEP IT OFF",
         -- the dependency icon's lines (v2 story 13: each takes rows.lua's needText, the need in words)
         needsMissing = "Needs %s", needsOff = "Needs %s", needsVersion = "Needs %s",
         turnsOn = "Turns on after a restart",        -- the restart icon's lines

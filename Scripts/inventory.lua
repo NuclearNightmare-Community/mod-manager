@@ -11,6 +11,7 @@
 --              id | nil (mod.json id, normalized), deps = { { id, need | nil }, ... } (every dependsOn entry whose id
 --              normalizes; bare "nucleus" is core's legacy alias), enabledTxt (Mods/<F>/enabled.txt exists),
 --              gameVersion | nil, gameBuild | nil, scope = "host" | "client" | "host-plus" | "both" | "unknown",
+--              gameUnverified (story 57: mod.json game.unverified is "allow"),
 --              usesCore (game update story 49: dependsOn names core, even past the MAX_DEPS cap), depsWrong (dependsOn wrong-typed),
 --              floor | nil (v2 story 13: mod.json compat.floor as text; core's says the oldest need it still serves),
 --              map | nil (map mods v1 story 1: mod.json's "map" block, { name = <the name shown in the MAP choice>,
@@ -208,6 +209,7 @@ local function readManifest(fs, modsDir, folder, warn)
             local parts = {}
             local gv, gb = I.dataText(m.game.version), I.dataText(m.game.build)
             out.gameVersion, out.gameBuild = gv, gb
+            out.gameUnverified = m.game.unverified == "allow" or nil -- story 57: the author vouches it keeps working
             if m.game.version ~= nil and not gv then wrong[#wrong + 1] = "game.version" end
             if m.game.build ~= nil and not gb then wrong[#wrong + 1] = "game.build" end
             parts[#parts + 1] = gv
@@ -316,7 +318,7 @@ function I.scan(fs, paths)
                 pakOnly = false, state = state, settings = m.settings == true, need = m.need, build = m.build, paks = {},
                 pakDirs = {}, id = m.id, deps = m.deps or {}, enabledTxt = enabledTxt, gameVersion = m.gameVersion,
                 gameBuild = m.gameBuild, scope = m.scope or "unknown", floor = m.floor, map = m.map,
-                usesCore = m.usesCore == true, depsWrong = m.depsWrong == true }
+                usesCore = m.usesCore == true, depsWrong = m.depsWrong == true, gameUnverified = m.gameUnverified == true }
             rows[#rows + 1] = row
             byKey[lower] = row
         end

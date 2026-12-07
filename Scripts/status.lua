@@ -14,6 +14,12 @@
 --   Status.differs(row, running) -> boolean        made for another game than the running one
 --   Status.usesCore(row) -> boolean                the row's dependsOn names core (only such a mod can be held or asked; story 49)
 --   Status.parsePolicy(reply) -> { class, decision, setting } | nil   core's unverified-state reply, fixed words only
+--   Status.heldBy(setting, answer) -> "run" | "hold" | "ask"   story 57: core's decision table for an unverified mod (setting
+--                                                   ask | allow | block, answer run | off | nil), for the mods core can't reach
+--   Status.eligible(row, running) -> boolean       story 57: a folder row with a mod.json made for another game, no opt-in
+--                                                   (game.unverified), not using Nucleus, not Nucleus or Mod Manager (on or off)
+--   ctx.mmPolicy = { [key] = "wait" | "block" | "ask" }   story 57: Mod Manager's own handling of a row (waiting for the
+--                                                   answer; turned off for setting Block; turned off by the answer KEEP IT OFF)
 --   Status.alertKey(nucleusRow, running) -> key
 --   Status.cut(s, max) -> s                          at most max bytes, on a UTF-8 boundary
 --
@@ -83,6 +89,25 @@ function Status.usesCore(row)
     return false
 end
 
+-- Game update V8.3.3 story 57: core's table (lua/pkg/unverified.lua, decide) for class "unverified".
+function Status.heldBy(setting, answer)
+    if setting == "allow" then return "run" end
+    if setting == "block" then return answer == "run" and "run" or "hold" end
+    if setting ~= "ask" then return "run" end
+    if answer == "run" then return "run" end
+    if answer == "off" then return "hold" end
+    return "ask"
+end
+
+-- A row Mod Manager (not core) applies the setting to. Whether it is on is the caller's question.
+function Status.eligible(row, running)
+    if type(row) ~= "table" or not row.folder or row.pakOnly then return false end
+    if row.key == CORE_FOLDER:lower() or row.key == Inv.SELF_FOLDER:lower() then return false end
+    if row.state == "locked" or row.gameUnverified == true or row.depsWrong then return false end
+    if Status.usesCore(row) then return false end
+    return Status.differs(row, running)
+end
+
 -- The one line that says what core does with a mod made for another game, or nil (verified or unknown: nothing to say).
 local function policyLine(p, fmt)
     if type(p) ~= "table" or (p.class ~= "unverified" and p.class ~= "opted-in") then return nil end
@@ -140,7 +165,12 @@ function Status.compute(rows, ctx)
                 -- story 45: what core does with it (an off mod runs nothing, and core itself is never held)
                 -- story 49: a mod that doesn't use core is never held or asked, so it says so instead
                 local pl
-                if row.state ~= "off" and row.key ~= CORE_FOLDER:lower() then
+                local mk = ctx.mmPolicy and ctx.mmPolicy[row.key]
+                if mk and row.key ~= CORE_FOLDER:lower() then
+                    -- story 57: Mod Manager applies the setting to this mod itself
+                    if mk == "wait" then pl = fmt("waitingAsk")
+                    else pl = fmt(mk == "block" and "turnedOffBlock" or "turnedOffAsk", shown(row.gameBuild or row.gameVersion or "-")) end
+                elseif row.state ~= "off" and row.key ~= CORE_FOLDER:lower() then
                     if Status.usesCore(row) then pl = policyLine(ctx.policy and ctx.policy[row.key] or nil, fmt)
                     elseif not row.depsWrong then pl = fmt("policyNone") end -- a wrong-typed dependsOn says nothing either way
                 end

@@ -289,9 +289,14 @@ $expect = @{
         # game update story 45: ModManagerBase (on, made for V8.2.3 / 1000001) is asked of core once; its STATUS adds the policy line
         "#1|\[$M\] POLICY ModManagerBase unverified ask ask\s*$"
         "\[$M\] STATUS ModManagerBase build \| Made for game V8\.2\.3 \(build 1000001\)\. This game: .* / Waiting for your answer: Nucleus asks on the title menu\.\s*$"
-        # game update story 49: ModManagerDep (made for the same other game, but its dependsOn doesn't name core) is never asked and says so
-        "\[$M\] STATUS ModManagerDep build \| Made for game V8\.2\.3 \(build 1000001\)\. This game: .* / Runs regardless: this mod doesn't use Nucleus, so the setting doesn't apply\.\s*$"
+        # game update story 49: ModManagerDep (made for the same other game, but its dependsOn doesn't name core) is never asked of core
+        # game update story 57: Mod Manager applies the setting (Ask, the default) to it itself: waits for the answer, asks after the alert, RUN IT
+        "\[$M\] STATUS ModManagerDep build \| Made for game V8\.2\.3 \(build 1000001\)\. This game: .* / Waiting for your answer: Mod Manager asks when it opens\.\s*$"
         "!\[$M\] POLICY ModManagerDep "
+        "#1|\[$M\] ASK ModManagerDep\s*$"
+        "#1|\[$M\] ASK ModManagerDep answered run\s*$"
+        "!\[$M\] UNVERIFIED ModManagerDep turned off"
+        "\[$D\] OK ASKSHOWN ", "\[$D\] OK ASKBUTTONS ", "\[$D\] OK ASKANSWER ", "\[$D\] ALERTANSWERS unverified.txt put back "
     )
     # Mod Manager v2 story 4: Browse against the live catalog (VM).
     'browse' = $running + @(

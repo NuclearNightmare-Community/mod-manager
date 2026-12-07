@@ -1180,6 +1180,8 @@ function Manager:fillPanel()
     local paused = it ~= nil and it.paused == true
     local sk = it and it.inv and Rows.stateColumn(it)
     local label = (sk == "onAfter" or sk == "offAfter") and self:str("undo") or self:str(on and "turnOff" or "turnOn")
+    -- game update V8.3.3 story 57: a mod turned off for the unverified-versions setting is turned on by RUN ANYWAY
+    if it and it.inv and it.inv.policyOff == true and not on then label = self:str("runAnyway") end
     local tip = paused and self:str("pausedTip") or (kind == "fixed" and self:str("pakFixed")) or false
     btn("dp.tog", p.togSpec, p.tog, tog, label, { tooltip = tip })
     btn("dp.un", p.unSpec, p.un, un, self:str("uninstall"))

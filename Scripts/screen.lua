@@ -5,6 +5,7 @@
 --   local view = Screen.new(ui, strings)
 --   view.data = <inventory rows>; view.size = { w, h } (the layout size; the dialogs' list sizes)
 --   view:openConfirm(text)            the confirm window (TURN OFF), on top; view:closeConfirm()
+--   view:openAsk(text, ask)           story 57: the RUN IT / KEEP IT OFF window; view:closeAsk(); callbacks onAsk(answer, ask), checkAsk(ask)
 --   view:openAlert(text)              the alert window (BACK only), on top
 --   view:openConfigure(n, settings)   the Configure window for row n of view.data, on top; settings = describe's list
 --                                     ({} for none)
@@ -148,6 +149,38 @@ function Screen:openConfirm(text, ask)
 end
 function Screen:closeConfirm()
     if self.confirmWin and self.ui.screen.isOpen(self.confirmWin) then self.ui.screen.close(self.confirmWin) end
+end
+
+-- Game update V8.3.3 story 57: the ask window for a mod that doesn't use Nucleus (RUN IT / KEEP IT OFF), on top. Both
+-- buttons are bound to ask (an integer, the caller's number for this ask); checkAsk(ask) says whether it is still the
+-- pending one. onAsk(answer, ask) with answer "run" | "off". BACK closes it (the caller's watch sees the close).
+function Screen:openAsk(text, ask)
+    local ui = self.ui
+    text = cut(text, Screen.MAX_TEXT)
+    self.askWin = ui.screen.open{ id = "ask", theme = "nucleus" }
+    local function at() return { screen = self.askWin, corner = "top-left", gap = "normal" } end
+    local target = math.type(ask) == "integer" and ask or nil
+    local check = target and function(a) return self.checkAsk ~= nil and self.checkAsk(a) == true end or nil
+    if not self.askMade then
+        self.askText = ui.text.create{ id = "ask.text", text = text, place = at(), style = { font = "body" } }
+        self.askRunSpec = { id = "ask.run", label = self:str("runIt"), place = at(), target = target, check = check,
+            onClick = function(_, a) if self.onAsk then self.onAsk("run", a) end end }
+        self.askOffSpec = { id = "ask.off", label = self:str("keepOff"), place = at(), target = target, check = check,
+            onClick = function(_, a) if self.onAsk then self.onAsk("off", a) end end }
+        ui.button.create(self.askRunSpec)
+        ui.button.create(self.askOffSpec)
+        self.askMade = true
+    else
+        ui.text.set(self.askText, text)
+        for _, spec in ipairs({ self.askRunSpec, self.askOffSpec }) do
+            spec.target, spec.check = target, check
+            ui.button.create(spec)
+        end
+    end
+    return self.askWin
+end
+function Screen:closeAsk()
+    if self.askWin and self.ui.screen.isOpen(self.askWin) then self.ui.screen.close(self.askWin) end
 end
 
 function Screen:openAlert(text)

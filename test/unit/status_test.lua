@@ -219,5 +219,40 @@ do -- game update V8.3.3 story 45: core's unverified-state reply (strict words) 
         and not Status.differs({}, RUN) and not Status.differs({ gameVersion = "V1" }, nil), "differs: build wins when both known, version else, nothing known = no")
 end
 
+-- game update V8.3.3 story 57: the decision table and who Mod Manager applies it to
+do
+    local H = Status.heldBy
+    eq(H("allow", nil), "run", "heldBy allow"); eq(H("allow", "off"), "run", "heldBy allow ignores an off answer")
+    eq(H("block", nil), "hold", "heldBy block, no answer"); eq(H("block", "off"), "hold", "heldBy block, off"); eq(H("block", "run"), "run", "heldBy block, run")
+    eq(H("ask", nil), "ask", "heldBy ask, no answer"); eq(H("ask", "off"), "hold", "heldBy ask, off"); eq(H("ask", "run"), "run", "heldBy ask, run")
+    eq(H("nonsense", nil), "run", "heldBy: an unknown setting holds nothing")
+    local OTHER = { version = "V8.2.3", build = nil }
+    local function dep(t)
+        local r = row{ folder = "Foo", gv = "V8.1.0", gb = "1" }
+        for k, v in pairs(t or {}) do r[k] = v end
+        return r
+    end
+    ok(Status.eligible(dep(), OTHER), "eligible: another game, no core, no opt-in")
+    ok(not Status.eligible(dep{ gameUnverified = true }, OTHER), "not eligible: opted in")
+    ok(not Status.eligible(dep{ usesCore = true }, OTHER), "not eligible: uses Nucleus")
+    ok(not Status.eligible(dep{ depsWrong = true }, OTHER), "not eligible: wrong-typed dependsOn")
+    ok(not Status.eligible(dep{ gameVersion = "V8.2.3", gameBuild = nil }, OTHER), "not eligible: the same game")
+    ok(not Status.eligible(dep{ gameVersion = false, gameBuild = false }, OTHER), "not eligible: nothing known")
+    ok(not Status.eligible(dep{ pakOnly = true, folder = nil }, OTHER), "not eligible: a pak-only row")
+    ok(not Status.eligible(row{ folder = "Nucleus", gv = "V1" }, OTHER) and not Status.eligible(row{ folder = "ModManager", gv = "V1" }, OTHER), "not eligible: Nucleus, Mod Manager")
+    ok(Status.eligible(dep{ state = "off" }, OTHER), "eligible does not look at on/off")
+    -- the marks give the row's line
+    local r = { dep() }
+    local st = Status.compute(r, { baseline = {}, running = OTHER, fmt = fmt, mmPolicy = { foo = "wait" } }).foo
+    ok(st.tips.build:find("Waiting for your answer: Mod Manager asks when it opens.", 1, true) and not st.tips.build:find("Runs regardless", 1, true), "wait: the waiting line replaces Runs regardless")
+    r[1].state = "off"
+    st = Status.compute(r, { baseline = {}, running = OTHER, fmt = fmt, mmPolicy = { foo = "block" } }).foo
+    ok(st.tips.build:find("Turned off: made for 1, setting Block.", 1, true), "block: the turned-off line (an off row says it too)", st.tips.build)
+    st = Status.compute(r, { baseline = {}, running = OTHER, fmt = fmt, mmPolicy = { foo = "ask" } }).foo
+    ok(st.tips.build:find("Turned off: made for 1, you chose KEEP IT OFF.", 1, true), "ask: the answered-off line")
+    st = Status.compute(r, { baseline = {}, running = OTHER, fmt = fmt }).foo
+    ok(not st.tips.build:find("Turned off", 1, true), "no mark: no line (an off row has no policy line)")
+end
+
 io.stdout:write(("status_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
