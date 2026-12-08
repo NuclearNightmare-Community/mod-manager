@@ -4,6 +4,6 @@
   "displayName": "Mod Manager Base",
   "version": "1.0.0",
   "scope": "host",
-  "game": { "version": "V8.3.3", "build": "27145386" },
+  "game": { "version": "V8.3.4", "build": "27195472" },
   "dependsOn": [ { "id": "nuclearnightmare-community.nucleus", "version": ">=0.12.0" } ]
 }
