@@ -4,6 +4,10 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+### Verified
+
+- Game update V8.3.4 story 6: verified on V8.3.4 (build 27195472): `mod.json` `game` now names it, after the `screen` scenario passed on the VM. The scenario's fixtures (`test/ModManagerBase`, `ModManagerDep`, `ModManagerLong`) name V8.3.4 too: while they named V8.3.3 the screen scenario failed on V8.3.4 (14 of 217 checks: the open found the RUN IT / KEEP IT OFF ask for Dep above the main window, so the title block was collapsed and the focus was on the ask). The fixtures must follow the game build at every game update. For players: Mod Manager is verified on game V8.3.4.
+
 ### Added
 
 - Game update story 58: a FORGET MY ANSWER button in the details panel of a mod that has a remembered RUN IT / KEEP IT OFF answer (any line for its folder in `Mods/Nucleus/unverified.txt`, any game build; never on Nucleus, Mod Manager or a pak-only row; absent on a core without `nucleus.unverified`). A click opens a small FORGET / BACK window; FORGET sends core's `unverified-reset:<folder>` op once (the folder must match `^[A-Za-z0-9_-]+$`, 1 to 64 characters, else nothing is sent), then reads the answers file again and removes any line of that folder core did not know (one Mod Manager wrote this session) with the atomic write, refreshes the row and says `Forgot your answer for <mod>: you are asked again`. Nothing is turned on or off: a mod kept off stays off until you turn it on, and the next open asks again (Ask) or holds it (Block). A core error or an older core (`err:unknown-op`) says `Could not forget the answer` and writes nothing; a failed removal says `Could not save the change` and the button stays. Log lines: `FORGET ask <folder>`, `FORGET <folder> core forgot <n>`, `FORGET <folder> cancelled (...)`. Tests: `strings_test`, `screen_test`, `manager_test`, `main_test`, and the driver's scenario `alert` (`FORGETSHOWN`, `FORGETDONE`, `FORGETGONE`). For players: Mod Manager can now forget your RUN IT / KEEP IT OFF answer for one mod, so you are asked about it again.
