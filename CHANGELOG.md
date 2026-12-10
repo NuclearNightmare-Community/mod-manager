@@ -4,6 +4,8 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-10
+
 ### Verified
 
 - Game update V8.3.5 story 8: verified on V8.3.5 (build 27253792): `mod.json` `game` now names it, after the `screen` scenario passed on the VM against Nucleus main (core's `mod.json` names V8.3.5, so no `nucleus-build` ask). The scenario's fixtures (`test/ModManagerBase`, `ModManagerDep`, `ModManagerLong`) and `test/unit/deploy_test.ps1` name V8.3.5 too. For players: Mod Manager is verified on game V8.3.5.
