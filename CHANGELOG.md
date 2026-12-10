@@ -6,6 +6,7 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ### Verified
 
+- Game update V8.3.5 story 8: verified on V8.3.5 (build 27253792): `mod.json` `game` now names it, after the `screen` scenario passed on the VM against Nucleus main (core's `mod.json` names V8.3.5, so no `nucleus-build` ask). The scenario's fixtures (`test/ModManagerBase`, `ModManagerDep`, `ModManagerLong`) and `test/unit/deploy_test.ps1` name V8.3.5 too. For players: Mod Manager is verified on game V8.3.5.
 - Game update V8.3.4 story 6: verified on V8.3.4 (build 27195472): `mod.json` `game` now names it, after the `screen` scenario passed on the VM. The scenario's fixtures (`test/ModManagerBase`, `ModManagerDep`, `ModManagerLong`) name V8.3.4 too: while they named V8.3.3 the screen scenario failed on V8.3.4 (14 of 217 checks: the open found the RUN IT / KEEP IT OFF ask for Dep above the main window, so the title block was collapsed and the focus was on the ask). The fixtures must follow the game build at every game update. For players: Mod Manager is verified on game V8.3.4.
 
 ### Added
