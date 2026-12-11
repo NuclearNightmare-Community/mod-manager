@@ -120,6 +120,13 @@ S.TABLES = {
         pendingRestart = "Pending restart",          -- a row staged this session
         installTitle = "Install %s %s?",             -- the confirm window
         alsoInstalls = "Also installs:",
+        -- game update V8.3.6 story 4: a version made for another game build that allows unverified use
+        installUnverified = "%s was made for game %s and is not verified on this game.", -- a line of the confirm
+        stAvailableUnverified = "Not verified here",   -- the state word of an installable row made for another game build
+        whyBlock = "Not offered: made for %s (%s); this game is %s (%s). The setting is Block.",
+        whyDep = "Not offered: a mod it needs can't be installed for this game.",
+        whyRevoked = "Not offered: every version it could install here is revoked.",
+        whyBuild = "Not offered: made for %s (%s); this game is %s (%s). It doesn't allow running on another version.",
         alsoNew = "%s %s (new)",
         alsoUpdate = "%s %s (update from %s)",
         alsoMore = "And %d more",

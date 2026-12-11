@@ -67,7 +67,8 @@ param(
     [string] $Scenario = 'screen',
     [switch] $Force,
     [switch] $Remove,
-    [switch] $Staged
+    [switch] $Staged,
+    [string] $GameCopy # the real game copy's folder name (run.ps1 passes it: -Staged sees only the stage path); the update fixture catalog is made for that game
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'deploy-lib.ps1')
@@ -191,7 +192,7 @@ if ($usesUpdateFixture) {
     if (-not [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($testDll)).Contains($testMarker)) { Stop-Deploy "$testDll is not core's test flavour (no $testMarker)." }
     . (Join-Path $here 'test\update-fixture.ps1')
     $fixtureTmp = Join-Path ([IO.Path]::GetTempPath()) ("mm-update-fixture-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
-    $updateFixture = New-UpdateFixture -Workspace $ws -Out $fixtureTmp -CoreName $CoreName -Icons:($Scenario -eq 'icons') -WhistleUpdate:($Scenario -eq 'update')
+    $updateFixture = New-UpdateFixture -Workspace $ws -Out $fixtureTmp -CoreName $CoreName -Icons:($Scenario -eq 'icons') -WhistleUpdate:($Scenario -eq 'update') -UnverifiedAllow:($Scenario -eq 'update') -GameCopy $GameCopy
 }
 # v2 story 11: the pause scenario's three mods, each at its own version, from the workspace's mod repos (the update
 # fixture's packaging: mod.json and Scripts/; no catalog). Built before anything is written.

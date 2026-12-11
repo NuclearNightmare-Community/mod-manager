@@ -616,6 +616,7 @@ end
 function Manager:stateText(it)
     local key, a, b = Rows.state(it, self.d.pending)
     if key == "update" then return self:fmt("stUpdateArrow", a, b), key end
+    if key == "available" and it.cat and it.cat.unverified then return self:str("stAvailableUnverified"), key end
     return self:str(STATE_KEY[key] or "stAvailable"), key
 end
 
@@ -1064,6 +1065,13 @@ function Manager:panelLines(it)
         l.st[i] = s
     end
     l.lock = self:alwaysLine(it)
+    -- game update V8.3.6 story 4: why DETAILS on a row with nothing to install has nothing to install
+    local why = it.cat and not it.cat.offered and it.cat.why
+    if why and not l.lock and (why == "block" or why == "dep" or why == "revoked" or why == "build") then
+        local c = it.cat
+        local function g(v) return Catalog.clean(v or "-", Catalog.MAX_FIELD) end
+        l.lock = self:fmt("why" .. why:sub(1, 1):upper() .. why:sub(2), g(c.gameVersion), g(c.gameBuild), g(c.runVersion), g(c.runBuild))
+    end
     Manager.panelBudget(l, self.boxes and self.boxes.lines or 99)
     if l.more then l.more = self:fmt("andMoreNeeds", l.hidden or 0) end
     local W = Manager.PANEL_LINE_CHARS

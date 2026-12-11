@@ -590,7 +590,12 @@ function UpdateSession([int] $n) {
         $l += L $M "UPDATE done outcome=ok txn=$TX owners=2 ops=65"
         $l += L $M 'APPLY start ok'
         $l += L $M 'NOTICE removed'
-        foreach ($k in 'UPNOTICE', 'UPREVIEWBTN', 'UPRVNAME', 'UPRVBUTTONS', 'UPLINE', 'UPALLBTN', 'UPWMOFF', 'UPFLAGS', 'UPALLTITLE', 'UPALLALSO', 'UPOK', 'UPDONEALL', 'UPREMOVED', 'UPNONOTICE', 'UPPENDING', 'UPWAIT', 'UPRESTART') { $l += L $D "OK $k x" }
+        foreach ($k in 'UPNOTICE', 'UPREVIEWBTN', 'UPRVNAME', 'UPRVBUTTONS', 'UPLINE', 'UPALLBTN', 'UPWMOFF', 'UPFLAGS', 'UPALLTITLE', 'UPALLALSO', 'UPOK', 'UPDONEALL', 'UPREMOVED', 'UPNONOTICE', 'UPPENDING', 'UPWAIT', 'UPRESTART', 'UNVROW', 'UNVSTATE', 'UNVBUTTON', 'UNVTITLE', 'UNVNOTE', 'UNVOK', 'UNVDONE', 'UNVNOBUTTON') { $l += L $D "OK $k x" }
+        # game update V8.3.6 story 4: Unverified Allow installed from BROWSE
+        $l += L $M 'INSTALL ask nuclearnightmare-community.unv-allow set=nuclearnightmare-community.unv-allow@0.1.0'
+        $l += L $M "INSTALL done outcome=ok txn=$TX owners=1 ops=4"
+        $l += L 'Nucleus' "native: catalog: stage job 3 started (nuclearnightmare-community.unv-allow 0.1.0)"
+        $l += L 'Nucleus' "native: catalog: stage job 3 done: ok: 1 mod staged; txn $TX"
         $l += L $D 'CLICK RESTART NOW at (10,10)'
         $l += L $M 'RESTART mode=direct pending=1'
     } else {

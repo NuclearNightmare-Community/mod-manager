@@ -100,6 +100,7 @@ param(
     [int] $TimeoutSec = 0, # 0: screen 1200 s (about 90 requests and two map loads), restart 600 s (two launches), apply 1200 s (four launches and three helper runs), browse 600 s (two live refreshes), install 900 s (two launches, a download and an apply), update 900 s (two launches, three stages and an apply), layout 1200 s (two launches, four stages, a toggle and an apply), icons 900 s (one launch, the icons and one stage), pause 900 s (three launches and two applies), others 420 s; x1.5 in the VM
     [ValidateSet('host', 'vm')] [string] $Target = 'vm',
     [switch] $AllowOtherDrivers, # run even when another runner's test mod is enabled in the copy (tools/run-guard)
+    [string] $PreflightBypass, # -Target vm: a reason (3 to 200 printable characters) that lets the run go on past the VM pre-flight's refusals, logged by vm-sp.ps1; the update, layout and icons scenarios stage HudClock 0.3.0 on purpose, which the pre-flight reads as stale
     [string] $CoreRepo # -Target vm: a core checkout (a worktree) whose deploy.ps1 and build/package are staged instead of the workspace's mods\Nucleus (as the Custom Game Settings runner)
 )
 $ErrorActionPreference = 'Stop'
@@ -146,6 +147,7 @@ New-Item -ItemType Directory -Force $outDir | Out-Null
 # deploy.ps1 ends with exit 1 when it refuses, so it always runs in its own pwsh.
 function Invoke-Deploy([string[]] $a) {
     if ($Target -eq 'vm') { $a += '-Staged' }
+    if ($a -contains '-Test') { $a += @('-GameCopy', (Split-Path $inst -Leaf)) } # the update fixture catalog is made for this copy's game
     $out = & pwsh -NoProfile -NonInteractive -File (Join-Path $here 'deploy.ps1') -Instance $script:deployInst @a 2>&1 | Out-String
     return @{ Code = $LASTEXITCODE; Out = $out.Trim() }
 }
@@ -277,7 +279,8 @@ if ($Target -eq 'vm') {
             } }
     }
     try {
-        $run = Invoke-NNBSpRun -Instance $inst -TestMod $driver -Mods $runMods -Paks $runPaks -BasePaks $runBasePaks -FileState `
+        $bypass = if ($PreflightBypass) { @{ PreflightBypass = $PreflightBypass } } else { @{} }
+        $run = Invoke-NNBSpRun -Instance $inst -TestMod $driver -Mods $runMods -Paks $runPaks -BasePaks $runBasePaks @bypass -FileState `
             -EndPattern $endRx -TimeoutSec (Get-NNBSpTimeout $hostTimeout $TimeoutSec) -LogOut $kept @relaunch -Prepare {
                 param($stage)
                 $refusal = Get-RunGuardRefusal -Workspace $root -Instance $stage -Owner 'mod-manager' -Bypass:$AllowOtherDrivers -Vm

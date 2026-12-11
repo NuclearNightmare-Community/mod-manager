@@ -4,7 +4,7 @@
 --   local b = Browse.new(ui, strings)
 --   b:setInstalling(on)           while a stage or unstage runs, the confirms' INSTALL / UPDATE / UNINSTALL are disabled
 --   b:openInstall(spec)           the confirm window (id "install") on top; spec = { title, also = { line, ... } | nil,
---                                 more = n | nil, size = text, okLabel = <INSTALL | UPDATE> }; INSTALL and core's BACK.
+--                                 more = n | nil, note = text | nil (V8.3.6 story 4: a line for a version not verified on this game), size = text, okLabel = <INSTALL | UPDATE> }; INSTALL and core's BACK.
 --   b:closeInstall()
 --   b:openUninstall{ title }      the confirm window (id "uninstall"): its title, REMOVES ITS FILES AND ITS MODS.TXT LINE,
 --                                 UNINSTALL; BACK is core's. b:closeUninstall()
@@ -56,12 +56,13 @@ function Browse:openInstall(spec)
             w.lines[k] = ui.text.create{ id = "in.l" .. k, text = "", place = at(), style = { font = "body" } }
         end
         w.more = ui.text.create{ id = "in.more", text = "", place = at(), style = { font = "body" } }
+        w.note = ui.text.create{ id = "in.note", text = "", place = at("normal"), style = { font = "body" } }
         w.size = ui.text.create{ id = "in.size", text = "", place = at("normal"), style = { font = "body" } }
         self.inOkSpec = { id = "in.ok", label = self:str("install"), place = at("normal"),
             onClick = function(_, ask) later(self, "the install confirm", function() if self.onInstallConfirm then self.onInstallConfirm(ask) end end) end }
         self.inOk = ui.button.create(self.inOkSpec)
         self.inOkEnabled = true
-        w.shown = { also = true, more = true }
+        w.shown = { also = true, more = true, note = true }
         for k = 1, Browse.INSTALL_LINES do w.shown[k] = true end
         self.inW = w
     end
@@ -89,6 +90,8 @@ function Browse:openInstall(spec)
     end
     show("more", w.more, (spec.more or 0) > 0)
     if (spec.more or 0) > 0 then ui.text.set(w.more, self:fmt("alsoMore", spec.more)) end
+    show("note", w.note, type(spec.note) == "string" and spec.note ~= "")
+    if type(spec.note) == "string" and spec.note ~= "" then ui.text.set(w.note, cut(spec.note, Screen.MAX_TEXT)) end
     ui.text.set(w.size, cut(spec.size or "", Screen.MAX_TEXT))
     if self.inOkEnabled == self.installing then ui.button.setEnabled(self.inOk, not self.installing); self.inOkEnabled = not self.installing end
     return self.inWin

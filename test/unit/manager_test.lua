@@ -1558,5 +1558,44 @@ do -- UI design system story 39 (one keyboard map): Ctrl+F, F2 and F1 are window
     ok(U2.hintClick("kb") == false, "39: a click on the greyed item runs nothing")
 end
 
+do -- game update V8.3.6 story 4: an unverified-allow row is marked and installable; DETAILS says why a row has nothing to install.
+    local OB = "27253792"
+    local function v(build, unv) return { { version = "1.0.0", game = { version = "V8.3.5", build = build, unverified = unv }, scope = "client", dependsOn = {}, sha256 = string.rep("d", 64) } } end
+    local pk = { pkg("un", { folder = "Un", displayName = "Un", versions = v(OB, "allow") }), pkg("blk", { folder = "Blk", displayName = "Blk", versions = v(OB, "allow") }),
+        pkg("old", { folder = "Old", displayName = "Old", versions = v(OB) }) }
+    local d = data({}, pk)
+    local U, m = new()
+    m:open(d, "en", SIZE)
+    m:switchTab("browse")
+    local it = assert(m:itemOf("c:x.un"), "no item c:x.un in " .. #m.shown)
+    ok(it and it.cat.offered and it.cat.unverified, "unverified: the model row is offered and marked")
+    local l = m:panelLines(it)
+    eq(l.ver, "1.0.0 · For game V8.3.5 · Not verified here", "unverified: the panel's version line says not verified here")
+    eq(m:stateText(it), "Not verified here", "unverified: the row's state word")
+    -- Block: DETAILS says why
+    local rows = Catalog.model({ packages = pk }, nil, {}, "1.0.0", B, { policy = "block" })
+    for _, r in ipairs(rows) do r.runVersion, r.runBuild = "V8.3.6", "27286658" end -- as main.lua's buildModel sets them
+    local d2 = data({}, pk)
+    d2.cat = rows
+    local U2, m2 = new()
+    m2:open(d2, "en", SIZE)
+    m2:switchTab("browse")
+    U2.pick("f.for", 3)
+    local lb = m2:panelLines(assert(m2:itemOf("c:x.blk"), "no item c:x.blk in " .. #m2.shown))
+    eq(lb.lock, "Not offered: made for V8.3.5 (27253792); this game is V8.3.6 (27286658). The setting is Block.", "unverified: Block -> the panel says the setting blocks it")
+    local lo = m2:panelLines(assert(m2:itemOf("c:x.old"), "no item c:x.old in " .. #m2.shown))
+    eq(lo.lock, "Not offered: made for V8.3.5 (27253792); this game is V8.3.6 (27286658). It doesn't allow running on another version.", "unverified: another build without allow -> the panel says so")
+    -- unmet dependency
+    local pk3 = { pkg("dd", { folder = "Dd", versions = { { version = "1.0.0", game = { version = "V8.3.5", build = OB, unverified = "allow" }, dependsOn = { { id = "x.gone", version = ">=1.0.0" } }, sha256 = string.rep("e", 64) } } }) }
+    local U3, m3 = new()
+    m3:open(data({}, pk3), "en", SIZE)
+    m3:switchTab("browse")
+    U3.pick("f.for", 3)
+    local ld = m3:panelLines(assert(m3:itemOf("c:x.dd"), "no item c:x.dd in " .. #m3.shown))
+    ok(ld.lock and ld.lock:find("a mod it needs", 1, true), "unverified: an unmet dependency -> the panel says so", ld.lock)
+    local li = m:panelLines(assert(m:itemOf("c:x.un"), "no item c:x.un in " .. #m.shown))
+    ok(li.lock == nil, "unverified: an offered row has no reason line")
+end
+
 io.stdout:write(("manager_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

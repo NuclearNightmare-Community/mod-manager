@@ -25,6 +25,14 @@
   package, IconMismatch 0.1.0 (a tiny zip, catalog only), whose icon the index names by a 64x64 PNG of its own
   (SHA-256 and size) while the server answers that PNG with one byte changed (site/icon-mismatch.png): hash-mismatch.
   Core's newer version has no icon (a letter tile).
+  -UnverifiedAllow (game update V8.3.6 story 4's update scenario) adds one more catalog-only package, Unverified Allow
+  0.1.0 (nuclearnightmare-community.unv-allow, scope client, no needs), whose one version names a game build other than
+  the fixture's (the one in HUD Clock's mod.json) and has "unverified": "allow" in the index; unv-allow.txt names that
+  game version for the driver.
+  -GameCopy <folder name of the game copy under test> (v<maj>.<min>[.<patch>]-build<N>) makes the whole fixture for that
+  game (V<maj>.<min>[.<patch>], N): every package's game in the index, game_builds (the VM copy has no appmanifest, so this is
+  the only place Mod Manager learns the running build) and the installed fixtures' mod.json game; without it, or when the
+  name doesn't parse, the game in HUD Clock's mod.json. BROWSE offers it as "Not verified here"; its install confirm adds the unverified line.
   -WhistleUpdate (Mod Manager v2 story 13's update scenario) also offers WhistleMute one patch above its own version
   (site/whistle-mute-<v + 1>.zip; the installed copy stays at its own version, and the deploy leaves it off), and
   writes whistle-old.txt (the installed version) for the driver.
@@ -91,9 +99,18 @@ function New-UpdateFixturePng([int] $Size, [int] $Hue) {
     , $ms.ToArray()
 }
 
-# A Lua mod's package files (mod.json with $Version, Scripts/<its deploy-lib $ModScripts>).
-function Get-UpdateFixtureLuaMod([string] $Repo, [string] $Version) {
+# The game the fixture is made for, from the game copy's folder name (v<maj>.<min>[.<patch>]-build<N> -> V<maj>.<min>[.<patch>]
+# and N; the VM copy has no appmanifest, so Mod Manager learns the build only from the index's game_builds), or $null.
+function Get-UpdateFixtureGame([string] $GameCopy) {
+    if ($GameCopy -match '^v(\d+\.\d+(?:\.\d+)?)-build(\d+)$') { return @{ version = "V$($Matches[1])"; build = $Matches[2] } }
+    $null
+}
+
+# A Lua mod's package files (mod.json with $Version, Scripts/<its deploy-lib $ModScripts>). $Game (@{ version; build }, or
+# $null): the mod.json's game.version and game.build are set to it, the rest of the file kept.
+function Get-UpdateFixtureLuaMod([string] $Repo, [string] $Version, $Game = $null) {
     $manifest = Get-Content (Join-Path $Repo 'mod.json') -Raw | ConvertFrom-Json
+    if ($Game) { $manifest.game.version = $Game.version; $manifest.game.build = $Game.build }
     $name = $manifest.name
     $libText = Get-Content (Join-Path $Repo 'deploy-lib.ps1') -Raw
     if ($libText -notmatch '(?m)^\$ModScripts\s*=\s*(.+)$') { throw "no `$ModScripts in $Repo/deploy-lib.ps1" }
@@ -101,6 +118,13 @@ function Get-UpdateFixtureLuaMod([string] $Repo, [string] $Version) {
     if (-not $scripts) { throw "no scripts in $Repo/deploy-lib.ps1's `$ModScripts" }
     $files = [ordered]@{}
     $json = Set-UpdateFixtureVersion ([IO.File]::ReadAllText((Join-Path $Repo 'mod.json'))) $Version
+    if ($Game) {
+        $json = [regex]::new('("game"\s*:\s*\{[^}]*\})').Replace($json, {
+                param($m)
+                $g = [regex]::new('("version"\s*:\s*")[^"]*(")').Replace($m.Value, "`${1}$($Game.version)`${2}", 1)
+                [regex]::new('("build"\s*:\s*")[^"]*(")').Replace($g, "`${1}$($Game.build)`${2}", 1)
+            }, 1)
+    }
     $files["Mods/$name/mod.json"] = [Text.UTF8Encoding]::new($false).GetBytes($json)
     foreach ($s in $scripts) { $files["Mods/$name/Scripts/$s"] = [IO.File]::ReadAllBytes((Join-Path $Repo "Scripts\$s")) }
     @{ Manifest = $manifest; Name = $name; Files = $files }
@@ -108,7 +132,7 @@ function Get-UpdateFixtureLuaMod([string] $Repo, [string] $Version) {
 
 function New-UpdateFixture {
     param([Parameter(Mandatory)] [string] $Workspace, [Parameter(Mandatory)] [string] $Out, [Parameter(Mandatory)] [string] $CoreName, [string] $Minisign,
-        [switch] $Icons, [switch] $WhistleUpdate)
+        [switch] $Icons, [switch] $WhistleUpdate, [switch] $UnverifiedAllow, [string] $GameCopy)
     $ErrorActionPreference = 'Stop'
     if (-not $Minisign) {
         $cmd = Get-Command minisign -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -127,12 +151,15 @@ function New-UpdateFixture {
     $now = [datetime]::UtcNow.AddMinutes(-5).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
 
     # ---- the zips
-    $hc0 = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\hud-clock') '0.3.0'
+    # The game: the copy under test's (-GameCopy, its folder name), else the one in HUD Clock's mod.json.
+    $game = Get-UpdateFixtureGame $GameCopy
+    if (-not $game) { $g0 = (Get-Content (Join-Path $Workspace 'mods\hud-clock\mod.json') -Raw | ConvertFrom-Json).game; $game = @{ version = [string]$g0.version; build = [string]$g0.build } }
+    $hc0 = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\hud-clock') '0.3.0' $game
     $hc0.Files["Mods/$($hc0.Name)/Scripts/old-0.3.0.txt"] = $utf8.GetBytes("Only HUD Clock 0.3.0 (the update fixture) has this file.`r`n")
-    $hc1 = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\hud-clock') '0.3.1'
-    $wm = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\whistle-mute') ([string](Get-Content (Join-Path $Workspace 'mods\whistle-mute\mod.json') -Raw | ConvertFrom-Json).version)
+    $hc1 = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\hud-clock') '0.3.1' $game
+    $wm = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\whistle-mute') ([string](Get-Content (Join-Path $Workspace 'mods\whistle-mute\mod.json') -Raw | ConvertFrom-Json).version) $game
     # v2 story 9: Waypoints at its own version, in the catalog but not installed (the layout scenario installs it)
-    $wp = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\waypoints') ([string](Get-Content (Join-Path $Workspace 'mods\waypoints\mod.json') -Raw | ConvertFrom-Json).version)
+    $wp = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\waypoints') ([string](Get-Content (Join-Path $Workspace 'mods\waypoints\mod.json') -Raw | ConvertFrom-Json).version) $game
     $coreManifest = Get-Content $coreJsonFile -Raw | ConvertFrom-Json
     $cv = [string]$coreManifest.version
     if ($cv -notmatch '^(\d+)\.(\d+)\.(\d+)$') { throw "core's build/package version '$cv' is not plain semver" }
@@ -149,7 +176,7 @@ function New-UpdateFixture {
         $wv = [string]$wm.Manifest.version
         if ($wv -notmatch '^(\d+)\.(\d+)\.(\d+)$') { throw "WhistleMute's version '$wv' is not plain semver" }
         $wmNewV = "$($Matches[1]).$($Matches[2]).$([int]$Matches[3] + 1)"
-        $wmNew = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\whistle-mute') $wmNewV
+        $wmNew = Get-UpdateFixtureLuaMod (Join-Path $Workspace 'mods\whistle-mute') $wmNewV $game
     }
     $zips = [ordered]@{
         'hud-clock|0.3.0'                    = @{ Mod = $hc0; Bytes = (New-UpdateFixtureZip $hc0.Files) }
@@ -165,6 +192,19 @@ function New-UpdateFixture {
             ($hc1.Manifest.game | ConvertTo-Json -Compress) + ', "ue4ss": "' + $hc1.Manifest.ue4ss + '", "dependsOn": [], "license": "MIT" }'
         $imFiles = [ordered]@{ 'Mods/IconMismatch/mod.json' = $utf8.GetBytes($imJson); 'Mods/IconMismatch/Scripts/main.lua' = $utf8.GetBytes("print('[IconMismatch] fixture')`n") }
         $zips['icon-mismatch|0.1.0'] = @{ Mod = @{ Manifest = ($imJson | ConvertFrom-Json); Name = 'IconMismatch' }; Bytes = (New-UpdateFixtureZip $imFiles) }
+    }
+
+    # V8.3.6 story 4: Unverified Allow, a catalog-only package made for another game build than the fixture's, which allows
+    # unverified use (the index's game.unverified). The other build is the first of these that differs from the fixture's.
+    $unvGame = $null
+    if ($UnverifiedAllow) {
+        $unvGame = @(@('V8.3.5', '27253792'), @('V8.3.4', '27195472')) | Where-Object { $_[1] -ne [string]$game.build } | Select-Object -First 1
+        if (-not $unvGame) { throw "-UnverifiedAllow needs a fallback build that differs from the fixture's build ($($hc1.Manifest.game.build))" }
+        $uaGame = [ordered]@{ version = $unvGame[0]; build = $unvGame[1]; unverified = 'allow' }
+        $uaJson = '{ "id": "nuclearnightmare-community.unv-allow", "name": "UnvAllow", "displayName": "Unverified Allow", "description": "A fixture package made for another game build that allows unverified use (Mod Manager update scenario).", "categories": ["tools"], "version": "0.1.0", "scope": "client", "game": ' +
+            ($uaGame | ConvertTo-Json -Compress) + ', "ue4ss": "' + $hc1.Manifest.ue4ss + '", "dependsOn": [], "license": "MIT" }'
+        $uaFiles = [ordered]@{ 'Mods/UnvAllow/mod.json' = $utf8.GetBytes($uaJson); 'Mods/UnvAllow/Scripts/main.lua' = $utf8.GetBytes("print('[UnvAllow] fixture')`n") }
+        $zips['unv-allow|0.1.0'] = @{ Mod = @{ Manifest = ($uaJson | ConvertFrom-Json); Name = 'UnvAllow'; IndexUnverified = 'allow' }; Bytes = (New-UpdateFixtureZip $uaFiles) }
     }
 
     # ---- the index, the map
@@ -198,9 +238,10 @@ function New-UpdateFixture {
         $url = "https://github.com/$repo/releases/download/v$v/$file"
         $map[$url] = @{ status = 200; file = "site/$file" }
         $deps = @(@($m.dependsOn) | Where-Object { $_ } | ForEach-Object { [ordered]@{ id = "$($_.id)".ToLowerInvariant(); version = $_.version } })
-        $ver = [ordered]@{ version = $v; scope = $m.scope; game = [ordered]@{ version = $m.game.version; build = $m.game.build }; ue4ss = $m.ue4ss
+        $ver = [ordered]@{ version = $v; scope = $m.scope; game = [ordered]@{ version = $(if ($z.Mod.IndexUnverified) { $m.game.version } else { $game.version }); build = $(if ($z.Mod.IndexUnverified) { $m.game.build } else { $game.build }) }; ue4ss = $m.ue4ss
             dependsOn = $deps; url = $url; sha256 = (Get-UpdateFixtureSha $z.Bytes); size = $z.Bytes.Length; published = $now; installable_after = $now
             changelog_url = "https://github.com/$repo/releases/tag/v$v"; attestation = $null }
+        if ($z.Mod.IndexUnverified) { $ver.game.unverified = $z.Mod.IndexUnverified }
         # v2 story 12: the icons (HUD Clock 0.3.1, WhistleMute, Waypoints, IconMismatch); 0.3.0 and core have none
         if ($Icons -and $iconOf.Contains($k)) {
             $ic = $iconOf[$k]
@@ -221,7 +262,7 @@ function New-UpdateFixture {
         }
         $pkgs[$mod].versions.Insert(0, $ver) # newest first (each package's versions above are listed oldest first)
     }
-    $build = $hc1.Manifest.game
+    $build = $game
     # Serials 1 and 1: session 2 runs the normal core against the live catalog (index serial 2, revoked list serial 1)
     # with the state session 1 left, so the fixture must not be higher, or the live catalog is refused as a rollback.
     $ix = [ordered]@{ schema = 2; serial = 1; issued = $now; game_builds = @([ordered]@{ version = $build.version; build = $build.build })
@@ -253,6 +294,7 @@ function New-UpdateFixture {
     } finally { Remove-Item $keyDir -Recurse -Force -ErrorAction SilentlyContinue }
 
     [IO.File]::WriteAllText((Join-Path $Out 'whistle-old.txt'), "$($wm.Manifest.version)`r`n", $utf8)
+    if ($unvGame) { [IO.File]::WriteAllText((Join-Path $Out 'unv-allow.txt'), "$($unvGame[0])`r`n", $utf8) }
     $installed = [ordered]@{}
     foreach ($src in $hc0.Files, $wm.Files) { foreach ($k in $src.Keys) { $installed[$k] = $src[$k] } }
     @{ Core = $coreNew; Files = $installed; HudClockSha = $hcSha }

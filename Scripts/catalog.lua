@@ -15,6 +15,10 @@
 --       categories = { id, ... }, primary, offered = <version entry | nil>, shown = <offered, else the newest>,
 --       version, scope, state = "update" | "installed" | "conflict" | "available" | "other-build", needsCore,
 --       coreNeed, installedVersion, publisher, license, gameVersion, gameBuild, deps = { { id, need, name, met } } }
+--   V8.3.6 story 4: model's 6th argument opts = { policy = "ask" | "allow" | "block" | function }. A package with no version
+--       for this build is offered its newest non-revoked version of another build with game.unverified "allow" whose
+--       dependsOn is satisfiable, unless policy is "block"; row.unverified marks it, row.why (when not offered) is
+--       "block" | "dep" | "revoked" | "build". installSet entries carry unverified and gameVersion.
 --   Catalog.filter(rows, f) -> shown, matched, all
 --       f = { cat = <id|nil>, show = "all" | "installed" | "not-installed" | "update", scope = <scope|nil>,
 --             ["for"] = "game" | "ready" | "all", q = <text> }; shown sorted by name without case, at most MAX_SHOWN;
@@ -229,7 +233,9 @@ local function readVersion(v)
         end
     end
     local icon, iconBad = readIcon(v.icon)
+    -- V8.3.6 story 4: game.unverified "allow" (anything else, or absent, is none)
     return { version = v.version, build = v.game.build, gameVersion = str(v.game.version), scope = scope, deps = deps,
+        unverified = v.game.unverified == "allow",
         sha256 = str(v.sha256), size = (math.type(v.size) == "integer" and v.size >= 0) and v.size or nil, icon = icon }, nil, iconBad
 end
 
@@ -274,7 +280,18 @@ function Catalog.revokedMatch(byVer, id, v, versions)
     return nil
 end
 
-function Catalog.model(index, revoked, installedRows, coreVersion, build)
+function Catalog.model(index, revoked, installedRows, coreVersion, build, opts)
+    -- V8.3.6 story 4: opts.policy = Nucleus's setting "ask" | "allow" | "block" (or a function returning it, called once and
+    -- only when a version of another build with unverified = allow is in play); nothing else counts as "ask".
+    local policyVal
+    local function policy()
+        if policyVal == nil then
+            local p = type(opts) == "table" and opts.policy or nil
+            if type(p) == "function" then local okP, r = pcall(p) p = okP and r or nil end
+            policyVal = (p == "allow" or p == "block") and p or "ask"
+        end
+        return policyVal
+    end
     local warns, rows, byId = {}, {}, {}
     local function warn(key, fmt, ...) warns[#warns + 1] = { key = key, msg = string.format(fmt, ...) } end
     local rset, rver = revokedSet(revoked)
@@ -368,15 +385,21 @@ function Catalog.model(index, revoked, installedRows, coreVersion, build)
         if depth > Catalog.MAX_DEPTH or visiting[row.id] then return nil, true end
         visiting[row.id] = true
         local pick, cut = nil, false
+        local function depsMet(v)
+            for _, d in ipairs(v.deps) do
+                local met, c = depMet(d, depth, visiting)
+                cut = cut or c
+                if not met then return false end
+            end
+            return true
+        end
         for _, v in ipairs(row.versions) do
-            if v.build == build and not v.revoked then
-                local all = true
-                for _, d in ipairs(v.deps) do
-                    local met, c = depMet(d, depth, visiting)
-                    cut = cut or c
-                    if not met then all = false break end
-                end
-                if all then pick = v break end
+            if v.build == build and not v.revoked and depsMet(v) then pick = v break end
+        end
+        -- V8.3.6 story 4: no version of this build: the newest one of another build that allows unverified use
+        if not pick then
+            for _, v in ipairs(row.versions) do
+                if v.build ~= build and v.unverified and not v.revoked and policy() ~= "block" and depsMet(v) then pick = v break end
             end
         end
         visiting[row.id] = nil
@@ -387,6 +410,20 @@ function Catalog.model(index, revoked, installedRows, coreVersion, build)
     for _, row in ipairs(rows) do
         local o = offered(row, 0, {})
         row.offered = o
+        row.unverified = (o and o.unverified and o.build ~= build) or nil
+        if not o then
+            -- why nothing is offered (DETAILS): "block", "dep", "revoked" or "build" (another build without allow)
+            local live, allow, anyRevoked = false, false, false
+            for _, v in ipairs(row.versions) do
+                if v.revoked then anyRevoked = true
+                elseif build ~= nil and v.build == build then live = true
+                elseif build ~= nil and v.unverified then allow = true end
+            end
+            if allow and not live and policy() == "block" then row.why = "block"
+            elseif live or allow then row.why = "dep"
+            elseif anyRevoked then row.why = "revoked"
+            else row.why = "build" end
+        end
         row.shown = o or row.versions[1]
         local v = row.shown
         row.version = v.version
@@ -464,6 +501,7 @@ function Catalog.installSet(rows, targetId)
     local function add(r)
         local inst = installed(r)
         local e = { id = r.id, version = r.offered.version, name = r.name, size = r.offered.size,
+            unverified = r.unverified == true, gameVersion = r.offered.gameVersion,
             flag = r.installedVersion ~= nil and "update" or "new", from = r.installedVersion ~= nil and (inst or "-") or nil }
         set[#set + 1] = e
         chosen[r.id] = e
