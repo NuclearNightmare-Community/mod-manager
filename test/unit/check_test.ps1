@@ -594,6 +594,8 @@ function UpdateSession([int] $n) {
         # game update V8.3.6 story 4: Unverified Allow installed from BROWSE
         $l += L $M 'INSTALL ask nuclearnightmare-community.unv-allow set=nuclearnightmare-community.unv-allow@0.1.0'
         $l += L $M "INSTALL done outcome=ok txn=$TX owners=1 ops=4"
+        $l += L 'Nucleus' "native: catalog: stage job 3 started (nuclearnightmare-community.unv-allow 0.1.0)"
+        $l += L 'Nucleus' "native: catalog: stage job 3 done: ok: 1 mod staged; txn $TX"
         $l += L $D 'CLICK RESTART NOW at (10,10)'
         $l += L $M 'RESTART mode=direct pending=1'
     } else {

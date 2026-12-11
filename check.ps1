@@ -646,7 +646,7 @@ if ($Scenario -eq 'update') {
         "!\[$M\] (UPDATE|UNINSTALL) (refuse|cancel) "
         "!\[$M\] UNINSTALL "
         "\[$M\] APPLY start (ok|already started)\s*$"
-        "#1|\[$K\] native: catalog: stage job \d+ started "
+        "#2|\[$K\] native: catalog: stage job \d+ started " # story 4: UPDATE ALL stages one job, the unverified install a second
         "\[$K\] native: catalog: stage job \d+ done: ok: "
         "\[$D\] OK UPNOTICE ", "\[$D\] OK UPREVIEWBTN ", "\[$D\] OK UPRVNAME ", "\[$D\] OK UPRVBUTTONS ", "\[$D\] OK UPLINE "
         "\[$D\] OK UPALLBTN ", "\[$D\] OK UPWMOFF ", "\[$D\] OK UPFLAGS ", "\[$D\] OK UPALLTITLE ", "\[$D\] OK UPALLALSO ", "\[$D\] OK UPOK "
