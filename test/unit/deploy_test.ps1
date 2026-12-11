@@ -359,7 +359,7 @@ try {
             Ok ($d.Code -eq 1 -and $d.Out -match 'is not core''s test flavour') 'deploy -Scenario update: a main.dll without the marker -> refused' $d.Out
             Set-Content (Join-Path $testDllDir 'main.dll') 'MZ NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE'
             New-Item -ItemType Directory -Force (Join-Path $mods 'Nucleus\dlls') | Out-Null
-            $d = Deploy @('-Test', '-Scenario', 'update', '-Staged')
+            $d = Deploy @('-Test', '-Scenario', 'update', '-Staged', '-GameCopy', 'v8.3.6-build27286658')
             Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.34\.1 offered') 'deploy -Test -Scenario update -Staged: installed' $d.Out
             Ok ([IO.File]::ReadAllText((Join-Path $mods 'Nucleus\dlls\main.dll')).Contains('NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE')) 'deploy -Scenario update: core''s test main.dll in place'
             $fx = Join-Path $mods 'ModManagerDriver\fixture'
@@ -371,8 +371,14 @@ try {
             Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.34.1.zip,unv-allow-0.1.0.zip,waypoints-$wpv.zip,whistle-mute-$wmv.zip,whistle-mute-$wmn.zip") 'deploy -Scenario update: the release zips (v2 story 9: Waypoints too; v2 story 13: WhistleMute one patch newer)'
             Ok (-not (Test-Path (Join-Path $mods 'Waypoints'))) 'deploy -Scenario update: Waypoints only in the catalog, not installed'
             $ua = @((Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json).packages | Where-Object { $_.id -eq 'nuclearnightmare-community.unv-allow' })
-            $uaBuild = (Get-Content (Join-Path $wsMods 'hud-clock\mod.json') -Raw | ConvertFrom-Json).game.build
-            Ok ($ua.Count -eq 1 -and $ua[0].versions[0].game.unverified -eq 'allow' -and $ua[0].versions[0].game.build -ne $uaBuild) 'deploy -Scenario update: Unverified Allow is in the index for another build with game.unverified allow'
+            Ok ($ua.Count -eq 1 -and $ua[0].versions[0].game.unverified -eq 'allow' -and $ua[0].versions[0].game.build -eq '27253792') 'deploy -Scenario update: Unverified Allow is in the index for another build with game.unverified allow'
+            # the fixture follows the copy under test (-GameCopy), not HUD Clock's mod.json: game_builds, every package, the installed mod.json
+            $ixg = Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json
+            Ok (@($ixg.game_builds).Count -eq 1 -and $ixg.game_builds[0].version -eq 'V8.3.6' -and $ixg.game_builds[0].build -eq '27286658') 'deploy -Scenario update -GameCopy: game_builds names the copy under test'
+            $others = @($ixg.packages | Where-Object { $_.id -ne 'nuclearnightmare-community.unv-allow' } | ForEach-Object { $_.versions } | Where-Object { $_.game.build -ne '27286658' -or $_.game.version -ne 'V8.3.6' })
+            Ok ($others.Count -eq 0) 'deploy -Scenario update -GameCopy: every other package version is made for the copy''s game'
+            $hcj = Get-Content (Join-Path $mods 'HudClock\mod.json') -Raw | ConvertFrom-Json
+            Ok ($hcj.game.version -eq 'V8.3.6' -and $hcj.game.build -eq '27286658' -and $hcj.game.unverified -eq (Get-Content (Join-Path $wsMods 'hud-clock\mod.json') -Raw | ConvertFrom-Json).game.unverified) 'deploy -Scenario update -GameCopy: the installed HudClock mod.json names the copy''s game (the rest of game kept)'
             $ix = Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json
             $hc = @($ix.packages | Where-Object id -eq 'nuclearnightmare-community.hud-clock')[0]
             $rv = (Get-Content (Join-Path $fx 'revoked.json') -Raw | ConvertFrom-Json).revoked
