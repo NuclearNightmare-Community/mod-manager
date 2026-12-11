@@ -4,6 +4,8 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-11
+
 ### Fixed
 
 - Game update V8.3.6 story 11: after a refill of the list (a data update such as a toggle, a stage or a finished catalog refresh, or a drop-down filter change), keyboard and pad focus goes to the button of the row the details panel shows, so Enter / pad A acts on the mod the panel names (seen on V8.3.6: the panel showed NetLog while the focus box sat on Nucleus's CONFIGURE). When the panel's mod is no longer shown, panel and focus go to the first row as before. Focus is left alone while the search box is being typed in and while it is in the details panel (a panel action's own refresh keeps it there). `Manager:focusPanelRow`; the screen scenario checks it (`ROWCBFOCUS`); VM: screen scenario on V8.3.6, 214 driver checks, 0 failures. For players: after the list updates, the highlighted row is the mod the details panel shows.
