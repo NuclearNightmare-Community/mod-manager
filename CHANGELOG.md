@@ -7,6 +7,11 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 ### Fixed
 
 - Game update V8.3.6 story 4: BROWSE offers a mod whose versions all name another game build when a version has `game.unverified` `"allow"` (every version in catalog serial 5 names V8.3.5 and allows it, so on V8.3.6 BROWSE offered nothing). `Catalog.model` reads `game.unverified` (only the exact string `allow` counts) and, when no version for this build is offered, offers the newest non-revoked allow version whose `dependsOn` is satisfiable, unless Nucleus's setting *Run mods on unverified game versions* is Block (read from core's `unverified-state` reply as the policy line does; no reply or an older core reads as Ask; dependencies use the same choice). A version for this build always wins. Such a row's state reads `Not verified here`, its install confirm adds the line `<mod> was made for game <version> and is not verified on this game.`, and DETAILS on a row with nothing to install shows why (the setting is Block, a mod it needs can't be installed for this game, its versions for this game are revoked, or it doesn't allow running on this game version). Tests: `catalog_test`, `manager_test`, `browse_test`, `main_test`, `strings_test`. For players: on a game version a mod hasn't been verified on, Browse now lets you install mods their authors marked as fine to run there (unless you chose Block), and tells you why a mod can't be installed.
+- Game update V8.3.6 story 4, test side: the update scenario's fixture catalog follows the game copy under test (the VM copy has no appmanifest, so the build comes from the catalog index), `run.ps1 -PreflightBypass` passes a reason to the VM pre-flight (the update fixture stages HUD Clock 0.3.0 on purpose), and the scenario checks BROWSE for an unverified-allow package (UNVROW … UNVNOBUTTON; two stage jobs). VM: update scenario 24 driver checks, screen scenario 218 checks, on V8.3.6 against Nucleus main c08cecf.
+
+### Verified
+
+- Re-verified on V8.3.6 (build 27286658, 2026-12-10; game update V8.3.6 story 3): the screen scenario in the VM against Nucleus main (c08cecf); the scenario fixtures and the deploy test name V8.3.6 too. `mod.json` `game` names V8.3.6 and 27286658. For players: none.
 
 ## [0.16.0] - 2026-12-10
 
