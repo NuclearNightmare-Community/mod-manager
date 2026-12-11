@@ -361,7 +361,7 @@ end
 do -- Focus already on row m1: a tab switch fires no onFocus (the same row), and the panel still shows the new tab's first mod.
     local U, m = new()
     m:open(standard(), "en", SIZE)
-    U.hover("m1")
+    U.hover("m1") -- (the same row: no onFocus) then another
     eq(U.focused, "m1.act", "focus on m1")
     local before = U.byId["dp.title"].text
     ok(U.tabKey("rb"), "E (RB)")
@@ -389,6 +389,63 @@ do -- A refill puts another mod into the row that last held focus: core keeps th
     U.back("main")
     m:open(standard(), "en", SIZE)
     eq(m.focusRow, 1, "a fresh open forgets the focused row: the first row again")
+end
+
+do -- Game update V8.3.6 story 11: after a refill the focus goes to the row the details panel shows (A acts on the mod
+    -- the panel names); the first row when that mod is gone; never out of the search box while the player types.
+    local U, m = new{ queue = true }
+    m:open(standard(), "en", SIZE)
+    drain(m)
+    U.hover("m2") -- the pointer on row 2: the panel follows it, the keyboard focus stays where it was
+    drain(m)
+    eq(m.panelKey, m.shown[2].key, "the panel shows row 2")
+    U.focused = "m1.act" -- the focus box is elsewhere (what the screenshot showed)
+    local key2 = m.shown[2].key
+    m:update(standard())
+    drain(m)
+    eq(m.panelKey, key2, "an update keeps the panel's mod")
+    eq(U.focused, "m2.act", "an update: the focus is on the panel's row")
+    eq(m.focusRow, 2, "focusRow follows")
+    eq(m.focusKey, key2, "focusKey follows")
+    -- a drop-down filter that drops Nucleus: the panel's mod moves up to row 1 and takes the focus
+    U.focused = "tabs"
+    m:onChoice("show", 3) -- OFF: only HUD Clock
+    drain(m)
+    eq(m.panelKey, m.shown[1].key, "SHOW OFF: the panel follows to the first row")
+    eq(U.focused, "m1.act", "a filter change: focus on the panel's row")
+    -- the panel's mod filtered out: panel and focus on the first row
+    m:onChoice("show", 1)
+    drain(m)
+    U.hover("m3")
+    drain(m)
+    U.focused = "tabs"
+    m:onChoice("show", 3)
+    drain(m)
+    eq(m.panelKey, m.shown[1].key, "the panel's mod is gone: the first row")
+    eq(U.focused, "m1.act", "the first row has the focus")
+    -- typing: the focus stays in the search box
+    m:onChoice("show", 1)
+    drain(m)
+    U.focused = "q"
+    U.typeText("q", "h")
+    drain(m)
+    eq(U.focused, "q", "typing: focus stays in the search box")
+    m:update(standard())
+    eq(U.focused, "q", "an update while typing: focus stays in the search box")
+    -- the keyboard focus is in the panel (DETAILS, or a click on a panel action): a refill leaves it there
+    m:onChoice("show", 1)
+    drain(m)
+    m:details(m.shown[1])
+    ok(m.inPanel, "DETAILS: the panel has the focus")
+    U.focused = "dp.cfg"
+    m:update(standard())
+    eq(U.focused, "dp.cfg", "an update with the focus in the panel: it stays there")
+    U.hover("m1") -- (the same row: no onFocus) then another
+    ok(not m.inPanel, "a row got the focus: not in the panel")
+    -- no core.ui.focus: nothing happens, no error
+    m.ui.focus = nil
+    m:update(standard())
+    ok(true, "no ui.focus: no error")
 end
 
 do -- No core.catalog: BROWSE disabled; LB / RB stay on INSTALLED; no UPDATE ALL.
@@ -854,7 +911,7 @@ do -- A ready icon shows in the row and the panel; the letter tile elsewhere; IC
     eq(n2, 0, "a refill of the same data: no image or tile call")
     eq(count(L, "^ICON show row x%.hud%-clock "), 1, "no second ICON show line")
     -- the panel back on a mod without an icon: the tile
-    U.hover("m1")
+    U.hover("m1") -- (the same row: no onFocus) then another
     ok(U.byId["dp.tile"].visible and not U.byId["dp.im"].visible and U.byId["dp.tile"].text == "N", "the panel: Nucleus's tile")
 end
 

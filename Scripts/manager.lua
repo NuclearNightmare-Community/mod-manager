@@ -479,6 +479,7 @@ function Manager:buildPanel()
         -- fillPanel), never on self.panelKey at the click; panelStill refuses a click on a stale panel.
         local spec = { id = id, label = self:str(key), place = { row = p.acts }, onClick = function(_, k0)
             if k0 == nil then return end
+            self.inPanel = true -- the panel has the keyboard focus (a key or a click): a refill leaves it there
             later(self, self:str(key), function()
                 local it = self:itemOf(k0)
                 if not it then self:setMessage(self:str("modListChanged")) return end
@@ -1220,6 +1221,7 @@ function Manager:onRowFocus(row)
     if not it then return end
     self.focusRow = n
     self.focusKey = it.key
+    self.typing, self.inPanel = false, false -- focus is on the list
     if self.panelKey == it.key then return end
     self.panelKey = it.key
     if self.panelPending then return end
@@ -1332,7 +1334,8 @@ local function refill(self, what, focus)
         self.fillPending = false
         if not self:isOpen() then return end
         self:fill()
-        if self.focusAfter then self.focusAfter = false; self:focusFirst() end
+        if self.focusAfter then self.focusAfter = false; self.typing = false; self:focusFirst()
+        elseif not (self.typing or self.inPanel) then self:focusPanelRow() end
     end)
 end
 -- v2 story 14: a drop-down's choice (core's onChange, inside its hook, as the pickers' was): filter k set to its i-th
@@ -1372,6 +1375,7 @@ function Manager:onSearch(text, commit)
     text = type(text) == "string" and text or ""
     if text == self.filters.q and not commit then return end
     self.filters.q = text
+    self.typing = not commit -- the search box has the focus while the player types: a refill leaves it there
     refill(self, "the search", commit)
 end
 
@@ -1388,6 +1392,7 @@ function Manager:focusFirst()
         local key = self.shown[1].key
         self.focusKey = key
         self.focusRow = 1
+        self.inPanel = false
         -- already on row m1, core fires no onFocus (the same row): the panel follows here
         if self.panelKey ~= key then
             self.panelKey = key
@@ -1398,6 +1403,17 @@ function Manager:focusFirst()
         return self:focus(c.row)
     end
     return false
+end
+
+-- After a refill: focus goes to the button of the row the details panel shows, so A acts on the mod the panel names.
+-- The panel's row gone: fill already moved the panel to the first row, which then takes the focus.
+function Manager:focusPanelRow()
+    local _, n = self:itemOf(self.panelKey)
+    local c = n and self.cells[n]
+    if not (c and c.visible) then return self:focusFirst() end
+    self.focusKey, self.focusRow = self.shown[n].key, n
+    self.inPanel = false
+    return self:focus(c.row)
 end
 
 function Manager:visibleTabs()
@@ -1415,7 +1431,7 @@ function Manager:switchTab(tab, focusFirst)
         pcall(self.ui.tabs.select, self.tabBar, tab) -- the look only (core's keys and clicks select it already)
         self.tabSel = tab
     end
-    self.panelKey, self.focusKey = nil, nil
+    self.panelKey, self.focusKey, self.typing, self.inPanel = nil, nil, false, false
     if self.onBeforeTab then
         local nd = self.onBeforeTab(tab) -- fresh data for a catalog tab (the caller rebuilds its model)
         if type(nd) == "table" then self.d = nd; self.d.pending = self.d.pending or {} end
@@ -1483,6 +1499,7 @@ function Manager:details(it)
     for _, kh in ipairs({ { "dp.inst", p.inst }, { "dp.cfg", p.cfg }, { "dp.tog", p.tog }, { "dp.fg", p.fg }, { "dp.un", p.un } }) do
         if self.vis[kh[1]] and self:focus(kh[2]) then break end
     end
+    self.inPanel = true
 end
 
 -- ---------------------------------------------------------------- open, update
@@ -1571,6 +1588,7 @@ function Manager:open(data, lang, size)
     end
     self:show("notice", "pz", self.pz, self.pausedOpen)
     self:resetFilters()
+    self.typing, self.inPanel = false, false
     self.panelKey, self.focusKey, self.focusRow = nil, nil, nil -- core forgets the list's row on a fresh open
     if self.tab ~= "installed" then self:switchTab("installed", false)
     else self:fill() end
@@ -1592,7 +1610,10 @@ function Manager:isOpen() return self.win ~= nil and self.ui.screen.isOpen(self.
 function Manager:update(data)
     self.d = data or self.d
     self.d.pending = self.d.pending or {}
-    if self.built and self:isOpen() then self:fill() end
+    if self.built and self:isOpen() then
+        self:fill()
+        if not (self.typing or self.inPanel) then self:focusPanelRow() end
+    end
 end
 
 return Manager
