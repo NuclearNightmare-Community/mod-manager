@@ -363,13 +363,16 @@ try {
             Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.34\.1 offered') 'deploy -Test -Scenario update -Staged: installed' $d.Out
             Ok ([IO.File]::ReadAllText((Join-Path $mods 'Nucleus\dlls\main.dll')).Contains('NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE')) 'deploy -Scenario update: core''s test main.dll in place'
             $fx = Join-Path $mods 'ModManagerDriver\fixture'
-            Eq (Names $fx) 'catalog-test.template.json,index.json,index.json.minisig,map.json,revoked.json,revoked.json.minisig,whistle-old.txt' 'deploy -Scenario update: the fixture catalog''s files (v2 story 13: whistle-old.txt)'
+            Eq (Names $fx) 'catalog-test.template.json,index.json,index.json.minisig,map.json,revoked.json,revoked.json.minisig,unv-allow.txt,whistle-old.txt' 'deploy -Scenario update: the fixture catalog''s files (v2 story 13: whistle-old.txt; V8.3.6 story 4: unv-allow.txt)'
             $wmv = (Get-Content (Join-Path $wsMods 'whistle-mute\mod.json') -Raw | ConvertFrom-Json).version
             $wmn = $wmv -replace '\d+$', ([string]([int]($wmv -replace '^.*\.', '') + 1))
             Eq ([IO.File]::ReadAllText((Join-Path $fx 'whistle-old.txt')).Trim()) $wmv 'deploy -Scenario update: whistle-old.txt names the installed WhistleMute'
             $wpv = (Get-Content (Join-Path $wsMods 'waypoints\mod.json') -Raw | ConvertFrom-Json).version
-            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.34.1.zip,waypoints-$wpv.zip,whistle-mute-$wmv.zip,whistle-mute-$wmn.zip") 'deploy -Scenario update: the release zips (v2 story 9: Waypoints too; v2 story 13: WhistleMute one patch newer)'
+            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.34.1.zip,unv-allow-0.1.0.zip,waypoints-$wpv.zip,whistle-mute-$wmv.zip,whistle-mute-$wmn.zip") 'deploy -Scenario update: the release zips (v2 story 9: Waypoints too; v2 story 13: WhistleMute one patch newer)'
             Ok (-not (Test-Path (Join-Path $mods 'Waypoints'))) 'deploy -Scenario update: Waypoints only in the catalog, not installed'
+            $ua = @((Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json).packages | Where-Object { $_.id -eq 'nuclearnightmare-community.unv-allow' })
+            $uaBuild = (Get-Content (Join-Path $wsMods 'hud-clock\mod.json') -Raw | ConvertFrom-Json).game.build
+            Ok ($ua.Count -eq 1 -and $ua[0].versions[0].game.unverified -eq 'allow' -and $ua[0].versions[0].game.build -ne $uaBuild) 'deploy -Scenario update: Unverified Allow is in the index for another build with game.unverified allow'
             $ix = Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json
             $hc = @($ix.packages | Where-Object id -eq 'nuclearnightmare-community.hud-clock')[0]
             $rv = (Get-Content (Join-Path $fx 'revoked.json') -Raw | ConvertFrom-Json).revoked

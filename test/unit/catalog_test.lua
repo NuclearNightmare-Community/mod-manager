@@ -554,5 +554,65 @@ do -- v2 story 13: installSetMany, UPDATE ALL's set: the union, each package onc
     ok(s3 == nil and why3 == "unsatisfiable" and info3.name == "Eee" and info3.dep == "Dee" and info3.need == ">=2.0.0",
         "installSetMany: a version another set chose that misses a need refuses the whole set", tostring(why3))
 end
+-- ---------------------------------------------------------------- game update V8.3.6 story 4: unverified allow
+do
+    local OB = "27253792" -- another build
+    local function ver(v, build, unv, deps, sha) return { version = v, game = { build = build, version = "V8.3.5", unverified = unv }, scope = "client", dependsOn = deps or {}, sha256 = sha or string.rep("b", 64) } end
+    local function pkg(id, vs) return { id = id, name = id:gsub("^.*%.", ""), kind = "mod", categories = { "ui" }, description = "d", versions = vs } end
+    local function model(pk, policy, rev, inst) return Catalog.model({ packages = pk }, rev, inst or {}, "1.0.0", B, { policy = policy }) end
+    local function one(pk, policy, rev, inst) local r = model(pk, policy, rev, inst) return r[1], r end
+    -- this build wins over a newer unverified allow
+    local r = one({ pkg("x.a", { ver("2.0.0", OB, "allow"), ver("1.0.0", B) }) }, "allow")
+    ok(r.offered and r.offered.version == "1.0.0" and not r.unverified, "unverified: a version for this build wins")
+    -- another build with allow, setting Ask / Allow / none / a function
+    for _, pol in ipairs({ "ask", "allow", false }) do
+        r = one({ pkg("x.a", { ver("1.0.0", OB, "allow"), ver("1.1.0", OB, "allow") }) }, pol or nil)
+        ok(r.offered and r.offered.version == "1.1.0" and r.offered.unverified and r.unverified == true and r.state == "available" and r.why == nil, "unverified: allow offered, setting " .. tostring(pol))
+    end
+    r = one({ pkg("x.a", { ver("1.0.0", OB, "allow") }) }, function() return "allow" end)
+    ok(r.offered ~= nil, "unverified: the setting may be a function")
+    r = one({ pkg("x.a", { ver("1.0.0", OB, "allow") }) }, function() error("boom") end)
+    ok(r.offered ~= nil, "unverified: a faulting setting reads as Ask")
+    -- absent, deny, true: not offered
+    for _, val in ipairs({ "deny", true, "Allow", 1 }) do
+        r = one({ pkg("x.a", { ver("1.0.0", OB, val) }) }, "ask")
+        ok(r.offered == nil and r.state == "other-build" and r.why == "build", "unverified: " .. tostring(val) .. " is not allow")
+    end
+    r = one({ pkg("x.a", { ver("1.0.0", OB) }) }, "allow")
+    ok(r.offered == nil and r.state == "other-build" and r.why == "build", "unverified: absent is not allow")
+    -- Block
+    r = one({ pkg("x.a", { ver("1.0.0", OB, "allow") }) }, "block")
+    ok(r.offered == nil and r.state == "other-build" and r.why == "block", "unverified: Block -> not offered, why block")
+    -- revoked: the newest allow version revoked -> the next; all revoked -> none
+    local rev = { revoked = { { id = "x.a", version = "2.0.0", sha256 = string.rep("c", 64), action = "block", reason = "bad" } } }
+    r = one({ pkg("x.a", { ver("2.0.0", OB, "allow", nil, string.rep("c", 64)), ver("1.0.0", OB, "allow") }) }, "ask", rev)
+    ok(r.offered and r.offered.version == "1.0.0", "unverified: a revoked newest allow version is skipped")
+    r = one({ pkg("x.a", { ver("2.0.0", OB, "allow", nil, string.rep("c", 64)) }) }, "ask", rev)
+    ok(r.offered == nil and r.why == "revoked", "unverified: only a revoked allow version -> none, why revoked")
+    -- dependency through an unverified allow version
+    local pk = { pkg("x.a", { ver("1.0.0", OB, "allow", { { id = "x.d", version = ">=1.0.0" } }) }), pkg("x.d", { ver("1.0.0", OB, "allow") }) }
+    local rows = model(pk, "ask")
+    ok(byId(rows, "x.a").offered and byId(rows, "x.d").offered, "unverified: a dependency reachable through an allow version is offered")
+    local set = Catalog.installSet(rows, "x.a")
+    ok(set and #set == 2 and set[1].id == "x.d" and set[1].unverified and set[2].unverified and set[2].gameVersion == "V8.3.5", "unverified: the install set carries unverified and gameVersion")
+    rows = model(pk, "block")
+    ok(byId(rows, "x.a").offered == nil and byId(rows, "x.d").offered == nil, "unverified: Block removes both")
+    pk[2] = pkg("x.d", { ver("1.0.0", OB) })
+    rows = model(pk, "ask")
+    ok(byId(rows, "x.a").offered == nil and byId(rows, "x.a").why == "dep", "unverified: an unmet dependency -> not offered, why dep")
+    -- installed dependency meets the need
+    rows = model(pk, "ask", nil, { { folder = "D", id = "x.d", version = "1.0.0" } })
+    ok(byId(rows, "x.a").offered ~= nil, "unverified: an installed dependency counts")
+    -- this-build version with unmet dep and no allow: why dep
+    r = one({ pkg("x.a", { ver("1.0.0", B, nil, { { id = "x.zzz", version = ">=1.0.0" } }) }) }, "ask")
+    ok(r.offered == nil and r.why == "dep", "unverified: this build with an unmet dependency: why dep")
+    -- unknown build: nothing
+    r = Catalog.model({ packages = { pkg("x.a", { ver("1.0.0", OB, "allow") }) } }, nil, {}, "1.0.0", nil, { policy = "allow" })[1]
+    ok(r.offered == nil, "unverified: build unknown -> nothing offered")
+    -- the policy function is asked only when needed
+    local calls = 0
+    model({ pkg("x.a", { ver("1.0.0", B) }) }, function() calls = calls + 1 return "ask" end)
+    eq(calls, 0, "unverified: no policy read when no allow version is in play")
+end
 io.stdout:write(("catalog_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

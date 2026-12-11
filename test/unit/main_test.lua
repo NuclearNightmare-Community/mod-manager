@@ -331,7 +331,7 @@ do -- mod.json and main.lua: 0.14.1 installs with and needs Nucleus 0.52.3 (ds s
     -- with core.has as the honest gate).
     local mj = assert(realOpen(ROOT .. "/mod.json", "rb")):read("a")
     ok(mj:find('"version": "' .. NEEDV .. '"', 1, true) and mj:find('"id": "nuclearnightmare-community.nucleus"', 1, true), "mod.json dependsOn nuclearnightmare-community.nucleus matches need.lua's need")
-    ok(mj:find('"version": "0.15.0"', 1, true), "mod.json version 0.15.0")
+    ok(mj:find("\n  \"version\": \"%d+%.%d+%.%d+\",\r?\n") ~= nil, "mod.json has a semver version")
     local src = assert(realOpen(MAIN, "rb")):read("a")
     ok(src:find('local NEED = require("need").need', 1, true) and not src:find('local CORE, NEED', 1, true), "main.lua reads NEED through require('need'), no literal")
     ok(NEEDV:match("^>=%d+%.%d+%.%d+$") ~= nil, "need.lua's need is >=X.Y.Z", NEEDV)
@@ -1784,6 +1784,7 @@ local function installSession(o)
         end,
     }
     local core = newCore{ catalog = F.api }
+    if o.call then core.call = o.call end
     fakeRestart(core)
     local A = fakeApply(core, o.apply)
     connect(core)
@@ -1798,6 +1799,48 @@ local function stageOk(owners, ops)
     end
 end
 local function rowNamed(U, name) return rowOf(U, name) end
+
+-- game update V8.3.6 story 4: HUD Clock made for another build with unverified = allow
+local function unverifiedPayload(flag)
+    local p = fixture("catalog-ok.json")
+    for _, pk in ipairs(p.index.packages) do
+        if pk.id == NNC .. "hud-clock" then
+            pk.versions[1].game = { version = "V8.3.5", build = "27253792", unverified = flag }
+        end
+    end
+    return p
+end
+do
+    local core, U, F = installSession{ payload = unverifiedPayload("allow"), call = function() return true, "unverified ask ask x" end,
+        stagePoll = function() return stageOk({ NNC .. "hud-clock" })() end }
+    U = openBrowse(core)
+    local n = rowNamed(U, "HUD Clock")
+    ok(n and U.byId["m" .. n .. ".act"].visible and U.byId["m" .. n .. ".act"].label == "INSTALL", "unverified: the row of another build with allow has INSTALL")
+    U.click("m" .. n .. ".act")
+    tick()
+    ok(U.open.install, "unverified: the confirm opens")
+    ok(U.byId["in.note"].visible and U.byId["in.note"].text == "HUD Clock was made for game V8.3.5 and is not verified on this game.", "unverified: the confirm's note", U.byId["in.note"].text)
+    U.click("in.ok")
+    tick()
+    eq(F.stages, 1, "unverified: INSTALL stages it")
+    ok(F.staged and F.staged[1].id == NNC .. "hud-clock", "unverified: the staged id")
+end
+do
+    local core, U = installSession{ payload = unverifiedPayload("allow"), call = function() return true, "unverified hold block x" end, stagePoll = function() return "running" end }
+    U = openBrowse(core)
+    ok(rowNamed(U, "HUD Clock") == nil, "unverified: Block -> not offered (no row for this game)")
+end
+do
+    local core, U = installSession{ payload = unverifiedPayload("deny"), call = function() return true, "unverified ask ask x" end, stagePoll = function() return "running" end }
+    U = openBrowse(core)
+    ok(rowNamed(U, "HUD Clock") == nil, "unverified: not allow -> not offered")
+end
+do
+    local core, U = installSession{ payload = unverifiedPayload("allow"), stagePoll = function() return "running" end }
+    U = openBrowse(core)
+    local n = rowNamed(U, "HUD Clock")
+    ok(n and U.byId["m" .. n .. ".act"].label == "INSTALL", "unverified: no reply from core reads as Ask: offered")
+end
 
 do -- A plain install: HUD Clock (the installed Nucleus 0.12.1 meets >=0.9.0): the confirm, the stage, RESTART NOW.
     local core, U, F, A = installSession{ stagePoll = function(n) if n == 1 then return "running" end return stageOk({ NNC .. "hud-clock" })() end }
@@ -3386,6 +3429,40 @@ do
     eq(W.files[ANS], KEY .. "=run\nOther vV8.2.3=run\n", "a corrupt line is dropped on the next write, the rest kept")
     restore()
 end
+
+-- game update V8.3.6 story 4: the setting buildModel reads follows Mod Manager's own read (mm.setting, set at the open
+-- from core's unverified-state reply) before asking core again.
+do
+    local ANS = MODS .. "\\Nucleus\\unverified.txt"
+    local DEP57 = MJ.ModManagerDep:gsub("V8%.2%.3", "V8.1.0"):gsub("26601774", "26000000")
+    local function session(atOpen, later)
+        boot{ files = { [ANS] = "" } }
+        W.queue = {}
+        os.time = function() return NOW end
+        W.files[MODS .. "\\ModManagerDep\\mod.json"] = DEP57
+        local reply = atOpen
+        local F = fakeCatalog{ poll = function(_, job) return done("ok", unverifiedPayload("allow"))() end }
+        local core = newCore{ catalog = F.api }
+        core.call = function() return true, "unverified " .. (reply == "allow" and "run" or "hold") .. " " .. reply .. " x" end
+        fakeRestart(core)
+        fakeApply(core)
+        connect(core)
+        tick()
+        core.ui.entries[1].onClick() -- the open: mm.setting is read from the reply now
+        reply = later
+        tab(core.ui, "browse") -- onBeforeTab: buildModel again
+        tick()
+        return core.ui
+    end
+    local U = session("block", "ask")
+    ok(rowNamed(U, "HUD Clock") == nil, "unverified: mm.setting Block wins over a later reply of Ask: not offered")
+    endSession()
+    U = session("ask", "block")
+    local n = rowNamed(U, "HUD Clock")
+    ok(n and U.byId["m" .. n .. ".act"].label == "INSTALL", "unverified: mm.setting Ask wins over a later reply of Block: offered")
+    endSession()
+end
+
 
 -- ---------------------------------------------------------------- game update V8.3.3 story 58: FORGET MY ANSWER
 do

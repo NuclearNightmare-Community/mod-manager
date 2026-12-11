@@ -33,6 +33,11 @@ do -- The install confirm: title, ALSO INSTALLS (8 lines, AND n MORE), DOWNLOAD,
     eq(U.byId["in.ok"].label, "UPDATE", "UPDATE's label")
     ok(not U.byId["in.also"].visible and not U.byId["in.l1"].visible, "no ALSO INSTALLS")
     ok(U.byId["in.more"].visible and U.byId["in.more"].text == "And 3 more", "And 3 more")
+    ok(not U.byId["in.note"].visible, "no note unless asked")
+    b:openInstall{ title = "Install X 1.0.0?", note = "X was made for game V8.3.5 and is not verified on this game.", size = "S" }
+    ok(U.byId["in.note"].visible and U.byId["in.note"].text == "X was made for game V8.3.5 and is not verified on this game.", "V8.3.6 story 4: the note line")
+    b:openInstall{ title = "Install X 1.0.0?", size = "S" }
+    ok(not U.byId["in.note"].visible, "the note goes away on the next open")
     -- the click: deferred through defer, then onInstallConfirm
     local q, n = {}, 0
     b.defer = function(_, fn) q[#q + 1] = fn end

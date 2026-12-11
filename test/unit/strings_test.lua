@@ -112,7 +112,12 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     needFloor = "Made for an older Nucleus: this mod needs an update",
     alwaysCore = "Always on: other mods need it. Remove it with the installer.",
     alwaysSelf = "Always on: it runs this window. Remove it with the installer.", undo = "UNDO", searchLabel = "Search",
-    mapMarker = "Map: %s", mapCredits = "Credits: %s", mapNoCredits = "Credits: not available" }
+    mapMarker = "Map: %s", mapCredits = "Credits: %s", mapNoCredits = "Credits: not available",
+    installUnverified = "%s was made for game %s and is not verified on this game.", stAvailableUnverified = "Not verified here",
+    whyBlock = "Not offered: made for %s (%s); this game is %s (%s). The setting is Block.",
+    whyDep = "Not offered: a mod it needs can't be installed for this game.",
+    whyRevoked = "Not offered: every version it could install here is revoked.",
+    whyBuild = "Not offered: made for %s (%s); this game is %s (%s). It doesn't allow running on another version." }
 for k, v in pairs(want) do eq(S.TABLES.en[k], v, "en." .. k) end
 for k, v in pairs(S.TABLES.en) do
     ok(want[k] ~= nil, "en." .. k .. " is a string the spec names")

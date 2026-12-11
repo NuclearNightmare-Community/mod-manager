@@ -25,6 +25,10 @@
   package, IconMismatch 0.1.0 (a tiny zip, catalog only), whose icon the index names by a 64x64 PNG of its own
   (SHA-256 and size) while the server answers that PNG with one byte changed (site/icon-mismatch.png): hash-mismatch.
   Core's newer version has no icon (a letter tile).
+  -UnverifiedAllow (game update V8.3.6 story 4's update scenario) adds one more catalog-only package, Unverified Allow
+  0.1.0 (nuclearnightmare-community.unv-allow, scope client, no needs), whose one version names a game build other than
+  the fixture's (the one in HUD Clock's mod.json) and has "unverified": "allow" in the index; unv-allow.txt names that
+  game version for the driver. BROWSE offers it as "Not verified here"; its install confirm adds the unverified line.
   -WhistleUpdate (Mod Manager v2 story 13's update scenario) also offers WhistleMute one patch above its own version
   (site/whistle-mute-<v + 1>.zip; the installed copy stays at its own version, and the deploy leaves it off), and
   writes whistle-old.txt (the installed version) for the driver.
@@ -108,7 +112,7 @@ function Get-UpdateFixtureLuaMod([string] $Repo, [string] $Version) {
 
 function New-UpdateFixture {
     param([Parameter(Mandatory)] [string] $Workspace, [Parameter(Mandatory)] [string] $Out, [Parameter(Mandatory)] [string] $CoreName, [string] $Minisign,
-        [switch] $Icons, [switch] $WhistleUpdate)
+        [switch] $Icons, [switch] $WhistleUpdate, [switch] $UnverifiedAllow)
     $ErrorActionPreference = 'Stop'
     if (-not $Minisign) {
         $cmd = Get-Command minisign -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -167,6 +171,19 @@ function New-UpdateFixture {
         $zips['icon-mismatch|0.1.0'] = @{ Mod = @{ Manifest = ($imJson | ConvertFrom-Json); Name = 'IconMismatch' }; Bytes = (New-UpdateFixtureZip $imFiles) }
     }
 
+    # V8.3.6 story 4: Unverified Allow, a catalog-only package made for another game build than the fixture's, which allows
+    # unverified use (the index's game.unverified). The other build is the first of these that differs from the fixture's.
+    $unvGame = $null
+    if ($UnverifiedAllow) {
+        $unvGame = @(@('V8.3.5', '27253792'), @('V8.3.4', '27195472')) | Where-Object { $_[1] -ne [string]$hc1.Manifest.game.build } | Select-Object -First 1
+        if (-not $unvGame) { throw "-UnverifiedAllow needs a fallback build that differs from the fixture's build ($($hc1.Manifest.game.build))" }
+        $uaGame = [ordered]@{ version = $unvGame[0]; build = $unvGame[1]; unverified = 'allow' }
+        $uaJson = '{ "id": "nuclearnightmare-community.unv-allow", "name": "UnvAllow", "displayName": "Unverified Allow", "description": "A fixture package made for another game build that allows unverified use (Mod Manager update scenario).", "categories": ["tools"], "version": "0.1.0", "scope": "client", "game": ' +
+            ($uaGame | ConvertTo-Json -Compress) + ', "ue4ss": "' + $hc1.Manifest.ue4ss + '", "dependsOn": [], "license": "MIT" }'
+        $uaFiles = [ordered]@{ 'Mods/UnvAllow/mod.json' = $utf8.GetBytes($uaJson); 'Mods/UnvAllow/Scripts/main.lua' = $utf8.GetBytes("print('[UnvAllow] fixture')`n") }
+        $zips['unv-allow|0.1.0'] = @{ Mod = @{ Manifest = ($uaJson | ConvertFrom-Json); Name = 'UnvAllow'; IndexUnverified = 'allow' }; Bytes = (New-UpdateFixtureZip $uaFiles) }
+    }
+
     # ---- the index, the map
     $map = [ordered]@{}
     $bases = 'https://nuclearnightmare-community.github.io/catalog/', 'https://github.com/NuclearNightmare-Community/catalog/releases/download/catalog/'
@@ -201,6 +218,7 @@ function New-UpdateFixture {
         $ver = [ordered]@{ version = $v; scope = $m.scope; game = [ordered]@{ version = $m.game.version; build = $m.game.build }; ue4ss = $m.ue4ss
             dependsOn = $deps; url = $url; sha256 = (Get-UpdateFixtureSha $z.Bytes); size = $z.Bytes.Length; published = $now; installable_after = $now
             changelog_url = "https://github.com/$repo/releases/tag/v$v"; attestation = $null }
+        if ($z.Mod.IndexUnverified) { $ver.game.unverified = $z.Mod.IndexUnverified }
         # v2 story 12: the icons (HUD Clock 0.3.1, WhistleMute, Waypoints, IconMismatch); 0.3.0 and core have none
         if ($Icons -and $iconOf.Contains($k)) {
             $ic = $iconOf[$k]
@@ -253,6 +271,7 @@ function New-UpdateFixture {
     } finally { Remove-Item $keyDir -Recurse -Force -ErrorAction SilentlyContinue }
 
     [IO.File]::WriteAllText((Join-Path $Out 'whistle-old.txt'), "$($wm.Manifest.version)`r`n", $utf8)
+    if ($unvGame) { [IO.File]::WriteAllText((Join-Path $Out 'unv-allow.txt'), "$($unvGame[0])`r`n", $utf8) }
     $installed = [ordered]@{}
     foreach ($src in $hc0.Files, $wm.Files) { foreach ($k in $src.Keys) { $installed[$k] = $src[$k] } }
     @{ Core = $coreNew; Files = $installed; HudClockSha = $hcSha }

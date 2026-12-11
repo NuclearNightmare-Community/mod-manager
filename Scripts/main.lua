@@ -1229,8 +1229,19 @@ local function start(core)
         local b = (build or "-") .. " from=" .. from
         if cat.loggedBuild ~= b then cat.loggedBuild = b; log.info("BUILD %s", b) end
         local installed = fs and scan(fs, paths).rows or {}
-        local rows, warns, _, orphans = Catalog.model(d.index, d.revoked, installed, type(core.version) == "string" and core.version or nil, build)
+        -- game update V8.3.6 story 4: the setting, read as the policy line does; none or an older core: Ask
+        local function setting()
+            if mm.active and mm.setting then return mm.setting end
+            if type(core.call) ~= "function" then return "ask" end
+            local okP, okC, reply = pcall(core.call, "unverified-state", Inv.SELF_FOLDER)
+            local p = okP and okC == true and Status.parsePolicy(reply) or nil
+            return p and p.setting or "ask"
+        end
+        local rows, warns, _, orphans = Catalog.model(d.index, d.revoked, installed, type(core.version) == "string" and core.version or nil, build, { policy = setting })
         for _, w in ipairs(warns) do warnOnce(w.key, "%s", w.msg) end
+        for _, r in ipairs(rows) do -- story 4: DETAILS names both games when it says why a row has nothing to install
+            if r.why then r.runVersion, r.runBuild = session.running.version, session.running.build or build end
+        end
         cat.rows = rows
         -- v2 story 6: the revocations of this verified catalog, packages the index dropped included (orphans). Kept
         -- when a later refresh fails (no verified catalog: buildModel returns above), so the notice stays until resolved.
@@ -1716,13 +1727,20 @@ local function start(core)
         local more = #also > Browse.INSTALL_LINES and #also - Browse.INSTALL_LINES or nil
         while #also > Browse.INSTALL_LINES do table.remove(also) end
         local size = Catalog.sizeText(bytes)
+        local note
+        for _, e in ipairs(set) do -- game update V8.3.6 story 4: a version made for another game build
+            if e.unverified then
+                note = fmt("installUnverified", named(e.name), Catalog.clean(e.gameVersion or "?", Catalog.MAX_FIELD))
+                break
+            end
+        end
         ins.ask = { kind = kind, id = id, name = named(target.name), set = set, n = nextAsk() }
         log.info("%s ask %s set=%s", tag, id, setLog(set))
         local title = kind == "update"
             and fmt("updateTitle", named(target.name), Catalog.clean(row.installedVersion ~= "" and row.installedVersion or "-", 64), Catalog.clean(target.version, 64))
             or fmt("installTitle", named(target.name), Catalog.clean(target.version, 64))
         browse.lang = view.lang
-        browse:openInstall{ title = title, also = also, more = more, size = fmt("downloadSize", fmt(size.key, size.n)),
+        browse:openInstall{ title = title, also = also, more = more, note = note, size = fmt("downloadSize", fmt(size.key, size.n)),
             okLabel = S.get(kind == "update" and "update" or "install", view.lang), ask = ins.ask.n }
     end
     mgr.onInstall = onInstall

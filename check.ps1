@@ -81,7 +81,9 @@
   "UPDATEALL n=2 skipped=nuclearnightmare-community.whistle-mute" (the off one), one "UPDATE ask all n=2" naming HUD
   Clock 0.3.1 and core (never WhistleMute), one "UPDATE stage job=<n>" and one "UPDATE done outcome=ok ... owners=2", no
   UNINSTALL, core's stage job
-  lines, the driver's UP* checks, "RESTART mode=direct", no END line. Session 2: "APPLY status staged=none
+  lines, the driver's UP* checks, game update V8.3.6 story 4's Unverified Allow install ("INSTALL ask
+  nuclearnightmare-community.unv-allow", "INSTALL done outcome=ok"; the UNV* checks: BROWSE row Not verified here with
+  INSTALL, the confirm's note, staged), "RESTART mode=direct", no END line. Session 2: "APPLY status staged=none
   result=applied", "APPLY result applied", "APPLY ack ok", core's READY (the driver's UPCORE: its mod.json at the fixture version), no test main.dll, a
   "[HudClock]" line, CATALOG done ok from the network (the live catalog: the fixture's serials are 1, no higher than
   its), no NOTICE shown, no UPDATE or INSTALL, the helper's renamed copy bin\<Core>Restart.<txn>.old still
@@ -649,6 +651,11 @@ if ($Scenario -eq 'update') {
         "\[$D\] OK UPNOTICE ", "\[$D\] OK UPREVIEWBTN ", "\[$D\] OK UPRVNAME ", "\[$D\] OK UPRVBUTTONS ", "\[$D\] OK UPLINE "
         "\[$D\] OK UPALLBTN ", "\[$D\] OK UPWMOFF ", "\[$D\] OK UPFLAGS ", "\[$D\] OK UPALLTITLE ", "\[$D\] OK UPALLALSO ", "\[$D\] OK UPOK "
         "\[$D\] OK UPDONEALL ", "\[$D\] OK UPREMOVED ", "\[$D\] OK UPNONOTICE ", "\[$D\] OK UPPENDING ", "\[$D\] OK UPWAIT ", "\[$D\] OK UPRESTART "
+        # game update V8.3.6 story 4: BROWSE offers Unverified Allow (made for another build, game.unverified allow)
+        "\[$D\] OK UNVROW ", "\[$D\] OK UNVSTATE ", "\[$D\] OK UNVBUTTON ", "\[$D\] OK UNVTITLE ", "\[$D\] OK UNVNOTE ", "\[$D\] OK UNVOK "
+        "\[$D\] OK UNVDONE ", "\[$D\] OK UNVNOBUTTON "
+        "#1|\[$M\] INSTALL ask nuclearnightmare-community\.unv-allow set=nuclearnightmare-community\.unv-allow@0\.1\.0\s*$"
+        "#1|\[$M\] INSTALL done outcome=ok "
         "\[$D\] CLICK RESTART NOW at "
         "#1|\[$M\] RESTART mode=direct pending=[1-9]\d*\s*$"
         "!\[$M\] WARN RESTART NOW"

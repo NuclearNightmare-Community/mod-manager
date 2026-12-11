@@ -81,7 +81,10 @@
 --             core UPDATE and ALWAYS ON (UPLINE, UPALLBTN, UPWMOFF, UPFLAGS; shot p13-update-main); UPDATE ALL: one
 --             confirm UPDATE 2 MODS? listing the set (UPALLTITLE, UPALLALSO), UPDATE, one "UPDATE done", NOTICE removed,
 --             the two rows AFTER RESTART and WhistleMute still UPDATE, the helper waiting (UPDONEALL, UPREMOVED,
---             UPNONOTICE, UPPENDING, UPWAIT); RESTART NOW. Session 2: core one patch newer and HUD Clock 0.3.1 run, the
+--             UPNONOTICE, UPPENDING, UPWAIT); BROWSE, "unverified": Unverified Allow (a catalog-only fixture made for another
+--             game build with game.unverified allow) reads NOT VERIFIED HERE with INSTALL, its confirm's note, INSTALL
+--             staged (UNVROW, UNVSTATE, UNVBUTTON, UNVTITLE, UNVNOTE, UNVOK, UNVDONE, UNVNOBUTTON; shot
+--             update-unverified-confirm); RESTART NOW. Session 2: core one patch newer and HUD Clock 0.3.1 run, the
 --             file only 0.3.0 had is gone, WhistleMute keeps its old version and its 0 line (UPWMKEPT, UPWMLINE), no
 --             title notice (UP* checks), the helper's renamed copy bin\<Core>Restart.<txn>.old still there
 --             (UPOLDBEFORE), the rows (UPROW2; UPWMROW2: WhistleMute at its old version, OFF); BROWSE, "type clock", HUD Clock's DETAILS, UNINSTALL and its
@@ -2694,6 +2697,10 @@ local function buildUpdate()
     local ARROW = "\u{2192}"
     -- v2 story 13: WhistleMute's installed version (the fixture offers one patch newer; deploy left it off)
     local WM_OLD = (readFile(ME .. "\\fixture\\whistle-old.txt") or ""):match("(%d+%.%d+%.%d+)") or "?"
+    -- game update V8.3.6 story 4: Unverified Allow, a catalog-only fixture package made for another game build (its game
+    -- version in fixture\unv-allow.txt) that allows unverified use; BROWSE offers it
+    local UA = "Unverified Allow"
+    local UA_VER = (readFile(ME .. "\\fixture\\unv-allow.txt") or ""):match("(V%d[%w%.]*)") or "?"
     local oldRel -- session 2: the helper's renamed copy bin\<Core>Restart.<txn>.old (from apply-result.txt)
 
     waitWorld("menu" .. n, "NewMainMenu", 120)
@@ -2765,6 +2772,38 @@ local function buildUpdate()
         end)
         away()
         shot("update-staged")
+        -- game update V8.3.6 story 4: BROWSE offers the version made for another build that allows unverified use; its
+        -- confirm says so; confirming stages it (applied by the same restart)
+        openTab("browse")
+        search("unverified")
+        step("update: unverified row", function()
+            local n = bwRowNamed(UA)
+            local r = readRow(n or 0)
+            check(r ~= nil, "UNVROW BROWSE lists %s", UA)
+            check(r ~= nil and r.state == "Not verified here", "UNVSTATE %s reads Not verified here (%s)", UA, tostring(r and r.state))
+            check(r ~= nil and r.act == "INSTALL", "UNVBUTTON %s's row shows INSTALL (%s)", UA, tostring(r and r.act))
+        end)
+        clickOn("INSTALL (Unverified Allow)", function() local n = bwRowNamed(UA) return n and cell(n, "act") end)
+        waitFor("the unverified install confirm", function() return screenOf("install") ~= nil end, 15)
+        settle(2)
+        step("update: unverified confirm", function()
+            local t = textOf(winEl("install", "in.title"))
+            check(t == "Install " .. UA .. " 0.1.0?", "UNVTITLE the confirm reads %s", tostring(t))
+            local note = textOf(winEl("install", "in.note")) or ""
+            check(UA_VER ~= "?" and shownW(winEl("install", "in.note")) and note:find("was made for game " .. UA_VER .. " and is not verified on this game.", 1, true) ~= nil,
+                "UNVNOTE the confirm's note reads %s (want ... made for game %s ...)", note, UA_VER)
+            check(shownW(winEl("install", "in.ok")), "UNVOK the confirm shows INSTALL")
+        end)
+        away()
+        shot("update-unverified-confirm")
+        clickOn("the confirm's INSTALL", function() return winEl("install", "in.ok") end)
+        waitLogN("[" .. MOD .. "] INSTALL done ", 1, "INSTALL done (Unverified Allow)", 300)
+        settle(2)
+        step("update: unverified staged", function()
+            check((logCount("[" .. MOD .. "] INSTALL done outcome=ok ") or 0) == 1, "UNVDONE the Unverified Allow install staged ok")
+            local r = readRow(bwRowNamed(UA) or 0)
+            check(r ~= nil and r.act ~= "INSTALL", "UNVNOBUTTON no INSTALL on the staged row (%s)", tostring(r and r.act))
+        end)
         step("update: RESTART NOW shown", function()
             check(shownW(footEl("restart")), "UPRESTART RESTART NOW is shown")
         end)
