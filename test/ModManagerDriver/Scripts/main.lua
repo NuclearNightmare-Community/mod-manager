@@ -1187,6 +1187,17 @@ local function buildScreen()
             "ROWCB a mouse click on Dep's row checkbox turned Dep off (state %s, icons %s); the box holds no keyboard focus (%s)",
             tostring(d and d.state), tostring(d and d.icons), tostring(w ~= nil and CHIP.hasFocus(w)))
     end)
+    -- Game update V8.3.6 story 11: the click refreshed the list; the keyboard focus is on the row the details panel shows
+    step("row checkbox: focus after the refresh", function()
+        local d = rowNamed(DEP)
+        local at = nil
+        for n = 1, 256 do
+            if not rowW(n) then break end
+            if hasKeyFocus(cell(n, "act")) then at = n break end
+        end
+        check(d ~= nil and at == d.n and textOf(dpEl("dp.title")) == DEP,
+            "ROWCBFOCUS after the refresh the keyboard focus is on row %s (Dep is row %s), the panel shows %s", tostring(at), tostring(d and d.n), tostring(textOf(dpEl("dp.title"))))
+    end)
     clickOn("Dep's row checkbox (back on)", depCb)
     fileWait("row checkbox: mods.txt back", "mods.txt", function(t) return t == R.txtFirst end)
     waitFor("row checkbox: Dep on", function() local d = rowNamed(DEP) return d ~= nil and d.icons == "-" and d.toggle == "on" and pendingHidden() end, 5)
