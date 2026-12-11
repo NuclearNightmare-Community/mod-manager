@@ -4,6 +4,6 @@
   "displayName": "ModManagerLong WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
   "version": "1.0.0",
   "scope": "host-plus",
-  "game": { "version": "V8.3.5", "build": "27253792" },
+  "game": { "version": "V8.3.6", "build": "27286658" },
   "dependsOn": [ { "id": "nuclearnightmare-community.nucleus", "version": ">=0.2.0" } ]
 }

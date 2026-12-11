@@ -4,6 +4,10 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+### Verified
+
+- Re-verified on V8.3.6 (build 27286658, 2026-12-10; game update V8.3.6 story 3): the screen scenario in the VM against Nucleus main (c08cecf); the scenario fixtures and the deploy test name V8.3.6 too. `mod.json` `game` names V8.3.6 and 27286658. For players: none.
+
 ## [0.16.0] - 2026-12-10
 
 ### Verified
