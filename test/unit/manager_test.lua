@@ -361,7 +361,7 @@ end
 do -- Focus already on row m1: a tab switch fires no onFocus (the same row), and the panel still shows the new tab's first mod.
     local U, m = new()
     m:open(standard(), "en", SIZE)
-    U.hover("m1") -- (the same row: no onFocus) then another
+    U.hover("m1")
     eq(U.focused, "m1.act", "focus on m1")
     local before = U.byId["dp.title"].text
     ok(U.tabKey("rb"), "E (RB)")
@@ -440,8 +440,23 @@ do -- Game update V8.3.6 story 11: after a refill the focus goes to the row the 
     U.focused = "dp.cfg"
     m:update(standard())
     eq(U.focused, "dp.cfg", "an update with the focus in the panel: it stays there")
-    U.hover("m1") -- (the same row: no onFocus) then another
+    U.hover("m1")
     ok(not m.inPanel, "a row got the focus: not in the panel")
+    -- a click on a panel action: its own refresh leaves the focus in the panel too
+    m:focus(U.byId.m2.handle)
+    ok(not m.inPanel, "focus on a row: not in the panel")
+    U.click("dp.tog")
+    ok(m.inPanel, "a click on a panel action: the panel has the focus")
+    U.focused = "dp.tog"
+    drain(m)
+    m:update(standard())
+    eq(U.focused, "dp.tog", "the refresh after a panel action: the focus stays on it")
+    -- leaving the search box through a drop-down: the next refill focuses the panel's row again
+    U.typeText("q", "hu")
+    drain(m)
+    ok(m.typing, "typing")
+    m:onChoice("show", 1)
+    ok(not m.typing, "a drop-down choice: no longer typing")
     -- no core.ui.focus: nothing happens, no error
     m.ui.focus = nil
     m:update(standard())
@@ -911,7 +926,7 @@ do -- A ready icon shows in the row and the panel; the letter tile elsewhere; IC
     eq(n2, 0, "a refill of the same data: no image or tile call")
     eq(count(L, "^ICON show row x%.hud%-clock "), 1, "no second ICON show line")
     -- the panel back on a mod without an icon: the tile
-    U.hover("m1") -- (the same row: no onFocus) then another
+    U.hover("m1")
     ok(U.byId["dp.tile"].visible and not U.byId["dp.im"].visible and U.byId["dp.tile"].text == "N", "the panel: Nucleus's tile")
 end
 

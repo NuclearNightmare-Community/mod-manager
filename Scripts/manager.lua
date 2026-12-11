@@ -1346,6 +1346,7 @@ function Manager:onChoice(k, i)
     local v = values[i]
     if v == false then v = nil end
     self.filters[k] = v
+    self.typing = false -- the focus left the search box for the drop-down
     refill(self, "the " .. tostring(k) .. " filter")
 end
 function Manager:onDropdown(k, i) self:onChoice(k, i) end
