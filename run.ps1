@@ -249,6 +249,9 @@ if ($Target -eq 'vm') {
         $runMods += 'HudClock', 'WhistleMute'
         $runPaks += 'HudClock.pak', 'WhistleMute.pak'
         $runBasePaks += 'HudClock_P.pak', 'WhistleMute_P.pak'
+        # V8.3.6 story 4: the update scenario installs UnvAllow (the unverified-allow fixture) through core; listing it makes
+        # the restore remove it, so a rerun starts without it (a leftover turned the BROWSE row into CONFIGURE).
+        if ($Scenario -eq 'update') { $runMods += 'UnvAllow' }
         if ($Scenario -in 'layout', 'icons') { $runMods += 'Waypoints'; $runPaks += 'Waypoints.pak'; $runBasePaks += 'Waypoints_P.pak' }
         $ueRel = 'NuclearNightmare\Binaries\Win64\ue4ss'
         $relaunch = @{ RepeatUntilEnd = $true; DataDirs = "${CoreName}Data"; FixtureServer = @{
