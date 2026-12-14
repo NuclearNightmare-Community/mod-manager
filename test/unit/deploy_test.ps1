@@ -359,7 +359,7 @@ try {
             Ok ($d.Code -eq 1 -and $d.Out -match 'is not core''s test flavour') 'deploy -Scenario update: a main.dll without the marker -> refused' $d.Out
             Set-Content (Join-Path $testDllDir 'main.dll') 'MZ NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE'
             New-Item -ItemType Directory -Force (Join-Path $mods 'Nucleus\dlls') | Out-Null
-            $d = Deploy @('-Test', '-Scenario', 'update', '-Staged', '-GameCopy', 'V8.3.7-build27332074')
+            $d = Deploy @('-Test', '-Scenario', 'update', '-Staged', '-GameCopy', 'v8.3.7-build27332074')
             Ok ($d.Code -eq 0 -and $d.Out -match 'core 0\.34\.1 offered') 'deploy -Test -Scenario update -Staged: installed' $d.Out
             Ok ([IO.File]::ReadAllText((Join-Path $mods 'Nucleus\dlls\main.dll')).Contains('NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE')) 'deploy -Scenario update: core''s test main.dll in place'
             $fx = Join-Path $mods 'ModManagerDriver\fixture'
