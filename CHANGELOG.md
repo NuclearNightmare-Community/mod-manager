@@ -14,12 +14,14 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ### Verified
 
+- Re-verified on V8.3.7 (build 27332074, 2026-12-13; game update V8.3.7 story 3): the screen scenario in the VM against Nucleus main. `mod.json` `game` names V8.3.7 and 27332074. For players: none.
 - Re-verified on V8.3.6 (build 27286658, 2026-12-10; game update V8.3.6 story 3): the screen scenario in the VM against Nucleus main (c08cecf); the scenario fixtures and the deploy test name V8.3.6 too. `mod.json` `game` names V8.3.6 and 27286658. For players: none.
 
 ## [0.16.0] - 2026-12-10
 
 ### Verified
 
+- Re-verified on V8.3.7 (build 27332074, 2026-12-13; game update V8.3.7 story 3): the screen scenario in the VM against Nucleus main. `mod.json` `game` names V8.3.7 and 27332074. For players: none.
 - Game update V8.3.5 story 8: verified on V8.3.5 (build 27253792): `mod.json` `game` now names it, after the `screen` scenario passed on the VM against Nucleus main (core's `mod.json` names V8.3.5, so no `nucleus-build` ask). The scenario's fixtures (`test/ModManagerBase`, `ModManagerDep`, `ModManagerLong`) and `test/unit/deploy_test.ps1` name V8.3.5 too. For players: Mod Manager is verified on game V8.3.5.
 - Game update V8.3.4 story 6: verified on V8.3.4 (build 27195472): `mod.json` `game` now names it, after the `screen` scenario passed on the VM. The scenario's fixtures (`test/ModManagerBase`, `ModManagerDep`, `ModManagerLong`) name V8.3.4 too: while they named V8.3.3 the screen scenario failed on V8.3.4 (14 of 217 checks: the open found the RUN IT / KEEP IT OFF ask for Dep above the main window, so the title block was collapsed and the focus was on the ask). The fixtures must follow the game build at every game update. For players: Mod Manager is verified on game V8.3.4.
 
