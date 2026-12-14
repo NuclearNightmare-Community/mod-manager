@@ -6,7 +6,7 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ### Verified
 
-- NOT re-verified on V8.3.7 (build 27332074, 2026-12-13; game update V8.3.7 story 3): the screen scenario in the VM fails CFGHINTS twice (Configure shows the hints CHANGE and RESET ROW, the third, RESET ALL, reads empty); 213 of 214 checks pass. ``mod.json`` ``game`` names V8.3.7 and 27332074 on this branch only; do not merge before a fix. For players: none.
+- Re-verified on V8.3.7 (build 27332074, 2026-12-13; game update V8.3.7 stories 3 and 4): the screen scenario in the VM against Nucleus main passes every check. Its first run failed CFGHINTS only because the driver read the third hint's label from slot 1; V8.3.7 draws the keyboard glyphs, which moves the label to the item's last slot (Mod Manager itself drew RESET ALL correctly). The driver now reads the nonempty label of slots 1..3. ``mod.json`` ``game`` names V8.3.7 and 27332074. For players: none.
 
 ## [0.16.1] - 2026-12-11
 

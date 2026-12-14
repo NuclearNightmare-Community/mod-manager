@@ -1434,7 +1434,15 @@ local function buildScreen()
         check(d ~= nil and d.gone and textOf(cfgEl("note")) == "Changes apply at once." and shownW(cfgEl("note")),
             "CFGDATA fixture: no version, need, build, RUNS ON or problem lines; the note line %s", tostring(textOf(cfgEl("note"))))
         local hs = {}
-        for i = 1, 3 do hs[i] = tostring(labelOf(childTagged(prop(cfgS, "HintLeft"), string.format("#hint:cfg.hints:%d:1", i)))) end
+        -- Nucleus puts an item's label in its LAST slot (one per key glyph); V8.3.7 draws the keyboard glyphs, so the label of
+        -- Shift+Del's item is in slot 3, not 1. Take the nonempty label of slots 1..3.
+        for i = 1, 3 do
+            hs[i] = ""
+            for slot = 1, 3 do
+                local l = labelOf(childTagged(prop(cfgS, "HintLeft"), string.format("#hint:cfg.hints:%d:%d", i, slot)))
+                if l and l ~= "" then hs[i] = l break end
+            end
+        end
         for i = 1, 3 do hs[i] = (hs[i]:gsub("^%[[^%]]*%] ", "")) end -- story 39: the keyboard chips
         check(table.concat(hs, ",") == "CHANGE,RESET ROW,RESET ALL" and shownW(cfgHintBack()), "CFGHINTS Configure's hints %s and B BACK", table.concat(hs, ","))
         local card = absR(prop(cfgS, "Card"))
@@ -1442,6 +1450,7 @@ local function buildScreen()
         check(card ~= nil and math.abs((card.r - card.l) / sc - 900) <= 2 and math.abs((card.b - card.t) / sc - 660) <= 2 and not bodyScrolls("configure"),
             "CFGSIZE Configure's card 900 x 660 (%s), no scrollbar", rs(card))
     end)
+    shot("mm-cfg-hints")
     -- Story 6: the fixture's Configure lists one row per declared setting with its control (UI design system story 4:
     -- no problem lines; the details panel shows them).
     step("configure: settings", function()
