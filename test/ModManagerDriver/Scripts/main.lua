@@ -276,8 +276,9 @@ local function closeOf(id)
 end
 -- v2 story 9 (layout D): the one window "main". Its list "list" holds one row m<n> per mod: m<n>.ic (the letter tile),
 -- m<n>.tx (a vertical panel: m<n>.nm "<name>  <version>", m<n>.ds the description, m<n>.sub "<state> · <category>"),
--- m<n>.w (the warning image) and m<n>.act (the row's one button). The details panel "dp" (top right) holds texts and the
--- actions row dp.acts (dp.inst, dp.cfg, dp.tog, dp.un). The filter row "flt", the footer row "foot" (refresh, pause,
+-- m<n>.w (the warning image). Direction A (v2 story 16): a row has no action button; m<n>.nm is a button with no face
+-- (the row's stop, its label the name) and cell(n, "act") means it. The details panel "dp" (top right) holds texts and the
+-- actions row dp.acts (dp.tog, dp.inst, dp.cfg, dp.det, dp.fg) and, apart at the bottom, dp.acts2 (dp.un). The filter row "flt", the footer row "foot" (refresh, pause,
 -- restart, quit) are rows on the window. v2 story 13: INSTALLED rows show the state column (m<n>.sm the mark, m<n>.sw
 -- the word) and at most one flag (m<n>.fi, m<n>.ft) instead of m<n>.ds, m<n>.sub and m<n>.w; the tabs are core's tab
 -- bar "tabs" (its HBox holds a WBP_<Core>Tab per tab tagged "#tab:tabs:<id>", with Label and Badge); the info row
@@ -291,7 +292,10 @@ end
 -- row; BROWSE's description and state sit in m<n>.tx.
 local function mainList() local _, c = screenOf("main") return childTagged(c, "list") end
 local function rowW(n) return childTagged(prop(mainList(), "VBox"), "m" .. n) end
-local function cell(n, part) return childTagged(prop(rowW(n), "HBox"), "m" .. n .. "." .. part) end
+local function cell(n, part)
+    if part == "act" then part = "nm" end -- story 16: no action button in a row; its stop is the name
+    return childTagged(prop(rowW(n), "HBox"), "m" .. n .. "." .. part)
+end
 local function rowText(n, part)
     if part == "nm" or part == "vr" then return cell(n, part) end
     return childTagged(prop(cell(n, "tx"), "VBox"), "m" .. n .. "." .. part)
@@ -460,7 +464,9 @@ local function dpEl(id)
     return childTagged(prop(mainEl("dp"), "VBox"), id)
 end
 local function dpVal(id) return childTagged(prop(dpEl(id), "HBox"), id .. ".v") end
-local function dpAct(id) return childTagged(prop(dpEl("dp.acts"), "HBox"), id) end
+local function dpAct(id)
+    return childTagged(prop(dpEl("dp.acts"), "HBox"), id) or childTagged(prop(dpEl("dp.acts2"), "HBox"), id) -- UNINSTALL: its own row
+end
 local function footEl(id) return winRowEl("foot", id) end
 local function tabEl(t) return childTagged(prop(areaEl("main", "tabs", "tabs"), "HBox"), "#tab:tabs:" .. t) end
 -- story 4: the paused notice (core's notice in the banner area), its text and its RESUME MODS
@@ -483,6 +489,8 @@ local function sameRect(a, b) return a ~= nil and b ~= nil and math.abs(a.l - b.
 local BANNER = "Changes apply after a restart."
 local function fltEl(id) return winRowEl("flt", id) end
 local function hasKeyFocus(w) local b = prop(w, "Btn") return b ~= nil and try(function() return b:HasKeyboardFocus() end) == true end
+-- Story 16: a row holds the keyboard focus on its name (its stop) or on its box (reached with Left from the name).
+local function rowHeld(k) return hasKeyFocus(cell(k, "nm")) or hasKeyFocus(cell(k, "cb")) end
 local function cfgEl(part) local _, c = screenOf("configure") return childTagged(c, "cfg." .. part) end
 local function setRow(i) return childTagged(prop(cfgEl("list"), "VBox"), "s" .. i) end
 local function setCell(i, part) return childTagged(prop(setRow(i), "HBox"), "s" .. i .. "." .. part) end
@@ -536,10 +544,25 @@ local function near4(c, want) return c ~= nil and math.abs(c.R - want[1]) < 0.01
 -- two texts; a change waiting for a restart (ON / OFF AFTER RESTART: the state column, no flag) reads as the restart
 -- icon, its tip the state word.
 local OFF_WORDS = { Off = true, ["Off after restart"] = true, Paused = true }
+-- Story 16: a row has no button; its main action (the panel's first of INSTALL / UPDATE, DETAILS, CONFIGURE for it) from
+-- what the row shows, as rows.lua's action decides: an update flag or state UPDATE, NOT INSTALLED / NOT VERIFIED INSTALL,
+-- a revoked flag with no fix or a change staged DETAILS, else CONFIGURE.
+local function rowAction(inst, state, flag)
+    local st = tostring(state):lower()
+    if inst then
+        if flag == "Update" then return "UPDATE" end
+        if flag == "Revoked" or flag == "After restart" then return "DETAILS" end
+        return "CONFIGURE"
+    end
+    if st:find("^not installed") or st:find("^not verified") then return "INSTALL" end
+    if st:find("^update") then return "UPDATE" end
+    if st:find("^installed") or st:find("^off") then return "CONFIGURE" end
+    return "DETAILS"
+end
 local function readRow(n)
     local r = rowW(n)
     if not r or visOf(r) == VIS_COLLAPSED or visOf(r) == VIS_HIDDEN then return nil end
-    local name, ver = textOf(rowText(n, "nm")) or "?", textOf(rowText(n, "vr")) or "?"
+    local name, ver = labelOf(rowText(n, "nm")) or "?", textOf(rowText(n, "vr")) or "?"
     local sw, ft = cell(n, "sw"), cell(n, "ft")
     local inst = shownW(sw)
     local state, flag, img
@@ -557,7 +580,7 @@ local function readRow(n)
     local tips = {}
     if kind then tips[1] = tipOf(img) or "" end
     if not kind and inst and state:upper():find("AFTER RESTART$") then kind, tips[1] = "restart", state end
-    return { n = n, name = name, ver = ver, state = state, toggle = OFF_WORDS[state] and "off" or "on", act = labelOf(cell(n, "act")) or "?",
+    return { n = n, name = name, ver = ver, state = state, toggle = OFF_WORDS[state] and "off" or "on", act = rowAction(inst, state, flag),
         status = kind and 1 or 0, icons = kind or "-", tips = tips, rect = absR(r), flag = flag, installed = inst,
         mark = inst and texOf(prop(cell(n, "sm"), "Img")) or nil, desc = shownW(cell(n, "tx")) and shownW(rowText(n, "ds")) }
 end
@@ -897,7 +920,7 @@ local function configureOf(nOf, label)
         local r = n and absR(rowText(n, "nm"))
         if not check(r ~= nil, "POINT %s's row has a point to hover", label) then return end
         local x, y = center(r)
-        return request(string.format("move %d %d", x, y)), 30, "hover " .. label
+        return request(string.format("click %d %d", x, y)), 40, "select " .. label
     end)
     settle(1)
     step("panel " .. label, function()
@@ -952,7 +975,7 @@ local function buildScreen()
             local r = n and absR(rowText(n, "nm"))
             if not check(r ~= nil, "POINT %s's row has a point to hover", name) then return end
             local x, y = center(r)
-            return request(string.format("move %d %d", x, y)), 30, "hover " .. name
+            return request(string.format("click %d %d", x, y)), 40, "select " .. name
         end)
         settle(1)
         if DP[part] then clickOn(name .. "'s " .. DP[part], function() return dpAct(DP[part]) end) end
@@ -969,7 +992,7 @@ local function buildScreen()
     -- Core story 39 (0.15.4): the window was opened by a mouse click on the entry, so the input mode is the mouse's: no
     -- row button or panel action shows the focus chip (CHIP open), shot mm-chip-open. CHIP.of(w): whether a core button
     -- inside a row (a list row's m<n>.act, the panel's actions row) shows the chip and what it shows.
-    local PANEL_ACTS = { "dp.inst", "dp.cfg", "dp.tog", "dp.un" }
+    local PANEL_ACTS = { "dp.tog", "dp.inst", "dp.cfg", "dp.det", "dp.fg", "dp.un" }
     step("chip: open", function()
         local onAny, focused = nil, "none"
         for n = 1, 256 do
@@ -994,7 +1017,7 @@ local function buildScreen()
     local function focusRow()
         for n = 1, 256 do
             if not rowW(n) then break end
-            if hasKeyFocus(cell(n, "act")) then return n end
+            if rowHeld(n) then return n end
         end
         return nil
     end
@@ -1031,16 +1054,27 @@ local function buildScreen()
                     "CHIP %s Base's row %s: the focused %s shows the focus chip (%s), the other doesn't (%s)", name, tostring(n), what, whatA, whatB)
             end)
         end
-        -- ds story 23: the row's checkbox is mouse-only, so DOWN lands on the row's button and RIGHT goes into the panel
-        local function rowAct(n) return cell(n, "act") end
-        local function panelCfg() return dpAct("dp.cfg") end
+        -- direction A (v2 story 16): the row's stop is its name (the box before it is reached with Left): DOWN lands on the
+        -- row (its name or its box, by column); RIGHT (once more from the box) to the name, then into the panel's first
+        -- button (TURN OFF / ON for Base). CHIP tg: the row's name; CHIP cfg: the panel's first button.
+        local function rowAct(n) return cell(n, "nm") end
+        local function panelCfg() return dpAct("dp.tog") end
         chipKey("DOWN", "to Base's row")
-        chipCheck("tg", rowAct, panelCfg, "row button")
+        step("chip: onto Base's name", function()
+            local r = rowNamed(BASE)
+            local n = r and r.n
+            if n and hasKeyFocus(cell(n, "cb")) then
+                say("KEY RIGHT (the box has the focus: on to the name)")
+                return request("key RIGHT"), 30, "key RIGHT"
+            end
+        end)
+        settle(1)
+        chipCheck("tg", rowAct, panelCfg, "row name")
         shot("mm-chip-tg")
         chipKey("RIGHT", "into the details panel")
-        chipCheck("cfg", panelCfg, rowAct, "panel CONFIGURE")
+        chipCheck("cfg", panelCfg, rowAct, "panel TURN OFF")
         shot("mm-chip-cfg")
-        chipKey("LEFT", "back to Base's row")
+        chipKey("ESCAPE", "back to Base's row")
     end
     -- 2b. Story 11: the first toggle of the session, before any Configure (none may draw a restart mark first), so core's
     -- T_Restart texture is still cold when the toggle draws the first restart icon. In 0.2.0 that load ran inside the
@@ -1153,29 +1187,34 @@ local function buildScreen()
             "TGFIRSTCLICK a mouse click turns Dep back on: mods.txt as at the start, Dep %s, icons %s, banner hidden %s, %.1f s after the click (at most 10)",
             tostring(d and d.toggle), tostring(d and d.icons), tostring(pendingHidden()), sec)
     end)
-    -- 2d. Story 23, ROWA: A on the focused row does the row's action. The pointer onto Base's row moves the focus to the row's
-    -- button (story 36), ENTER runs it: Base's button reads CONFIGURE, so its Configure opens (after TGFIRST: story 11's rule).
+    -- 2d. Story 16, ROWA: A on the selected row moves focus into the details panel, onto its first button (TURN OFF for
+    -- Base), and B (Escape) returns to the same row. A click on Base's name selects it; ENTER then ESCAPE.
     do
-        local actLabel
-        step("rowa: label", function() local r = rowNamed(BASE) actLabel = r and r.act end)
-        step("rowa: hover", function()
+        step("rowa: select", function()
             local n = nOf(BASE)()
             local r = n and absR(rowText(n, "nm"))
-            if not check(r ~= nil, "POINT Base's row has a point to hover") then return end
+            if not check(r ~= nil, "POINT Base's row has a point to click") then return end
             local x, y = center(r)
-            return request(string.format("move %d %d", x, y)), 30, "hover Base"
+            return request(string.format("click %d %d", x, y)), 40, "select Base"
         end)
         settle(1)
-        step("rowa: ENTER", function() say("KEY ENTER on Base's row (the row's action)") return request("key ENTER"), 30, "key ENTER" end)
-        waitFor("rowa: Configure", function() return screenOf("configure") ~= nil and cfgText("title") ~= nil end, 10)
+        step("rowa: ENTER", function() say("KEY ENTER on Base's selected row (into the panel)") return request("key ENTER"), 30, "key ENTER" end)
+        settle(1)
         step("rowa: judged", function()
-            check(tostring(actLabel):lower() == "configure" and screenOf("configure") ~= nil,
-                "ROWA A on Base's focused row ran the row's action (button %s): Configure open %s", tostring(actLabel), tostring(screenOf("configure") ~= nil))
+            local n = nOf(BASE)()
+            check(n ~= nil and hasKeyFocus(dpAct("dp.tog")) and textOf(dpEl("dp.title")) == BASE and screenOf("configure") == nil,
+                "ROWA A on Base's selected row moved focus to the panel's first button (%s), the panel shows %s, nothing ran",
+                tostring(labelOf(dpAct("dp.tog"))), tostring(textOf(dpEl("dp.title"))))
         end)
-        closeConfigure("Base (ROWA)")
+        step("rowa: ESCAPE", function() say("KEY ESCAPE in the panel (back to Base's row)") return request("key ESCAPE"), 30, "key ESCAPE" end)
+        settle(1)
+        step("rowa: back", function()
+            local n = nOf(BASE)()
+            check(n ~= nil and hasKeyFocus(cell(n, "nm")) and screenOf("main") ~= nil, "ROWAB B (Escape) in the panel returned focus to Base's row")
+        end)
     end
-    -- the row's checkbox is a mouse control. A click on Dep's turns it off (the restart icon, ': 0' in mods.txt),
-    -- the box holds no keyboard focus (it is no focus stop), and a second click turns it on again.
+    -- the row's checkbox: a click on Dep's turns it off (the restart icon, ': 0' in mods.txt) and selects its row (the
+    -- panel shows Dep), and a second click turns it on again.
     local function depCb() local d = rowNamed(DEP) return d and cell(d.n, "cb") end
     clickOn("Dep's row checkbox (off)", depCb)
     fileWait("row checkbox: Dep off in mods.txt", "mods.txt", function(t) return t:find("ModManagerDep : 0", 1, true) ~= nil end)
@@ -1183,9 +1222,9 @@ local function buildScreen()
     step("row checkbox: judged", function()
         local d = rowNamed(DEP)
         local w = depCb()
-        check(d ~= nil and d.toggle == "off" and d.icons == "restart" and w ~= nil and shownW(w) and not CHIP.hasFocus(w),
-            "ROWCB a mouse click on Dep's row checkbox turned Dep off (state %s, icons %s); the box holds no keyboard focus (%s)",
-            tostring(d and d.state), tostring(d and d.icons), tostring(w ~= nil and CHIP.hasFocus(w)))
+        check(d ~= nil and d.toggle == "off" and d.icons == "restart" and w ~= nil and shownW(w) and textOf(dpEl("dp.title")) == DEP,
+            "ROWCB a mouse click on Dep's row checkbox turned Dep off (state %s, icons %s); the click selected Dep's row (the panel shows %s)",
+            tostring(d and d.state), tostring(d and d.icons), tostring(textOf(dpEl("dp.title"))))
     end)
     -- Game update V8.3.6 story 11: the click refreshed the list; the keyboard focus is on the row the details panel shows
     step("row checkbox: focus after the refresh", function()
@@ -1193,7 +1232,7 @@ local function buildScreen()
         local at = nil
         for n = 1, 256 do
             if not rowW(n) then break end
-            if hasKeyFocus(cell(n, "act")) then at = n break end
+            if rowHeld(n) then at = n break end
         end
         check(d ~= nil and at == d.n and textOf(dpEl("dp.title")) == DEP,
             "ROWCBFOCUS after the refresh the keyboard focus is on row %s (Dep is row %s), the panel shows %s", tostring(at), tostring(d and d.n), tostring(textOf(dpEl("dp.title"))))
@@ -1249,21 +1288,21 @@ local function buildScreen()
         end)
     end)
     -- MEASURE (UI design system story 4, MM 2): the long name is cut with an ellipsis (it hugs), its version follows it
-    -- and both end left of the row's button.
+    -- and both end inside the row.
     step("measure", function()
         local long
         for _, r in ipairs(R.rows or {}) do if r.name:sub(1, 14) == "ModManagerLong" then long = r end end
         if not check(long ~= nil, "LONG the ModManagerLong row is listed") then return end
         local sc = scale()
-        local nameW, verW, actW = rowText(long.n, "nm"), rowText(long.n, "vr"), cell(long.n, "act")
+        local nameW, verW, actW = rowText(long.n, "nm"), rowText(long.n, "vr"), rowW(long.n)
         local nr, vr, ar = absR(nameW), absR(verW), absR(actW)
         local function u(x) return x and x / sc or -1 end
-        local cut = (textOf(nameW) or ""):find("\u{2026}$") ~= nil
+        local cut = (labelOf(nameW) or ""):find("\u{2026}$") ~= nil
         say("MEASURE name width=%.1f cut=%s right=%.1f verLeft=%.1f verRight=%.1f actLeft=%.1f ver=%s", nr and (nr.r - nr.l) / sc or -1, tostring(cut),
             u(nr and nr.r), u(vr and vr.l), u(vr and vr.r), u(ar and ar.l), tostring(textOf(verW)))
-        check(cut, "MEASURECUT the long name is cut with an ellipsis (%s)", tostring(textOf(nameW)))
-        check(nr ~= nil and vr ~= nil and ar ~= nil and nr.r <= vr.l + 0.5 and vr.r <= ar.l + 0.5 and textOf(verW) == long.ver,
-            "MEASUREEDGE the name %s, then its version %s (%s), left of the button %s (desktop px)", rs(nr), rs(vr), tostring(textOf(verW)), rs(ar))
+        check(cut, "MEASURECUT the long name is cut with an ellipsis (%s)", tostring(labelOf(nameW)))
+        check(nr ~= nil and vr ~= nil and ar ~= nil and nr.r <= vr.l + 0.5 and vr.r <= ar.r + 0.5 and textOf(verW) == long.ver,
+            "MEASUREEDGE the name %s, then its version %s (%s), inside the row %s (desktop px)", rs(nr), rs(vr), tostring(textOf(verW)), rs(ar))
         return request("move 5 5"), 30, "cursor away" -- for the screenshot
     end)
     -- CARDFIT (UI design system story 4): the panel's title block sits outside the card, above it; the tab bar is in the
@@ -1562,7 +1601,7 @@ local function buildScreen()
         check(titleShown("main") and panelTitle("main") == "Mod Manager", "CFGTITLE2 MOD MANAGER's title block shown again")
         -- core 0.41.0 declares its Theme setting (its CONFIGURE is lit), so the mod with no settings is Mod Manager Base
         local row = R.base and readRow(R.base)
-        check(row ~= nil and row.act == "CONFIGURE", "CFGDIM Mod Manager Base's row button reads CONFIGURE (dimmed: no settings) (%s)", row and row.act or "?")
+        check(row ~= nil and row.act == "CONFIGURE", "CFGDIM Mod Manager Base's main action is CONFIGURE (the panel's, dimmed: no settings) (%s)", row and row.act or "?")
         R.cfg[R.base or 0] = nil
     end)
     configureOf(base, "Mod Manager Base (dimmed CONFIGURE)")
@@ -1695,7 +1734,7 @@ local function buildScreen()
         local lr = absR(mainList())
         for _, row in ipairs(readRows()) do
             if row.n ~= R.nucleus then
-                for _, part in ipairs({ "cb", "act", "nm" }) do
+                for _, part in ipairs({ "cb", "nm" }) do
                     local w = part == "nm" and rowText(row.n, "nm") or cell(row.n, part)
                     local r = w and shownW(w) and absR(w)
                     if r then
@@ -1713,7 +1752,7 @@ local function buildScreen()
         say("THINPUT Configure's card %s, %d busy rects", rs(cfgCard), #busy)
         local function pickBy(f) for _, c in ipairs(cands) do if f(c) then return c end end end
         TH.pt = pickBy(function(c) return c.part == "cb" and c.name == "Mod Manager Dep" end) or pickBy(function(c) return c.part == "cb" end)
-            or pickBy(function(c) return c.part == "act" end) or pickBy(function(c) return true end)
+            or pickBy(function(c) return c.part == "nm" end) or pickBy(function(c) return true end)
         if not check(TH.pt ~= nil, "THINPUT_POINT a main row's control lies inside Configure's card over no Configure widget (%d candidates)", #cands) then return end
         TH.txt0 = readFile("mods.txt")
         TH.dpTitle = textOf(dpEl("dp.title"))
@@ -1967,7 +2006,7 @@ local function buildRestart()
             local r = n and absR(rowText(n, "nm"))
             if not check(r ~= nil, "POINT %s's row has a point to hover", RSNAME) then return end
             local x, y = center(r)
-            return request(string.format("move %d %d", x, y)), 30, "hover " .. RSNAME
+            return request(string.format("click %d %d", x, y)), 40, "select " .. RSNAME
         end)
         settle(1)
         clickOn(RSNAME .. "'s TURN OFF / ON", function() return dpAct("dp.tog") end)
@@ -2283,16 +2322,21 @@ local function openTab(t, label)
     clickOn("the " .. t .. " tab " .. (label or ""), function() return tabEl(t) end)
     settle(2)
 end
--- The pointer onto row n's name (core's hover: the details panel follows).
+-- A click on row n's name: it selects the row and the details panel follows (story 16: hover only lights a row).
 local function hoverRow(label, nOf)
-    step("hover " .. label, function()
+    step("select " .. label, function()
         local n = nOf()
         local r = n and absR(rowText(n, "nm"))
         if not check(r ~= nil, "POINT %s has a point to hover", label) then return end
         local x, y = center(r)
-        return request(string.format("move %d %d", x, y)), 30, "hover " .. label
+        return request(string.format("click %d %d", x, y)), 40, "select " .. label
     end)
     settle(1.5)
+end
+-- Story 16: a row's main action is the details panel's button: select the row, then click that button.
+local function clickRowAction(label, nOf, panelId)
+    hoverRow(label .. "'s row", nOf)
+    clickOn(label, function() return dpAct(panelId) end)
 end
 
 -- ---------------------------------------------------------------- v2 story 14: the drop-downs and the filter line
@@ -2568,7 +2612,7 @@ local function buildInstall()
             check(r ~= nil and r.state == "Not installed", "INSTATE %s reads NOT INSTALLED (%s)", HC_NAME, tostring(r and r.state))
             check(r ~= nil and r.act == "INSTALL", "INBUTTON %s's row shows INSTALL (%s)", HC_NAME, tostring(r and r.act))
         end)
-        clickOn("INSTALL", function() return cell(1, "act") end)
+        clickRowAction("INSTALL", function() return 1 end, "dp.inst")
         waitFor("the install confirm", function() return screenOf("install") ~= nil end, 15)
         settle(2)
         step("install: the confirm", function()
@@ -2803,7 +2847,7 @@ local function buildUpdate()
             check(r ~= nil and r.state == "Not verified here", "UNVSTATE %s reads Not verified here (%s)", UA, tostring(r and r.state))
             check(r ~= nil and r.act == "INSTALL", "UNVBUTTON %s's row shows INSTALL (%s)", UA, tostring(r and r.act))
         end)
-        clickOn("INSTALL (Unverified Allow)", function() local n = bwRowNamed(UA) return n and cell(n, "act") end)
+        clickRowAction("INSTALL (Unverified Allow)", function() return bwRowNamed(UA) end, "dp.inst")
         waitFor("the unverified install confirm", function() return screenOf("install") ~= nil end, 15)
         settle(2)
         step("update: unverified confirm", function()
@@ -2927,15 +2971,16 @@ end
 -- patch newer and Waypoints offered). Session 1, through the one window (v2 story 13: the fixed card, core's tabs and
 -- hints, the state column and flags, SHOW): MANAGE MODS (LYTABS, LYUPDCOUNT, LYSTATECOL, LYNODESC, LYALWAYS, LYFLAGS,
 -- LYREVFIRST, LYCOUNT, LYHINTS, LYBACKRIGHT, LYNOBACK; shot p13-installed); DOWN moves the details panel (one PANEL
--- line), DOWN and UP over the rows, a hover (one PANEL line); the panel on HUD Clock, its NEEDS in words (LYNEEDS; shot
--- p13-panel); X hides the panel (shot p13-nodetails) and X shows it; v2 story 14: the row fits (LYFIT); SHOW's drop-down
+-- line), DOWN and UP over the rows, a hover (no PANEL line: it only lights the row, LYPANELHOVER) and a click (one PANEL
+-- line, LYPANELCLICK); the panel on HUD Clock, its NEEDS in words (LYNEEDS; shot p13-panel); F2 does nothing (LYNOF2);
+-- v2 story 14: the row fits (LYFIT); SHOW's drop-down
 -- ON (its list LYDDSHOW, DDFIT, DDCLIP; shot f14-show-open), OFF, UPDATES (shot p13-updates), PROBLEMS, ALL (LYSHOW,
 -- LYCOUNTSHOW); SHOW ON, CATEGORY's list (LYDDCAT; shot f14-cat-open), its first category with rows (the line LYLINE; shot
--- f14-line-installed); the pointer onto row 1, R (LYCLEAR, LYRFOCUS, LYRNOOP; shot f14-cleared); E: BROWSE (shot p13-browse); Y, "way", ENTER, ENTER on Waypoints' INSTALL and a click on
+-- f14-line-installed); the pointer onto row 1, R (LYCLEAR, LYRFOCUS, LYRNOOP; shot f14-cleared); E: BROWSE (shot p13-browse); Y, "way", ENTER, ENTER (into the panel), ENTER on Waypoints' INSTALL and a click on
 -- the confirm; the search cleared (Y, BACK x3, ENTER: it stays across tabs); a click on the INSTALLED tab, a click on HUD
--- Clock's UPDATE and on its confirm; keys to the Nucleus row (its always-on line, LYLOCKLINE), ENTER, ENTER; Q twice
+-- Clock's UPDATE and on its confirm; keys to the Nucleus row (its always-on line, LYLOCKLINE), ENTER (into the panel), ENTER (UPDATE), ENTER; Q twice
 -- (BROWSE with wrap, then INSTALLED); the off fixture's TURN ON (ON AFTER RESTART, UNDO), UNDO (OFF); keys to
--- WhistleMute's row, RIGHT into the panel, RIGHT to TURN OFF, ENTER (OFF AFTER RESTART, UNDO), RIGHT to UNINSTALL, ENTER,
+-- WhistleMute's row, RIGHT into the panel (TURN OFF), ENTER (OFF AFTER RESTART, UNDO), DOWN to UNINSTALL, ENTER,
 -- ENTER; a click on HUD Clock's CONFIGURE and its BACK; RESTART NOW. The card's rectangle is the same at every FIXSIZE
 -- step (LYFIXSIZE). Session 2: Waypoints, HUD Clock 0.3.1 and the new core run, WhistleMute is gone; MANAGE MODS (shot
 -- p13-session2); END. X, Y, Q and E are the keyboard twins of the gamepad's X, Y, LB and RB (core's window actions and
@@ -2965,7 +3010,7 @@ local function buildLayout()
     local function focusRow()
         for k = 1, 256 do
             if not rowW(k) then break end
-            if hasKeyFocus(cell(k, "act")) then return k end
+            if rowHeld(k) then return k end
         end
         return nil
     end
@@ -2981,9 +3026,17 @@ local function buildLayout()
         end)
         settle(1)
     end
-    -- Keys (UP / DOWN) until the row named name holds the focus.
-    local function toRow(name, tries)
-        tries = tries or 1
+    -- Keys (UP / DOWN) until the row named name holds the focus, then (story 16) RIGHT off its box onto its name.
+    local toRowRaw
+    local function toRow(name)
+        toRowRaw(name, 1)
+        step("focus " .. name .. " name", function()
+            local w = bwRowNamed(name)
+            if w and hasKeyFocus(cell(w, "cb")) then return request("key RIGHT"), 30, "key RIGHT" end
+        end)
+        settle(1)
+    end
+    function toRowRaw(name, tries)
         step("focus " .. name .. " " .. tries, function()
             local want, at = bwRowNamed(name), focusRow()
             if not want or want == at or tries > 30 then return end
@@ -2992,7 +3045,7 @@ local function buildLayout()
             local k = (at and at < want) and "DOWN" or "UP"
             say("KEY %s (row %s to %s's row %d)", k, tostring(at), name, want)
             local done = request("key " .. k)
-            nested(function() settle(1) toRow(name, tries + 1) end)
+            nested(function() settle(1) toRowRaw(name, tries + 1) end)
             return done, 30, "key " .. k
         end)
     end
@@ -3080,7 +3133,7 @@ local function buildLayout()
                 "LYCOUNT the filter line reads %s (want SHOWING %d OF %d, no plate, no CLEAR)", DD.lineText(l), #rows, #rows)
             local hx, hy, hb = labelOf(hintEl(2)), labelOf(hintEl(3)), hintBack()
             local function unchip(t) return t and (t:gsub("^%[[^%]]*%] ", "")) end -- story 39: the keyboard chips
-            check(unchip(hx) == "HIDE DETAILS" and unchip(hy) == "SEARCH" and shownW(hb), "LYHINTS core's key hints: X %s, Y %s, B BACK %s", tostring(hx), tostring(hy), tostring(shownW(hb)))
+            check(unchip(hx) == "ACTIONS" and unchip(hy) == "SEARCH" and shownW(hb), "LYHINTS core's key hints: A %s, Y %s, B BACK %s (story 16: A ACTIONS, no X / F2)", tostring(hx), tostring(hy), tostring(shownW(hb)))
             local h1, rb = absR(hintEl(1)), absR(hb)
             check(h1 ~= nil and rb ~= nil and rb.l > h1.r and rb.b <= (R.card0 or rb).b + 1, "LYBACKRIGHT B BACK at the right, inside the card (%s, %s)", rs(h1), rs(rb))
             check(not shownW(closeOf("main")), "LYNOBACK no separate BACK button")
@@ -3100,11 +3153,23 @@ local function buildLayout()
         for _ = 1, 6 do key("DOWN") end
         for _ = 1, 6 do key("UP") end
         fixsize("focus")
-        step("layout: before the hover", function() R.p1 = panelLines() end)
-        hoverRow("row 3", function() return 3 end)
+        -- story 16: hover only lights a row (the pointer onto row 3 changes nothing); a click selects it (one PANEL line)
+        step("layout: before the hover", function() R.p1, R.t1 = panelLines(), textOf(dpEl("dp.title")) end)
+        step("layout: hover row 3", function()
+            local r = absR(rowText(3, "nm"))
+            if not check(r ~= nil, "POINT row 3 has a point to hover") then return end
+            local x, y = center(r)
+            return request(string.format("move %d %d", x, y)), 30, "hover row 3"
+        end)
+        settle(1.5)
         step("layout: after the hover", function()
             local d = panelLines() - (R.p1 or 0)
-            check(d == 1 and textOf(dpEl("dp.title")) == (readRow(3) or {}).name, "LYPANELHOVER the hover: %d PANEL line(s), the panel shows %s", d, tostring(textOf(dpEl("dp.title"))))
+            check(d == 0 and textOf(dpEl("dp.title")) == R.t1, "LYPANELHOVER the hover lights row 3 only: %d PANEL line(s), the panel still shows %s (was %s)", d, tostring(textOf(dpEl("dp.title"))), tostring(R.t1))
+        end)
+        hoverRow("row 3", function() return 3 end)
+        step("layout: after the click", function()
+            local d = panelLines() - (R.p1 or 0)
+            check(d == 1 and textOf(dpEl("dp.title")) == (readRow(3) or {}).name, "LYPANELCLICK a click on row 3 selects it: %d PANEL line(s), the panel shows %s", d, tostring(textOf(dpEl("dp.title"))))
         end)
         -- the panel on HUD Clock (its NEEDS in words): shot p13-panel
         hoverRow(HC, function() return bwRowNamed(HC) end)
@@ -3123,15 +3188,10 @@ local function buildLayout()
         end)
         away()
         shot("p13-panel")
-        -- 5. F2: the panel hidden, then shown again (story 38: the printable X is no key any more)
+        -- 5. story 16: the panel is always shown: F2 does nothing
         key("F2")
-        step("layout: F2", function() check(not shownW(mainEl("dp")), "LYXHIDE F2 hides the details panel") end)
-        fixsize("x")
-        away()
-        shot("p13-nodetails")
-        key("F2")
-        step("layout: F2 again", function() check(shownW(mainEl("dp")), "LYXSHOW F2 shows the details panel again") end)
-        fixsize("x again")
+        step("layout: F2", function() check(shownW(mainEl("dp")), "LYNOF2 F2 does nothing: the details panel stays shown") end)
+        fixsize("f2")
         -- 5b. SHOW: ON (its open list: shot f14-show-open), OFF, UPDATES (shot p13-updates), PROBLEMS, ALL; the row fits
         DD.fits("LYFIT", { "f.show.l", "f.show", "f.cat.l", "f.cat", "upall" })
         showNext("on", "f14-show-open")
@@ -3217,8 +3277,11 @@ local function buildLayout()
         step("layout: search", function()
             local names = bwNames()
             check(#names == 1 and names[1] == WP and focusRow() == 1, "LYSEARCH 'way' leaves %s with the focus on its row (%s; focus row %s)", WP, table.concat(names, ", "), tostring(focusRow()))
-            check((readRow(1) or {}).act == "INSTALL", "LYWPINSTALL %s's row offers INSTALL (%s)", WP, tostring((readRow(1) or {}).act))
+            check((readRow(1) or {}).act == "INSTALL" and shownW(dpAct("dp.inst")) and labelOf(dpAct("dp.inst")) == "INSTALL",
+                "LYWPINSTALL %s's panel offers INSTALL (row %s)", WP, tostring((readRow(1) or {}).act))
         end)
+        key("ENTER") -- story 16: A on the row goes into the panel, onto INSTALL
+        step("layout: in the panel (INSTALL)", function() check(hasKeyFocus(dpAct("dp.inst")), "LYENTRY A on the row moved focus to the panel's INSTALL") end)
         key("ENTER")
         confirmed("install")
         step("layout: the install confirm", function()
@@ -3241,7 +3304,7 @@ local function buildLayout()
             check(bwRowNamed(HC) ~= nil and bwRowNamed(WP) == nil, "LYUPDROWS a click on INSTALLED: %s listed (%s)", HC, table.concat(bwNames(), ", "))
             check((readRow(bwRowNamed(HC) or 0) or {}).act == "UPDATE", "LYHCUPDATE %s's row offers UPDATE", HC)
         end)
-        clickOn("HUD Clock's UPDATE", function() local h = bwRowNamed(HC) return h and cell(h, "act") end)
+        clickRowAction("HUD Clock's UPDATE", function() return bwRowNamed(HC) end, "dp.inst")
         confirmed("install")
         clickOn("the confirm's UPDATE", function() return winEl("install", "in.ok") end)
         waitLogN("[" .. MOD .. "] UPDATE done ", 1, "UPDATE done (HUD Clock)", 300)
@@ -3257,6 +3320,7 @@ local function buildLayout()
             check(l == "Always on: other mods need it. Remove it with the installer." and not shownW(dpAct("dp.tog")) and not shownW(dpAct("dp.un")),
                 "LYLOCKLINE %s's panel: %s, no TURN OFF, no UNINSTALL", NU, tostring(l))
         end)
+        key("ENTER") -- into the panel, onto UPDATE (Nucleus is always on: no TURN OFF)
         key("ENTER")
         confirmed("install")
         step("layout: the Nucleus confirm", function()
@@ -3278,9 +3342,8 @@ local function buildLayout()
         -- 10b. the off fixture: TURN ON (ON AFTER RESTART), the toggle reads UNDO; UNDO: OFF again, nothing else pending
         toRow(FX)
         key("RIGHT")
-        key("RIGHT")
         step("layout: the fixture's TURN ON", function()
-            check(hasKeyFocus(dpAct("dp.tog")) and labelOf(dpAct("dp.tog")) == "TURN ON" and textOf(dpEl("dp.title")) == FX, "LYFXON RIGHT twice: TURN ON for %s (%s)", FX, tostring(labelOf(dpAct("dp.tog"))))
+            check(hasKeyFocus(dpAct("dp.tog")) and labelOf(dpAct("dp.tog")) == "TURN ON" and textOf(dpEl("dp.title")) == FX, "LYFXON RIGHT: TURN ON for %s (%s)", FX, tostring(labelOf(dpAct("dp.tog"))))
         end)
         key("ENTER")
         waitLogN("[" .. MOD .. "] TOGGLE " .. FX .. " on", 1, "TOGGLE " .. FX .. " on", 15)
@@ -3292,8 +3355,7 @@ local function buildLayout()
         fixsize("toggle")
         toRow(FX)
         key("RIGHT")
-        key("RIGHT")
-        step("layout: UNDO focused", function() check(hasKeyFocus(dpAct("dp.tog")) and labelOf(dpAct("dp.tog")) == "UNDO", "LYUNDOFOCUS RIGHT twice: UNDO (%s)", tostring(labelOf(dpAct("dp.tog")))) end)
+        step("layout: UNDO focused", function() check(hasKeyFocus(dpAct("dp.tog")) and labelOf(dpAct("dp.tog")) == "UNDO", "LYUNDOFOCUS RIGHT: UNDO (%s)", tostring(labelOf(dpAct("dp.tog")))) end)
         key("ENTER")
         waitLogN("[" .. MOD .. "] TOGGLE " .. FX .. " off", 1, "TOGGLE " .. FX .. " off", 15)
         settle(1)
@@ -3301,13 +3363,13 @@ local function buildLayout()
             local r = readRow(bwRowNamed(FX) or 0) or {}
             check(r.state == "Off" and labelOf(dpAct("dp.tog")) == "TURN ON", "LYUNDO UNDO: %s reads %s, the toggle %s", FX, tostring(r.state), tostring(labelOf(dpAct("dp.tog"))))
         end)
-        -- 10c. WhistleMute: RIGHT into the panel, RIGHT to TURN OFF, ENTER (UNDO then); RIGHT to UNINSTALL, ENTER, ENTER
+        -- 10c. WhistleMute: RIGHT into the panel (TURN OFF, its first button), ENTER (UNDO then); DOWN to UNINSTALL (apart
+        -- at the bottom), ENTER, ENTER
         toRow(WM)
         key("RIGHT")
         step("layout: in the panel", function()
-            check(hasKeyFocus(dpAct("dp.cfg")) and textOf(dpEl("dp.title")) == WM, "LYRIGHT RIGHT: the panel's CONFIGURE for %s (%s)", WM, tostring(textOf(dpEl("dp.title"))))
+            check(hasKeyFocus(dpAct("dp.tog")) and textOf(dpEl("dp.title")) == WM, "LYRIGHT RIGHT: the panel's first button for %s (%s)", WM, tostring(textOf(dpEl("dp.title"))))
         end)
-        key("RIGHT")
         step("layout: TURN OFF", function() check(hasKeyFocus(dpAct("dp.tog")) and labelOf(dpAct("dp.tog")) == "TURN OFF", "LYTOGFOCUS RIGHT: TURN OFF") end)
         key("ENTER")
         waitLogN("[" .. MOD .. "] TOGGLE WhistleMute off", 1, "TOGGLE WhistleMute off", 15)
@@ -3318,8 +3380,8 @@ local function buildLayout()
             local r = readRow(bwRowNamed(WM) or 0) or {}
             check(r.state == "Off after restart" and labelOf(dpAct("dp.tog")) == "UNDO", "LYOFFAFTER %s reads %s, the toggle %s", WM, tostring(r.state), tostring(labelOf(dpAct("dp.tog"))))
         end)
-        key("RIGHT")
-        step("layout: UNINSTALL", function() check(hasKeyFocus(dpAct("dp.un")), "LYUNFOCUS RIGHT: UNINSTALL") end)
+        key("DOWN")
+        step("layout: UNINSTALL", function() check(hasKeyFocus(dpAct("dp.un")), "LYUNFOCUS DOWN: UNINSTALL, apart below the other buttons") end)
         key("ENTER")
         confirmed("uninstall")
         step("layout: the uninstall confirm", function()
@@ -3337,7 +3399,7 @@ local function buildLayout()
         -- 11. CONFIGURE on HUD Clock by a click, then BACK. Keys bring its row into view first: the list scrolled to
         -- WhistleMute's row, and a row scrolled out of the list still has a rectangle (VM layout run 1 clicked the filters).
         toRow(HC)
-        clickOn("HUD Clock's CONFIGURE", function() local h = bwRowNamed(HC) return h and cell(h, "act") end)
+        clickRowAction("HUD Clock's CONFIGURE", function() return bwRowNamed(HC) end, "dp.cfg")
         waitFor("Configure for HUD Clock", function() return screenOf("configure") ~= nil and cfgText("title") ~= nil end, 15)
         settle(1)
         step("layout: Configure", function() check(tostring(cfgText("title")):upper() == HC:upper(), "LYCFG CONFIGURE opens Configure for %s (%s)", HC, tostring(cfgText("title"))) end)
@@ -3603,7 +3665,7 @@ local function buildIcons()
     local function focusRow()
         for k = 1, 256 do
             if not rowW(k) then break end
-            if hasKeyFocus(cell(k, "act")) then return k end
+            if rowHeld(k) then return k end
         end
         return nil
     end
@@ -3664,8 +3726,9 @@ local function buildIcons()
     toRow(WP)
     step("icons: Waypoints", function()
         local n = bwRowNamed(WP)
-        check(n ~= nil and focusRow() == n and (readRow(n) or {}).act == "INSTALL", "ICWPROW the keys reach %s's INSTALL (focus row %s)", WP, tostring(focusRow()))
+        check(n ~= nil and focusRow() == n and (readRow(n) or {}).act == "INSTALL", "ICWPROW the keys reach %s's row, whose action is INSTALL (focus row %s)", WP, tostring(focusRow()))
     end)
+    key("ENTER") -- into the panel, onto INSTALL
     key("ENTER")
     waitFor("the install confirm", function() return screenOf("install") ~= nil end, 15)
     settle(2)
@@ -3773,7 +3836,7 @@ local function tick()
 end
 
 -- ---------------------------------------------------------------- keys (UI design system story 38; VM only)
--- One keyboard map on the real window: F2 hides and shows the details panel, F1 shows the focused mod's whole description,
+-- One keyboard map on the real window: F2 does nothing (story 16: the panel is always shown), F1 shows the focused mod's whole description,
 -- Ctrl+F focuses the search box, Q / E step the tabs (and type while the search box types), Delete and Shift+Delete reset a
 -- Configure row and every setting; the printable X, Y and R act as nothing, in or out of the search box.
 local function buildKeys()
@@ -3797,11 +3860,9 @@ local function buildKeys()
         R.opens0 = browseOpens()
     end)
     away()
-    -- 1. F2: the details panel hidden, then shown; the printable X acts as nothing
+    -- 1. story 16: no F2 (the panel is always shown); the printable X acts as nothing
     key("F2")
-    step("keys: F2", function() check(not shownW(mainEl("dp")), "KEYF2HIDE F2 hides the details panel") end)
-    key("F2")
-    step("keys: F2 again", function() check(shownW(mainEl("dp")), "KEYF2SHOW F2 shows the details panel again") end)
+    step("keys: F2", function() check(shownW(mainEl("dp")), "KEYNOF2 F2 does nothing: the details panel stays shown") end)
     key("X")
     key("Y")
     key("R")
@@ -3891,7 +3952,7 @@ local function buildKeys()
 end
 
 -- ---------------------------------------------------------------- hints (UI design system story 39; VM only)
--- The clickable hint bars on the real windows. With the keyboard current the main window's hints read [F2] HIDE DETAILS,
+-- The clickable hint bars on the real windows. With the keyboard current the main window's hints read ACTIONS,
 -- [Ctrl+F] SEARCH, [F1] FULL TEXT and the tab keys; a click on each enabled hint runs what its key runs; FULL TEXT is greyed
 -- (still there, a click runs nothing) while no mod shows. With the pad current (the driver's device request: the VM sends
 -- no pad input) the same bar shows the pad's glyphs, no chips and no FULL TEXT. Configure: [Del] RESET ROW and
@@ -3950,18 +4011,16 @@ local function buildHints()
     step("hints: keyboard bar", function()
         local list = names("main", "hints")
         say("HINTBAR keyboard %s", list)
-        check(find("main", "hints", "[F2] HIDE DETAILS") and find("main", "hints", "[Ctrl+F] SEARCH") and find("main", "hints", "[F1] FULL TEXT"),
-            "HINTKB the keyboard bar shows the F2, Ctrl+F and F1 chips (%s)", list)
+        check(find("main", "hints", "ACTIONS") and find("main", "hints", "[Ctrl+F] SEARCH") and find("main", "hints", "[F1] FULL TEXT"),
+            "HINTKB the keyboard bar shows ACTIONS and the Ctrl+F and F1 chips (%s)", list)
         local ft = find("main", "hints", "FULL TEXT")
         check(ft ~= nil and ft.vis ~= VIS_COLLAPSED and ft.vis ~= VIS_HTI, "HINTENABLED FULL TEXT is a button while a mod shows")
     end)
     shot("hints-main-kb")
-    -- 2. a click on [F2] HIDE DETAILS hides the panel, again shows it
-    clickOn("the DETAILS hint", function() local it = find("main", "hints", "DETAILS") return it and it.w end)
-    step("hints: details hidden", function() check(not shownW(mainEl("dp")), "HINTCLICKDET a click on the DETAILS hint hid the details panel") end)
-    step("hints: label follows", function() check(find("main", "hints", "[F2] SHOW DETAILS") ~= nil, "HINTLABEL the hint reads SHOW DETAILS now (%s)", names("main", "hints")) end)
-    clickOn("the DETAILS hint again", function() local it = find("main", "hints", "DETAILS") return it and it.w end)
-    step("hints: details shown", function() check(shownW(mainEl("dp")), "HINTCLICKDET2 a second click showed the panel again") end)
+    -- 2. story 16: no DETAILS (X / F2) hint: the panel is always shown
+    step("hints: no details hint", function()
+        check(find("main", "hints", "DETAILS") == nil and shownW(mainEl("dp")), "HINTNODET no DETAILS hint (%s), the panel shown", names("main", "hints"))
+    end)
     -- 3. a click on [Ctrl+F] SEARCH puts the focus on the search box
     clickOn("the SEARCH hint", function() local it = find("main", "hints", "SEARCH") return it and it.w end)
     step("hints: search focus", function()
@@ -4021,13 +4080,13 @@ local function buildHints()
     step("hints: pad bar", function()
         local list = names("main", "hints")
         say("HINTBAR gamepad %s", list)
-        check(find("main", "hints", "HIDE DETAILS") and find("main", "hints", "SEARCH") and not list:find("[", 1, true) and not list:find("FULL TEXT", 1, true),
-            "HINTPAD the pad bar shows HIDE DETAILS and SEARCH with no chip and no FULL TEXT (%s)", list)
+        check(find("main", "hints", "ACTIONS") and find("main", "hints", "SEARCH") and not list:find("[", 1, true) and not list:find("FULL TEXT", 1, true),
+            "HINTPAD the pad bar shows ACTIONS and SEARCH with no chip and no FULL TEXT (%s)", list)
     end)
     shot("hints-main-pad")
     device("none")
     step("hints: keyboard again", function()
-        check(find("main", "hints", "[F2] HIDE DETAILS") ~= nil, "HINTBACKKB the chips are back with the keyboard current (%s)", names("main", "hints"))
+        check(find("main", "hints", "[Ctrl+F] SEARCH") ~= nil, "HINTBACKKB the chips are back with the keyboard current (%s)", names("main", "hints"))
     end)
     -- 7. Configure: [Del] RESET ROW and [Shift+Del] RESET ALL
     configureOf(function() return H.fixture end, "fixture")
@@ -4103,9 +4162,9 @@ local function buildAlert()
         if screenOf("main") then
             for n = 1, 256 do
                 if not rowW(n) then break end
-                if hasKeyFocus(cell(n, "act")) then return "m" .. n .. ".act" end
+                if rowHeld(n) then return "m" .. n .. ".nm" end
             end
-            for _, id in ipairs({ "dp.inst", "dp.cfg", "dp.tog", "dp.un" }) do
+            for _, id in ipairs({ "dp.tog", "dp.inst", "dp.cfg", "dp.det", "dp.fg", "dp.un" }) do
                 if hasKeyFocus(dpAct(id)) then return id end
             end
             if hasKeyFocus(hintBack()) then return "main BACK" end

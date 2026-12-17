@@ -123,8 +123,10 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $M 'TOGGLE ModManagerDep on'
     $l += L $M 'STATUS ModManagerDep none | '
     $l += L $D 'OK TGFIRSTCLICK a mouse click turns Dep back on: mods.txt as at the start, box on, icons -, banner hidden true, 2.0 s after the click (at most 10)'
-    $l += L $D 'OK ROWA A on Base''s focused row ran the row''s action (button CONFIGURE): Configure open true'
-    $l += L $D 'OK ROWCB a mouse click on Dep''s row checkbox turned Dep off (state Off after restart, icons restart); the box holds no keyboard focus (false)'
+    $l += L $D 'OK ROWA A on Base''s selected row moved focus to the panel''s first button (TURN OFF), the panel shows Mod Manager Base, nothing ran'
+    $l += L $D 'OK ROWAB B (Escape) in the panel returned focus to Base''s row'
+    $l += L $D 'OK ROWCB a mouse click on Dep''s row checkbox turned Dep off (state Off after restart, icons restart); the click selected Dep''s row (the panel shows Mod Manager Dep)'
+    $l += L $D 'OK ROWCBFOCUS after the refresh the keyboard focus is on row 5 (Dep is row 5), the panel shows Mod Manager Dep'
     $l += L $M 'TOGGLE ModManagerDep off'
     $l += L $M 'TOGGLE ModManagerDep on'
     $l += L $D 'OK CBHOVER the tick under the pointer (hovered true) reads on the hover face: 4.61:1 (icon 1.000,1.000,1.000,1.00 on Hovered face 0.631,0.058,0.042,1.00)'
@@ -282,7 +284,7 @@ Expect ($good | Where-Object { $_ -notmatch 'STATUS ModManagerDep dep \|' }) 'sc
 Expect ($good | Where-Object { $_ -notmatch 'TOGGLE ModManagerDep on' }) 'screen' 1 'screen: no TOGGLE Dep on fails' 'TOGGLE ModManagerDep on'
 Expect ($good + (L $M 'TOGGLE ModManagerFixture on')) 'screen' 1 'screen: an extra TOGGLE fails' '#9'
 # story 11: the first toggle's checks are required; without its two toggles the counts fail.
-foreach ($k in 'TGFIRSTCOLD', 'TGFIRSTFOCUS', 'TGFIRST ', 'TGFIRSTCLICK', 'ROWA', 'ROWCB', 'CBHOVER', 'CBAWAY', 'THINPUT_OPEN', 'THINPUT_CLICK', 'THINPUT_RESTORED', 'PANELBOUND_KEEP', 'PANELBOUND_OPEN') {
+foreach ($k in 'TGFIRSTCOLD', 'TGFIRSTFOCUS', 'TGFIRST ', 'TGFIRSTCLICK', 'ROWA', 'ROWAB', 'ROWCB', 'CBHOVER', 'CBAWAY', 'THINPUT_OPEN', 'THINPUT_CLICK', 'THINPUT_RESTORED', 'PANELBOUND_KEEP', 'PANELBOUND_OPEN') {
     Expect ($good | Where-Object { $_ -notmatch "OK $k" }) 'screen' 1 "screen: no $($k.Trim()) fails" "OK $($k.Trim())"
 }
 Expect ($good + (L $D 'FAIL PANELBOUND_KEEP the details panel moved')) 'screen' 1 'screen: a failed PANELBOUND check fails' 'FAIL PANELBOUND'
@@ -687,7 +689,7 @@ function LayoutSession([int] $n) {
         $l += L $M "UNINSTALL done outcome=ok txn=$TX files=3 kept=0"
         $l += L $M "ACTION configure $HCID"
         $l += L $M 'CONFIGURE 3 HudClock'
-        foreach ($k in 'open', 'focus', 'show on', 'show off', 'show updates', 'show problems', 'show all', 'x', 'x again', 'browse', 'toggle') {
+        foreach ($k in 'open', 'focus', 'show on', 'show off', 'show updates', 'show problems', 'show all', 'f2', 'browse', 'toggle') {
             $l += L $D "FIXSIZE $k card=(100,50)-(766,450)"
             $l += L $D "OK LYFIXSIZE $k the card keeps its rectangle"
         }
@@ -707,7 +709,7 @@ function LayoutSession([int] $n) {
             "$WMID state=on flag=none act=configure", "ModManagerFixture state=off flag=needs act=configure", "ModManagerBase state=on flag=none act=configure") { $l += L $M "MROW installed $mr" }
         $l += L $M 'FILTERS tab=installed shown=6 total=6 active=-'
         $l += L $D 'OK LYCLEAR CLEAR reset every filter'
-        foreach ($k in 'LYINSTALLED', 'LYUPDCOUNT', 'LYPANEL', 'LYPANELDOWN', 'LYPANELHOVER', 'LYXHIDE', 'LYXSHOW', 'LYBROWSE', 'LYSEARCH', 'LYWPINSTALL', 'LYINTITLE',
+        foreach ($k in 'LYINSTALLED', 'LYUPDCOUNT', 'LYPANEL', 'LYPANELDOWN', 'LYPANELHOVER', 'LYPANELCLICK', 'LYNOF2', 'LYBROWSE', 'LYSEARCH', 'LYWPINSTALL', 'LYENTRY', 'LYINTITLE',
             'LYINDONE', 'LYUPDROWS', 'LYHCUPDATE', 'LYUPD1', 'LYCOREFOCUS', 'LYCORETITLE', 'LYUPD2', 'LYQQ', 'LYRIGHT', 'LYTOGFOCUS', 'LYTOGGLE', 'LYUNFOCUS',
             'LYUNTITLE', 'LYUNDONE', 'LYWAIT', 'LYCFG', 'LYRESTART', 'LYTABS', 'LYSTATECOL', 'LYNODESC', 'LYALWAYS', 'LYFLAGS', 'LYREVFIRST', 'LYCOUNT', 'LYHINTS',
             'LYBACKRIGHT', 'LYNOBACK', 'LYNEEDS', 'LYVERLINE', 'LYLOCKLINE', 'LYFXON', 'LYONAFTER', 'LYUNDOFOCUS', 'LYUNDO', 'LYOFFAFTER') { $l += L $D "OK $k x" }
@@ -750,7 +752,7 @@ ExpectLayout (LayoutLog -p1 ($l1 -replace 'state=onAfter', 'state=on')) 1 'layou
 ExpectLayout (LayoutLog -p1 ($l1 -replace 'state=offAfter', 'state=off')) 1 'layout: no OFF AFTER RESTART fails' 'offAfter'
 ExpectLayout (LayoutLog -p1 ($l1 + (L $M 'MROW installed x.y state=installed flag=none act=configure'))) 1 'layout: an old state key fails' 'state='
 ExpectLayout (LayoutLog -p1 ($l1 -replace 'or later', '>=')) 1 'layout: a raw need in NEEDTEXT fails' 'NEEDTEXT'
-ExpectLayout (LayoutLog -p1 ($l1 -replace 'FIXSIZE x again card=\(100,50\)-\(766,450\)', 'FIXSIZE x again card=(100,50)-(766,460)')) 1 'layout: a card that moved fails' 'FIXSIZE'
+ExpectLayout (LayoutLog -p1 ($l1 -replace 'FIXSIZE f2 card=\(100,50\)-\(766,450\)', 'FIXSIZE f2 card=(100,50)-(766,460)')) 1 'layout: a card that moved fails' 'FIXSIZE'
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'OK LYSHOW problems' })) 1 'layout: a missing LYSHOW fails' 'LYSHOW'
 # v2 story 14: R reaching anything else, no CLEAR line, no FILTERS line with two plates, a missing f14 screenshot
 $iR = [array]::IndexOf($l1, ($l1 | Where-Object { $_ -match 'KEY R$' } | Select-Object -First 1))

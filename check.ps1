@@ -29,7 +29,7 @@
       work (CIPROBE: the class, the subsystem, a number input type, a boolean simulated-click flag), the focus chip stays on
       the checkbox, over core's dark IconBack with the icon not in the chip's ink, after that ENTER (CHIP enter1, box
       off) and after a second ENTER (CHIP enter2, box on), a third ENTER turns it off again; a mouse click turns it back
-      on within 10 s (TGFIRSTCLICK) and the IconBack is collapsed after it (CHIP backoff); ROWA (A on Base's focused row opens its Configure, story 23) and ROWCB (a mouse click on Dep's row checkbox toggles it, the box no focus stop), CBHOVER and CBAWAY (UI design system story 29: the tick that click draws reaches 3:1 on the hover face with the pointer still on it, and on the normal face once it leaves; VM: the screenshots sp-mm-cb-tick-hover and sp-mm-cb-tick-away exist in -ShotDir, not older than the log by more than two hours); so Dep is toggled off and on
+      on within 10 s (TGFIRSTCLICK) and the IconBack is collapsed after it (CHIP backoff); ROWA and ROWAB (story 16: A on Base's selected row moves focus into the panel's first button, TURN OFF, and B returns to the row) and ROWCB (a mouse click on Dep's row checkbox toggles it and selects its row), CBHOVER and CBAWAY (UI design system story 29: the tick that click draws reaches 3:1 on the hover face with the pointer still on it, and on the normal face once it leaves; VM: the screenshots sp-mm-cb-tick-hover and sp-mm-cb-tick-away exist in -ShotDir, not older than the log by more than two hours); so Dep is toggled off and on
       three times in the run, nine TOGGLE lines in all.
     - FIXED: no [ModManager] line between the driver's FIXED begin and FIXED end (the lock and a pak's box log nothing).
     - QUIT: the game closed itself ("[run.ps1] RUN game exited") with "[ModManager] QUIT pending=" after the driver's
@@ -216,7 +216,7 @@ $expect = @{
         "\[$D\] OK CONFIRMCLOSED ", "\[$D\] OK CONFIRMOFF ", "\[$D\] OK TGBASEICON ", "\[$D\] OK DEPICON ", "\[$D\] OK PENDINGUI2 "
         "\[$D\] OK STATEBASE ", "\[$D\] OK PAKFIXED ", "\[$D\] OK LOCKPANEL ", "\[$D\] OK FIXEDINERT "
         # story 11: the first toggle before any Configure (cold T_Restart): ENTER on Dep's focused checkbox, then a mouse click
-        "\[$D\] OK TGFIRSTCOLD ", "\[$D\] OK TGFIRSTFOCUS ", "\[$D\] OK TGFIRST ", "\[$D\] OK TGFIRSTCLICK ", "\[$D\] OK ROWA ", "\[$D\] OK ROWCB ", "\[$D\] OK ROWCBFOCUS "
+        "\[$D\] OK TGFIRSTCOLD ", "\[$D\] OK TGFIRSTFOCUS ", "\[$D\] OK TGFIRST ", "\[$D\] OK TGFIRSTCLICK ", "\[$D\] OK ROWA ", "\[$D\] OK ROWAB ", "\[$D\] OK ROWCB ", "\[$D\] OK ROWCBFOCUS "
         # UI design system story 29: the tick drawn by that click reads on the hover face under the pointer, and on the normal face after it leaves
         "\[$D\] OK CBHOVER ", "\[$D\] OK CBAWAY "
         # core story 39 (0.15.4): no focus chip after the mouse open; the chip on Base's row button, then (RIGHT) on the details panel's CONFIGURE; no chip WARN
@@ -257,12 +257,12 @@ $expect = @{
         "!\[$M\] WARN .*column.*still hidden"
         "\[$M\] CONFIGURE \d+ "
     )
-    # UI design system story 38: one keyboard map on the real window (VM): F2, F1, Ctrl+F, Q / E in and out of the search
+    # UI design system story 38: one keyboard map on the real window (VM): F1, Ctrl+F, Q / E in and out (F2 does nothing: story 16) of the search
     # box, Delete and Shift+Delete in Configure; the printable X, Y and R act as nothing.
     'keys' = $running + @(
         "\[$D\] SCENARIO keys\s*$"
         "\[$D\] END result=PASS"
-        "\[$D\] OK KEYROWS ", "\[$D\] OK KEYF2HIDE ", "\[$D\] OK KEYF2SHOW ", "\[$D\] OK KEYPRINTABLE ", "\[$D\] OK KEYE ", "\[$D\] OK KEYQ "
+        "\[$D\] OK KEYROWS ", "\[$D\] OK KEYNOF2 ", "\[$D\] OK KEYPRINTABLE ", "\[$D\] OK KEYE ", "\[$D\] OK KEYQ "
         "\[$D\] OK KEYCTRLF ", "\[$D\] OK KEYTYPING ", "\[$D\] OK KEYF1 ", "\[$D\] OK KEYCFGROWS ", "\[$D\] OK KEYMARKS "
         "\[$D\] OK KEYDELETE ", "\[$D\] OK KEYSHIFTDEL "
         "\[$M\] FULLTEXT "
@@ -272,7 +272,7 @@ $expect = @{
     'hints' = $running + @(
         "\[$D\] SCENARIO hints\s*$"
         "\[$D\] END result=PASS"
-        "\[$D\] OK HINTROWS ", "\[$D\] OK HINTKB ", "\[$D\] OK HINTENABLED ", "\[$D\] OK HINTCLICKDET ", "\[$D\] OK HINTLABEL ", "\[$D\] OK HINTCLICKDET2 "
+        "\[$D\] OK HINTROWS ", "\[$D\] OK HINTKB ", "\[$D\] OK HINTENABLED ", "\[$D\] OK HINTNODET "
         "\[$D\] OK HINTCLICKSEARCH ", "\[$D\] OK HINTCLICKFULL ", "\[$D\] OK HINTGREY ", "\[$D\] OK HINTGREYCLICK ", "\[$D\] OK HINTGREYSHOWN ", "\[$D\] OK HINTCLEAR "
         "\[$D\] OK HINTPAD ", "\[$D\] OK HINTBACKKB ", "\[$D\] OK HINTCFGROWS ", "\[$D\] OK HINTCFGKB ", "\[$D\] OK HINTCFGGREY ", "\[$D\] OK HINTCFGON "
         "\[$D\] OK HINTCLICKROW ", "\[$D\] OK HINTCLICKALL ", "\[$D\] OK HINTCFGGREY2 ", "\[$D\] OK HINTCFGGREYCLICK ", "\[$D\] OK HINTCFGPAD "
@@ -736,7 +736,7 @@ if ($Scenario -eq 'layout') {
         "\[$M\] ACTION toggle $WM\s*$", "\[$M\] ACTION uninstall $WM\s*$", "\[$M\] ACTION configure $HC\s*$"
         "!\[$M\] ACTION stale "
         "\[$M\] APPLY start (ok|already started)\s*$"
-        "\[$D\] OK LYINSTALLED ", "\[$D\] OK LYUPDCOUNT ", "\[$D\] OK LYPANEL ", "\[$D\] OK LYPANELDOWN ", "\[$D\] OK LYPANELHOVER "
+        "\[$D\] OK LYINSTALLED ", "\[$D\] OK LYUPDCOUNT ", "\[$D\] OK LYPANEL ", "\[$D\] OK LYPANELDOWN ", "\[$D\] OK LYPANELHOVER ", "\[$D\] OK LYPANELCLICK "
         "\[$D\] OK LYTABS ", "\[$D\] OK LYSTATECOL ", "\[$D\] OK LYNODESC ", "\[$D\] OK LYALWAYS ", "\[$D\] OK LYFLAGS ", "\[$D\] OK LYREVFIRST "
         "\[$D\] OK LYCOUNT ", "\[$D\] OK LYHINTS ", "\[$D\] OK LYBACKRIGHT ", "\[$D\] OK LYNOBACK ", "\[$D\] OK LYNEEDS ", "\[$D\] OK LYVERLINE "
         "#5|\[$D\] OK LYSHOW ", "#5|\[$D\] OK LYCOUNTSHOW ", "#5|\[$D\] OK LYDDSHOW ", "\[$D\] OK LYDDSHOW2 ", "#6|\[$D\] OK DDFIT ", "#6|\[$D\] OK DDCLIP "
@@ -745,9 +745,9 @@ if ($Scenario -eq 'layout') {
         "#1|\[$M\] CLEAR tab=installed\s*$"
         "\[$M\] FILTERS tab=installed shown=\d+ total=\d+ active=Show: On \| Category: [A-Za-z][A-Za-z &]+\s*$"
         "\[$M\] COUNTS show \d+,\d+,\d+,\d+,\d+\s*$", "\[$M\] COUNTS cat \d+(,\d+){14}\s*$"
-        "\[$D\] OK LYFIXSIZE open ", "\[$D\] OK LYFIXSIZE focus ", "\[$D\] OK LYFIXSIZE x again ", "\[$D\] OK LYFIXSIZE show all "
+        "\[$D\] OK LYFIXSIZE open ", "\[$D\] OK LYFIXSIZE focus ", "\[$D\] OK LYFIXSIZE f2 ", "\[$D\] OK LYFIXSIZE show all "
         "\[$D\] OK LYLOCKLINE ", "\[$D\] OK LYFXON ", "\[$D\] OK LYONAFTER ", "\[$D\] OK LYUNDOFOCUS ", "\[$D\] OK LYUNDO ", "\[$D\] OK LYOFFAFTER "
-        "\[$D\] OK LYXHIDE ", "\[$D\] OK LYXSHOW ", "\[$D\] OK LYBROWSE ", "\[$D\] OK LYSEARCH ", "\[$D\] OK LYWPINSTALL ", "\[$D\] OK LYINTITLE "
+        "\[$D\] OK LYNOF2 ", "\[$D\] OK LYBROWSE ", "\[$D\] OK LYSEARCH ", "\[$D\] OK LYWPINSTALL ", "\[$D\] OK LYENTRY ", "\[$D\] OK LYINTITLE "
         "\[$D\] OK LYINDONE ", "\[$D\] OK LYUPDROWS ", "\[$D\] OK LYHCUPDATE ", "\[$D\] OK LYUPD1 ", "\[$D\] OK LYCOREFOCUS ", "\[$D\] OK LYCORETITLE "
         "\[$D\] OK LYUPD2 ", "\[$D\] OK LYQQ ", "\[$D\] OK LYRIGHT ", "\[$D\] OK LYTOGFOCUS ", "\[$D\] OK LYTOGGLE ", "\[$D\] OK LYUNFOCUS "
         "\[$D\] OK LYUNTITLE ", "\[$D\] OK LYUNDONE ", "\[$D\] OK LYWAIT ", "\[$D\] OK LYCFG ", "\[$D\] OK LYRESTART "

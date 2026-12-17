@@ -259,10 +259,10 @@ local function rowOf(U, name)
     for n = 1, 256 do
         local el = U.byId["m" .. n .. ".nm"]
         if not el then return nil end
-        if U.byId["m" .. n].visible and el.text == name then return n end
+        if U.byId["m" .. n].visible and el.label == name then return n end
     end
 end
-local function nameVer(U, n) return U.byId["m" .. n .. ".nm"].text .. "  " .. U.byId["m" .. n .. ".vr"].text end
+local function nameVer(U, n) return U.byId["m" .. n .. ".nm"].label .. "  " .. U.byId["m" .. n .. ".vr"].text end
 -- v2 story 13: row n's flag icon (needs, revoked: "warning"; staged, update: "restart"), else "restart" for a change
 -- waiting for a restart (the state column's ON / Off after restart), else "".
 local function icons(U, n)
@@ -283,7 +283,7 @@ local function focusRow(U, n)
     local h = #U.hookCalls
     U.focusRow = nil
     local q0 = W.queue and #W.queue
-    U.hover("m" .. n, "main")
+    U.selectRow("m" .. n, "main")
     if W.queue then -- only what the hover queued (the panel's fill), not a poll waiting for its tick
         while #W.queue > q0 do table.remove(W.queue, q0 + 1)() end
     end
@@ -297,6 +297,22 @@ local function pick(U, name)
     assert(n, "no row " .. tostring(name))
     focusRow(U, n)
     return n
+end
+-- Direction A (v2 story 16): a row has no action button; the panel holds it. actBtn(U, n) selects row n and returns the
+-- panel's button that was the row's: INSTALL / UPDATE, else DETAILS, else CONFIGURE (an invisible stand-in when none).
+local function actBtn(U, n)
+    focusRow(U, n)
+    for _, id in ipairs({ "dp.inst", "dp.det", "dp.cfg" }) do
+        local b = U.byId[id]
+        if b and b.visible then return b, id end
+    end
+    return { visible = false, enabled = false }, nil
+end
+local function clickAct(U, rowId)
+    local n = tonumber(rowId:match("^m(%d+)$"))
+    local _, id = actBtn(U, n)
+    assert(id, "no panel action on " .. rowId)
+    return U.click(id)
 end
 -- TURN OFF / TURN ON and CONFIGURE in the panel for row n; whether row n is on (its state isn't OFF).
 local function toggleN(U, n) focusRow(U, n) return U.click("dp.tog") end
@@ -438,7 +454,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
 
     -- CONFIGURE opens Configure (dimmed or not) and logs it; the fixture's has problem lines and controls.
     local d0 = W.delayed
-    U.click("m1.act")
+    clickAct(U, "m1")
     eq(#lines("^%[ModManager%] CONFIGURE 1 Nucleus$"), 1, "Nucleus's dimmed CONFIGURE opens Configure")
     eq(#lines("^%[ModManager%] ACTION configure nuclearnightmare%-community%.nucleus$"), 1, "ACTION configure")
     eq(W.delayed, d0 + 1, "Configure is built on the next game-thread tick (outside the click hook)")
@@ -459,7 +475,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(U.count("screen.open"), opens + 1, "after a fault the next click opens again")
     local realOpenC = U.screen.open
     U.screen.open = function(o) if o.id == "configure" then error("boom configure") end return realOpenC(o) end
-    U.click("m1.act"); U.click("m1.act")
+    clickAct(U, "m1"); clickAct(U, "m1")
     eq(#lines("^%[ModManager%] WARN Configure failed: .*boom configure"), 1, "a CONFIGURE fault: one WARN")
     U.screen.open = realOpenC
 
@@ -1483,7 +1499,7 @@ local function names(U)
     for n = 1, 256 do
         local el = U.byId["m" .. n]
         if not el then break end
-        if el.visible then t[#t + 1] = U.byId["m" .. n .. ".nm"].text end
+        if el.visible then t[#t + 1] = U.byId["m" .. n .. ".nm"].label end
     end
     return table.concat(t, ",")
 end
@@ -1543,7 +1559,7 @@ do -- Online: the startup refresh, polled every 250 ms from the game thread, the
     eq(names(U), "HUD Clock", "search clock: one row")
     U.commit("q") tick()
     eq(#lines("q=clock shown=1"), 2, "a commit fills again (Enter)")
-    eq(U.focused, "m1.act", "a commit: the first row focused")
+    eq(U.focused, "m1.nm", "a commit: the first row focused")
     -- the needsCore warning on Mod Manager's row
     U.typeText("q", "manage") tick()
     eq(U.byId["m1.w"].image.icon, "warning", "needsCore: the warning icon")
@@ -1732,7 +1748,7 @@ do -- A row's button acts on the mod its row showed at the click, even when a re
     local U = openBrowse(core)
     local second = nameVer(U, 2)
     U.typeText("q", "waypoints") -- the refill is queued first
-    U.click("m2.act")              -- row 2 is still Map Waypoints+ at the click (INSTALL)
+    clickAct(U, "m2")              -- row 2 is still Map Waypoints+ at the click (INSTALL)
     tick()
     eq(names(U), "Map Waypoints+", "refill before the click: Waypoints is row 1 now")
     eq(second, "Map Waypoints+  0.3.1", "refill before the click: row 2 was Waypoints at the click")
@@ -1743,7 +1759,7 @@ do -- A row's button acts on the mod its row showed at the click, even when a re
     U.typeText("q", "")
     tick()
     U.typeText("q", "whistle")   -- HUD Clock (row 1) is filtered away before the click runs
-    U.click("m1.act")
+    clickAct(U, "m1")
     tick()
     eq(#lines("ACTION install nuclearnightmare%-community%.hud%-clock"), 0, "a row filtered away before its click ran: nothing")
     eq(U.byId.msg.text, "Mod list changed", "a row filtered away: Mod list changed")
@@ -1815,8 +1831,8 @@ do
         stagePoll = function() return stageOk({ NNC .. "hud-clock" })() end }
     U = openBrowse(core)
     local n = rowNamed(U, "HUD Clock")
-    ok(n and U.byId["m" .. n .. ".act"].visible and U.byId["m" .. n .. ".act"].label == "INSTALL", "unverified: the row of another build with allow has INSTALL")
-    U.click("m" .. n .. ".act")
+    ok(n and actBtn(U, n).visible and actBtn(U, n).label == "INSTALL", "unverified: the row of another build with allow has INSTALL")
+    clickAct(U, "m" .. n)
     tick()
     ok(U.open.install, "unverified: the confirm opens")
     ok(U.byId["in.note"].visible and U.byId["in.note"].text == "HUD Clock was made for game V8.3.5 and is not verified on this game.", "unverified: the confirm's note", U.byId["in.note"].text)
@@ -1839,18 +1855,18 @@ do
     local core, U = installSession{ payload = unverifiedPayload("allow"), stagePoll = function() return "running" end }
     U = openBrowse(core)
     local n = rowNamed(U, "HUD Clock")
-    ok(n and U.byId["m" .. n .. ".act"].label == "INSTALL", "unverified: no reply from core reads as Ask: offered")
+    ok(n and actBtn(U, n).label == "INSTALL", "unverified: no reply from core reads as Ask: offered")
 end
 
 do -- A plain install: HUD Clock (the installed Nucleus 0.12.1 meets >=0.9.0): the confirm, the stage, RESTART NOW.
     local core, U, F, A = installSession{ stagePoll = function(n) if n == 1 then return "running" end return stageOk({ NNC .. "hud-clock" })() end }
     U = openBrowse(core)
     local n = rowNamed(U, "HUD Clock")
-    ok(n and U.byId["m" .. n .. ".act"].visible and U.byId["m" .. n .. ".act"].label == "INSTALL", "plain: an available row has INSTALL")
+    ok(n and actBtn(U, n).visible and actBtn(U, n).label == "INSTALL", "plain: an available row has INSTALL")
     local m = rowNamed(U, "Mod Manager")
-    eq(U.byId["m" .. m .. ".act"].label, "UPDATE", "plain: an update row's slot reads UPDATE (story 6)")
+    eq(actBtn(U, m).label, "UPDATE", "plain: an update row's slot reads UPDATE (story 6)")
     local h0 = #U.hookCalls
-    ok(U.click("m" .. n .. ".act"), "plain: INSTALL clicked")
+    ok(clickAct(U, "m" .. n), "plain: INSTALL clicked")
     eq(#U.hookCalls, h0, "plain: INSTALL does no ui work inside core's hook")
     tick()
     ok(U.open.install, "plain: the confirm window (id install) opens")
@@ -1870,13 +1886,12 @@ do -- A plain install: HUD Clock (the installed Nucleus 0.12.1 meets >=0.9.0): t
     ok(F.staged and #F.staged == 1 and F.staged[1].id == NNC .. "hud-clock" and F.staged[1].version == "0.3.0", "plain: core.catalog.stage({ { id, version } })")
     eq(#lines("^%[ModManager%] INSTALL stage job=101$"), 1, "plain: INSTALL stage job")
     eq(U.byId.msg.text, "Downloading HUD Clock...", "plain: DOWNLOADING while it runs")
-    ok(U.byId["m" .. n .. ".act"].enabled ~= false, "plain: the row's button stays enabled while it runs (one focus stop)")
     pick(U, "HUD Clock")
     eq(U.byId["dp.inst"].enabled, false, "plain: the panel's INSTALL disabled while it runs")
-    U.click("m" .. n .. ".act")
+    clickAct(U, "m" .. n)
     tick() -- the first poll: running
     eq(#lines("INSTALL ask"), 1, "plain: a disabled INSTALL asks nothing")
-    eq(U.byId.msg.text, "Catalog busy", "plain: the row's INSTALL during the job says CATALOG BUSY")
+    eq(U.byId.msg.text, "Downloading HUD Clock...", "plain: still DOWNLOADING (the panel's disabled INSTALL runs nothing)")
     eq(#lines("INSTALL done"), 0, "plain: not done yet")
     tick() -- done
     eq(#lines("^%[ModManager%] INSTALL done outcome=ok txn=0123456789abcdef0123456789abcdef owners=1 ops=4$"), 1, "plain: INSTALL done")
@@ -1884,11 +1899,11 @@ do -- A plain install: HUD Clock (the installed Nucleus 0.12.1 meets >=0.9.0): t
     eq(#lines("^%[ModManager%] APPLY start ok$"), 1, "plain: APPLY start ok")
     eq(U.byId.msg.text, "HUD Clock installs when the game restarts", "plain: the result message")
     eq(stateOf(U, n), "Pending restart", "plain: the row reads Pending restart")
-    eq(U.byId["m" .. n .. ".act"].label, "DETAILS", "plain: and has no INSTALL (DETAILS)")
+    eq(actBtn(U, n).label, "DETAILS", "plain: and has no INSTALL (DETAILS)")
     ok(U.byId.quit.visible and U.byId.restart.visible, "plain: QUIT GAME and RESTART NOW show (the staged change is pending)")
     eq(U.byId.msg.text, "HUD Clock installs when the game restarts", "plain: the main window's message line too")
     -- the panel of a staged row: no INSTALL
-    U.click("m" .. n .. ".act") tick()
+    clickAct(U, "m" .. n) tick()
     eq(#lines("^%[ModManager%] DETAILS nuclearnightmare%-community%.hud%-clock lines=1$"), 1, "plain: DETAILS on a staged row")
     eq(U.byId["dp.inst"].visible, false, "plain: the panel of a staged mod has no INSTALL")
     eq(W.async, 0, "plain: never LoopAsync or ExecuteInGameThread")
@@ -1912,7 +1927,7 @@ do -- Missing and too-old dependencies: Target needs Alpha (absent) and Nucleus 
     local core, U, F = installSession{ payload = p, stagePoll = stageOk({ "x.alpha", NNC .. "nucleus", "x.target" }, 9) }
     U = openBrowse(core)
     U.typeText("q", "target") tick()
-    U.click("m1.act") tick()
+    clickAct(U, "m1") tick()
     eq(U.byId["in.title"].text, "Install Target 1.0.0?", "deps: the title")
     eq(U.byId["in.also"].visible, true, "deps: Also installs:")
     eq(U.byId["in.also"].text, "Also installs:", "deps: its text")
@@ -1928,7 +1943,7 @@ do -- Missing and too-old dependencies: Target needs Alpha (absent) and Nucleus 
     eq(#lines("^%[ModManager%] INSTALL done outcome=ok txn=%x+ owners=3 ops=9$"), 1, "deps: done with three owners")
     -- ten dependencies: eight lines, then AND 2 MORE
     U.typeText("q", "big") tick()
-    U.click("m1.act") tick()
+    clickAct(U, "m1") tick()
     eq(U.byId["in.l8"].text, "Dep8 1.0.0 (new)", "many: the eighth line")
     eq(U.byId["in.more"].visible, true, "many: AND MORE shows")
     eq(U.byId["in.more"].text, "And 2 more", "many: AND 2 MORE")
@@ -1942,7 +1957,7 @@ do -- Missing and too-old dependencies: Target needs Alpha (absent) and Nucleus 
     eq(#U.refused, nref + 1, "story 27: and core's gate refused it (the ask is gone)")
     -- a second ask: a new number, bound to the button
     U.typeText("q", "big") tick()
-    U.click("m1.act") tick()
+    clickAct(U, "m1") tick()
     ok(U.byId["in.ok"].target ~= askN and math.type(U.byId["in.ok"].target) == "integer", "story 27: the next ask has its own number")
     endSession()
 end
@@ -1959,12 +1974,12 @@ do -- Refused by the resolver: no confirm, the message, INSTALL refuse.
     local core, U, F = installSession{ payload = p, stagePoll = stageOk({}) }
     U = openBrowse(core)
     U.typeText("q", "uses") tick()
-    U.click("m1.act") tick()
+    clickAct(U, "m1") tick()
     ok(not U.open.install, "conflict: no confirm")
     eq(U.byId.msg.text, "Can't install Held (conflict)", "conflict: the message")
     eq(#lines("^%[ModManager%] INSTALL refuse x%.uses reason=conflict$"), 1, "conflict: INSTALL refuse")
     U.typeText("q", "sixteen") tick()
-    U.click("m1.act") tick()
+    clickAct(U, "m1") tick()
     eq(U.byId.msg.text, "Can't install Huge (too-many)", "too-many: the message")
     eq(#lines("^%[ModManager%] INSTALL refuse x%.huge reason=too%-many$"), 1, "too-many: INSTALL refuse")
     -- unsatisfiable (the resolver's answer; the model offers only satisfiable versions, so it is stubbed here)
@@ -1972,7 +1987,7 @@ do -- Refused by the resolver: no confirm, the message, INSTALL refuse.
     local real = Cat.installSet
     Cat.installSet = function() return nil, "unsatisfiable", { name = "HUD Clock", dep = "Nucleus (Mod Core)", need = ">=9.0.0" } end
     U.typeText("q", "clock") tick()
-    U.click("m1.act") tick()
+    clickAct(U, "m1") tick()
     Cat.installSet = real
     eq(U.byId.msg.text, "Can't install: HUD Clock needs Nucleus (Mod Core) >=9.0.0", "unsatisfiable: the message")
     eq(#lines("^%[ModManager%] INSTALL refuse nuclearnightmare%-community%.hud%-clock reason=unsatisfiable$"), 1, "unsatisfiable: INSTALL refuse")
@@ -1986,13 +2001,13 @@ do -- Stage outcomes other than ok: the message, nothing pending, INSTALL again.
         local core, U, F, A = installSession{ stagePoll = function() return "done", { outcome = c[1], message = "why", payload = { failed = NNC .. "hud-clock" } } end }
         U = openBrowse(core)
         local n = rowNamed(U, "HUD Clock")
-        U.click("m" .. n .. ".act") tick()
+        clickAct(U, "m" .. n) tick()
         U.click("in.ok") tick()
         tick()
         eq(U.byId.msg.text, c[2], c[1] .. ": the message")
         eq(#lines("^%[ModManager%] INSTALL done outcome=" .. c[1]:gsub("%-", "%%-") .. " txn=%- owners=0 ops=%-$"), 1, c[1] .. ": INSTALL done")
         eq(A.calls.start, 0, c[1] .. ": no helper started")
-        ok(U.byId["m" .. n .. ".act"].visible and U.byId["m" .. n .. ".act"].enabled, c[1] .. ": INSTALL is offered again")
+        ok(actBtn(U, n).visible and actBtn(U, n).enabled, c[1] .. ": INSTALL is offered again")
         eq(U.byId.restart.visible, false, c[1] .. ": nothing pending")
         endSession()
     end
@@ -2000,7 +2015,7 @@ do -- Stage outcomes other than ok: the message, nothing pending, INSTALL again.
     for _, c in ipairs({ { "busy", "Catalog busy" }, { "applying", "Install refused (applying)" }, { "no verified index", "Install refused (no verified index)" } }) do
         local core, U = installSession{ stage = function() return nil, c[1] end, stagePoll = stageOk({}) }
         U = openBrowse(core)
-        U.click("m" .. rowNamed(U, "HUD Clock") .. ".act") tick()
+        clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
         U.click("in.ok") tick()
         eq(U.byId.msg.text, c[2], "stage nil, " .. c[1] .. ": the message")
         eq(#lines("^%[ModManager%] INSTALL stage job=" .. c[1]:gsub("%-", "%%-") .. "$"), 1, "stage nil, " .. c[1] .. ": logged")
@@ -2009,7 +2024,7 @@ do -- Stage outcomes other than ok: the message, nothing pending, INSTALL again.
     -- a poll that never finishes: 10 minutes, then Install failed
     local core, U, F = installSession{ stagePoll = function() return "running" end }
     U = openBrowse(core)
-    U.click("m" .. rowNamed(U, "HUD Clock") .. ".act") tick()
+    clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
     U.click("in.ok") tick()
     for _ = 1, 2400 do tick() end
     eq(U.byId.msg.text, "Install failed", "poll cap: Install failed after 10 minutes")
@@ -2023,9 +2038,9 @@ end
 do -- A second install before the restart: both pending (core merges them into one staged change).
     local core, U, F, A = installSession{ stagePoll = function(n) if n == 1 then return stageOk({ NNC .. "hud-clock" })() end return stageOk({ NNC .. "whistle-mute" })() end }
     U = openBrowse(core)
-    U.click("m" .. rowNamed(U, "HUD Clock") .. ".act") tick()
+    clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
     U.click("in.ok") tick() tick()
-    U.click("m" .. rowNamed(U, "Whistle Emote Mute") .. ".act") tick()
+    clickAct(U, "m" .. rowNamed(U, "Whistle Emote Mute")) tick()
     U.click("in.ok") tick() tick()
     eq(stateOf(U, rowNamed(U, "HUD Clock")), "Pending restart", "merge: the first stays pending")
     eq(stateOf(U, rowNamed(U, "Whistle Emote Mute")), "Pending restart", "merge: the second pending too")
@@ -2040,7 +2055,7 @@ end
 do -- APPLY start "already started" counts as fine; core without core.catalog.stage: one WARN, no INSTALL flow.
     local core, U, F, A = installSession{ apply = { start = { false, "already started" } }, stagePoll = stageOk({ NNC .. "hud-clock" }) }
     U = openBrowse(core)
-    U.click("m" .. rowNamed(U, "HUD Clock") .. ".act") tick()
+    clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
     U.click("in.ok") tick() tick()
     eq(#lines("^%[ModManager%] APPLY start already started$"), 1, "already started: logged")
     eq(U.byId.msg.text, "HUD Clock installs when the game restarts", "already started: still the result message")
@@ -2177,7 +2192,7 @@ do -- Revoked, newer fix: the title-screen notice, REVIEW, LATER stages nothing;
     openMainWin(core)
     local n = mainRow(U, "HudClock")
     eq(flagOf(U, n), "Revoked", "main: the flag reads REVOKED (before UPDATE)")
-    eq(U.byId["m" .. n .. ".act"].label, "UPDATE", "main: a revoked mod with a fix: UPDATE")
+    eq(actBtn(U, n).label, "UPDATE", "main: a revoked mod with a fix: UPDATE")
     local found = U.byId["m" .. n .. ".fi"]
     ok(found and found.image.icon == "warning" and found.style.tint.r == 0.871 and found.style.tint.g == 0.216 and found.style.tint.b == 0.162,
         "main: the REVOKED flag is core's warning icon in red")
@@ -2214,7 +2229,7 @@ do -- Revoked, newer fix: the title-screen notice, REVIEW, LATER stages nothing;
     ok(U.byId.restart.visible, "UPDATE: RESTART NOW shows")
     n = mainRow(U, "HudClock")
     eq(flagOf(U, n), "After restart", "UPDATE: a staged row's flag reads AFTER RESTART")
-    ok(U.byId["m" .. n .. ".act"].label ~= "UPDATE", "UPDATE: and offers no UPDATE")
+    ok(actBtn(U, n).label ~= "UPDATE", "UPDATE: and offers no UPDATE")
     -- SHOW UPDATES: the update rows not staged (the UPDATES tab's rule)
     U.pick("f.show", 4) tick()
     eq(names(U), "Nucleus,Mod Manager", "SHOW UPDATES: only the update rows not staged (the installed order)")
@@ -2238,8 +2253,8 @@ do -- The notice reappears on the next launch (no seen-state); a revoked row in 
             local w = U.byId["m" .. n .. ".w"]
             ok(w.image and w.image.icon == "warning" and w.style and w.style.tint and w.style.tint.r == 0.85, "browse: core's warning icon tinted red")
             eq(w.tooltip, "Revoked: crash on map load", "browse: its tooltip")
-            eq(U.byId["m" .. n .. ".act"].label, "UPDATE", "browse: UPDATE in the INSTALL slot")
-            ok(U.byId["m" .. n .. ".act"].visible, "browse: UPDATE shows")
+            eq(actBtn(U, n).label, "UPDATE", "browse: UPDATE in the INSTALL slot")
+            ok(actBtn(U, n).visible, "browse: UPDATE shows")
             local m = rowNamed(U, "Map Waypoints+")
             ok(U.byId["m" .. m .. ".w"].style == nil, "browse: other rows' icon untinted")
             focusRow(U, n)
@@ -2307,7 +2322,7 @@ do -- A later REFRESH that fails keeps the notice until resolved; a revoked mod 
     local g = mainRow(U, "GoneMod")
     local badge = U.byId["m" .. g .. ".fi"]
     eq(badge and badge.tooltip, "Revoked: steals saves", "orphan: the main window's REVOKED flag")
-    eq(U.byId["m" .. g .. ".act"].label, "DETAILS", "orphan (no fix): DETAILS")
+    eq(actBtn(U, g).label, "DETAILS", "orphan (no fix): DETAILS")
     -- a later REFRESH that fails (bad signature): the notice and the badge stay
     tab(U, "browse") tick()
     U.click("refresh") tick() tick()
@@ -2317,7 +2332,7 @@ do -- A later REFRESH that fails keeps the notice until resolved; a revoked mod 
     openMainWin(core)
     eq(U.byId.tabs.tabs[1].badge, "(2)", "refresh: UPDATES keeps the revocations (no updates without a catalog)")
     -- DETAILS on the revoked row: the revoked window; the orphan's row has UNINSTALL only
-    U.click("m" .. mainRow(U, "GoneMod") .. ".act") tick()
+    clickAct(U, "m" .. mainRow(U, "GoneMod")) tick()
     ok(U.open.revoked, "orphan: DETAILS on a revoked row opens the revoked window")
     eq(U.byId["rv.r1.name"].text, "GoneMod", "orphan: its row in the revoked window")
     eq(U.byId["rv.d1.why"].text, "steals saves", "orphan: its reason")
@@ -2359,7 +2374,7 @@ do -- Revoked, older fix: UPDATE TO 0.3.1 from 0.4.0 (the only downgrade); revok
     U.pick("f.for", 3) tick()
     local hn = rowNamed(U, "HUD Clock")
     eq(stateOf(U, hn), "Revoked", "no fix: ALL BUILDS shows it REVOKED")
-    eq(U.byId["m" .. hn .. ".act"].label, "DETAILS", "no fix: BROWSE offers no UPDATE (DETAILS: the revoked window)")
+    eq(actBtn(U, hn).label, "DETAILS", "no fix: BROWSE offers no UPDATE (DETAILS: the revoked window)")
     endSession()
     core, U = revSession{ payload = revPayload{ revoked = { { id = NNC .. "hud-clock", version = "0.3.0", sha256 = B64, reason = "x", action = "disable" } } }, stagePoll = stageOk({}) }
     eq(U.byId["tn.text"], nil, "sha differs: no notice")
@@ -2376,14 +2391,14 @@ end
 do -- UPDATE refusals: the resolver's and the stage's, with UPDATE texts.
     local core, U = revSession{ stagePoll = function() return "done", { outcome = "downgrade", message = "x", payload = {} } end }
     U = openBrowse(core)
-    U.click("m" .. rowNamed(U, "HUD Clock") .. ".act") tick()
+    clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
     U.click("in.ok") tick() tick()
     eq(U.byId.msg.text, "Update refused (downgrade)", "update refused: the message")
     eq(#lines("^%[ModManager%] UPDATE done outcome=downgrade "), 1, "update refused: UPDATE done")
     endSession()
     core, U = revSession{ stagePoll = function() return "done", { outcome = "error", message = "x", payload = {} } end }
     U = openBrowse(core)
-    U.click("m" .. rowNamed(U, "HUD Clock") .. ".act") tick()
+    clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
     U.click("in.ok") tick() tick()
     eq(U.byId.msg.text, "Update failed", "update error: UPDATE FAILED")
     endSession()
@@ -2392,7 +2407,7 @@ do -- UPDATE refusals: the resolver's and the stage's, with UPDATE texts.
     local Cat = package.loaded["catalog"]
     local real = Cat.installSet
     Cat.installSet = function() return nil, "conflict", { name = "HUD Clock" } end
-    U.click("m" .. rowNamed(U, "HUD Clock") .. ".act") tick()
+    clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
     Cat.installSet = real
     eq(U.byId.msg.text, "Can't update HUD Clock (conflict)", "update resolver refusal: the message")
     eq(#lines("^%[ModManager%] UPDATE refuse nuclearnightmare%-community%.hud%-clock reason=conflict$"), 1, "UPDATE refuse logged")
@@ -2513,7 +2528,7 @@ do -- UNINSTALL refused while an installed or staged mod needs it: no confirm, t
         game = { version = "V8.2.3", build = "26601774" }, dependsOn = { { id = NNC .. "whistle-mute", version = ">=0.2.0" } }, sha256 = A64, size = 10 } } }
     core, U, F = revSession{ payload = revPayload{ extra = { pk } }, unstagePoll = unstageOk(), stagePoll = stageOk({ "x.uses" }) }
     U = openBrowse(core)
-    U.click("m" .. rowNamed(U, "Uses") .. ".act") tick()
+    clickAct(U, "m" .. rowNamed(U, "Uses")) tick()
     U.click("in.ok") tick() tick()
     focusRow(U, rowNamed(U, "Whistle Emote Mute"))
     U.click("dp.un") tick()
@@ -2596,20 +2611,18 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     U = openMainWin(core)
     eq(#lines("^%[ModManager%] TAB installed "), 1, "pad: TAB installed on open")
     local P = U.pad("main")
-    eq(P.at(), "m1.act", "pad: focus starts on the first row's button")
+    eq(P.at(), "m1.nm", "pad: focus starts on the first row's name")
     local panels = #lines("^%[ModManager%] PANEL ")
     P.down() tick()
     eq(#lines("^%[ModManager%] PANEL ") - panels, 1, "pad: DOWN, one PANEL line")
-    eq(U.byId["dp.title"].text, U.byId["m2.nm"].text, "pad: the panel shows row 2 (the revoked HudClock sorts first)")
+    eq(U.byId["dp.title"].text, U.byId["m2.nm"].label, "pad: the panel shows row 2 (the revoked HudClock sorts first)")
     U.focusRow = U.focusRow -- (no change)
-    U.hover("m3") tick()
+    U.selectRow("m3") tick()
     eq(#lines("^%[ModManager%] PANEL ") - panels, 2, "pad: a hover, one more PANEL line")
-    -- X hides the panel and shows it again
-    U.key("x") tick()
-    ok(not U.byId.dp.visible, "X: the panel hidden")
-    eq(#lines("visible=0$"), 1, "X: PANEL visible=0")
-    U.key("x") tick()
-    ok(U.byId.dp.visible, "X again: shown")
+    -- story 16: no X: the panel stays shown
+    ok(not U.key("x"), "no action on X")
+    tick()
+    ok(U.byId.dp.visible and #lines("visible=0$") == 0, "no X: the panel stays shown")
     -- RB: BROWSE; Y: the search box; type and Enter: the first row; A: INSTALL
     U.tabKey("rb") tick()
     eq(#lines("^%[ModManager%] BROWSE open shown=5 total=5 state=ok$"), 1, "RB: BROWSE open")
@@ -2618,10 +2631,12 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     eq(U.focused, "q", "Y: the search box")
     U.typeText("q", "way") tick()
     U.commit("q") tick()
-    eq(U.focused, "m1.act", "Enter: the first row")
+    eq(U.focused, "m1.nm", "Enter: the first row")
     eq(nameVer(U, 1), "Map Waypoints+  0.3.1", "the search: Waypoints")
     P = U.pad("main")
-    eq(P.at(), "m1.act", "pad: on Waypoints' INSTALL")
+    eq(P.at(), "m1.nm", "pad: on Waypoints' row")
+    P.accept() tick()
+    eq(P.at(), "dp.inst", "A on the row: focus on the panel's first button, INSTALL")
     P.accept() tick()
     eq(#lines("^%[ModManager%] ACTION install nuclearnightmare%-community%.waypoints$"), 1, "A: ACTION install")
     ok(U.open.install, "A: the install confirm")
@@ -2635,25 +2650,26 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     ok(n ~= nil, "WhistleMute's row")
     P = U.pad("main")
     for _ = 1, n - 1 do P.down() end
+    if P.at():match("%.cb$") then P.right() end -- the row's box is before its name
     tick()
-    eq(P.at(), "m" .. n .. ".act", "pad: on WhistleMute's row (its button, the first focusable: the checkbox is mouse-only)")
-    eq(P.right(), "dp.cfg", "RIGHT: the panel's first action (CONFIGURE)")
-    eq(P.right(), "dp.tog", "RIGHT: TURN OFF")
-    eq(P.right(), "dp.un", "RIGHT: UNINSTALL")
+    eq(P.at(), "m" .. n .. ".nm", "pad: on WhistleMute's row (its name; the box is reached with Left)")
+    eq(P.right(), "dp.tog", "RIGHT: the panel's first action (TURN OFF; story 16)")
+    eq(P.right(), "dp.cfg", "RIGHT: CONFIGURE")
+    eq(P.down(), "dp.un", "DOWN: UNINSTALL, apart in its own row")
     P.accept() tick()
     ok(U.open.uninstall, "A on UNINSTALL: its confirm")
     local Pu = U.pad("uninstall")
     Pu.accept() tick() tick() tick()
     eq(#lines("^%[ModManager%] UNINSTALL done outcome=ok "), 1, "the uninstall staged")
-    eq(P.left(), "dp.cfg", "LEFT within the panel's actions (UNINSTALL gone: staged)")
+    ok(not U.byId["dp.un"].visible, "UNINSTALL gone: staged")
     endSession()
     -- the story 8 confirm by keys: TURN OFF on Base (Dep needs it), BACK keeps it on, then TURN OFF
     local core2, U2 = session()
     local base = rowOf(U2, "Mod Manager Base")
     local P2 = U2.pad("main")
     for _ = 1, base - 1 do P2.down() end
-    eq(P2.right(), "dp.cfg", "keys: RIGHT from the row's button into the panel (CONFIGURE)")
-    eq(P2.right(), "dp.tog", "keys: TURN OFF")
+    if P2.at():match("%.cb$") then P2.right() end
+    eq(P2.right(), "dp.tog", "keys: RIGHT from the row's name into the panel (TURN OFF, the first button)")
     P2.accept()
     ok(U2.open.confirm, "keys: the confirm")
     U2.pad("confirm") -- focus on TURN OFF
@@ -2808,8 +2824,8 @@ do -- A user action during an icon job waits for it (ICON busy-wait), never CATA
     eq(#I.calls, 1, "busy-wait: HUD Clock's icon job runs")
     U = openBrowse(core)
     local n = rowOf(U, "Map Waypoints+") or rowOf(U, "Waypoints")
-    eq(U.byId["m" .. n .. ".act"].label, "INSTALL", "busy-wait: Waypoints offers INSTALL")
-    U.click("m" .. n .. ".act")
+    eq(actBtn(U, n).label, "INSTALL", "busy-wait: Waypoints offers INSTALL")
+    clickAct(U, "m" .. n)
     tick()
     ok(U.open.install, "busy-wait: the confirm opens")
     U.click("in.ok")
@@ -2844,7 +2860,7 @@ do -- While the install confirm asks: no icon job starts (the running one finish
     eq(#I.calls, 1, "asked: HUD Clock's icon job runs")
     U = openBrowse(core)
     local n = rowOf(U, "Map Waypoints+") or rowOf(U, "Waypoints")
-    U.click("m" .. n .. ".act")
+    clickAct(U, "m" .. n)
     tick()
     ok(U.open.install, "asked: the confirm is open")
     release = true
@@ -2970,7 +2986,7 @@ do -- core.catalog.icon answering nil, "busy" (another mod's job): requeued, not
     -- a stage finishing is the next trigger
     U = openBrowse(core)
     local n = rowNamed(U, "Map Waypoints+")
-    U.click("m" .. n .. ".act")
+    clickAct(U, "m" .. n)
     tick()
     U.click("in.ok")
     ticks(4)
@@ -3459,7 +3475,7 @@ do
     endSession()
     U = session("ask", "block")
     local n = rowNamed(U, "HUD Clock")
-    ok(n and U.byId["m" .. n .. ".act"].label == "INSTALL", "unverified: mm.setting Ask wins over a later reply of Block: offered")
+    ok(n and actBtn(U, n).label == "INSTALL", "unverified: mm.setting Ask wins over a later reply of Block: offered")
     endSession()
 end
 

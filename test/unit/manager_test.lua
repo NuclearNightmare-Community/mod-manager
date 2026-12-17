@@ -93,7 +93,8 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     ok(open.args[1].theme == "polar-night" and open.args[1].title == "Mod Manager" and open.args[1].eyebrow == "FIELD TERMINAL MODIFICATIONS",
         "story 4: a panel in nucleus, titled Mod Manager under FIELD TERMINAL MODIFICATIONS")
     local acts = U.actions.main
-    ok(acts and type(acts.x) == "function" and type(acts.y) == "function" and acts.lb == nil and acts.rb == nil, "actions x, y (LB/RB are core's tab keys)")
+    ok(acts and acts.x == nil and acts.details == nil and type(acts.y) == "function" and type(acts.search) == "function" and acts.lb == nil and acts.rb == nil,
+        "actions y, search (story 16: no X, no F2; LB/RB are core's tab keys)")
     ok(U.byId.title == nil, "story 4: no title text in the body (the panel's title block)")
     -- tabs: core's tab bar
     local bar = U.byId.tabs
@@ -143,8 +144,14 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     eq(U.byId.flt.place.gap, "normal", "the filter row: the body's normal inset")
     eq(U.byId.list.place.gap, "tight", "the list: a tight gap under the filter row")
     eq(U.byId.dp.place.absolute.x, -Manager.INSET, "the panel the inset in from the right")
-    eq(U.focused, "m1.act", "the first row has the focus after the open")
+    eq(U.focused, "m1.nm", "the first row has the focus after the open")
     eq(U.byId.list.side, U.byId.dp.handle, "the list's side panel is dp")
+    -- direction A (v2 story 16): one selection, rows 38 units, hover only lights (the list's own fill is not the light's),
+    -- the entry is the panel's first button (Nucleus: its CONFIGURE: always on, no TURN OFF; UPDATE comes first)
+    eq(U.byId.list.rowHeight, Manager.ROW_H, "story 16: the list's rows are 38 units")
+    eq(Manager.ROW_H, 38, "story 16: 38")
+    ok(U.byId.list.style and U.byId.list.style.background == "dark", "story 16: a list background that shows the hover light")
+    eq(U.byId.list.entry, U.byId["dp.inst"].handle, "story 16: the entry is the panel's first button (UPDATE)")
     eq(type(U.byId.list.onFocus), "function", "the list has onFocus")
     eq(U.byId.list.size.w, bx.list.w, "the list's box with the panel")
     eq(U.byId.list.size.h, bx.list.h, "the list's height")
@@ -173,19 +180,19 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     ok(hb and hb.kind == "hintbar" and hb.place.screen.id == "main" and hb.back == true, "core's hint bar with B BACK")
     local hs = {}
     for _, x in ipairs(hb.items) do hs[#hs + 1] = x.key .. "=" .. x.label end
-    eq(table.concat(hs, ","), "a=UPDATE,x=HIDE DETAILS,y=SEARCH,kb=FULL TEXT,lbrb=TABS", "the hints")
+    eq(table.concat(hs, ","), "a=ACTIONS,y=SEARCH,kb=FULL TEXT,lbrb=TABS", "the hints: A ACTIONS, no X / F2 (story 16)")
     -- rows: one per installed mod; the state column, the tile, the name, the flag, the button
     eq(visibleRows(U), 3, "INSTALLED: one row per inventory row")
     local r1 = U.byId["m1"]
     eq(r1.place.list, U.byId.list.handle, "m1 in the list")
     eq(U.byId["m1.ic"].text, "N", "tile: the first letter")
-    eq(U.byId["m1.ic"].style.minWidth, 56, "tile: minWidth 56")
+    eq(U.byId["m1.ic"].style.minWidth, Manager.ROW_ICON, "story 16: the row's tile fits a 38-unit row")
     eq(U.byId["m1.tx"].place.fill, 1, "m1.tx fill 1")
     eq(U.byId["m1.sp"].place.fill, 1, "story 4: the spacer fills")
-    eq(U.byId["m1.nm"].text, "Nucleus", "story 4: the name, its own text")
+    eq(U.byId["m1.nm"].label, "Nucleus", "story 16: the name is the row's one stop (a button with no face)")
     eq(U.byId["m1.vr"].text, "0.1.0", "story 4: the version, its own text")
-    ok(U.byId["m1.nm"].style.font == "heading" and U.byId["m1.vr"].style.font == "meta" and U.byId["m1.nm"].place.fill == nil,
-        "story 4 (MM 2): the name rowTitle and hugging, the version meta")
+    ok(U.byId["m1.nm"].kind == "button" and U.byId["m1.vr"].style.font == "meta" and U.byId["m1.nm"].place.fill == nil,
+        "the name hugs (a button), the version meta")
     ok(not U.byId["m1.tx"].visible and U.byId["m1.sp"].visible and not U.byId["m1.w"].visible, "INSTALLED: no description panel (the spacer), no warning image")
     ok(U.byId["m1.sm"].visible and U.byId["m1.sm"].image.icon == "lock", "Nucleus: the lock")
     eq(U.byId["m1.sw"].text, "Always on", "Nucleus: ALWAYS ON")
@@ -198,25 +205,25 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     ok(U.byId["m2.sm"].image.icon == "checkbox-off" and U.byId["m2.sw"].text == "Off", "HudClock: OFF")
     ok(not U.byId["m2.fi"].visible and not U.byId["m2.ft"].visible, "HudClock: no flag")
     ok(U.byId["m3.sm"].image.icon == "checkbox-on" and U.byId["m3.sw"].text == "On", "the pak: ON")
-    ok(U.byId["m3.nm"].text == "ModManagerPak" and U.byId["m3.vr"].text == "Unmanaged", "the pak: UNMANAGED")
+    ok(U.byId["m3.nm"].label == "ModManagerPak" and U.byId["m3.vr"].text == "Unmanaged", "the pak: UNMANAGED")
     -- the row's children, in order
     local order, seen = {}, {}
     for _, c in ipairs(U.calls) do
         local id = c.args[1] and type(c.args[1]) == "table" and c.args[1].id
         if c.name:find("%.create$") and c.args[1].place and c.args[1].place.row == r1.handle and not seen[id] then seen[id] = true order[#order + 1] = id end
     end
-    eq(table.concat(order, ","), "m1.sm,m1.cb,m1.sw,m1.ic,m1.im,m1.nm,m1.vr,m1.sp,m1.tx,m1.fi,m1.ft,m1.w,m1.act",
-        "the row: state column (mark, checkbox, word), tile, name, version, spacer, flag, button")
-    -- exactly one button per row
+    eq(table.concat(order, ","), "m1.sm,m1.cb,m1.sw,m1.ic,m1.im,m1.nm,m1.vr,m1.sp,m1.tx,m1.fi,m1.ft,m1.w",
+        "the row: state column (mark, checkbox, word), tile, name, version, spacer, flag; no action button")
+    -- no action button in a row: the only button is the name's stop
     local buttons = 0
     for _, e in pairs(U.byId) do if e.kind == "button" and e.place and e.place.row == r1.handle then buttons = buttons + 1 end end
-    eq(buttons, 1, "exactly one button in a row")
-    eq(U.byId["m1.act"].label, "UPDATE", "Nucleus: UPDATE")
-    eq(U.byId["m2.act"].label, "CONFIGURE", "HudClock installed: CONFIGURE")
-    eq(U.byId["m2.act"].dimmed, false, "HudClock has settings: not dimmed")
-    eq(U.byId["m3.act"].label, "CONFIGURE", "the pak: CONFIGURE")
-    eq(U.byId["m3.act"].dimmed, true, "the pak: dimmed")
-    for n = 1, 3 do ok(U.byId["m" .. n .. ".act"].enabled ~= false and U.byId["m" .. n .. ".act"].visible, "row " .. n .. ": an enabled button") end
+    eq(buttons, 1, "story 16: one button in a row, the name's stop (no action)")
+    for n = 1, 3 do ok(U.byId["m" .. n .. ".act"] == nil, "story 16: no m" .. n .. ".act") end
+    eq(U.byId["m1.cb"].focusable, nil, "story 16: the row's box is a focus stop (not mouse-only)")
+    -- the panel's buttons: every action, the first TURN ON / OFF, INSTALL, UPDATE, then CONFIGURE; UNINSTALL apart
+    eq(U.byId["dp.inst"].label, "UPDATE", "Nucleus: UPDATE in the panel")
+    ok(U.byId["dp.inst"].visible and U.byId["dp.cfg"].visible and U.byId["dp.cfg"].label == "CONFIGURE", "Nucleus: UPDATE, CONFIGURE")
+    ok(U.byId["dp.un"].place.row == U.byId["dp.acts2"].handle and U.byId["dp.acts2"].place.panel == U.byId.dp.handle, "story 16: UNINSTALL in a row of its own")
     -- the panel: the first row
     eq(U.byId["dp.title"].text, "Nucleus", "the panel shows row 1")
     eq(U.byId["dp.title"].style.minWidth, Manager.PANEL_W - 24 - Manager.ICON_PX - Manager.GAP, "the panel title's minWidth fixes its box")
@@ -256,11 +263,11 @@ do -- UI design system story 4: the first row takes the focus again a moment aft
     eq(timers[1].ms, Manager.REFOCUS_MS, "about 300 ms later")
     U.focused = "tabs"
     timers[1].fn()
-    eq(U.focused, "m1.act", "the first row has the focus again")
+    eq(U.focused, "m1.nm", "the first row has the focus again")
     m:open(standard(), "en", SIZE)
-    U.hover("m2")
+    U.selectRow("m2")
     timers[2].fn()
-    eq(U.focused, "m2.act", "another row took it meanwhile: left there (core: the row's first focusable, its button; the checkbox is mouse-only)")
+    eq(U.focused, "m2.nm", "another row took it meanwhile: left there (core: the row's first focusable, its button; the checkbox is mouse-only)")
     U.back("main")
     m:open(standard(), "en", SIZE)
     U.focused = "tabs"
@@ -280,13 +287,16 @@ do -- Tabs: BROWSE (offered rows, SCOPE, FOR); LB / RB with wrap (core's keys); 
     ok(U.byId["f.for"].visible and U.byId["f.for.l"].visible and U.byId["f.scope"].visible, "SCOPE and FOR shown on BROWSE")
     ok(not U.byId["f.show"].visible and not U.byId["f.show.l"].visible and not U.byId.upall.visible, "no SHOW, no UPDATE ALL on BROWSE")
     eq(visibleRows(U), 3, "BROWSE: the offered rows (Old is another build)")
-    ok(U.byId["m1.nm"].text == "HUD Clock" and U.byId["m1.vr"].text == "0.2.0", "sorted by name (story 4: the name and the version split)")
-    eq(U.byId["m3.act"].label, "INSTALL", "Waypoints: INSTALL")
+    ok(U.byId["m1.nm"].label == "HUD Clock" and U.byId["m1.vr"].text == "0.2.0", "sorted by name (story 4: the name and the version split)")
+    U.selectRow("m3")
+    eq(U.byId["dp.inst"].label, "INSTALL", "Waypoints: INSTALL is in the panel")
+    ok(U.byId["dp.inst"].visible and not U.byId["dp.tog"].visible and U.byId.list.entry == U.byId["dp.inst"].handle, "story 16: INSTALL is the panel's first button and the list's entry")
+    U.selectRow("m1")
     eq(U.byId["m3.sub"].text, "Not installed · Quality of Life", "NOT INSTALLED")
     ok(U.byId["m3.tx"].visible and not U.byId["m3.sp"].visible and not U.byId["m3.sm"].visible and not U.byId["m3.sw"].visible and not U.byId["m3.fi"].visible,
         "BROWSE: the description and state line in the spacer's place, no state column, no flag")
     ok(U.byId["m3.ds"].style.font == "meta" and U.byId["m3.sub"].style.font == "meta", "story 4: BROWSE's description and state line meta")
-    eq(U.focused, "m1.act", "focus on the first row after a switch")
+    eq(U.focused, "m1.nm", "focus on the first row after a switch")
     ok(U.byId.refresh.visible and U.byId.foot.visible, "REFRESH on BROWSE")
     ok(U.byId.msg.text:find("^Catalog updated 2 hours ago"), "story 4: the age line on BROWSE, on the message line", U.byId.msg.text)
     local fl = U.byId.fline
@@ -309,7 +319,8 @@ do -- Tabs: BROWSE (offered rows, SCOPE, FOR); LB / RB with wrap (core's keys); 
     ok(U.byId.fline.shown == 4 and U.byId.fline.total == 4 and table.concat(U.byId.fline.filters, "|") == "For: All Builds",
         "ALL BUILDS: SHOWING 4 OF 4, the plate FOR: ALL BUILDS")
     eq(U.byId["m3.sub"].text, "Other build · User Interface", "OTHER BUILD")
-    eq(U.byId["m3.act"].label, "DETAILS", "other build: DETAILS")
+    U.selectRow("m3")
+    ok(U.byId["dp.det"].visible and U.byId["dp.det"].label == "DETAILS" and not U.byId["dp.inst"].visible, "other build: DETAILS in the panel")
     U.tabClick(U.byId.tabs.handle, "installed")
     eq(visibleRows(U), 3, "FOR doesn't apply on INSTALLED")
     eq(#U.byId.fline.filters, 0, "nor gets a plate there (only the current tab's filters)")
@@ -361,12 +372,12 @@ end
 do -- Focus already on row m1: a tab switch fires no onFocus (the same row), and the panel still shows the new tab's first mod.
     local U, m = new()
     m:open(standard(), "en", SIZE)
-    U.hover("m1")
-    eq(U.focused, "m1.act", "focus on m1")
+    U.selectRow("m1")
+    eq(U.focused, "m1.nm", "focus on m1")
     local before = U.byId["dp.title"].text
     ok(U.tabKey("rb"), "E (RB)")
-    eq(U.focused, "m1.act", "still on m1 (no onFocus)")
-    eq(U.byId["dp.title"].text, U.byId["m1.nm"].text, "the panel shows BROWSE's first mod")
+    eq(U.focused, "m1.nm", "still on m1 (no onFocus)")
+    eq(U.byId["dp.title"].text, U.byId["m1.nm"].label, "the panel shows BROWSE's first mod")
     ok(U.byId["dp.title"].text ~= before and m.panelKey == m.shown[1].key, "the panel moved with the tab", before)
 end
 
@@ -375,15 +386,16 @@ do -- A refill puts another mod into the row that last held focus: core keeps th
     local U, m = new{ queue = true }
     m:open(standard(), "en", SIZE)
     drain(m)
-    U.hover("m2")
+    U.selectRow("m2")
     drain(m)
     eq(U.byId["dp.title"].text, "HUD Clock", "focus on m2: HUD Clock")
     eq(m.focusRow, 2, "the focused row recorded")
     U.typeText("q", "k") -- drops Nucleus: m1 HUD Clock, m2 ModManagerPak
     drain(m)
-    eq(U.byId["m2.nm"].text, "ModManagerPak", "m2 now holds the pak")
+    eq(U.byId["m2.nm"].label, "ModManagerPak", "m2 now holds the pak")
     eq(U.byId["dp.title"].text, "ModManagerPak", "the panel follows row m2's new mod")
-    eq(U.hints.items(U.byId.hints.handle)[1].label, "CONFIGURE", "A's caption follows it")
+    eq(U.hints.items(U.byId.hints.handle)[1].label, "ACTIONS", "A ACTIONS stays: the pak has buttons")
+    eq(U.byId.list.entry, U.byId["dp.tog"].handle, "the entry follows the mod: the pak's TURN OFF")
     eq(m.panelKey, m.shown[2].key, "panelKey is m2's item")
     -- a fresh open forgets the row, as core does
     U.back("main")
@@ -396,15 +408,15 @@ do -- Game update V8.3.6 story 11: after a refill the focus goes to the row the 
     local U, m = new{ queue = true }
     m:open(standard(), "en", SIZE)
     drain(m)
-    U.hover("m2") -- the pointer on row 2: the panel follows it, the keyboard focus stays where it was
+    U.selectRow("m2") -- the pointer on row 2: the panel follows it, the keyboard focus stays where it was
     drain(m)
     eq(m.panelKey, m.shown[2].key, "the panel shows row 2")
-    U.focused = "m1.act" -- the focus box is elsewhere (what the screenshot showed)
+    U.focused = "m1.nm" -- the focus box is elsewhere (what the screenshot showed)
     local key2 = m.shown[2].key
     m:update(standard())
     drain(m)
     eq(m.panelKey, key2, "an update keeps the panel's mod")
-    eq(U.focused, "m2.act", "an update: the focus is on the panel's row")
+    eq(U.focused, "m2.nm", "an update: the focus is on the panel's row")
     eq(m.focusRow, 2, "focusRow follows")
     eq(m.focusKey, key2, "focusKey follows")
     -- a drop-down filter that drops Nucleus: the panel's mod moves up to row 1 and takes the focus
@@ -412,17 +424,17 @@ do -- Game update V8.3.6 story 11: after a refill the focus goes to the row the 
     m:onChoice("show", 3) -- OFF: only HUD Clock
     drain(m)
     eq(m.panelKey, m.shown[1].key, "SHOW OFF: the panel follows to the first row")
-    eq(U.focused, "m1.act", "a filter change: focus on the panel's row")
+    eq(U.focused, "m1.nm", "a filter change: focus on the panel's row")
     -- the panel's mod filtered out: panel and focus on the first row
     m:onChoice("show", 1)
     drain(m)
-    U.hover("m3")
+    U.selectRow("m3")
     drain(m)
     U.focused = "tabs"
     m:onChoice("show", 3)
     drain(m)
     eq(m.panelKey, m.shown[1].key, "the panel's mod is gone: the first row")
-    eq(U.focused, "m1.act", "the first row has the focus")
+    eq(U.focused, "m1.nm", "the first row has the focus")
     -- typing: the focus stays in the search box
     m:onChoice("show", 1)
     drain(m)
@@ -435,15 +447,15 @@ do -- Game update V8.3.6 story 11: after a refill the focus goes to the row the 
     -- the keyboard focus is in the panel (DETAILS, or a click on a panel action): a refill leaves it there
     m:onChoice("show", 1)
     drain(m)
-    m:details(m.shown[1])
-    ok(m.inPanel, "DETAILS: the panel has the focus")
-    U.focused = "dp.cfg"
+    U.click("dp.cfg"); drain(m)
+    ok(m.inPanel, "a click on a panel button: the panel has the focus")
+    U.setFocus("main", "dp.cfg")
     m:update(standard())
     eq(U.focused, "dp.cfg", "an update with the focus in the panel: it stays there")
-    U.hover("m1")
+    U.selectRow("m1")
     ok(not m.inPanel, "a row got the focus: not in the panel")
     -- a click on a panel action: its own refresh leaves the focus in the panel too
-    m:focus(U.byId.m2.handle)
+    m:focus(U.byId["m2.nm"].handle)
     ok(not m.inPanel, "focus on a row: not in the panel")
     U.click("dp.tog")
     ok(m.inPanel, "a click on a panel action: the panel has the focus")
@@ -479,21 +491,21 @@ do -- The panel follows onFocus (keys, hover, core.ui.focus), once per row chang
     m:open(standard(), "en", SIZE)
     drain(m)
     local P = U.pad("main")
-    eq(P.at(), "m1.act", "the pad starts on row 1")
+    eq(P.at(), "m1.nm", "the pad starts on row 1")
     local panels = count(L, "^PANEL ")
-    eq(P.down(), "m2.act", "DOWN: row 2 (its button, the first focusable: the checkbox is mouse-only)")
+    ok(P.down():match("^m2%."), "DOWN: row 2 (its box or its name: core picks the nearest column)")
     eq(#U.hookCalls, 0, "onFocus does no ui work inside the hook")
     drain(m)
     eq(U.byId["dp.title"].text, "HUD Clock", "the panel follows DOWN")
     eq(count(L, "^PANEL ") - panels, 1, "one PANEL line")
-    eq(U.hints.items(U.byId.hints.handle)[1].label, "CONFIGURE", "A's caption follows")
+    eq(U.hints.items(U.byId.hints.handle)[1].label, "ACTIONS", "A ACTIONS")
     -- the same row again: no event
     local fires = 0
     local real = U.byId.list.onFocus
     U.byId.list.onFocus = function(...) fires = fires + 1 return real(...) end
-    U.hover("m2")
+    U.selectRow("m2")
     eq(fires, 0, "hover on the focused row: no onFocus")
-    U.hover("m3")
+    U.selectRow("m3")
     eq(fires, 1, "hover on another row: onFocus once")
     drain(m)
     eq(U.byId["dp.title"].text, "ModManagerPak", "the panel follows the hover")
@@ -503,49 +515,73 @@ do -- The panel follows onFocus (keys, hover, core.ui.focus), once per row chang
     eq(U.byId["dp.title"].text, "Nucleus", "the panel follows core.ui.focus")
     -- Right: the panel's first action; Left: back to the row
     P = U.pad("main")
-    eq(P.at(), "m1.act", "on row 1")
+    eq(P.at(), "m1.nm", "on row 1")
     eq(P.right(), "dp.inst", "RIGHT: the panel's first action (UPDATE)")
     eq(U.byId["dp.inst"].label, "UPDATE", "the panel's UPDATE")
     eq(P.right(), "dp.cfg", "RIGHT within the actions: CONFIGURE")
     eq(P.left(), "dp.inst", "LEFT within the actions")
-    eq(P.left(), "m1.act", "LEFT on the first action: back to the row")
+    eq(P.left(), "m1.nm", "LEFT on the first action: back to the row")
 end
 
-do -- X: the panel hidden, the list wider in the panel's box (the same id, the same height), shown again; the card never
-    -- changes; DETAILS shows it and focuses its first action.
+do -- Story 16 (direction A): the panel is always shown: no X, no F2, no hint; the list is made once with the panel's box; the
+    -- panel's DETAILS button (Old, other build, on BROWSE ALL BUILDS) runs onDetails.
     local U, m, L = new()
     m:open(standard(), "en", SIZE)
     local bx = Manager.boxes(SIZE, false)
-    local lists = U.count("list.create")
-    local opens = U.count("screen.open")
-    ok(U.key("x"), "X")
-    ok(not U.byId.dp.visible, "the panel hidden")
-    eq(U.byId.list.size.w, bx.wide.w, "the list takes the panel's box")
-    eq(U.byId.list.size.w, 1452 - 48, "the body's width less the insets")
-    eq(U.byId.list.size.h, bx.list.h, "the same height")
-    eq(U.count("list.create"), lists + 1, "the list re-created (same id)")
-    eq(U.hints.items(U.byId.hints.handle)[2].label, "SHOW DETAILS", "X's caption")
-    eq(count(L, "^PANEL nuclearnightmare%-community%.nucleus visible=0$"), 1, "PANEL visible=0")
-    U.hintClick("x")
-    ok(U.byId.dp.visible, "a click on the X hint: shown again")
-    eq(U.byId.list.size.w, bx.list.w, "the list narrower again")
-    eq(U.count("screen.open"), opens, "the card is never opened again (never resized)")
-    eq(count(L, "^PANEL nuclearnightmare%-community%.nucleus visible=1$"), 2, "PANEL visible=1 again")
-    -- the session remembers it
-    U.key("x")
-    U.back("main")
-    m:open(standard(), "en", SIZE)
-    ok(not U.byId.dp.visible and not m.panelShown, "a later open keeps it hidden")
-    -- DETAILS (Old, other build, on BROWSE ALL BUILDS) shows the panel
+    ok(not U.key("x"), "no action on X (the pad)")
+    ok(not U.key("details"), "no action on F2 (the keyboard's details)")
+    ok(U.byId.dp.visible and m.panelShown == nil and m.togglePanel == nil and m.setPanel == nil, "the panel stays shown: no toggle exists")
+    eq(U.byId.list.size.w, bx.list.w, "the list keeps the panel's box")
+    for _, x in ipairs(U.byId.hints.items) do ok(x.key ~= "x" and x.kb ~= "f2", "no X or F2 hint item") end
     local details = {}
     m.onDetails = function(it, n) details[#details + 1] = it.id .. ":" .. n end
     m:switchTab("browse")
     U.pick("f.for", 3)
-    U.click("m3.act")
-    ok(U.byId.dp.visible and m.panelShown, "DETAILS shows the panel")
+    U.selectRow("m3")
+    ok(U.byId["dp.det"].visible, "the other-build row: DETAILS in the panel")
+    U.click("dp.det")
     eq(U.byId["dp.title"].text, "Old", "the panel shows the row")
     eq(details[1], "x.old:1", "onDetails")
     eq(count(L, "^ACTION details x%.old$"), 1, "ACTION details")
+end
+
+do -- Story 16 (direction A): hover only lights a row (no selection, no panel change); a click selects; the row's box is a stop
+    -- reached with Left from the name, and A on it toggles; B from the panel returns to the same row; an empty list has
+    -- no entry and no A hint.
+    local U, m, L = new{ queue = true }
+    local toggled = {}
+    m.onToggle = function(k) toggled[#toggled + 1] = k end
+    m:open(standard(), "en", SIZE)
+    drain(m)
+    local key1 = m.panelKey
+    local fills = count(L, "^PANEL ")
+    ok(U.hover("m2"), "the pointer into row 2")
+    drain(m)
+    eq(U.lit, "m2", "hover: row 2 lit")
+    eq(m.panelKey, key1, "hover: the panel keeps its mod")
+    eq(U.byId["dp.title"].text, "Nucleus", "hover: the panel is unchanged")
+    eq(count(L, "^PANEL ") - fills, 0, "hover: no PANEL change")
+    U.selectRow("m2"); drain(m)
+    eq(U.byId["dp.title"].text, "HUD Clock", "a click on the row selects it: the panel follows")
+    eq(U.byId.list.entry, U.byId["dp.tog"].handle, "HUD Clock: the entry is TURN ON (the first button)")
+    eq(U.byId["dp.tog"].label, "TURN ON", "TURN ON")
+    local P = U.pad("main")
+    eq(P.at(), "m2.nm", "focus on the row's name")
+    eq(P.left(), "m2.cb", "Left from the name: the row's box")
+    ok(P.accept(), "A on the box")
+    drain(m)
+    eq(#toggled, 1, "A on the box toggles the mod")
+    eq(m.panelKey, m.shown[2].key, "toggling never moves the selection")
+    P = U.pad("main")
+    P.right() -- from the box to the name
+    P.accept() drain(m)
+    eq(P.at(), "dp.tog", "A on the name: focus on the panel's first button")
+    ok(P.back(), "B: back")
+    eq(P.at(), "m2.nm", "B returns to the same row")
+    -- no mod, no entry, no A hint
+    local U2, m2 = new()
+    m2:open({ inv = {}, cat = {}, rev = {}, state = "none", pending = {} }, "en", SIZE)
+    eq(U2.byId.list.entry, nil, "no mod: no entry")
 end
 
 do -- Y focuses the search box; typing filters; a commit focuses the first row; Empty: NO MODS MATCH, NO MOD SELECTED, 0 OF n.
@@ -563,7 +599,7 @@ do -- Y focuses the search box; typing filters; a commit focuses the first row; 
     U.typeText("q", "clock")
     U.commit("q")
     eq(visibleRows(U), 1, "clock: HUD Clock")
-    eq(U.focused, "m1.act", "a commit: the first row focused")
+    eq(U.focused, "m1.nm", "a commit: the first row focused")
     ok(not U.byId["dp.none"].visible and U.byId["dp.title"].text == "HUD Clock", "the panel shows it")
 end
 
@@ -670,76 +706,28 @@ do -- SOURCE: only a plain owner/name repo, display text only.
     ok(not U.byId["dp.src"].visible, "a bad repo: no SOURCE line")
 end
 
-do -- A row's button: INSTALL / UPDATE / CONFIGURE / DETAILS by the item at the click; a stale click: Mod list changed.
+do -- The panel's buttons: UPDATE / CONFIGURE on the mod the panel shows; a stale click: Mod list changed.
     local U, m, L = new{ queue = true }
     local got = {}
     m.onInstall = function(id) got[#got + 1] = "in:" .. id end
     m.onConfigure = function(k) got[#got + 1] = "cfg:" .. k end
     m:open(standard(), "en", SIZE)
     drain(m)
-    U.click("m1.act"); drain(m)
-    U.click("m2.act"); drain(m)
+    U.click("dp.inst"); drain(m)
+    U.selectRow("m2"); drain(m)
+    U.click("dp.cfg"); drain(m)
     eq(table.concat(got, ","), "in:nuclearnightmare-community.nucleus,cfg:hudclock", "UPDATE, CONFIGURE")
     eq(count(L, "^ACTION update nuclearnightmare%-community%.nucleus$"), 1, "ACTION update")
     eq(count(L, "^ACTION configure x%.hud%-clock$"), 1, "ACTION configure")
-    -- stale: the row's mod is gone at the deferred run
-    U.click("m1.act")
-    local d = standard()
-    table.remove(d.inv, 1)
-    m.d = d
-    m:fill()
-    drain(m)
-    eq(#got, 2, "stale: nothing ran")
-    eq(U.byId.msg.text, "Mod list changed", "stale: the message")
-end
-
-do -- Story 16 (ds): the row checkbox: for a mod that switches only; a click runs onToggle with the item's key; a refusal
-   -- reverts the box; a changed list runs nothing (Mod list changed).
-    local U, m, L = new{ queue = true }
-    local got = {}
-    m.onToggle = function(k) got[#got + 1] = k end
-    m:open(standard(), "en", SIZE)
-    drain(m)
-    ok(not U.byId["m1.cb"].visible and U.byId["m1.sm"].visible and U.byId["m1.sm"].image.icon == "lock", "story 16: the lock row keeps its image")
-    ok(U.byId["m2.cb"].visible and not U.byId["m2.sm"].visible and U.byId["m2.cb"].checked == false, "story 16: an off mod shows an unticked checkbox")
-    ok(not U.byId["m3.cb"].visible and U.byId["m3.sm"].visible, "story 16: a pak-fixed row keeps its image, no box")
-    ok(U.byId["m2.cb"].focusable == false, "story 23: the row checkbox is created mouse-only (focusable = false)")
-    do
-        local inLines = false
-        for _, l in ipairs(U.lines("main")) do for _, id in ipairs(l) do if id:match("%.cb$") then inLines = true end end end
-        ok(not inLines, "story 23: no row checkbox is a focus stop (keys and the pad skip them)")
-    end
-    ok(U.toggle("m2.cb"), "story 16: a click on the box")
-    eq(#got, 0, "story 16: nothing runs inside the hook")
-    drain(m)
-    eq(table.concat(got, ","), "hudclock", "story 16: onToggle(inv.key) with the item at the click")
-    eq(count(L, "^ACTION toggle x%.hud%-clock$"), 1, "story 16: ACTION toggle logged")
-    eq(U.byId["m2.cb"].checked, false, "story 16: a refused toggle (the state unchanged): the box is unticked again")
-    -- paused: the image, not the box
-    local dp = standard()
-    dp.isPaused, dp.paused = true, { hudclock = true }
-    m.d = dp
-    m:fill()
-    ok(not U.byId["m2.cb"].visible and U.byId["m2.sm"].visible, "story 16: a paused row keeps its image")
-    m.d = standard()
-    m:fill(); drain(m)
-    ok(U.byId["m2.cb"].visible, "story 16: the box is back after resume")
-    -- stale: the row's mod is gone at the deferred run
-    U.toggle("m2.cb")
+    -- stale: the panel's mod is gone at the deferred run
+    U.click("dp.cfg")
     local d = standard()
     table.remove(d.inv, 2)
     m.d = d
     m:fill()
     drain(m)
-    eq(#got, 1, "story 16: stale: nothing ran")
-    eq(U.byId.msg.text, "Mod list changed", "story 16: stale: the message")
-    -- BROWSE reuses the row cells: no row checkbox there, and it is back on INSTALLED
-    m.d = standard()
-    m:fill(); drain(m)
-    m:switchTab("browse"); drain(m)
-    ok(not U.byId["m1.cb"].visible and not U.byId["m2.cb"].visible, "story 16: BROWSE rows show no checkbox")
-    m:switchTab("installed"); drain(m)
-    ok(U.byId["m2.cb"].visible, "story 16: INSTALLED shows the box again after BROWSE")
+    eq(#got, 2, "stale: nothing ran")
+    eq(U.byId.msg.text, "Mod list changed", "stale: the message")
 end
 
 do -- A revoked row: REVOKED in red, the red warning image; with a fix UPDATE, without DETAILS -> the revoked window.
@@ -753,13 +741,13 @@ do -- A revoked row: REVOKED in red, the red warning image; with a fix UPDATE, w
     ok(U.byId["m1.fi"].visible and U.byId["m1.fi"].image.icon == "warning" and U.byId["m1.fi"].style.tint.r == Manager.COLOUR.red.r, "the REVOKED flag: a red warning")
     eq(U.byId["m1.ft"].text, "Revoked", "the flag's word")
     eq(U.byId["m1.fi"].tooltip, "Revoked: Broken.", "its tooltip")
-    eq(U.byId["m1.act"].label, "DETAILS", "no fix: DETAILS (the revoked window)")
+    ok(U.byId["dp.det"].visible and U.byId["dp.det"].label == "DETAILS", "no fix: DETAILS in the panel (the revoked window)")
     eq(U.byId.tabs.tabs[1].badge, "(1)", "a revoked mod counts in the badge")
     U.pick("f.show", 5)
     eq(visibleRows(U), 1, "SHOW PROBLEMS lists it")
     U.pick("f.show", 4)
     eq(visibleRows(U), 1, "SHOW UPDATES lists it")
-    U.click("m1.act")
+    U.click("dp.det")
     eq(rv[1], "x.hud-clock", "DETAILS on a revoked row: the revoked window")
     -- staged: the AFTER RESTART flag, no badge
     d.pending = { ["x.hud-clock"] = true }
@@ -847,7 +835,7 @@ do -- Inside core's hook: no ui call (clicks, choices, keys, focus, typing go th
     m:open(standard(), "en", SIZE)
     drain(m)
     U.hookCalls = {}
-    U.key("x"); U.tabKey("rb"); U.key("y"); U.pick("f.cat", 2); U.typeText("q", "a"); U.click("m1.act"); U.hover("m2"); U.hintClick("y")
+    U.tabKey("rb"); U.key("y"); U.pick("f.cat", 2); U.typeText("q", "a"); U.click("dp.inst"); U.selectRow("m2"); U.hintClick("y")
     eq(#U.hookCalls, 0, "no ui call inside a hook")
     drain(m)
     eq(m.tab, "browse", "after the tick: the switch ran")
@@ -881,7 +869,7 @@ do -- The elements: m<n>.im next to the tile (hidden), dp.tile and dp.im above d
     local U, m = new()
     m:open(iconData{ ready = {} }, "en", SIZE)
     local im = U.byId["m1.im"]
-    ok(im and im.kind == "image" and im.size == Manager.ICON_PX and im.place.row == U.byId.m1.handle, "m1.im: a 56 image in the row")
+    ok(im and im.kind == "image" and im.size == Manager.ROW_ICON and im.place.row == U.byId.m1.handle, "m1.im: a 32 image in the row (38-unit rows)")
     ok(not im.visible and U.byId["m1.ic"].visible, "m1.im hidden, the tile shown (no icon ready)")
     local order = {}
     local seen = {}
@@ -889,7 +877,7 @@ do -- The elements: m<n>.im next to the tile (hidden), dp.tile and dp.im above d
         local id = c.args[1] and c.args[1].id
         if c.name:find("%.create$") and c.args[1].place and c.args[1].place.row == U.byId.m1.handle and not seen[id] then seen[id] = true order[#order + 1] = id end
     end
-    eq(table.concat(order, ","), "m1.sm,m1.cb,m1.sw,m1.ic,m1.im,m1.nm,m1.vr,m1.sp,m1.tx,m1.fi,m1.ft,m1.w,m1.act", "the row's children: the tile, then the icon")
+    eq(table.concat(order, ","), "m1.sm,m1.cb,m1.sw,m1.ic,m1.im,m1.nm,m1.vr,m1.sp,m1.tx,m1.fi,m1.ft,m1.w", "the row's children: the tile, then the icon")
     local pOrder = {}
     for _, c in ipairs(U.calls) do if c.name:find("%.create$") and c.args[1].place and c.args[1].place.panel == U.byId.dp.handle then pOrder[#pOrder + 1] = c.args[1].id end end
     eq(table.concat(pOrder, ",", 1, 2), "dp.hd,dp.d1", "the panel: a row dp.hd above the description")
@@ -915,7 +903,7 @@ do -- A ready icon shows in the row and the panel; the letter tile elsewhere; IC
     eq(count(L, "^ICON show row nuclearnightmare%-community%.nucleus as=letter$"), 1, "ICON show row ... as=letter")
     eq(count(L, "^ICON show panel nuclearnightmare%-community%.nucleus as=letter$"), 1, "ICON show panel ... as=letter")
     -- the panel on HUD Clock: its icon
-    U.hover("m" .. n)
+    U.selectRow("m" .. n)
     ok(U.byId["dp.im"].visible and not U.byId["dp.tile"].visible and U.byId["dp.im"].image.cache == SHA_HC, "the panel: HUD Clock's icon")
     eq(count(L, "^ICON show panel x%.hud%-clock as=icon$"), 1, "ICON show panel ... as=icon")
     -- unchanged cells: no UI calls (a refill of the same data)
@@ -926,7 +914,7 @@ do -- A ready icon shows in the row and the panel; the letter tile elsewhere; IC
     eq(n2, 0, "a refill of the same data: no image or tile call")
     eq(count(L, "^ICON show row x%.hud%-clock "), 1, "no second ICON show line")
     -- the panel back on a mod without an icon: the tile
-    U.hover("m1")
+    U.selectRow("m1")
     ok(U.byId["dp.tile"].visible and not U.byId["dp.im"].visible and U.byId["dp.tile"].text == "N", "the panel: Nucleus's tile")
 end
 
@@ -966,7 +954,7 @@ do -- image.status failed at once: the sha bad for the session, the tile, ICON f
     eq(count(L, "^ICON failed x%.hud%-clock not%-a%-PNG%-of%-64%-to%-512%-pixels$"), 1, "ICON failed <id> <reason>")
     eq(count(L, "^ICON show row x%.hud%-clock as=letter$"), 1, "ICON show ... as=letter")
     eq(count(L, "^ICON show row x%.hud%-clock as=icon$"), 0, "never logged as an icon")
-    U.hover("m" .. n)
+    U.selectRow("m" .. n)
     ok(U.byId["dp.tile"].visible and not U.byId["dp.im"].visible, "failed: the panel shows the tile too")
     m:update(iconData{ ready = { [SHA_HC] = true } })
     eq(count(L, "^ICON failed "), 1, "ICON failed once")
@@ -1086,7 +1074,7 @@ do -- The boxes (UI design system story 4): the panel's body as core works it ou
     ok(tiny.list.w >= Manager.LIST_MIN.w and tiny.list.h >= Manager.LIST_MIN.h and tiny.lines >= 1, "a tiny viewport: the minimums")
 end
 
-do -- Fixed card: focus over 12 rows, X twice, SHOW changes, the tick: never another screen.open, the list's box only
+do -- Fixed card: focus over 12 rows, SHOW changes, the tick: never another screen.open, the list's box only
     -- switches between its two sizes, the panel keeps its place.
     local invRows = {}
     for i = 1, 12 do invRows[i] = inv(string.format("Mod%02d", i), { version = "1.0.0", state = i % 3 == 0 and "off" or "on" }) end
@@ -1096,14 +1084,13 @@ do -- Fixed card: focus over 12 rows, X twice, SHOW changes, the tick: never ano
     local opens, place = U.count("screen.open"), U.byId.dp.place
     local P = U.pad("main")
     for _ = 1, 11 do P.down() drain(m) end
-    U.key("x"); drain(m); U.key("x"); drain(m)
     for i = 1, 5 do U.pick("f.show", i % 5 + 1); drain(m) end
     m:update(data(invRows, {})) -- the 500 ms tick's kind of refill
     eq(U.count("screen.open"), opens, "no second screen.open: the card is never resized")
     local sizes = {}
     for _, c in ipairs(U.calls) do if c.name == "list.create" then sizes[c.args[1].size.w .. "x" .. c.args[1].size.h] = true end end
     local n = 0 for _ in pairs(sizes) do n = n + 1 end
-    eq(n, 2, "the list only ever has its two boxes (with and without the panel)")
+    eq(n, 1, "the list only ever has its one box (the panel is always shown)")
     eq(U.byId.dp.place, place, "the panel's place unchanged")
     eq(U.byId.list.size.w, Manager.boxes(SIZE, false).list.w, "the list back in its box")
 end
@@ -1187,7 +1174,7 @@ do -- Long name and description: the row's name in one line with an ellipsis, th
     local d = data({ inv("Long", { id = "x.long", name = long, version = "1.0.0" }) },
         { pkg("long", { fullId = "x.long", folder = "Long", displayName = long, description = string.rep("word ", 800), repo = "o/r", version = "1.0.0" }) })
     m:open(d, "en", SIZE)
-    eq(U.byId["m1.nm"].text, string.rep("N", Manager.ROW_NAME_CHARS - 1) .. "\u{2026}", "story 4: the row's name cut with an ellipsis")
+    eq(U.byId["m1.nm"].label, string.rep("N", Manager.ROW_NAME_CHARS - 1) .. "\u{2026}", "story 4: the row's name cut with an ellipsis")
     eq(U.byId["m1.vr"].text, "1.0.0", "story 4: the version still shows")
     eq(m.boxes.lines, 7, "v2 story 14: the filter line takes LINE_H and a gap: 7 panel lines")
     ok(U.byId["dp.d3"].visible and not U.byId["dp.d4"].visible and not U.byId["dp.src"].visible and U.byId["dp.d5"] == nil,
@@ -1314,13 +1301,13 @@ do -- Clear by R: two filters and the search, focus on a row; R resets all, SHOW
     U.pick("f.cat", CAT_UI)
     U.typeText("q", "u")
     eq(#U.byId.fline.filters, 3, "three plates")
-    m:focus(U.byId.m2.handle)
-    eq(U.focused, "m2.act", "focus on row 2")
+    m:focus(U.byId["m2.nm"].handle)
+    eq(U.focused, "m2.nm", "focus on row 2")
     ok(U.clearKey(), "R: core's NavKey 5 runs CLEAR")
     ok(m.filters.show == "all" and m.filters.cat == nil and m.filters.q == "" and m.filters["for"] == "game", "every filter and the search back to its default")
     ok(U.byId["f.show"].index == 1 and U.byId["f.cat"].index == 1 and U.byId.q.text == "", "the drop-downs and the box show it")
     ok(U.byId.fline.shown == 6 and U.byId.fline.total == 6 and #U.byId.fline.filters == 0, "SHOWING 6 OF 6, no plates (so no CLEAR)")
-    eq(U.focused, "m2.act", "focus stays on its row")
+    eq(U.focused, "m2.nm", "focus stays on its row")
     eq(count(L, "^CLEAR tab=installed$"), 1, "CLEAR logged")
     ok(count(L, "^FILTERS tab=installed shown=6 total=6 active=%-$") >= 1, "FILTERS after the clear: active=-")
     ok(not U.clearKey(), "R with no filter: nothing (core shows no CLEAR)")
@@ -1333,7 +1320,7 @@ do -- CLEAR focused (a click or A on it): focus to the first row; the list empty
     U.pick("f.cat", CAT_UI)
     ok(U.clear("fline"), "a click on CLEAR")
     eq(m.filters.cat, nil, "cleared")
-    eq(U.focused, "m1.act", "focus was on CLEAR: the first row")
+    eq(U.focused, "m1.nm", "focus was on CLEAR: the first row")
     -- an empty list after the clear: the search box
     local U2, m2 = new()
     m2.focusedId = function() return U2.focused end
@@ -1477,39 +1464,33 @@ do -- Story 27 (bound actions): a row's button and checkbox are bound to the mod
     m.onToggle = function(k) got[#got + 1] = "toggle:" .. k end
     m:open(standard(), "en", SIZE)
     drain(m)
-    eq(U.byId["m1.act"].target, "i:nucleus", "story 27: m1's button is bound to the mod it shows")
-    eq(U.byId["m2.act"].target, m.shown[2].key, "story 27: m2's button is bound to its item key")
-    ok(type(U.byId["m2.act"].check) == "function", "story 27: a check function")
-    eq(U.byId["m2.cb"].target, m.shown[2].key, "story 27: m2's checkbox is bound too")
+    eq(U.byId["m2.cb"].target, m.shown[2].key, "story 27: m2's checkbox is bound to its item key")
+    ok(type(U.byId["m2.cb"].check) == "function", "story 27: a check function")
+    ok(U.byId["m2.nm"].target == nil, "story 16: the name's stop acts on nothing, so it is bound to nothing")
     -- normal: the click runs the handler with the target
-    U.click("m1.act"); drain(m)
-    eq(table.concat(got, ","), "in:nuclearnightmare-community.nucleus", "story 27: a matching click acts on the bound mod")
+    ok(U.toggle("m2.cb"), "story 27: a matching click on the box"); drain(m)
+    eq(table.concat(got, ","), "toggle:hudclock", "story 27: a matching click acts on the bound mod")
     eq(#U.refused, 0, "story 27: nothing refused")
     -- recycled slot: m2 now shows another mod but was not rebound (a refill still pending): refused, message, nothing runs
     local keep = m.shown[2]
     m.shown[2] = m.shown[3]
     got = {}
-    U.click("m2.act"); drain(m)
-    eq(#got, 0, "story 27: a recycled slot: the button runs nothing")
+    ok(not U.toggle("m2.cb"), "story 27: a recycled slot: the checkbox click is refused"); drain(m)
+    eq(#got, 0, "story 27: nothing toggled")
     eq(#U.refused, 1, "story 27: one refusal")
-    eq(U.refused[1].id .. "|" .. tostring(U.refused[1].target), "m2.act|" .. keep.key, "story 27: the refusal names the control and its target")
+    eq(U.refused[1].id .. "|" .. tostring(U.refused[1].target), "m2.cb|" .. keep.key, "story 27: the refusal names the control and its target")
     eq(U.byId.msg.text, "Mod list changed", "story 27: the existing message")
     eq(count(L, "^ACTION stale "), 1, "story 27: one ACTION stale line")
-    m:setMessage("")
-    ok(not U.toggle("m2.cb"), "story 27: a recycled slot: the checkbox click is refused")
-    eq(#got, 0, "story 27: nothing toggled")
-    eq(#U.refused, 2, "story 27: the second refusal")
-    eq(U.byId["m2.cb"].checked, false, "story 27: the refused checkbox keeps its state")
     m.shown[2] = keep
     -- the list changed and refilled: the bindings follow the slot
     local d = standard()
     table.remove(d.inv, 1)
     m.d = d
     m:fill(); drain(m)
-    eq(U.byId["m1.act"].target, m.shown[1].key, "story 27: after a refill m1's button is bound to the mod it now shows")
-    ok(U.byId["m1.act"].target ~= "i:nucleus", "story 27: and not to the old one")
+    eq(U.byId["m1.cb"].target, m.shown[1].key, "story 27: after a refill m1's checkbox is bound to the mod it now shows")
+    ok(U.byId["m1.cb"].target ~= "i:nucleus", "story 27: and not to the old one")
     local before = #U.refused
-    U.click("m1.act"); drain(m)
+    ok(U.toggle("m1.cb")); drain(m)
     eq(#U.refused, before, "story 27: a click after the refill passes the check")
 end
 
@@ -1587,24 +1568,19 @@ do -- Story 26: while a window is above the list (Configure) fill() keeps the pa
     ok(a ~= nil and c ~= nil and gone ~= nil, "story 26: fixtures")
 end
 
-do -- UI design system story 39 (one keyboard map): Ctrl+F, F2 and F1 are window actions, the hints show their chips, and
-    -- the printable X and Y are no actions of the keyboard (the pad's actions.x and actions.y stay).
+do -- UI design system story 39 (one keyboard map): Ctrl+F and F1 are window actions, the hints show their chips, and
+    -- the printable X and Y are no actions of the keyboard (the pad's actions.y stays). Story 16: no F2 and no X.
     local U, m = new()
     m:open(standard(), "en", SIZE)
     local a = U.actions.main
-    ok(type(a.search) == "function" and type(a.details) == "function" and type(a.fulltext) == "function" and type(a.x) == "function" and type(a.y) == "function",
-        "39: the window's actions: search, details, fulltext and the pad's x and y")
+    ok(type(a.search) == "function" and type(a.fulltext) == "function" and a.details == nil and a.x == nil and type(a.y) == "function",
+        "39: the window's actions: search, fulltext and the pad's y (story 16: no details, no x)")
     local items = U.hints.items(U.byId.hints.handle)
     local kb = {}
     for _, x in ipairs(items) do kb[#kb + 1] = x.key .. ":" .. tostring(x.kb) end
-    eq(table.concat(kb, ","), "a:nil,x:f2,y:ctrlf,kb:f1,lbrb:nil", "39: the hints name F2, Ctrl+F and F1 for the keyboard")
-    ok(items[4].disabled == false, "39: F1 FULL TEXT is enabled while a mod shows")
-    -- F2 toggles the details, as X
-    local shown = m.panelShown
-    U.key("details")
-    eq(m.panelShown, not shown, "39 F2: the details toggle")
-    U.key("details")
-    eq(m.panelShown, shown, "39 F2 again: toggled back")
+    eq(table.concat(kb, ","), "a:nil,y:ctrlf,kb:f1,lbrb:nil", "39: the hints name Ctrl+F and F1 for the keyboard (no F2)")
+    ok(items[3].disabled == false, "39: F1 FULL TEXT is enabled while a mod shows")
+    ok(not U.key("details"), "story 16: F2 does nothing")
     -- Ctrl+F focuses the search box, as Y
     local focused = {}
     local f0 = m.focus
@@ -1626,6 +1602,7 @@ do -- UI design system story 39 (one keyboard map): Ctrl+F, F2 and F1 are window
     m2:open({ inv = {}, cat = {}, rev = {}, state = "none", pending = {} }, "en", SIZE)
     local items2 = U2.hints.items(U2.byId.hints.handle)
     local last = items2[#items2 - 1]
+    ok(not items2[1] or items2[1].key ~= "a", "story 16: no mod shown: no A ACTIONS")
     ok(last and last.key == "kb" and last.disabled == true, "39: no mod shown: F1 FULL TEXT greyed, not hidden")
     ok(U2.hintClick("kb") == false, "39: a click on the greyed item runs nothing")
 end

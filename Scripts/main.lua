@@ -25,10 +25,10 @@
 -- notice line, a notice on the title-screen menu with REVIEW, and the revoked window (UPDATE TO, UNINSTALL, LATER).
 -- UNINSTALL (Details, the revoked window) stages the removal through core.catalog.unstage (core lists the installed
 -- version's files; nothing from Lua becomes a path). Nothing is staged without its confirm.
--- v2 story 9 (layout D): one window, id "main" (manager.lua): the tabs INSTALLED (<n>) and BROWSE (v2 story 13: UPDATES is
--- INSTALLED's SHOW UPDATES), one row per
--- mod with one button (INSTALL, UPDATE, CONFIGURE or DETAILS), and a details panel that follows the focused row (TURN
--- OFF / ON, CONFIGURE, INSTALL / UPDATE, UNINSTALL). The Browse and Details windows and the notice line are gone; the
+-- v2 story 9 (layout D), direction A since v2 story 16: one window, id "main" (manager.lua): the tabs INSTALLED (<n>) and
+-- BROWSE (v2 story 13: UPDATES is INSTALLED's SHOW UPDATES), one 38-unit row per mod with no action button, and a
+-- details panel that follows the selected row and holds every action (TURN OFF / ON, INSTALL / UPDATE, CONFIGURE,
+-- DETAILS, FORGET MY ANSWER; UNINSTALL apart at the bottom). The Browse and Details windows and the notice line are gone; the
 -- dialogs (Configure, the confirms, the alert, the revoked window) stay. Nucleus 0.28.0's UI-18 pieces build it.
 -- v2 story 12: mod icons. After every ok refresh the icon of each catalog package's shown version is fetched through
 -- core.catalog.icon (Nucleus 0.33.0: core keeps it as <Core>Data/downloads/<sha256>.png), in model order, one job at a
