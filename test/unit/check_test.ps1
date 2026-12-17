@@ -88,7 +88,7 @@ $toggleOks = @('TGROWS x', 'TXT0 x', 'TGLIVE x', 'TGSTART x', 'TGDEPOFF x', 'TGN
     'PENDINGUI2 x', 'STATEBASE x', 'PAKFIXED x', 'LOCKPANEL x')
 $settingOks = @('SETKINDS x', 'SETBY x', 'SETRO x', 'SETMARK x', 'SETFILE x', 'RESTARTICON x', 'SETNOMSG x', 'CFGTITLE x', 'CFGTITLE2 x', 'CFGHINTS x', 'CFGSIZE x',
     'CFGMARK x', 'CFGRESET x')
-function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE name width=300.0 cut=true right=700.0 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0',
+function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE name width=300.0 cut=true right=700.0 verLeft=712.0 verRight=760.0 rowRight=1100.0 listRight=1200.0 rowH=38.0 ver=1.0.0',
     [string[]] $audits = $auditLines,
     [string[]] $fixed = @(), [string] $files = '[run.ps1] FILES changed: mods.txt sha256 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA -> BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB', [string] $cardfit = 'OK CARDFIT the title, header and list are inside the card (true) and the list ends 72.0 units above BACK''s top',
     [string] $run = '[run.ps1] RUN game exited (crash?)', [switch] $quitBeforeEnd,
@@ -152,6 +152,7 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $D $measure
     $l += L $D 'OK MEASURECUT the long name''s desired width 820.5 is over its column''s 680.0'
     $l += L $D 'OK MEASUREEDGE x'
+    $l += L $D 'OK ROWHEIGHT x'
     $l += L $D 'OK MEASUREALIGN x'
     if ($cardfit) { $l += L $D $cardfit }
     $l += L $D 'TOGGLE begin'
@@ -262,10 +263,10 @@ Expect (Screen-Log -rows (Swap 0 ' \| scope=.*$' '')) 'screen' 1 'screen: a ROW 
 Expect (Screen-Log -rows ($rowLines + ('ROW Keybinds | - | toggle=on | box=live | gear=dim | status=0 | icons=-' + (Sc 'unknown')))) 'screen' 1 'screen: a built-in row fails' 'must be absent: Keybinds'
 Expect (Screen-Log -rows ($rowLines + ('ROW NuclearNightmare-Windows | Unmanaged | toggle=on | box=fixed | gear=dim | status=0 | icons=-' + (Sc 'unknown')))) 'screen' 1 'screen: the base pak row fails' 'must be absent'
 Expect (Screen-Log -rows (Swap 1 ([regex]::Escape("| $MV |")) '| 9.8.7 |')) 'screen' 1 "screen: Mod Manager's version from its mod.json"
-Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=false right=700.0 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0') 'screen' 1 'screen: a long name not cut fails' 'is cut'
-Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=720.0 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0') 'screen' 1 'screen: the version over the name fails' 'right edge'
-Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=700.0 verLeft=712.0 verRight=1110.0 actLeft=1100.0 ver=1.0.0') 'screen' 1 'screen: the version under the button fails' 'right edge'
-Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=712.3 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0') 'screen' 0 'screen: within half a unit passes'
+Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=false right=700.0 verLeft=712.0 verRight=760.0 rowRight=1100.0 listRight=1200.0 rowH=38.0 ver=1.0.0') 'screen' 1 'screen: a long name not cut fails' 'is cut'
+Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=720.0 verLeft=712.0 verRight=760.0 rowRight=1100.0 listRight=1200.0 rowH=38.0 ver=1.0.0') 'screen' 1 'screen: the version over the name fails' 'right edge'
+Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=700.0 verLeft=712.0 verRight=1110.0 rowRight=1100.0 listRight=1200.0 rowH=38.0 ver=1.0.0') 'screen' 1 'screen: the version under the button fails' 'right edge'
+Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=712.3 verLeft=712.0 verRight=760.0 rowRight=1100.0 listRight=1200.0 rowH=38.0 ver=1.0.0') 'screen' 0 'screen: within half a unit passes'
 # UI design system story 4: the audits judged: a fault fails (its FAULT line named), a missing audit fails
 Expect (Screen-Log -audits @('AUDIT mm-main done elements=96 faults=1', 'AUDIT mm-configure/main done elements=96 faults=0', 'AUDIT mm-configure/configure done elements=40 faults=0')) 'screen' 1 'screen: an audit fault fails' 'AUDIT mm-main done elements=96 faults=1'
 Expect ((Screen-Log -audits @('AUDIT mm-main done elements=96 faults=1', 'AUDIT mm-configure/main done elements=96 faults=0', 'AUDIT mm-configure/configure done elements=40 faults=0')) + (L $M 'AUDIT mm-main FAULT R2 el=m1.vr detail=meta 16 smaller vs rowTitle 22 not dimmer')) 'screen' 1 'screen: an audit fault names its FAULT line' 'R2 el=m1\.vr'

@@ -1210,7 +1210,8 @@ local function buildScreen()
         settle(1)
         step("rowa: back", function()
             local n = nOf(BASE)()
-            check(n ~= nil and hasKeyFocus(cell(n, "nm")) and screenOf("main") ~= nil, "ROWAB B (Escape) in the panel returned focus to Base's row")
+            -- core returns to the row's first focusable: its box (Base is switchable) or its name
+            check(n ~= nil and rowHeld(n) and not hasKeyFocus(dpAct("dp.tog")) and screenOf("main") ~= nil, "ROWAB B (Escape) in the panel returned focus to Base's row (box or name)")
         end)
     end
     -- the row's checkbox: a click on Dep's turns it off (the restart icon, ': 0' in mods.txt) and selects its row (the
@@ -1298,10 +1299,26 @@ local function buildScreen()
         local nr, vr, ar = absR(nameW), absR(verW), absR(actW)
         local function u(x) return x and x / sc or -1 end
         local cut = (labelOf(nameW) or ""):find("\u{2026}$") ~= nil
-        say("MEASURE name width=%.1f cut=%s right=%.1f verLeft=%.1f verRight=%.1f actLeft=%.1f ver=%s", nr and (nr.r - nr.l) / sc or -1, tostring(cut),
-            u(nr and nr.r), u(vr and vr.l), u(vr and vr.r), u(ar and ar.l), tostring(textOf(verW)))
+        local lr = absR(mainList())
+        local rowH = ar and (ar.b - ar.t) / sc or -1
+        say("MEASURE name width=%.1f cut=%s right=%.1f verLeft=%.1f verRight=%.1f rowRight=%.1f listRight=%.1f rowH=%.1f ver=%s", nr and (nr.r - nr.l) / sc or -1, tostring(cut),
+            u(nr and nr.r), u(vr and vr.l), u(vr and vr.r), u(ar and ar.r), u(lr and lr.r), rowH, tostring(textOf(verW)))
+        -- story 16: every visible row is 38 units high (rowHeight 38), logged per row
+        local bad, n = {}, 0
+        for k = 1, 256 do
+            local rw = rowW(k)
+            if not rw then break end
+            local rr = visOf(rw) ~= VIS_COLLAPSED and absR(rw)
+            if rr then
+                local h = (rr.b - rr.t) / sc
+                n = n + 1
+                say("ROWH m%d %.1f", k, h)
+                if math.abs(h - 38) > 1.5 then bad[#bad + 1] = string.format("m%d=%.1f", k, h) end
+            end
+        end
+        check(n > 0 and #bad == 0, "ROWHEIGHT every row is 38 units high (%d rows; off: %s)", n, #bad > 0 and table.concat(bad, ",") or "none")
         check(cut, "MEASURECUT the long name is cut with an ellipsis (%s)", tostring(labelOf(nameW)))
-        check(nr ~= nil and vr ~= nil and ar ~= nil and nr.r <= vr.l + 0.5 and vr.r <= ar.r + 0.5 and textOf(verW) == long.ver,
+        check(nr ~= nil and vr ~= nil and ar ~= nil and nr.r <= vr.l + 0.5 and vr.r <= ar.r + 0.5 and lr ~= nil and ar.r <= lr.r + 0.5 and textOf(verW) == long.ver,
             "MEASUREEDGE the name %s, then its version %s (%s), inside the row %s (desktop px)", rs(nr), rs(vr), tostring(textOf(verW)), rs(ar))
         return request("move 5 5"), 30, "cursor away" -- for the screenshot
     end)

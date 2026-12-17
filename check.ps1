@@ -21,8 +21,8 @@
       Configure window; a row has one warning image (status 0 or 1: the fixture's build problem).
     - STATUS (story 6): the Mod Manager's first STATUS line for Nucleus, ModManagerBase, ModManagerDep and ModManagerBare
       is "none"; the fixture's names both games and both dependency problems.
-    - MEASURE: the long name's desired width over its allotted width (cut), its right edge left of the row's warning
-      image.
+    - MEASURE: the long name's desired width over its allotted width (cut), its right edge, then its version, inside the row
+      and the list; ROWHEIGHT: every row 38 units high (story 16).
     - TGFIRST (story 11): the first toggle of the session, before any Configure and with no restart icon shown
       (TGFIRSTCOLD: core's restart texture still cold): ENTER on Dep's focused checkbox
       (TGFIRSTFOCUS) turns it off within 10 s with the restart icon (TGFIRST); core story 42: core's CommonInput calls
@@ -207,7 +207,7 @@ $expect = @{
         "\[$D\] ENTRY menu1 text=MANAGE MODS above=OPTIONS below=QUIT\s*$"
         "\[$D\] OK ENTRYPOS menu1 ", "\[$D\] OK ENTRYLOOK menu1 ", "\[$D\] OK ENTRYPOS menu2 ", "\[$D\] OK ENTRYLOOK menu2 "
         "\[$D\] OK OPEN first ", "\[$D\] OK TITLE first "
-        "\[$D\] OK MEASURECUT ", "\[$D\] OK MEASUREEDGE "
+        "\[$D\] OK MEASURECUT ", "\[$D\] OK MEASUREEDGE ", "\[$D\] OK ROWHEIGHT "
         "\[$D\] OK CARDFIT "
         # story 6: on/off, the confirm, the icons, the banner and QUIT GAME, state.json, the fixed rows
         "\[$D\] OK TGROWS ", "\[$D\] OK TXT0 ", "\[$D\] OK TGLIVE ", "\[$D\] OK TGSTART ", "\[$D\] OK TGDEPOFF ", "\[$D\] OK TGNOCONFIRM "
@@ -1067,11 +1067,12 @@ if ($Scenario -eq 'screen') {
     # ---- MEASURE: cut, edges (layout units; UI design system story 4: the name cut with an ellipsis, its version right
     # after it, both left of the row's button)
     $measure = @($lines | Where-Object { $_ -match "\[$D\] MEASURE name width=" })[0]
-    if ($measure -and $measure -match 'width=(-?[\d.]+) cut=(\w+) right=(-?[\d.]+) verLeft=(-?[\d.]+) verRight=(-?[\d.]+) actLeft=(-?[\d.]+)') {
-        $width, $cutName, $right, $verLeft, $verRight, $actLeft = [double]$Matches[1], $Matches[2], [double]$Matches[3], [double]$Matches[4], [double]$Matches[5], [double]$Matches[6]
+    if ($measure -and $measure -match 'width=(-?[\d.]+) cut=(\w+) right=(-?[\d.]+) verLeft=(-?[\d.]+) verRight=(-?[\d.]+) rowRight=(-?[\d.]+) listRight=(-?[\d.]+) rowH=(-?[\d.]+)') {
+        $width, $cutName, $right, $verLeft, $verRight, $rowRight, $listRight, $rowH = [double]$Matches[1], $Matches[2], [double]$Matches[3], [double]$Matches[4], [double]$Matches[5], [double]$Matches[6], [double]$Matches[7], [double]$Matches[8]
         if ($width -gt 0 -and $cutName -eq 'true') { Pass "MEASURE the long name is cut with an ellipsis ($width wide)" } else { Fail "MEASURE the long name is cut with an ellipsis (cut=$cutName, $width wide)" }
-        if ($right -gt 0 -and $right -le $verLeft + 0.5 -and $verRight -le $actLeft + 0.5) { Pass "MEASURE its right edge $right, then the version $verLeft-$verRight, left of the button $actLeft" }
-        else { Fail "MEASURE its right edge $right, then the version $verLeft-$verRight, left of the button $actLeft" }
+        if ($right -gt 0 -and $right -le $verLeft + 0.5 -and $verRight -le $rowRight + 0.5 -and $rowRight -le $listRight + 0.5) { Pass "MEASURE its right edge $right, then the version $verLeft-$verRight, inside the row (right $rowRight) and the list (right $listRight)" }
+        else { Fail "MEASURE its right edge $right, then the version $verLeft-$verRight, inside the row (right $rowRight) and the list (right $listRight)" }
+        if ($rowH -ge 36.5 -and $rowH -le 39.5) { Pass "MEASURE the long row is $rowH units high (38)" } else { Fail "MEASURE the long row is $rowH units high (want 38)" }
     } else { Fail 'MEASURE line' }
 
     # ---- the UI audit (UI design system story 4): the list and the Configure panel (with the main window under it)

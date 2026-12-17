@@ -577,7 +577,17 @@ do -- Story 16 (direction A): hover only lights a row (no selection, no panel ch
     P.accept() drain(m)
     eq(P.at(), "dp.tog", "A on the name: focus on the panel's first button")
     ok(P.back(), "B: back")
-    eq(P.at(), "m2.nm", "B returns to the same row")
+    eq(P.at(), "m2.cb", "B returns to the same row, on its first focusable (the box)")
+    -- a pak-fixed mod's TURN OFF stays disabled when the panel moves to it from another mod (the button is created again)
+    local U3, m3 = new{ queue = true }
+    m3:open(standard(), "en", SIZE)
+    drain(m3)
+    U3.selectRow("m3"); drain(m3) -- the pak: switch fixed
+    eq(U3.byId["dp.tog"].enabled, false, "pak: TURN OFF disabled")
+    U3.selectRow("m2"); drain(m3)
+    eq(U3.byId["dp.tog"].enabled, true, "HUD Clock: enabled again")
+    U3.selectRow("m3"); drain(m3)
+    eq(U3.byId["dp.tog"].enabled, false, "the pak again: disabled after the button was created again")
     -- no mod, no entry, no A hint
     local U2, m2 = new()
     m2:open({ inv = {}, cat = {}, rev = {}, state = "none", pending = {} }, "en", SIZE)

@@ -1198,7 +1198,13 @@ function Manager:fillPanel()
                 if v == false and k == "tooltip" then v = nil end -- false: no tooltip
                 if spec[k] ~= v then spec[k] = v; dirty = true end
             end
-            if dirty then spec.label = label; ui.button.create(spec) end
+            if dirty then
+                spec.label = label
+                ui.button.create(spec)
+                -- creating a button again makes it enabled: forget the enabled state we cached for it (the fill below sets
+                -- it again; a pak-fixed row's TURN OFF / ON must stay disabled)
+                p.enabled[id:sub(4)] = true
+            end
         end
         self:show("button", id, h, on)
     end

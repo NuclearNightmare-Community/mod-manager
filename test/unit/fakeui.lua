@@ -877,13 +877,13 @@ function F.new()
             if el.kind == "checkbox" then return U.toggle(id) end
             return true
         end
-        -- B or Escape on the side panel of a list with an entry: back to the row that held focus (else the list's first)
+        -- B or Escape on the side panel of a list with an entry: back to the row that held focus, onto its first focusable (core's rule)
         function P.back()
             local ls = clamp()
             local l = ls[P.line]
             if not (l and P.fromRow) then return false end
             for i, x in ipairs(ls) do
-                if x.row == P.fromRow then P.line, P.col = i, #x moved() return true end
+                if x.row == P.fromRow then P.line, P.col = i, 1 moved() return true end
             end
             return false
         end
