@@ -1240,7 +1240,7 @@ function Manager:fillPanel()
     -- the list's entry: the first visible button but UNINSTALL; the list is created again when it changes
     -- a disabled TURN ON / OFF (pak-fixed or paused) and a dimmed CONFIGURE (no settings) are not entries: A goes to the next
     -- usable button, else nowhere
-    local want = { ["dp.tog"] = tog and kind == "box" and not paused, ["dp.inst"] = act ~= nil,
+    local want = { ["dp.tog"] = tog and kind == "box" and not paused, ["dp.inst"] = act ~= nil and not self.installing,
         ["dp.cfg"] = cfg and (it.inv.settings and true or false), ["dp.det"] = det, ["dp.fg"] = fg }
     local eid = nil
     for _, id in ipairs(Manager.ENTRY_ORDER) do if want[id] then eid = id break end end
