@@ -1,5 +1,5 @@
 -- Mod Manager v2 story 9 (layout D), rebuilt by v2 story 13 on core story 55's pieces and by UI design system story 4
--- on core's standard panel in the nucleus theme: the one window, id "main". A panel (screen.open{ title, eyebrow }),
+-- on core's standard panel in the polar-night theme: the one window, id "main". A panel (screen.open{ title, eyebrow }),
 -- core's tab bar in its top bar (INSTALLED with its update count, BROWSE), one filter row, one list row per mod with
 -- exactly one button, a details panel that follows the focused row, the message line, the footer and core's key-hint
 -- bar (B BACK at its right). Through core.ui only (Nucleus >= 0.45.1; v2 story 14: its drop-down and filter line). Rows (rows.lua) decides what each tab lists, the
@@ -41,7 +41,7 @@
 -- whether core.ui has the two modules); focusedId() -> the id of the element focus is on, or nil when unknown (v2 story
 -- 14: CLEAR's focus rule; core's public API has no such query, so in game it is nil and focus stays).
 --
--- Layout (UI design system story 4: core's standard panel in the nucleus theme, the approved mockup DS_ModManager;
+-- Layout (UI design system story 4: core's standard panel in the polar-night theme, the approved mockup DS_ModManager;
 -- canvas units, the card core's default 1500 x 876):
 --   the title block:  MOD MANAGER under the eyebrow FIELD TERMINAL MODIFICATIONS, outside the card (core draws it).
 --   area "tabs":      the tab bar "tabs" (installed with the badge "(n)", browse), centred in the card's top bar.
@@ -88,7 +88,7 @@ Manager.LINE_ID = "fline"
 Manager.PLATE_CHARS = 64
 Manager.FILTER_LABEL = { show = "showFilter", cat = "category", scope = "scopeFilter", ["for"] = "forFilter" }
 -- UI design system story 4: the standard panel's body and the boxes in it (canvas units), worked out from core's panel
--- in the nucleus theme: CARD the card's outer size (core's default theme.panel w x h: screen.open names no size),
+-- in the polar-night theme: CARD the card's outer size (core's default theme.panel w x h: screen.open names no size),
 -- CARD_PAD its padding (theme.window.padding), TOP_H the top bar and its rule (theme.panel.tabBar 78 + rule 1), HINT_H
 -- the footer (theme.hints.height 40 + its gap 12), BANNER_H the banner area while the paused notice shows
 -- (theme.notice.height), CARD_MARGIN core's clamp on a narrow viewport (theme.window.margin). In the body: INSET a
@@ -1566,8 +1566,8 @@ function Manager:open(data, lang, size)
     -- v2 story 13: the paused notice shows when the mods were paused at this open (a pause or resume only takes effect
     -- at a restart, so it never appears or goes while the window is open)
     self.pausedOpen = self.d.pauseOn == true and self.d.isPaused == true
-    -- UI design system story 4: core's standard panel in the nucleus theme, its default size (Manager.CARD)
-    self.win = ui.screen.open{ id = "main", close = true, theme = "nucleus", title = self:str("title"), eyebrow = self:str("eyebrow"),
+    -- UI design system story 4: core's standard panel in the polar-night theme, its default size (Manager.CARD)
+    self.win = ui.screen.open{ id = "main", close = true, theme = "polar-night", title = self:str("title"), eyebrow = self:str("eyebrow"),
         actions = self:actions() }
     if not self.built then
         -- v2 story 14: core's drop-down and filter line, or (an older core) neither: one WARN

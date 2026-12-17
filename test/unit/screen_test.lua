@@ -51,9 +51,9 @@ do -- Story 6: the confirm and alert windows.
     eq(#U.byId["confirm.text"].text, 256, "a long text is cut at 256 (core never warns)")
     local aw = v:openAlert("Nucleus 1 was made for game V1. This game is V2. Mods may not work until Nucleus is updated.")
     ok(aw.id == "alert" and U.byId["alert.text"].text:find("^Nucleus 1 was made") ~= nil, "the alert window and its text")
-    -- UI design system story 4: the dialogs open in the nucleus theme and stay plain windows (no title)
+    -- UI design system story 4: the dialogs open in the polar-night theme and stay plain windows (no title)
     for _, id in ipairs({ "confirm", "alert" }) do
-        ok(U.themes[id] == "nucleus" and not U.titled[id], id .. ": nucleus, a plain window")
+        ok(U.themes[id] == "polar-night" and not U.titled[id], id .. ": nucleus, a plain window")
     end
 end
 
@@ -65,7 +65,7 @@ do -- UI design system story 4 (MM 7): the Configure panel: titled with the mod'
     local w = v:openConfigure(3, {})
     eq(w.id, "configure", "the Configure window's id")
     local o = U.calls[1].args[1]
-    ok(U.calls[1].name == "screen.open" and o.theme == "nucleus" and o.title == "ModManagerFixture" and o.eyebrow == "CONFIGURE"
+    ok(U.calls[1].name == "screen.open" and o.theme == "polar-night" and o.title == "ModManagerFixture" and o.eyebrow == "CONFIGURE"
         and o.size.w == 900 and o.size.h == 660, "a 900 x 660 nucleus panel titled with the mod's name under CONFIGURE")
     ok(type(o.actions.x) == "function" and type(o.actions.y) == "function", "X and Y: RESET ALL and RESET ROW")
     for _, id in ipairs({ "cfg.title", "cfg.ver", "cfg.need", "cfg.build", "cfg.scope", "cfg.p1" }) do ok(U.byId[id] == nil, "no " .. id .. " (the details panel's)") end

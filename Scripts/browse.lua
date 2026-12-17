@@ -45,7 +45,7 @@ end
 -- The confirm window (id "install"), on top.
 function Browse:openInstall(spec)
     local ui = self.ui
-    self.inWin = ui.screen.open{ id = "install", theme = "nucleus" }
+    self.inWin = ui.screen.open{ id = "install", theme = "polar-night" }
     local w = self.inW
     if not w then
         w = { lines = {}, shown = {} }
@@ -104,7 +104,7 @@ end
 -- core's. spec = { title }.
 function Browse:openUninstall(spec)
     local ui = self.ui
-    self.unWin = ui.screen.open{ id = "uninstall", theme = "nucleus" }
+    self.unWin = ui.screen.open{ id = "uninstall", theme = "polar-night" }
     local w = self.unW
     if not w then
         w = {}

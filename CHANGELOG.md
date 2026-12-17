@@ -4,6 +4,10 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+### Changed
+
+- Design language v1 story 37: every Mod Manager window opens in Nucleus's `polar-night` theme (Nucleus renamed the `nucleus` theme with no alias; its accent is now cyan #6dd5ed, red only for errors). `mod.json` `dependsOn` Nucleus `>=0.55.0` (the release that carries the rename). The driver's flat focus chip check reads the cyan accent. For players: Mod Manager windows open in Nucleus's Polar Night theme.
+
 ### Verified
 
 - Re-verified on V8.3.7 (build 27332074, 2026-12-13; game update V8.3.7 stories 3 and 4): the screen scenario in the VM against Nucleus main passes every check. Its first run failed CFGHINTS only because the driver read the third hint's label from slot 1; V8.3.7 draws the keyboard glyphs, which moves the label to the item's last slot (Mod Manager itself drew RESET ALL correctly). The driver now reads the nonempty label of slots 1..3. ``mod.json`` ``game`` names V8.3.7 and 27332074. For players: none.

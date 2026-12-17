@@ -21,7 +21,7 @@
 --
 -- Elements are created once per session and reused on every open: a window's elements stay created across closes and
 -- attach again on the next open of the same id (core's screen host). Rows are made as they are first needed; rows above
--- the current count are hidden, never removed. UI design system story 4: every window opens in the nucleus theme;
+-- the current count are hidden, never removed. UI design system story 4: every window opens in the polar-night theme;
 -- Configure is a standard panel titled with the mod's name (its settings list, or NO SETTINGS, and its note line).
 local Screen = {}
 Screen.__index = Screen
@@ -127,7 +127,7 @@ end
 function Screen:openConfirm(text, ask)
     local ui = self.ui
     text = cut(text, Screen.MAX_TEXT)
-    self.confirmWin = ui.screen.open{ id = "confirm", theme = "nucleus" }
+    self.confirmWin = ui.screen.open{ id = "confirm", theme = "polar-night" }
     if not self.confirmMade then
         local function at() return { screen = self.confirmWin, corner = "top-left", gap = "normal" } end
         self.confirmText = ui.text.create{ id = "confirm.text", text = text, place = at(), style = { font = "body" } }
@@ -157,7 +157,7 @@ end
 function Screen:openAsk(text, ask)
     local ui = self.ui
     text = cut(text, Screen.MAX_TEXT)
-    self.askWin = ui.screen.open{ id = "ask", theme = "nucleus" }
+    self.askWin = ui.screen.open{ id = "ask", theme = "polar-night" }
     local function at() return { screen = self.askWin, corner = "top-left", gap = "normal" } end
     local target = math.type(ask) == "integer" and ask or nil
     local check = target and function(a) return self.checkAsk ~= nil and self.checkAsk(a) == true end or nil
@@ -189,7 +189,7 @@ end
 function Screen:openForget(text, ask)
     local ui = self.ui
     text = cut(text, Screen.MAX_TEXT)
-    self.forgetWin = ui.screen.open{ id = "forget", theme = "nucleus" }
+    self.forgetWin = ui.screen.open{ id = "forget", theme = "polar-night" }
     local target = math.type(ask) == "integer" and ask or nil
     local check = target and function(a) return self.checkForget ~= nil and self.checkForget(a) == true end or nil
     if not self.forgetMade then
@@ -213,7 +213,7 @@ end
 function Screen:openAlert(text)
     local ui = self.ui
     text = cut(text, Screen.MAX_TEXT)
-    self.alertWin = ui.screen.open{ id = "alert", theme = "nucleus" }
+    self.alertWin = ui.screen.open{ id = "alert", theme = "polar-night" }
     if not self.alertText then
         self.alertText = ui.text.create{ id = "alert.text", text = text,
             place = { screen = self.alertWin, corner = "top-left", gap = "normal" }, style = { font = "body" } }
@@ -316,7 +316,7 @@ end
 
 function Screen:openRevoked(list)
     local ui = self.ui
-    self.revWin = ui.screen.open{ id = "revoked", theme = "nucleus" }
+    self.revWin = ui.screen.open{ id = "revoked", theme = "polar-night" }
     if not self.rv then self:buildRevoked() else ui.text.set(self.rv.title, self:str("revokedTitle")) end
     self:setRevokedMessage(nil)
     self:fillRevoked(list)
@@ -652,7 +652,7 @@ function Screen:openConfigure(n, settings)
     self.cfgRow = n
     local ck = row.key
     self.cfgBound = type(ck) == "string" and #ck >= 1 and #ck <= 128 and ck or nil -- story 26: the controls' target
-    self.cfgWin = ui.screen.open{ id = "configure", theme = "nucleus", title = Screen.cfgTitle(row), eyebrow = self:str("configureEyebrow"),
+    self.cfgWin = ui.screen.open{ id = "configure", theme = "polar-night", title = Screen.cfgTitle(row), eyebrow = self:str("configureEyebrow"),
         size = { w = Screen.CFG_SIZE.w, h = Screen.CFG_SIZE.h }, actions = {
             x = function() self:resetAll() end, y = function() self:resetRow() end, -- the pad's X and Y
             resetRow = function() self:resetRow() end, resetTab = function() self:resetAll() end } } -- UI design system story 38: Delete, Shift+Delete
