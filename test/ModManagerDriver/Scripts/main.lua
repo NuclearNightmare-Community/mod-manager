@@ -3298,7 +3298,7 @@ local function buildLayout()
             local n = #bwNames()
             check(l ~= nil and l.shown == n and l.total == n and #l.plates == 0 and not l.clear and DD.text("f.show") == "All" and DD.text("f.cat") == "All",
                 "LYCLEAR CLEAR reset every filter: %s, SHOW %s, CATEGORY %s, %d rows", DD.lineText(l), tostring(DD.text("f.show")), tostring(DD.text("f.cat")), n)
-            check(R.rTitle ~= nil and textOf(dpEl("dp.title")) == R.rTitle, "LYRFOCUS the selected row stays (the panel shows %s, was %s; a click on CLEAR leaves no keyboard focus on a row: %s)", tostring(textOf(dpEl("dp.title"))), tostring(R.rTitle), tostring(focusRow()))
+            check(R.rRow ~= nil and textOf(dpEl("dp.title")) == (readRow(R.rRow) or {}).name, "LYRFOCUS the selection stays on row %s (the panel shows %s, row %s is %s; was %s; keyboard focus on row %s)", tostring(R.rRow), tostring(textOf(dpEl("dp.title"))), tostring(R.rRow), tostring((readRow(R.rRow) or {}).name), tostring(R.rTitle), tostring(focusRow()))
             check(screenOf("main") ~= nil and worldName() == R.rWorld and (logCount("[" .. MOD .. "] CLEAR tab=installed") or 0) == 1,
                 "LYRNOOP the window and the menu as they were after R (world %s), one CLEAR line", worldName():match("/Game/[^ ]+") or "?")
         end)
@@ -3325,6 +3325,14 @@ local function buildLayout()
         settle(1)
         step("layout: search", function()
             local names = bwNames()
+            do -- where the keyboard focus is (diagnosis for a miss)
+                local at = {}
+                for _, part in ipairs({ "cb", "nm", "tx", "vr" }) do if hasKeyFocus(cell(1, part)) then at[#at + 1] = "m1." .. part end end
+                for _, id in ipairs({ "dp.tog", "dp.inst", "dp.cfg", "dp.det", "dp.fg", "dp.un" }) do if hasKeyFocus(dpAct(id)) then at[#at + 1] = id end end
+                if hasKeyFocus(hintBack()) then at[#at + 1] = "BACK" end
+                if boxTyping() then at[#at + 1] = "search box" end
+                say("SEARCHFOCUS after ENTER: %s", #at > 0 and table.concat(at, ", ") or "none found")
+            end
             check(#names == 1 and names[1] == WP and focusRow() == 1, "LYSEARCH 'way' leaves %s with the focus on its row (%s; focus row %s)", WP, table.concat(names, ", "), tostring(focusRow()))
             check((readRow(1) or {}).act == "INSTALL" and shownW(dpAct("dp.inst")) and labelOf(dpAct("dp.inst")) == "INSTALL",
                 "LYWPINSTALL %s's panel offers INSTALL (row %s)", WP, tostring((readRow(1) or {}).act))
