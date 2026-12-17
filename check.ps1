@@ -275,7 +275,8 @@ $expect = @{
         "\[$D\] OK HINTROWS ", "\[$D\] OK HINTKB ", "\[$D\] OK HINTENABLED ", "\[$D\] OK HINTNODET "
         "\[$D\] OK HINTCLICKSEARCH ", "\[$D\] OK HINTCLICKFULL ", "\[$D\] OK HINTGREY ", "\[$D\] OK HINTGREYCLICK ", "\[$D\] OK HINTGREYSHOWN ", "\[$D\] OK HINTCLEAR "
         "\[$D\] OK HINTPAD ", "\[$D\] OK HINTBACKKB ", "\[$D\] OK HINTCFGROWS ", "\[$D\] OK HINTCFGKB ", "\[$D\] OK HINTCFGGREY ", "\[$D\] OK HINTCFGON "
-        "\[$D\] OK HINTCLICKROW ", "\[$D\] OK HINTCLICKALL ", "\[$D\] OK HINTCFGGREY2 ", "\[$D\] OK HINTCFGGREYCLICK ", "\[$D\] OK HINTCFGPAD "
+        "\[$D\] OK S16HOVER nightmare", "\[$D\] OK S16PAD nightmare", "\[$D\] OK S16HOVER polar-night", "\[$D\] OK S16PAD polar-night"
+        "\[$D\] OK HINTCLICKROW ","\[$D\] OK HINTCLICKALL ", "\[$D\] OK HINTCFGGREY2 ", "\[$D\] OK HINTCFGGREYCLICK ", "\[$D\] OK HINTCFGPAD "
         "\[$M\] FULLTEXT "
     )
     # Story 26 (F12-3): core made for another game build (the driver sets the installed mod.json's game.build): the alert on the first OPEN, BACK

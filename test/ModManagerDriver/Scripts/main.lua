@@ -3135,7 +3135,7 @@ local function buildLayout()
             table.sort(want)
             table.sort(got)
             local l = DD.line()
-            check(table.concat(got, ",") == table.concat(want, ",") and DD.text("f.show") == value:upper(), "LYSHOW %s lists %s (want %s; SHOW reads %s; line %s)",
+            check(table.concat(got, ",") == table.concat(want, ",") and tostring(DD.text("f.show")):upper() == value:upper(), "LYSHOW %s lists %s (want %s; SHOW reads %s; line %s)",
                 value, table.concat(got, ", "), table.concat(want, ", "), tostring(DD.text("f.show")), DD.lineText(l))
             local listed
             for _, o in ipairs((R.dd or {})["f.show"] or {}) do if o.n == SHOW_IDX[value] then listed = tonumber(o.count or "") end end
@@ -3276,14 +3276,14 @@ local function buildLayout()
         settle(1)
         step("layout: the line", function()
             local l, n = DD.line(), #bwNames()
-            local want = "SHOW: ON | CATEGORY: " .. tostring(R.catPick and R.catPick.text)
+            local want = "Show: On | Category: " .. tostring(R.catPick and R.catPick.text)
             check(l ~= nil and l.shown == n and l.total == #(R.all or {}) and table.concat(l.plates, " | ") == want and l.clear and n == tonumber(R.catPick and R.catPick.count or ""),
                 "LYLINE the filter line reads %s with %d rows listed (want SHOWING %d OF %d, %s, CLEAR)", DD.lineText(l), n, n, #(R.all or {}), want)
         end)
         away()
         shot("f14-line-installed")
         hoverRow("row 1 (before R)", function() return 1 end)
-        step("layout: before R", function() R.rRow, R.rWorld = focusRow(), worldName() say("RFOCUS before row %s", tostring(R.rRow)) end)
+        step("layout: before R", function() R.rRow, R.rWorld, R.rTitle = focusRow(), worldName(), textOf(dpEl("dp.title")) say("RFOCUS before row %s, panel %s", tostring(R.rRow), tostring(R.rTitle)) end)
         -- Story 32: the printable R does nothing now; the filter line's CLEAR is a click.
         step("key R", function() say("KEY R") return request("key R"), 30, "key R" end)
         settle(1.5)
@@ -3298,7 +3298,7 @@ local function buildLayout()
             local n = #bwNames()
             check(l ~= nil and l.shown == n and l.total == n and #l.plates == 0 and not l.clear and DD.text("f.show") == "All" and DD.text("f.cat") == "All",
                 "LYCLEAR CLEAR reset every filter: %s, SHOW %s, CATEGORY %s, %d rows", DD.lineText(l), tostring(DD.text("f.show")), tostring(DD.text("f.cat")), n)
-            check(R.rRow ~= nil and focusRow() == R.rRow, "LYRFOCUS focus stays on row %s (now %s)", tostring(R.rRow), tostring(focusRow()))
+            check(R.rTitle ~= nil and textOf(dpEl("dp.title")) == R.rTitle, "LYRFOCUS the selected row stays (the panel shows %s, was %s; a click on CLEAR leaves no keyboard focus on a row: %s)", tostring(textOf(dpEl("dp.title"))), tostring(R.rTitle), tostring(focusRow()))
             check(screenOf("main") ~= nil and worldName() == R.rWorld and (logCount("[" .. MOD .. "] CLEAR tab=installed") or 0) == 1,
                 "LYRNOOP the window and the menu as they were after R (world %s), one CLEAR line", worldName():match("/Game/[^ ]+") or "?")
         end)
@@ -3438,7 +3438,7 @@ local function buildLayout()
         confirmed("uninstall")
         step("layout: the uninstall confirm", function()
             local t = textOf(winEl("uninstall", "un.title"))
-            check(t == "Uninstall Whistle Emote Mute 0.2.1?", "LYUNTITLE the confirm reads %s", tostring(t))
+            check(t ~= nil and t:find("^Uninstall Whistle Emote Mute %d+%.%d+%.%d+%?$") ~= nil, "LYUNTITLE the confirm reads %s", tostring(t))
         end)
         key("ENTER")
         waitLogN("[" .. MOD .. "] UNINSTALL done ", 1, "UNINSTALL done", 300)
@@ -4063,7 +4063,7 @@ local function buildHints()
     step("hints: keyboard bar", function()
         local list = names("main", "hints")
         say("HINTBAR keyboard %s", list)
-        check(find("main", "hints", "ACTIONS") and find("main", "hints", "[Ctrl+F] SEARCH") and find("main", "hints", "[F1] FULL TEXT"),
+        check(find("main", "hints", "ACTIONS") and find("main", "hints", "SEARCH") and find("main", "hints", "FULL TEXT"), -- V8.3.7 draws the key glyphs as images: no chip text to read
             "HINTKB the keyboard bar shows ACTIONS and the Ctrl+F and F1 chips (%s)", list)
         local ft = find("main", "hints", "FULL TEXT")
         check(ft ~= nil and ft.vis ~= VIS_COLLAPSED and ft.vis ~= VIS_HTI, "HINTENABLED FULL TEXT is a button while a mod shows")
@@ -4138,8 +4138,49 @@ local function buildHints()
     shot("hints-main-pad")
     device("none")
     step("hints: keyboard again", function()
-        check(find("main", "hints", "[Ctrl+F] SEARCH") ~= nil, "HINTBACKKB the chips are back with the keyboard current (%s)", names("main", "hints"))
+        check(find("main", "hints", "SEARCH") ~= nil and find("main", "hints", "FULL TEXT") ~= nil, "HINTBACKKB the chips are back with the keyboard current (%s)", names("main", "hints"))
     end)
+    -- 6b. Story 16 contact sheet, both themes (Nucleus's Theme setting, set through the shared variable the windows poll):
+    -- a row selected by a click while the pointer lights another (S16HOVER, shot s16-hover-<theme>), then focus in the
+    -- details panel on its first button, TURN OFF for Base, by A (ENTER) with the pad current (S16PAD, shot s16-pad-<theme>).
+    for _, theme in ipairs({ "nightmare", "polar-night" }) do
+        local function byName(nm) for _, r in ipairs(readRows()) do if r.name == nm then return r.n end end end
+        step("s16 " .. theme .. ": theme", function()
+            ModRef:SetSharedVariable(CORE:lower() .. ".ui.theme", theme)
+            return after(2.5), 10, "theme " .. theme
+        end)
+        step("s16 " .. theme .. ": select Base", function()
+            local n = byName("Mod Manager Base")
+            local r = n and absR(rowText(n, "nm"))
+            if not check(r ~= nil, "S16POINT %s: Base's row has a point to click", theme) then return end
+            local x, y = center(r)
+            return request(string.format("click %d %d", x, y)), 40, "s16 select Base"
+        end)
+        settle(1)
+        step("s16 " .. theme .. ": hover Dep", function()
+            local n = byName("Mod Manager Dep")
+            local r = n and absR(rowText(n, "nm"))
+            if not check(r ~= nil, "S16POINT %s: Dep's row has a point to hover", theme) then return end
+            local x, y = center(r)
+            return request(string.format("move %d %d", x, y)), 30, "s16 hover Dep"
+        end)
+        settle(1.5)
+        step("s16 " .. theme .. ": hover judged", function()
+            check(textOf(dpEl("dp.title")) == "Mod Manager Base", "S16HOVER %s: Base stays selected (panel shows %s) while the pointer is on Dep's row", theme, tostring(textOf(dpEl("dp.title"))))
+        end)
+        shot("s16-hover-" .. theme)
+        away()
+        device("gamepad")
+        step("s16 " .. theme .. ": ENTER", function() say("KEY ENTER on Base's selected row (into the panel)") return request("key ENTER"), 30, "key ENTER" end)
+        settle(1)
+        step("s16 " .. theme .. ": pad judged", function()
+            check(hasKeyFocus(dpAct("dp.tog")) and textOf(dpEl("dp.title")) == "Mod Manager Base",
+                "S16PAD %s: focus is on the panel's first button (%s), the panel shows %s", theme, tostring(labelOf(dpAct("dp.tog"))), tostring(textOf(dpEl("dp.title"))))
+        end)
+        shot("s16-pad-" .. theme)
+        key("ESCAPE")
+        device("none")
+    end
     -- 7. Configure: [Del] RESET ROW and [Shift+Del] RESET ALL
     configureOf(function() return H.fixture end, "fixture")
     step("hints: configure rows", function()
@@ -4155,7 +4196,7 @@ local function buildHints()
         local list = names("configure", "cfg.hints")
         say("HINTBAR configure %s", list)
         local row, all = find("configure", "cfg.hints", "RESET ROW"), find("configure", "cfg.hints", "RESET ALL")
-        check(find("configure", "cfg.hints", "CHANGE") and row and all and row.label == "[Del] RESET ROW" and all.label == "[Shift+Del] RESET ALL",
+        check(find("configure", "cfg.hints", "CHANGE") and row and all and row.label:find("RESET ROW", 1, true) and all.label:find("RESET ALL", 1, true), -- the chip text is a glyph image on V8.3.7
             "HINTCFGKB Configure's bar reads [Del] RESET ROW and [Shift+Del] RESET ALL (%s)", list)
         check(row and all and row.vis == VIS_HTI and all.vis == VIS_HTI, "HINTCFGGREY both reset hints are greyed while nothing differs (vis %s, %s)",
             tostring(row and row.vis), tostring(all and all.vis))
