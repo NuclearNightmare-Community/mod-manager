@@ -92,7 +92,7 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     eyebrow = "FIELD TERMINAL MODIFICATIONS", configureEyebrow = "CONFIGURE", cfgNote = "Changes apply at once.",
     change = "CHANGE", resetRow = "RESET ROW", resetAll = "RESET ALL",
     source = "Source: %s", noModSelected = "No mod selected", modListChanged = "Mod list changed", turnOn = "TURN ON",
-    hideDetails = "HIDE DETAILS", showDetails = "SHOW DETAILS", search = "SEARCH", tabs = "TABS", fullText = "FULL TEXT",
+    actions = "ACTIONS", search = "SEARCH", tabs = "TABS", fullText = "FULL TEXT",
     -- v2 story 11, worded by v2 story 13: pausing mods
     pauseMods = "PAUSE MODS", resumeMods = "RESUME MODS", modsPaused = "MODS PAUSED (%d) · RESUME",
     pausedBanner = "Mods paused: only Nucleus and Mod Manager run.", paused = "Paused", pausedTip = "Paused: RESUME MODS turns it back on.",
@@ -131,7 +131,7 @@ end
 local CAPS = { manage = true, eyebrow = true, configureEyebrow = true, change = true, resetRow = true, resetAll = true,
     configure = true, turnOff = true, quit = true, restart = true, details = true, refresh = true, install = true,
     update = true, review = true, updateTo = true, uninstall = true, tabInstalled = true, tabBrowse = true, turnOn = true,
-    hideDetails = true, showDetails = true, search = true, tabs = true, fullText = true, pauseMods = true, resumeMods = true,
+    actions = true, search = true, tabs = true, fullText = true, pauseMods = true, resumeMods = true,
     modsPaused = true, updateAll = true, undo = true, runAnyway = true, runIt = true, keepOff = true, forgetAnswer = true, forget = true }
 local TITLE = { title = true, revokedTitle = true, installTitle = true, updateTitle = true, uninstallTitle = true,
     updateAllTitle = true, version = true, category = true, scopeFilter = true, forFilter = true, showFilter = true,

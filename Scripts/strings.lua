@@ -179,7 +179,7 @@ S.TABLES = {
         noModSelected = "No mod selected",
         modListChanged = "Mod list changed",           -- a click on a mod the list no longer shows
         turnOn = "TURN ON",
-        hideDetails = "HIDE DETAILS", showDetails = "SHOW DETAILS", -- X's caption
+        actions = "ACTIONS",                         -- story 16: A's key hint (into the details panel)
         fullText = "FULL TEXT",                      -- UI design system story 39: F1's key hint
         search = "SEARCH", tabs = "TABS",            -- v2 story 13: Y's and LB/RB's key hints (core draws B BACK)
         searchLabel = "Search",                        -- the active-filter plate's label (the hint above is the key hint)

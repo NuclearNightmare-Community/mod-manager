@@ -88,7 +88,7 @@ $toggleOks = @('TGROWS x', 'TXT0 x', 'TGLIVE x', 'TGSTART x', 'TGDEPOFF x', 'TGN
     'PENDINGUI2 x', 'STATEBASE x', 'PAKFIXED x', 'LOCKPANEL x')
 $settingOks = @('SETKINDS x', 'SETBY x', 'SETRO x', 'SETMARK x', 'SETFILE x', 'RESTARTICON x', 'SETNOMSG x', 'CFGTITLE x', 'CFGTITLE2 x', 'CFGHINTS x', 'CFGSIZE x',
     'CFGMARK x', 'CFGRESET x')
-function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE name width=300.0 cut=true right=700.0 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0',
+function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE name width=300.0 cut=true right=700.0 verLeft=712.0 verRight=760.0 rowRight=1100.0 listRight=1200.0 rowH=38.0 ver=1.0.0',
     [string[]] $audits = $auditLines,
     [string[]] $fixed = @(), [string] $files = '[run.ps1] FILES changed: mods.txt sha256 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA -> BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB', [string] $cardfit = 'OK CARDFIT the title, header and list are inside the card (true) and the list ends 72.0 units above BACK''s top',
     [string] $run = '[run.ps1] RUN game exited (crash?)', [switch] $quitBeforeEnd,
@@ -123,8 +123,11 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $M 'TOGGLE ModManagerDep on'
     $l += L $M 'STATUS ModManagerDep none | '
     $l += L $D 'OK TGFIRSTCLICK a mouse click turns Dep back on: mods.txt as at the start, box on, icons -, banner hidden true, 2.0 s after the click (at most 10)'
-    $l += L $D 'OK ROWA A on Base''s focused row ran the row''s action (button CONFIGURE): Configure open true'
-    $l += L $D 'OK ROWCB a mouse click on Dep''s row checkbox turned Dep off (state Off after restart, icons restart); the box holds no keyboard focus (false)'
+    $l += L $D 'OK ROWA A on Base''s selected row moved focus to the panel''s first button (TURN OFF), the panel shows Mod Manager Base, nothing ran'
+    $l += L $D 'OK ROWAB B (Escape) in the panel returned focus to Base''s row'
+    $l += L $D 'OK ROWLEFT Left from Base''s name reached the row''s box'
+    $l += L $D 'OK ROWCB a mouse click on Dep''s row checkbox turned Dep off (state Off after restart, icons restart); the click selected Dep''s row (the panel shows Mod Manager Dep)'
+    $l += L $D 'OK ROWCBFOCUS after the refresh the keyboard focus is on row 5 (Dep is row 5), the panel shows Mod Manager Dep'
     $l += L $M 'TOGGLE ModManagerDep off'
     $l += L $M 'TOGGLE ModManagerDep on'
     $l += L $D 'OK CBHOVER the tick under the pointer (hovered true) reads on the hover face: 4.61:1 (icon 1.000,1.000,1.000,1.00 on Hovered face 0.631,0.058,0.042,1.00)'
@@ -150,6 +153,7 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $D $measure
     $l += L $D 'OK MEASURECUT the long name''s desired width 820.5 is over its column''s 680.0'
     $l += L $D 'OK MEASUREEDGE x'
+    $l += L $D 'OK ROWHEIGHT x'
     $l += L $D 'OK MEASUREALIGN x'
     if ($cardfit) { $l += L $D $cardfit }
     $l += L $D 'TOGGLE begin'
@@ -260,10 +264,10 @@ Expect (Screen-Log -rows (Swap 0 ' \| scope=.*$' '')) 'screen' 1 'screen: a ROW 
 Expect (Screen-Log -rows ($rowLines + ('ROW Keybinds | - | toggle=on | box=live | gear=dim | status=0 | icons=-' + (Sc 'unknown')))) 'screen' 1 'screen: a built-in row fails' 'must be absent: Keybinds'
 Expect (Screen-Log -rows ($rowLines + ('ROW NuclearNightmare-Windows | Unmanaged | toggle=on | box=fixed | gear=dim | status=0 | icons=-' + (Sc 'unknown')))) 'screen' 1 'screen: the base pak row fails' 'must be absent'
 Expect (Screen-Log -rows (Swap 1 ([regex]::Escape("| $MV |")) '| 9.8.7 |')) 'screen' 1 "screen: Mod Manager's version from its mod.json"
-Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=false right=700.0 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0') 'screen' 1 'screen: a long name not cut fails' 'is cut'
-Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=720.0 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0') 'screen' 1 'screen: the version over the name fails' 'right edge'
-Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=700.0 verLeft=712.0 verRight=1110.0 actLeft=1100.0 ver=1.0.0') 'screen' 1 'screen: the version under the button fails' 'right edge'
-Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=712.3 verLeft=712.0 verRight=760.0 actLeft=1100.0 ver=1.0.0') 'screen' 0 'screen: within half a unit passes'
+Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=false right=700.0 verLeft=712.0 verRight=760.0 rowRight=1100.0 listRight=1200.0 rowH=38.0 ver=1.0.0') 'screen' 1 'screen: a long name not cut fails' 'is cut'
+Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=720.0 verLeft=712.0 verRight=760.0 rowRight=1100.0 listRight=1200.0 rowH=38.0 ver=1.0.0') 'screen' 1 'screen: the version over the name fails' 'right edge'
+Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=700.0 verLeft=712.0 verRight=1110.0 rowRight=1100.0 listRight=1200.0 rowH=38.0 ver=1.0.0') 'screen' 1 'screen: the version under the button fails' 'right edge'
+Expect (Screen-Log -measure 'MEASURE name width=300.0 cut=true right=712.3 verLeft=712.0 verRight=760.0 rowRight=1100.0 listRight=1200.0 rowH=38.0 ver=1.0.0') 'screen' 0 'screen: within half a unit passes'
 # UI design system story 4: the audits judged: a fault fails (its FAULT line named), a missing audit fails
 Expect (Screen-Log -audits @('AUDIT mm-main done elements=96 faults=1', 'AUDIT mm-configure/main done elements=96 faults=0', 'AUDIT mm-configure/configure done elements=40 faults=0')) 'screen' 1 'screen: an audit fault fails' 'AUDIT mm-main done elements=96 faults=1'
 Expect ((Screen-Log -audits @('AUDIT mm-main done elements=96 faults=1', 'AUDIT mm-configure/main done elements=96 faults=0', 'AUDIT mm-configure/configure done elements=40 faults=0')) + (L $M 'AUDIT mm-main FAULT R2 el=m1.vr detail=meta 16 smaller vs rowTitle 22 not dimmer')) 'screen' 1 'screen: an audit fault names its FAULT line' 'R2 el=m1\.vr'
@@ -282,7 +286,7 @@ Expect ($good | Where-Object { $_ -notmatch 'STATUS ModManagerDep dep \|' }) 'sc
 Expect ($good | Where-Object { $_ -notmatch 'TOGGLE ModManagerDep on' }) 'screen' 1 'screen: no TOGGLE Dep on fails' 'TOGGLE ModManagerDep on'
 Expect ($good + (L $M 'TOGGLE ModManagerFixture on')) 'screen' 1 'screen: an extra TOGGLE fails' '#9'
 # story 11: the first toggle's checks are required; without its two toggles the counts fail.
-foreach ($k in 'TGFIRSTCOLD', 'TGFIRSTFOCUS', 'TGFIRST ', 'TGFIRSTCLICK', 'ROWA', 'ROWCB', 'CBHOVER', 'CBAWAY', 'THINPUT_OPEN', 'THINPUT_CLICK', 'THINPUT_RESTORED', 'PANELBOUND_KEEP', 'PANELBOUND_OPEN') {
+foreach ($k in 'TGFIRSTCOLD', 'TGFIRSTFOCUS', 'TGFIRST ', 'TGFIRSTCLICK', 'ROWA', 'ROWAB', 'ROWLEFT', 'ROWCB', 'CBHOVER', 'CBAWAY', 'THINPUT_OPEN', 'THINPUT_CLICK', 'THINPUT_RESTORED', 'PANELBOUND_KEEP', 'PANELBOUND_OPEN') {
     Expect ($good | Where-Object { $_ -notmatch "OK $k" }) 'screen' 1 "screen: no $($k.Trim()) fails" "OK $($k.Trim())"
 }
 Expect ($good + (L $D 'FAIL PANELBOUND_KEEP the details panel moved')) 'screen' 1 'screen: a failed PANELBOUND check fails' 'FAIL PANELBOUND'
@@ -653,7 +657,6 @@ function LayoutSession([int] $n) {
         $l += L $M "PANEL $HCID visible=1"
         $l += L $M "NEEDTEXT $HCID 1 Nucleus (Mod Core) 0.28.0 or later $([char]0xB7) you have 0.36.0"
         $l += L $M "PANEL nuclearnightmare-community.mod-manager visible=1"
-        $l += L $M "PANEL $HCID visible=0"
         foreach ($sv in @(@('on', 4), @('off', 1), @('updates', 2), @('problems', 2), @('all', 6))) { $l += L $M "SHOW $($sv[0]) shown=$($sv[1]) total=6" }
         $l += L $M 'BROWSE open shown=5 total=5 state=ok'
         $l += L $M 'TAB browse shown=5 total=5'
@@ -687,7 +690,7 @@ function LayoutSession([int] $n) {
         $l += L $M "UNINSTALL done outcome=ok txn=$TX files=3 kept=0"
         $l += L $M "ACTION configure $HCID"
         $l += L $M 'CONFIGURE 3 HudClock'
-        foreach ($k in 'open', 'focus', 'show on', 'show off', 'show updates', 'show problems', 'show all', 'x', 'x again', 'browse', 'toggle') {
+        foreach ($k in 'open', 'focus', 'show on', 'show off', 'show updates', 'show problems', 'show all', 'f2', 'browse', 'toggle') {
             $l += L $D "FIXSIZE $k card=(100,50)-(766,450)"
             $l += L $D "OK LYFIXSIZE $k the card keeps its rectangle"
         }
@@ -707,7 +710,7 @@ function LayoutSession([int] $n) {
             "$WMID state=on flag=none act=configure", "ModManagerFixture state=off flag=needs act=configure", "ModManagerBase state=on flag=none act=configure") { $l += L $M "MROW installed $mr" }
         $l += L $M 'FILTERS tab=installed shown=6 total=6 active=-'
         $l += L $D 'OK LYCLEAR CLEAR reset every filter'
-        foreach ($k in 'LYINSTALLED', 'LYUPDCOUNT', 'LYPANEL', 'LYPANELDOWN', 'LYPANELHOVER', 'LYXHIDE', 'LYXSHOW', 'LYBROWSE', 'LYSEARCH', 'LYWPINSTALL', 'LYINTITLE',
+        foreach ($k in 'LYINSTALLED', 'LYUPDCOUNT', 'LYPANEL', 'LYPANELDOWN', 'LYPANELHOVER', 'LYPANELCLICK', 'LYNOF2', 'LYBROWSE', 'ROWHEIGHTBROWSE', 'LYSEARCH', 'LYWPINSTALL', 'LYENTRY', 'LYINTITLE',
             'LYINDONE', 'LYUPDROWS', 'LYHCUPDATE', 'LYUPD1', 'LYCOREFOCUS', 'LYCORETITLE', 'LYUPD2', 'LYQQ', 'LYRIGHT', 'LYTOGFOCUS', 'LYTOGGLE', 'LYUNFOCUS',
             'LYUNTITLE', 'LYUNDONE', 'LYWAIT', 'LYCFG', 'LYRESTART', 'LYTABS', 'LYSTATECOL', 'LYNODESC', 'LYALWAYS', 'LYFLAGS', 'LYREVFIRST', 'LYCOUNT', 'LYHINTS',
             'LYBACKRIGHT', 'LYNOBACK', 'LYNEEDS', 'LYVERLINE', 'LYLOCKLINE', 'LYFXON', 'LYONAFTER', 'LYUNDOFOCUS', 'LYUNDO', 'LYOFFAFTER') { $l += L $D "OK $k x" }
@@ -727,8 +730,8 @@ function LayoutSession([int] $n) {
 $l1 = LayoutSession 1; $l2 = LayoutSession 2
 $shotDir = Join-Path $tmp 'shots'
 New-Item -ItemType Directory -Force $shotDir | Out-Null
-foreach ($sh in 'p13-installed', 'p13-panel', 'p13-nodetails', 'p13-browse', 'p13-updates', 'p13-session2', 'pz-staged', 'pz-notice', 'p13-paused', 'pz-session3',
-    'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared') { [IO.File]::WriteAllBytes((Join-Path $shotDir "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
+foreach ($sh in 'p13-installed', 'p13-panel', 'p13-browse', 'p13-updates', 'p13-session2', 'pz-staged', 'pz-notice', 'p13-paused', 'pz-session3',
+    'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared', 's16-browse-install') { [IO.File]::WriteAllBytes((Join-Path $shotDir "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
 function LayoutLog($p1 = $l1, $p2 = $l2, $tl = $utail) { @($p1) + $iS2 + @($p2) + @($tl) }
 function RunLayout([string[]] $log, [string] $shots = $shotDir) {
     $p = Join-Path $tmp "layout-$([guid]::NewGuid().ToString('N').Substring(0, 6)).log"
@@ -750,7 +753,7 @@ ExpectLayout (LayoutLog -p1 ($l1 -replace 'state=onAfter', 'state=on')) 1 'layou
 ExpectLayout (LayoutLog -p1 ($l1 -replace 'state=offAfter', 'state=off')) 1 'layout: no OFF AFTER RESTART fails' 'offAfter'
 ExpectLayout (LayoutLog -p1 ($l1 + (L $M 'MROW installed x.y state=installed flag=none act=configure'))) 1 'layout: an old state key fails' 'state='
 ExpectLayout (LayoutLog -p1 ($l1 -replace 'or later', '>=')) 1 'layout: a raw need in NEEDTEXT fails' 'NEEDTEXT'
-ExpectLayout (LayoutLog -p1 ($l1 -replace 'FIXSIZE x again card=\(100,50\)-\(766,450\)', 'FIXSIZE x again card=(100,50)-(766,460)')) 1 'layout: a card that moved fails' 'FIXSIZE'
+ExpectLayout (LayoutLog -p1 ($l1 -replace 'FIXSIZE f2 card=\(100,50\)-\(766,450\)', 'FIXSIZE f2 card=(100,50)-(766,460)')) 1 'layout: a card that moved fails' 'FIXSIZE'
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'OK LYSHOW problems' })) 1 'layout: a missing LYSHOW fails' 'LYSHOW'
 # v2 story 14: R reaching anything else, no CLEAR line, no FILTERS line with two plates, a missing f14 screenshot
 $iR = [array]::IndexOf($l1, ($l1 | Where-Object { $_ -match 'KEY R$' } | Select-Object -First 1))
@@ -764,7 +767,7 @@ ExpectLayout (LayoutLog) 1 'layout: a missing f14 screenshot fails' 'sp-f14-clea
 [IO.File]::WriteAllBytes((Join-Path $shotDir 'sp-f14-cleared.png'), [byte[]](137, 80, 78, 71))
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'TOGGLE ModManagerFixture off' })) 1 'layout: no UNDO fails' 'TOGGLE'
 ExpectLayout (LayoutLog) 1 'layout: a missing screenshot fails' 'sp-p13-panel' (Join-Path $tmp 'noshots')
-ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'visible=0' })) 1 'layout: X never hiding the panel fails' 'visible=0'
+ExpectLayout (LayoutLog -p1 ($l1 + (L $M "PANEL $HCID visible=0"))) 1 'layout: a hidden panel fails (story 16)' 'visible=0'
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'TOGGLE WhistleMute off' })) 1 'layout: no TOGGLE fails' 'TOGGLE'
 ExpectLayout (LayoutLog -p1 ($l1 -replace "UNINSTALL done outcome=ok", 'UNINSTALL done outcome=changed')) 1 'layout: a refused uninstall fails' 'session 1: '
 ExpectLayout (LayoutLog -p1 ($l1 + (L $M 'ACTION stale m3'))) 1 'layout: a stale click fails' 'ACTION stale'

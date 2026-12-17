@@ -70,7 +70,7 @@
   updated from its INSTALLED row by a click, core updated by keys, the off fixture turned on and back (UNDO),
   WhistleMute turned off and uninstalled from the details panel, Configure opened and closed, RESTART NOW; session 2
   checks Waypoints, HUD Clock 0.3.1 and the new core run and WhistleMute is gone. Screenshots sp-p13-installed,
-  sp-p13-panel, sp-p13-nodetails, sp-p13-browse, sp-p13-updates (SHOW UPDATES) and sp-p13-session2.
+  sp-p13-panel, sp-p13-browse, sp-p13-updates (SHOW UPDATES) and sp-p13-session2.
   The icons scenario (Mod Manager v2 story 12; VM only, the layout scenario's deploy with the fixture catalog's icons,
   one game session at the title screen): INSTALL Waypoints while HUD Clock's (delayed) icon job runs (ICON busy-wait,
   then the stage), then every icon done; screenshots sp-ic-installed, sp-ic-browse, sp-ic-panel-icon and

@@ -66,6 +66,24 @@ function F.new()
         if kind == "list" then
             assert(opts.onFocus == nil or type(opts.onFocus) == "function", "list.create: onFocus must be a function")
             assert(opts.side == nil or (U.els[opts.side] and U.els[opts.side].kind == "panel"), "list.create: side must be a panel handle")
+            -- design language v1 story 33 (core 0.55.0, UI-28): entry is a control handle on the side panel (needs side),
+            -- rowHeight 16..200 units; a list with side selects by click or focus and hover only lights (U.hover)
+            if opts.entry ~= nil then
+                assert(opts.side ~= nil, "list.create: entry needs side (the panel the entry control sits on)")
+                local e = U.els[opts.entry]
+                assert(e and not e.removed, "list.create: entry must be an element handle on the side panel or nil")
+                assert(e.kind ~= "panel" and e.kind ~= "list" and e.kind ~= "row", "list.create: entry is not a control on the side panel")
+                local on = false
+                local up, n = e.place and e.place.panel and U.els[e.place.panel], 0
+                local rowUp = e.place and e.place.row and U.els[e.place.row]
+                if rowUp then up = rowUp.place and rowUp.place.panel and U.els[rowUp.place.panel] end
+                while up and n < 4 do
+                    if up.handle == opts.side then on = true break end
+                    up, n = up.place and up.place.panel and U.els[up.place.panel], n + 1
+                end
+                assert(on, "list.create: entry is not on the side panel")
+            end
+            assert(opts.rowHeight == nil or (type(opts.rowHeight) == "number" and opts.rowHeight >= 16 and opts.rowHeight <= 200), "list.create: rowHeight must be a number from 16 to 200")
         end
         if kind == "button" then assert(opts.selected == nil or type(opts.selected) == "boolean", "button.create: selected must be a boolean") end
         if kind == "text" and type(opts.style) == "table" then
@@ -87,6 +105,7 @@ function F.new()
             U.els[el.handle] = el
         end
         for k, v in pairs(opts) do el[k] = v end
+        if kind == "list" then el.entry, el.rowHeight = opts.entry, opts.rowHeight end -- creating again clears them (core)
         -- Story 27 (core 0.52.0's bound actions): target (a string of 1-128 bytes or an integer) and check on a button or
         -- checkbox; the same id again replaces both (a create without them unbinds)
         if kind == "button" or kind == "checkbox" then
@@ -747,9 +766,23 @@ function F.new()
     function U.hover(rowId, winId)
         local win = winId or topId()
         for _, l in ipairs(win and U.lines(win) or {}) do
-            if l.row == rowId then U.setFocus(win, l[1]) return true end
+            if l.row == rowId then
+                local list = l.list and U.byId[l.list]
+                if list and list.side then U.lit = rowId return true end -- story 33: hover only lights a row of a side list
+                U.setFocus(win, l[1])
+                return true
+            end
         end
         return false
+    end
+    -- A click on a row's name (its stop): focus goes to it, so the row is selected (onFocus once when the row changes), as
+    -- core does for a click on a row's control. Returns false when the row has no such stop.
+    function U.selectRow(rowId, winId)
+        local win = winId or topId()
+        local el = U.byId[rowId .. ".nm"]
+        if not (win and el and el.kind == "button") then return false end
+        U.setFocus(win, el.id)
+        return true
     end
     -- A gamepad (or the arrow keys and Enter) on window id: U.pad(id) -> { at(), down(), up(), left(), right(), accept(),
     -- items(), lines() }. Lines as U.lines; Up / Down to the next line (nearest column), Left / Right within a line;
@@ -787,6 +820,14 @@ function F.new()
             local l = ls[P.line]
             if P.col < #l then P.col = P.col + 1 return moved() end
             local side = sideOf(l)
+            if side and U.byId[l.list].entry then
+                local ent = U.els[U.byId[l.list].entry]
+                for i, x in ipairs(ls) do
+                    for j, id in ipairs(x) do
+                        if id == ent.id then P.fromRow, P.line, P.col = l.row, i, j return moved() end
+                    end
+                end
+            end
             if side then
                 for i, x in ipairs(ls) do
                     for _, pid in ipairs(x.panels or {}) do
@@ -820,8 +861,32 @@ function F.new()
             local id = P.at()
             if id == "BACK" then U.back(winId) return true end
             local el = U.byId[id]
+            -- story 33: A on a row of a list with an entry moves focus there (a checkbox keeps A: it toggles)
+            local ls = clamp()
+            local l = ls[P.line]
+            local list = l.list and U.byId[l.list]
+            if list and list.entry and el.kind ~= "checkbox" then
+                local ent = U.els[list.entry]
+                for i, x in ipairs(ls) do
+                    for j, eid in ipairs(x) do
+                        if eid == ent.id then P.fromRow, P.line, P.col = l.row, i, j moved() return true end
+                    end
+                end
+                return true -- the entry is not focusable (hidden): nothing moves
+            end
             if el.kind == "button" then return U.click(id) end
+            if el.kind == "checkbox" then return U.toggle(id) end
             return true
+        end
+        -- B or Escape on the side panel of a list with an entry: back to the row that held focus, onto its first focusable (core's rule)
+        function P.back()
+            local ls = clamp()
+            local l = ls[P.line]
+            if not (l and P.fromRow) then return false end
+            for i, x in ipairs(ls) do
+                if x.row == P.fromRow then P.line, P.col = i, 1 moved() return true end
+            end
+            return false
         end
         return P
     end

@@ -1,23 +1,21 @@
 -- Mod Manager v2 story 9 (layout D), rebuilt by v2 story 13 on core story 55's pieces and by UI design system story 4
 -- on core's standard panel in the polar-night theme: the one window, id "main". A panel (screen.open{ title, eyebrow }),
--- core's tab bar in its top bar (INSTALLED with its update count, BROWSE), one filter row, one list row per mod with
--- exactly one button, a details panel that follows the focused row, the message line, the footer and core's key-hint
--- bar (B BACK at its right). Through core.ui only (Nucleus >= 0.45.1; v2 story 14: its drop-down and filter line). Rows (rows.lua) decides what each tab lists, the
+-- core's tab bar in its top bar (INSTALLED with its update count, BROWSE), one filter row, one 38-unit list row per mod
+-- with no action button (direction A, v2 story 16: INSTALLED rows have an on/off box), the details panel that holds every
+-- action and follows the selected row, the message line, the footer and core's key-hint bar (B BACK at its right). Through core.ui only (Nucleus >= 0.45.1; v2 story 14: its drop-down and filter line). Rows (rows.lua) decides what each tab lists, the
 -- row's action, its state column and its flag.
 --
 --   local m = Manager.new(ui, strings)
---   m:open(data, lang, size)   opens the window (or brings it back): INSTALLED, filters reset, the panel as the session
---                              left it (shown at first); size: the viewport in layout units (main.lua layoutSize)
+--   m:open(data, lang, size)   opens the window (or brings it back): INSTALLED, filters reset, the panel always shown; size: the viewport in layout units (main.lua layoutSize)
 --   m:update(data)             new data into the open window
 --   m:isOpen() -> boolean
 --   m:switchTab(tab)           "installed" | "browse" (a disabled tab: nothing)
 --   m:setMessage(text | nil)   the message line (bottom left)
 --   m:setPending(count)        QUIT GAME and the pending text while count > 0; m:setRestartable(on) RESTART NOW beside them
 --   m:setInstalling(on)        while a stage or unstage runs, the panel's INSTALL / UPDATE / UNINSTALL are disabled
---   m:togglePanel()            X: the details panel hidden (the list wider, in the panel's box) or shown again
 --   m:refreshIcons()           v2 story 12: the rows' and the panel's tile or icon again (an icon became ready)
 --   m:updateAll()              v2 story 13: UPDATE ALL (the filter row's button)
---   m.tab, m.shown, m.matched, m.total, m.filters, m.panelShown, m.panelKey, m.boxes   the window's state now
+--   m.tab, m.shown, m.matched, m.total, m.filters, m.panelKey, m.boxes   the window's state now
 --   m.base, m.plates, m.counts   v2 story 14: the filter line's total (SHOWING X OF Y's Y), its plates and each shown
 --                              drop-down's counts ({ [k] = { n, ... } })
 --   m:clearFilters(focusMove)  v2 story 14: CLEAR (the filter line's onClear, after core's hook)
@@ -54,18 +52,19 @@
 --                     right stick pressed); the list (a fixed box). Without core's ui.dropdown and ui.filterline: one
 --                     WARN, the search box and UPDATE ALL only.
 --   top-right:        the details panel dp, the list's side panel, in a fixed box beside the list (down at the list's
---                     top); hidden by X, the list then takes its box too.
+--                     top), always shown (story 16: no X, no F2).
 --   bottom-left:      the message line msg (always shown: the message, else CHANGES APPLY AFTER A RESTART. while
 --                     changes are pending, else story 4's status line, else its age line, else blank).
 --   bottom-right:     the footer row foot (REFRESH, PAUSE MODS, RESTART NOW, QUIT GAME), a plain row.
---   the footer:       core's hint bar "hints" (A <the row's action>, X HIDE / SHOW DETAILS, Y SEARCH, LB/RB TABS; B BACK
+--   the footer:       core's hint bar "hints" (A ACTIONS while the panel has a button, Y SEARCH, F1 FULL TEXT, LB/RB TABS; B BACK
 --                     at the right).
 --   row m<n>:         INSTALLED: the state column (the mark m<n>.sm and the word m<n>.sw, a caption), the letter tile
---                     m<n>.ic or the icon m<n>.im, the name m<n>.nm (rowTitle, cut here to fit) and the version m<n>.vr
---                     (meta) right after it, the spacer m<n>.sp, the flag (m<n>.fi and m<n>.ft, at most one), the one
---                     button m<n>.act. BROWSE: the tile or icon, m<n>.nm and m<n>.vr, then m<n>.tx in the spacer's place
---                     (m<n>.ds the description, m<n>.sub the state and primary category), the warning image m<n>.w,
---                     m<n>.act.
+--                     m<n>.ic or the icon m<n>.im, the name button m<n>.nm (cut here to fit) and the version m<n>.vr
+--                     (meta) right after it, the spacer m<n>.sp, the flag (m<n>.fi and m<n>.ft, at most one); the
+--                     box m<n>.cb is a focus stop (Left from the name). m<n>.nm is a button with no face: the row's stop
+--                     (v2 story 16, direction A: no action button). BROWSE: the tile or icon, m<n>.nm and m<n>.vr, then
+--                     m<n>.tx in the spacer's place (m<n>.ds the description, m<n>.sub the state and primary category), the
+--                     warning image m<n>.w.
 -- Nothing resizes the card while it is open: the boxes are computed once per open from the card and the viewport.
 -- Rows are made as first needed and hidden past the count, never removed. Every click is addressed by the item's key
 -- at the click; when the list changed meanwhile, nothing runs and the message reads MOD LIST CHANGED.
@@ -131,7 +130,9 @@ Manager.STATUS_LINES = 3
 Manager.PANEL_FIXED, Manager.PANEL_LINE_H = 224, 32
 Manager.MAX_LOG_ROWS = 250
 Manager.MAX_NEEDTEXT_LOGS = 512
-Manager.ICON_PX = 56          -- v2 story 12: a row's and the panel's icon, the tile's size
+Manager.ICON_PX = 56          -- v2 story 12: the panel's icon, the tile's size
+Manager.ROW_H = 38            -- story 16 (direction A): every list row is this high (core's list rowHeight, units)
+Manager.ROW_ICON = 32         -- story 16: a row's icon and letter tile (the panel keeps ICON_PX)
 Manager.ICON_RECHECK_MS = 600 -- v2 story 12: image.status read again once while pending
 Manager.REFOCUS_MS = 300      -- UI design system story 4: the first row's focus again after the panel settles
 Manager.MAX_ICON_LOGS = 512   -- v2 story 12: distinct (where, id) pairs whose ICON show line is logged
@@ -161,14 +162,13 @@ Manager.FLAG = {
     update = { icon = "restart", colour = "yellow", word = "flagUpdate" },
 }
 local SHOW_KEY = { all = "showAll", on = "showOn", off = "showOff", updates = "showUpdates", problems = "showProblems" }
-local ACT_KEY = { install = "install", update = "update", configure = "configure", details = "details" }
 local STATE_KEY = { pending = "pendingRestart", paused = "paused", revoked = "stRevoked", off = "stOff", installed = "stInstalled",
     available = "stAvailable", ["other-build"] = "stOtherBuild", conflict = "stConflict" }
 local cut = Screen.cut
 
 function Manager.new(ui, strings)
     return setmetatable({ ui = ui, S = strings, lang = "en", tab = "installed", made = 0, cells = {}, shown = {}, matched = 0,
-        total = 0, base = 0, plates = {}, counts = {}, countSig = {}, filters = { q = "", ["for"] = "game", show = "all" }, panelShown = true, panelKey = nil,
+        total = 0, base = 0, plates = {}, counts = {}, countSig = {}, filters = { q = "", ["for"] = "game", show = "all" }, panelKey = nil, entryId = nil,
         d = { inv = {}, cat = {}, rev = {}, state = "none", pending = {} }, message = nil, pending = 0, restartable = false,
         installing = false, texts = {}, vis = {}, logged = {}, iconBad = {}, iconLogged = {}, nIconLogged = 0,
         needLogged = {}, nNeedLogged = 0, pausedOpen = false }, Manager)
@@ -212,7 +212,7 @@ function Manager.cardInner(vp, banner)
     return { w = math.max(ow - 2 * Manager.CARD_PAD, 0), h = math.max(h, 0) }
 end
 
--- The fixed boxes for a viewport: { list = { w, h } (with the panel), wide = { w, h } (the panel hidden), panelW,
+-- The fixed boxes for a viewport: { list = { w, h } (with the panel), panelW,
 -- panelTop (the panel's offset down from the body's top: the list's top), titleMin (the panel title's minimum width: it
 -- fixes the panel's width), lines (the panel's text lines that fit), inner (the body) }. notice: the paused notice
 -- shows in the banner area (the body is shorter by it). noLine (v2 story 14): no filter line (an older core): the list
@@ -223,7 +223,7 @@ function Manager.boxes(vp, notice, noLine)
     local h = math.max(Manager.LIST_MIN.h, inner.h - head - Manager.FOOT_H)
     local full = inner.w - 2 * Manager.INSET
     local w = math.max(Manager.LIST_MIN.w, full - Manager.PANEL_W - Manager.INSET)
-    return { list = { w = math.floor(w), h = math.floor(h) }, wide = { w = math.floor(math.max(Manager.LIST_MIN.w, full)), h = math.floor(h) },
+    return { list = { w = math.floor(w), h = math.floor(h) },
         panelW = Manager.PANEL_W, panelTop = head,
         titleMin = Manager.PANEL_WRAP - Manager.ICON_PX - Manager.GAP,
         lines = math.max(1, math.floor((h - Manager.PANEL_FIXED) / Manager.PANEL_LINE_H)), inner = inner }
@@ -270,12 +270,27 @@ end
 
 -- The list, again with the same id: its size follows the boxes and the panel (core updates it in place).
 function Manager:makeList()
-    local ls = self.panelShown and self.boxes.list or self.boxes.wide
+    local ls = self.boxes.list
     self.listSz = ls
+    -- story 16 (direction A, core's UI-28): one selection (a click, or pad / key focus; hover only lights a row, with the
+    -- theme's surface fill, so the list's own fill is "dark", never the default surface); rowHeight 38; entry = the
+    -- panel's first button (A, Enter or Right on a row moves focus there, B or Escape back). It varies with the mod, so
+    -- the list is created again (the same id replaces it) when it changes (Manager:fillPanel).
     self.list = self.ui.list.create{ id = "list", size = ls, place = { screen = self.win, corner = "top-left", gap = "tight" },
-        onFocus = function(_, row) self:onRowFocus(row) end, side = self.dp,
+        onFocus = function(_, row) self:onRowFocus(row) end, side = self.dp, style = { background = "dark" },
+        rowHeight = Manager.ROW_H, entry = self:entryHandle(),
         freezeWhenCovered = true } -- story 26: a window above (Configure) freezes the panel's mod: no onFocus while covered
 end
+
+-- The panel's button that A on a row moves into (its first visible one but UNINSTALL), or nil: A does nothing then.
+function Manager:entryHandle()
+    local id = self.entryId
+    local p = self.p
+    if not (id and p) then return nil end
+    return p[Manager.ENTRY_FIELD[id]]
+end
+Manager.ENTRY_FIELD = { ["dp.tog"] = "tog", ["dp.inst"] = "inst", ["dp.cfg"] = "cfg", ["dp.det"] = "det", ["dp.fg"] = "fg" }
+Manager.ENTRY_ORDER = { "dp.tog", "dp.inst", "dp.cfg", "dp.det", "dp.fg" } -- the panel's buttons, left to right; UNINSTALL apart below
 
 -- ---------------------------------------------------------------- the window, once
 function Manager:options(kind)
@@ -474,10 +489,10 @@ function Manager:buildPanel()
     -- MM 4: a plain layout row (no like, label or background): only the focused button highlights
     p.acts = ui.row.create{ id = "dp.acts", place = at() }
     self.vis["dp.acts"] = true
-    local function act(id, key, fn)
+    local function act(id, key, fn, row)
         -- Story 26 (bound actions): the click acts on the mod the button was drawn for (core's target = its key, set by
         -- fillPanel), never on self.panelKey at the click; panelStill refuses a click on a stale panel.
-        local spec = { id = id, label = self:str(key), place = { row = p.acts }, onClick = function(_, k0)
+        local spec = { id = id, label = self:str(key), place = { row = row or p.acts }, onClick = function(_, k0)
             if k0 == nil then return end
             self.inPanel = true -- the panel has the keyboard focus (a key or a click): a refill leaves it there
             later(self, self:str(key), function()
@@ -489,6 +504,13 @@ function Manager:buildPanel()
         self.vis[id] = true
         return spec, ui.button.create(spec)
     end
+    -- story 16 (direction A): every action of a mod is here. Left to right: TURN ON / OFF (UNDO, RUN ANYWAY), INSTALL or
+    -- UPDATE, CONFIGURE, DETAILS (a revoked version's window), FORGET MY ANSWER; the first visible one is the list's
+    -- entry. UNINSTALL sits apart, in a row of its own at the bottom, never first.
+    p.togSpec, p.tog = act("dp.tog", "turnOff", function(it)
+        info(self, "ACTION toggle %s", Catalog.token(it.logId))
+        if self.onToggle and it.inv then self.onToggle(it.inv.key) end
+    end)
     p.instSpec, p.inst = act("dp.inst", "install", function(it)
         info(self, "ACTION %s %s", Catalog.action(it.cat, self.d.pending) or "install", Catalog.token(it.logId))
         if self.onInstall and it.id then self.onInstall(it.id) end
@@ -497,21 +519,24 @@ function Manager:buildPanel()
         info(self, "ACTION configure %s", Catalog.token(it.logId))
         if self.onConfigure and it.inv then self.onConfigure(it.inv.key) end
     end)
-    p.togSpec, p.tog = act("dp.tog", "turnOff", function(it)
-        info(self, "ACTION toggle %s", Catalog.token(it.logId))
-        if self.onToggle and it.inv then self.onToggle(it.inv.key) end
+    p.detSpec, p.det = act("dp.det", "details", function(it)
+        info(self, "ACTION details %s", Catalog.token(it.logId))
+        self:details(it)
     end)
     p.fgSpec, p.fg = act("dp.fg", "forgetAnswer", function(it)
         info(self, "ACTION forget %s", Catalog.token(it.logId))
         if self.onForget and it.inv then self.onForget(it.inv.key) end
     end)
-    p.unSpec, p.un = act("dp.un", "uninstall", function(it)
-        info(self, "ACTION uninstall %s", Catalog.token(it.logId))
-        if self.onUninstall and it.id then self.onUninstall(it.id) end
-    end)
     p.lock = body("dp.lock", true)
     p.none = ui.text.create{ id = "dp.none", text = self:str("noModSelected"), place = at(), style = { font = "body" } }
     self.vis["dp.none"] = true
+    -- UNINSTALL apart at the bottom (its own row, made last)
+    p.acts2 = ui.row.create{ id = "dp.acts2", place = at() }
+    self.vis["dp.acts2"] = true
+    p.unSpec, p.un = act("dp.un", "uninstall", function(it)
+        info(self, "ACTION uninstall %s", Catalog.token(it.logId))
+        if self.onUninstall and it.id then self.onUninstall(it.id) end
+    end, p.acts2)
     p.enabled = { inst = true, un = true, tog = true }
     self.p = p
 end
@@ -527,7 +552,7 @@ end
 function Manager:makeRow(n)
     local ui = self.ui
     local p = "m" .. n
-    local c = { visible = true, ic = "", colour = nil, nm = "", vr = "", ds = "", sub = "", red = false, warn = nil, act = nil, vis = {} }
+    local c = { visible = true, ic = "", colour = nil, nm = "", vr = "", ds = "", sub = "", red = false, warn = nil, vis = {} }
     c.row = ui.row.create{ id = p, place = { list = self.list } }
     -- v2 story 13: the state column (INSTALLED): a mark and a word of a fixed width (UI design system story 4: a
     -- caption, centred on its mark by core; the row's tight gap, 12 units, before the tile)
@@ -535,28 +560,35 @@ function Manager:makeRow(n)
     c.smH = ui.image.create(c.smSpec)
     -- story 16 (user test pass item 9): a toggleable mod's mark is a real checkbox in the mark's place (made before the
     -- word so it sits there); the image shows for the lock, a pak-fixed and a paused row. A click: the key at the click,
-    -- deferred, then the panel's TURN OFF / ON path (runToggle). Story 23: mouse-only (focusable = false): keys and the pad
-    -- never land on it, so A is the row's action and TURN OFF / ON stay in the panel.
+    -- deferred, then the panel's TURN OFF / ON path (runToggle). Direction A (v2 story 16): its own focus stop, reached
+    -- with Left from the row's name; A or a click toggles it, and a click also selects the row. A on the name moves into
+    -- the panel.
     -- Story 27 (bound actions): the click acts on the mod this slot was filled for (core's target, set by fillRow /
     -- fillInstalledRow through bindRow), not on what the slot shows by now; c.check refuses a click on a recycled slot
     -- (MOD LIST CHANGED, as the deferred run's own check does).
     c.check = function(key) return self:slotStill(n, key) end
-    c.cbSpec = { id = p .. ".cb", place = { row = c.row }, size = Manager.ICON, checked = true, focusable = false, onChange = function(_, _, key)
+    c.cbSpec = { id = p .. ".cb", place = { row = c.row }, size = Manager.ICON, checked = true, onChange = function(_, _, key)
         later(self, "the row's checkbox", function() self:runToggle(key, n) end)
     end }
     c.cbH = ui.checkbox.create(c.cbSpec)
     c.swH = ui.text.create{ id = p .. ".sw", text = "", place = { row = c.row }, style = { font = "caption", minWidth = Manager.STATE_W } }
-    c.icSpec = { id = p .. ".ic", text = "?", place = { row = c.row }, style = { font = "heading", minWidth = Manager.TILE, align = "center", background = Rows.PALETTE[1] } }
+    c.icSpec = { id = p .. ".ic", text = "?", place = { row = c.row }, style = { font = "heading", minWidth = Manager.ROW_ICON, align = "center", background = Rows.PALETTE[1], padding = "none" } }
+    -- (padding "none": a text with a background and no padding gets core's "normal" padding on all sides, which made the
+    -- tile 57 units high, so every row was; VM run of story 16: ROWH desired=57.0 on all ten rows)
     c.icH = ui.text.create(c.icSpec)
     c.colour = 1
     -- v2 story 12: the icon, made once next to the tile and hidden until the item's icon is ready
-    c.imSpec = { id = p .. ".im", place = { row = c.row }, size = Manager.ICON_PX }
+    c.imSpec = { id = p .. ".im", place = { row = c.row }, size = Manager.ROW_ICON }
     c.imH = ui.image.create(c.imSpec)
     ui.image.setVisible(c.imH, false)
     c.icVis, c.imVis, c.imSha = true, false, nil
-    -- UI design system story 4 (MM 2): the name (rowTitle, cut to ROW_NAME_CHARS here: it hugs) and the version (meta,
-    -- its own text right after the name); then the spacer (INSTALLED) or BROWSE's description and state (m<n>.tx)
-    c.nmH = ui.text.create{ id = p .. ".nm", text = "", place = { row = c.row }, style = { font = "heading" } }
+    -- UI design system story 4 (MM 2): the name (cut to ROW_NAME_CHARS here: it hugs) and the version (meta, its own
+    -- text right after the name); then the spacer (INSTALLED) or BROWSE's description and state (m<n>.tx).
+    -- Direction A (v2 story 16): the name is the row's one stop, a plain button with no face and no action of its own
+    -- (core selects a row through its controls: a click on it or focus on it selects the row; A on it goes into the
+    -- panel, which core does before any click).
+    c.nmSpec = { id = p .. ".nm", label = "", place = { row = c.row }, style = { background = "none", padding = "none", hover = "none" }, onClick = function() end }
+    c.nmH = ui.button.create(c.nmSpec)
     c.vrH = ui.text.create{ id = p .. ".vr", text = "", place = { row = c.row }, style = { font = "meta" } }
     c.spH = ui.text.create{ id = p .. ".sp", text = "", place = { row = c.row, fill = 1 }, style = { font = "meta" } }
     c.tx = ui.panel.create{ id = p .. ".tx", place = { row = c.row, fill = 1 }, layout = "vertical", style = { background = "none", padding = "none" } }
@@ -568,10 +600,6 @@ function Manager:makeRow(n)
     c.ftH = ui.text.create{ id = p .. ".ft", text = "", place = { row = c.row }, style = { font = "caption" } }
     c.wSpec = { id = p .. ".w", place = { row = c.row }, size = Manager.ICON }
     c.w = ui.image.create(c.wSpec)
-    c.actSpec = { id = p .. ".act", label = self:str("details"), place = { row = c.row }, onClick = function(_, key)
-        if key then later(self, "the row's button", function() self:runAct(key) end) end
-    end }
-    c.actH = ui.button.create(c.actSpec)
     for _, k in ipairs({ "sm", "cb", "sw", "sp", "tx", "fi", "ft", "wi" }) do c.vis[k] = true end
     self.cells[n] = c
     self.made = n
@@ -749,12 +777,12 @@ end
 local function fillName(self, c, it)
     local ui = self.ui
     local nm = Manager.rowName(it.name)
-    if c.nm ~= nm then ui.text.set(c.nmH, nm); c.nm = nm end
+    if c.nm ~= nm then ui.button.setLabel(c.nmH, nm); c.nm = nm end
     local vr = cut(self:versionOf(it), 64)
     if c.vr ~= vr then ui.text.set(c.vrH, vr); c.vr = vr end
 end
 
--- v2 story 13: an INSTALLED row: the state column, the tile, the name and the version, at most one flag, the button.
+-- v2 story 13: an INSTALLED row: the state column, the tile, the name and the version, at most one flag.
 -- Returns the act, the state column's key and the flag's key.
 function Manager:fillInstalledRow(c, it)
     local ui = self.ui
@@ -814,14 +842,14 @@ function Manager:fillBrowseRow(c, it)
     end
     fillTile(self, c, it)
     fillName(self, c, it)
-    local ds = cut(Catalog.cutChars(it.desc or "", Catalog.MAX_DESCRIPTION), Screen.MAX_TEXT)
-    if c.ds ~= ds then ui.text.set(c.dsH, ds); c.ds = ds end
+    -- story 16: a row is 38 units high: one line (state and category); the description is the panel's, not the row's
+    cellShow(self, c, "ds", "text", c.dsH, false)
     local st, stKey = self:stateText(it)
     local sub = it.primary and (st .. " · " .. self:str("cat." .. it.primary)) or st
     if c.sub ~= sub then ui.text.set(c.subH, cut(sub, Screen.MAX_TEXT)); c.sub = sub end
     local red = stKey == "revoked"
     if c.red ~= red then
-        ui.text.setStyle(c.subH, red and { font = "meta", overflow = "ellipsis", background = Screen.RED } or { font = "meta", overflow = "ellipsis" })
+        ui.text.setStyle(c.subH, red and { font = "meta", overflow = "ellipsis", background = Screen.RED, padding = "none" } or { font = "meta", overflow = "ellipsis" })
         c.red = red
     end
     cellShow(self, c, "tx", "panel", c.tx, true)
@@ -840,16 +868,7 @@ function Manager:fillRow(c, it)
     local ui = self.ui
     local stKey, flKey
     if self.tab == "installed" then stKey, flKey = self:fillInstalledRow(c, it) else stKey, flKey = self:fillBrowseRow(c, it) end
-    local act = self:actOf(it)
-    local label = self:str(ACT_KEY[act])
-    local dim = act == "configure" and not (it.inv and it.inv.settings) or false
-    local bk = bindable(it.key) -- story 27: the button follows the mod the slot shows
-    if c.act ~= label or c.dim ~= dim or c.actKey ~= bk or c.actBound == nil then
-        c.actSpec.label, c.actSpec.dimmed = label, dim
-        c.actSpec.target, c.actSpec.check = bk, bk and c.check or nil
-        ui.button.create(c.actSpec)
-        c.act, c.dim, c.actKey, c.actBound = label, dim, bk, true
-    end
+    local act = self:actOf(it) -- (logged: the panel's main action for this mod; the row has no button)
     if not c.visible then ui.row.setVisible(c.row, true); c.visible = true end
     return act, stKey, flKey
 end
@@ -1181,12 +1200,16 @@ function Manager:fillPanel()
                 if v == false and k == "tooltip" then v = nil end -- false: no tooltip
                 if spec[k] ~= v then spec[k] = v; dirty = true end
             end
-            if dirty then spec.label = label; ui.button.create(spec) end
+            if dirty then
+                spec.label = label
+                ui.button.create(spec)
+                -- creating a button again makes it enabled: forget the enabled state we cached for it (the fill below sets
+                -- it again; a pak-fixed row's TURN OFF / ON must stay disabled)
+                p.enabled[id:sub(4)] = true
+            end
         end
         self:show("button", id, h, on)
     end
-    btn("dp.inst", p.instSpec, p.inst, act ~= nil, self:str(act == "update" and "update" or "install"))
-    btn("dp.cfg", p.cfgSpec, p.cfg, cfg, self:str("configure"), { dimmed = not (it and it.inv and it.inv.settings) })
     local on = it and it.inv and it.inv.state ~= "off"
     -- v2 story 11: a paused mod's toggle is disabled (RESUME MODS turns it back on); v2 story 13: a change staged this
     -- session (ON / OFF AFTER RESTART) reads UNDO (the toggle goes back to the session's baseline)
@@ -1197,6 +1220,12 @@ function Manager:fillPanel()
     if it and it.inv and it.inv.policyOff == true and not on then label = self:str("runAnyway") end
     local tip = paused and self:str("pausedTip") or (kind == "fixed" and self:str("pakFixed")) or false
     btn("dp.tog", p.togSpec, p.tog, tog, label, { tooltip = tip })
+    btn("dp.inst", p.instSpec, p.inst, act ~= nil, self:str(act == "update" and "update" or "install"))
+    btn("dp.cfg", p.cfgSpec, p.cfg, cfg, self:str("configure"), { dimmed = not (it and it.inv and it.inv.settings) })
+    -- story 16: DETAILS, formerly the row's button on a mod with nothing to install or configure (a revoked version's
+    -- window, or why it can't be installed: the panel's own line)
+    local det = it ~= nil and Rows.action(it, pend) == "details"
+    btn("dp.det", p.detSpec, p.det, det, self:str("details"))
     -- game update V8.3.3 story 58: FORGET MY ANSWER on a mod with a remembered answer (row.answered, from main.lua)
     local fg = it ~= nil and it.inv ~= nil and it.inv.answered == true
     btn("dp.fg", p.fgSpec, p.fg, fg, self:str("forgetAnswer"))
@@ -1206,9 +1235,22 @@ function Manager:fillPanel()
     if act ~= nil then enable("inst", p.inst, not self.installing) end
     if un then enable("un", p.un, not self.installing) end
     if tog then enable("tog", p.tog, kind == "box" and not paused) end
-    self:show("row", "dp.acts", p.acts, act ~= nil or cfg or tog or un or fg)
-    -- the log: which mod the panel shows, and whether it is visible
-    local sig = (it and Catalog.token(it.logId) or "none") .. " visible=" .. (self.panelShown and "1" or "0")
+    self:show("row", "dp.acts", p.acts, act ~= nil or cfg or tog or det or fg)
+    self:show("row", "dp.acts2", p.acts2, un)
+    -- the list's entry: the first visible button but UNINSTALL; the list is created again when it changes
+    -- a disabled TURN ON / OFF (pak-fixed or paused) and a dimmed CONFIGURE (no settings) are not entries: A goes to the next
+    -- usable button, else nowhere
+    local want = { ["dp.tog"] = tog and kind == "box" and not paused, ["dp.inst"] = act ~= nil and not self.installing,
+        ["dp.cfg"] = cfg and (it.inv.settings and true or false), ["dp.det"] = det, ["dp.fg"] = fg }
+    local eid = nil
+    for _, id in ipairs(Manager.ENTRY_ORDER) do if want[id] then eid = id break end end
+    if self.entryId ~= eid then
+        self.entryId = eid
+        if self.list and self.win then self:makeList() end
+        self:applyPrompt() -- A ACTIONS follows the entry
+    end
+    -- the log: which mod the panel shows (the panel is always shown) and its first button
+    local sig = (it and Catalog.token(it.logId) or "none") .. " visible=1"
     if self.panelLogged ~= sig then self.panelLogged = sig; info(self, "PANEL %s", sig) end
     return l
 end
@@ -1232,29 +1274,14 @@ function Manager:onRowFocus(row)
     end)
 end
 
--- X: the panel hidden (the list re-created wider in the panel's box, the same id) or shown again; the session
--- remembers it. The card keeps its size.
-function Manager:setPanel(on)
-    if self.panelShown == on then return end
-    self.panelShown = on
-    self.ui.panel.setVisible(self.dp, on)
-    self:makeList()
-    self:fillPanel()
-    self:applyPrompt()
-end
-function Manager:togglePanel() self:setPanel(not self.panelShown) end
-
 -- ---------------------------------------------------------------- the key hints and the footer
--- The hint bar's items: A <the focused row's action> (when a row is focused or shown), X / F2 HIDE / SHOW DETAILS (a
--- click toggles), Y / Ctrl+F SEARCH (a click focuses the search box), F1 FULL TEXT (a click shows the focused mod's whole
--- description; greyed while no mod is shown), LB/RB (Q / E) TABS. UI design system story 39 (one keyboard map): the
--- keyboard shows F2, Ctrl+F and F1 as chips (kb) instead of the pad's X and Y; no item is hidden.
+-- The hint bar's items: A ACTIONS (only when the panel has a button to go into: with none, A does nothing), Y / Ctrl+F
+-- SEARCH (a click focuses the search box), F1 FULL TEXT (a click shows the focused mod's whole description; greyed while
+-- no mod is shown), LB/RB (Q / E) TABS. Story 16: the panel is always shown, so there is no X / F2 item.
 function Manager:hintItems()
     local items = {}
     local it = (self.focusKey and self:itemOf(self.focusKey)) or (self.panelKey and self:itemOf(self.panelKey))
-    if it then items[#items + 1] = { key = "a", label = self:str(ACT_KEY[self:actOf(it)]) } end
-    items[#items + 1] = { key = "x", kb = "f2", label = self:str(self.panelShown and "hideDetails" or "showDetails"),
-        onClick = function() later(self, "X", function() if self:isOpen() then self:togglePanel() end end) end }
+    if it and self.entryId then items[#items + 1] = { key = "a", label = self:str("actions") } end
     items[#items + 1] = { key = "y", kb = "ctrlf", label = self:str("search"),
         onClick = function() later(self, "Y", function() if self:isOpen() then self:focus(self.q) end end) end }
     items[#items + 1] = { key = "kb", kb = "f1", label = self:str("fullText"), disabled = it == nil,
@@ -1400,8 +1427,8 @@ function Manager:focusFirst()
             self:fillPanel()
             self:applyPrompt()
         end
-        -- story 23: the row's checkbox is mouse-only (focusable = false), so core's first focusable in the row is its button
-        return self:focus(c.row)
+        -- the row's name button is its stop (the checkbox before it is reached with Left)
+        return self:focus(c.nmH)
     end
     return false
 end
@@ -1414,7 +1441,7 @@ function Manager:focusPanelRow()
     if not (c and c.visible) then return self:focusFirst() end
     self.focusKey, self.focusRow = self.shown[n].key, n
     self.inPanel = false
-    return self:focus(c.row)
+    return self:focus(c.nmH)
 end
 
 function Manager:visibleTabs()
@@ -1443,25 +1470,6 @@ function Manager:switchTab(tab, focusFirst)
     return true
 end
 
--- A row's button (after core's hook), by the item's key at the click.
-function Manager:runAct(key)
-    local it = self:itemOf(key)
-    if not it then
-        self:setMessage(self:str("modListChanged"))
-        info(self, "ACTION stale %s", Catalog.token(key))
-        return
-    end
-    local act = self:actOf(it)
-    info(self, "ACTION %s %s", act, Catalog.token(it.logId))
-    if act == "install" or act == "update" then
-        if self.onInstall then self.onInstall(it.id) end
-    elseif act == "configure" then
-        if self.onConfigure then self.onConfigure(it.inv.key) end
-    else
-        self:details(it)
-    end
-end
-
 -- Story 16: does an INSTALLED row show the checkbox? Its mod switches (kind box), isn't paused and isn't always on.
 function Manager:boxOf(it, sk)
     return it.inv ~= nil and Screen.toggleKind(it.inv) == "box" and sk ~= "paused" and sk ~= "always" and Manager.STATE[sk] ~= nil
@@ -1487,20 +1495,14 @@ function Manager:runToggle(key, n)
     end
 end
 
--- DETAILS: a revoked row (not staged): the revoked window; otherwise the panel shows this mod (shown if it was hidden)
--- and its first action takes the focus.
+-- The panel's DETAILS button (after core's hook): a revoked version (not staged): the revoked window; otherwise the
+-- panel shows this mod (it already does: its lock line says why it can't be installed).
 function Manager:details(it)
     local key = Rows.state(it, self.d.pending)
     if key == "revoked" and self.onRevoked and it.id then self.onRevoked(it.id) return end
     self.panelKey = it.key
-    if not self.panelShown then self:setPanel(true) end
     local l = self:fillPanel()
     if self.onDetails then self.onDetails(it, l and #l.desc or 0) end
-    local p = self.p
-    for _, kh in ipairs({ { "dp.inst", p.inst }, { "dp.cfg", p.cfg }, { "dp.tog", p.tog }, { "dp.fg", p.fg }, { "dp.un", p.un } }) do
-        if self.vis[kh[1]] and self:focus(kh[2]) then break end
-    end
-    self.inPanel = true
 end
 
 -- ---------------------------------------------------------------- open, update
@@ -1536,12 +1538,11 @@ function Manager:relabel()
 end
 
 function Manager:actions()
-    local toggle = function() later(self, "X", function() if self:isOpen() then self:togglePanel() end end) end
     local search = function() later(self, "Y", function() if self:isOpen() then self:focus(self.q) end end) end
     return {
-        x = toggle, y = search, -- the pad's X and Y
-        -- UI design system story 39: the keyboard map (Ctrl+F, F2, F1); the printable X and Y are no keys any more
-        search = search, details = toggle,
+        y = search, -- the pad's Y (story 16: X and F2 are no keys any more, the panel is always shown)
+        -- UI design system story 39: the keyboard map (Ctrl+F, F1); the printable X and Y are no keys any more
+        search = search,
         fulltext = function() later(self, "F1", function() if self:isOpen() then self:fullText() end end) end,
     }
 end
@@ -1554,7 +1555,7 @@ function Manager:layout(size)
     self.boxes = b
     if not self.built then return end
     if not old or old.panelTop ~= b.panelTop then self.ui.panel.create{ id = "dp", place = self:panelPlace(), layout = "vertical" } end
-    if not old or old.list.w ~= b.list.w or old.list.h ~= b.list.h or old.wide.w ~= b.wide.w then self:makeList() end
+    if not old or old.list.w ~= b.list.w or old.list.h ~= b.list.h then self:makeList() end
 end
 
 function Manager:open(data, lang, size)
