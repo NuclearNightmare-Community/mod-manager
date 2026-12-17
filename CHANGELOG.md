@@ -13,6 +13,7 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ### Verified
 
+- Direction A (v2 story 16) re-verified on V8.3.7 (build 27332074, 2026-12-17) in the VM against Nucleus main e6515e5 (design language story 38, built into `build/package`): `unit` PASS, `screen` 215 checks 0 failures, `layout` 11/0, `keys` 22/0, `hints` 46/0. The row's name button now has `style.hover = "none"` (core story 38), so a hovered name draws no plate. Contact sheet (shots `sp-s16-hover-*`, `sp-s16-pad-*`, `sp-s16-browse-install` in `dumps/v8.3.7-build27332074/vm/`): the selected row keeps its band while focus is in the panel on TURN OFF (Polar Night and Nightmare, INSTALLED) and on INSTALL (BROWSE); hover is a clearly lighter, different fill than the band in Polar Night (plate vs band) and a grey fill against Nightmare's solid red band; no cyan plate on a hovered name. Rows are 38.0 units at the 1920x1080-unit canvas (ROWHEIGHT, ROWHEIGHTBROWSE; the 1280x720 run stands in for 1080p). For players: none.
 - Re-verified on V8.3.7 (build 27332074, 2026-12-13; game update V8.3.7 stories 3 and 4): the screen scenario in the VM against Nucleus main passes every check. Its first run failed CFGHINTS only because the driver read the third hint's label from slot 1; V8.3.7 draws the keyboard glyphs, which moves the label to the item's last slot (Mod Manager itself drew RESET ALL correctly). The driver now reads the nonempty label of slots 1..3. ``mod.json`` ``game`` names V8.3.7 and 27332074. For players: none.
 
 ## [0.16.1] - 2026-12-11

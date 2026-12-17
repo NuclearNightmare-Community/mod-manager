@@ -587,7 +587,7 @@ function Manager:makeRow(n)
     -- Direction A (v2 story 16): the name is the row's one stop, a plain button with no face and no action of its own
     -- (core selects a row through its controls: a click on it or focus on it selects the row; A on it goes into the
     -- panel, which core does before any click).
-    c.nmSpec = { id = p .. ".nm", label = "", place = { row = c.row }, style = { background = "none", padding = "none" }, onClick = function() end }
+    c.nmSpec = { id = p .. ".nm", label = "", place = { row = c.row }, style = { background = "none", padding = "none", hover = "none" }, onClick = function() end }
     c.nmH = ui.button.create(c.nmSpec)
     c.vrH = ui.text.create{ id = p .. ".vr", text = "", place = { row = c.row }, style = { font = "meta" } }
     c.spH = ui.text.create{ id = p .. ".sp", text = "", place = { row = c.row, fill = 1 }, style = { font = "meta" } }
