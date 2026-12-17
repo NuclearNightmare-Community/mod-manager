@@ -657,7 +657,6 @@ function LayoutSession([int] $n) {
         $l += L $M "PANEL $HCID visible=1"
         $l += L $M "NEEDTEXT $HCID 1 Nucleus (Mod Core) 0.28.0 or later $([char]0xB7) you have 0.36.0"
         $l += L $M "PANEL nuclearnightmare-community.mod-manager visible=1"
-        $l += L $M "PANEL $HCID visible=0"
         foreach ($sv in @(@('on', 4), @('off', 1), @('updates', 2), @('problems', 2), @('all', 6))) { $l += L $M "SHOW $($sv[0]) shown=$($sv[1]) total=6" }
         $l += L $M 'BROWSE open shown=5 total=5 state=ok'
         $l += L $M 'TAB browse shown=5 total=5'
@@ -768,7 +767,7 @@ ExpectLayout (LayoutLog) 1 'layout: a missing f14 screenshot fails' 'sp-f14-clea
 [IO.File]::WriteAllBytes((Join-Path $shotDir 'sp-f14-cleared.png'), [byte[]](137, 80, 78, 71))
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'TOGGLE ModManagerFixture off' })) 1 'layout: no UNDO fails' 'TOGGLE'
 ExpectLayout (LayoutLog) 1 'layout: a missing screenshot fails' 'sp-p13-panel' (Join-Path $tmp 'noshots')
-ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'visible=0' })) 1 'layout: X never hiding the panel fails' 'visible=0'
+ExpectLayout (LayoutLog -p1 ($l1 + (L $M "PANEL $HCID visible=0"))) 1 'layout: a hidden panel fails (story 16)' 'visible=0'
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'TOGGLE WhistleMute off' })) 1 'layout: no TOGGLE fails' 'TOGGLE'
 ExpectLayout (LayoutLog -p1 ($l1 -replace "UNINSTALL done outcome=ok", 'UNINSTALL done outcome=changed')) 1 'layout: a refused uninstall fails' 'session 1: '
 ExpectLayout (LayoutLog -p1 ($l1 + (L $M 'ACTION stale m3'))) 1 'layout: a stale click fails' 'ACTION stale'

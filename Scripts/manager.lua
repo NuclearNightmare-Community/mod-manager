@@ -849,7 +849,7 @@ function Manager:fillBrowseRow(c, it)
     if c.sub ~= sub then ui.text.set(c.subH, cut(sub, Screen.MAX_TEXT)); c.sub = sub end
     local red = stKey == "revoked"
     if c.red ~= red then
-        ui.text.setStyle(c.subH, red and { font = "meta", overflow = "ellipsis", background = Screen.RED } or { font = "meta", overflow = "ellipsis" })
+        ui.text.setStyle(c.subH, red and { font = "meta", overflow = "ellipsis", background = Screen.RED, padding = "none" } or { font = "meta", overflow = "ellipsis" })
         c.red = red
     end
     cellShow(self, c, "tx", "panel", c.tx, true)

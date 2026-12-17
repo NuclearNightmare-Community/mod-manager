@@ -3171,7 +3171,15 @@ local function buildLayout()
             local l = DD.line()
             check(l ~= nil and l.text == string.format("Showing %d of %d", #rows, #rows) and #l.plates == 0 and not l.clear,
                 "LYCOUNT the filter line reads %s (want SHOWING %d OF %d, no plate, no CLEAR)", DD.lineText(l), #rows, #rows)
-            local hx, hy, hb = labelOf(hintEl(2)), labelOf(hintEl(3)), hintBack()
+            -- the items are A, Y, F1, tabs; Nucleus puts an item's label in the last of its key-glyph slots: the nonempty one of 1..3
+            local function hintLabel(i)
+                for slot = 1, 3 do
+                    local l = labelOf(hintEl(i, slot))
+                    if l and l ~= "" then return l end
+                end
+                return ""
+            end
+            local hx, hy, hb = hintLabel(1), hintLabel(2), hintBack()
             local function unchip(t) return t and (t:gsub("^%[[^%]]*%] ", "")) end -- story 39: the keyboard chips
             check(unchip(hx) == "ACTIONS" and unchip(hy) == "SEARCH" and shownW(hb), "LYHINTS core's key hints: A %s, Y %s, B BACK %s (story 16: A ACTIONS, no X / F2)", tostring(hx), tostring(hy), tostring(shownW(hb)))
             local h1, rb = absR(hintEl(1)), absR(hb)
@@ -3343,9 +3351,12 @@ local function buildLayout()
         openTab("installed")
         step("layout: installed by a click", function()
             check(bwRowNamed(HC) ~= nil and bwRowNamed(WP) == nil, "LYUPDROWS a click on INSTALLED: %s listed (%s)", HC, table.concat(bwNames(), ", "))
-            check((readRow(bwRowNamed(HC) or 0) or {}).act == "UPDATE", "LYHCUPDATE %s's row offers UPDATE", HC)
         end)
-        clickRowAction("HUD Clock's UPDATE", function() return bwRowNamed(HC) end, "dp.inst")
+        hoverRow("HUD Clock (UPDATE)", function() return bwRowNamed(HC) end)
+        step("layout: HUD Clock's panel", function()
+            check(shownW(dpAct("dp.inst")) and labelOf(dpAct("dp.inst")) == "UPDATE", "LYHCUPDATE %s's panel offers UPDATE (%s)", HC, tostring(labelOf(dpAct("dp.inst"))))
+        end)
+        clickOn("HUD Clock's UPDATE", function() return dpAct("dp.inst") end)
         confirmed("install")
         clickOn("the confirm's UPDATE", function() return winEl("install", "in.ok") end)
         waitLogN("[" .. MOD .. "] UPDATE done ", 1, "UPDATE done (HUD Clock)", 300)

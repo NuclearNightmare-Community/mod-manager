@@ -96,7 +96,7 @@
   installed and browse with at least 4 rows, Waypoints' "MROW browse ... state=available flag=none act=install", the
   INSTALLED rows' state column (core and the Mod Manager always, HUD Clock on with the revoked flag, an off row, the
   fixture onAfter, WhistleMute offAfter; no other state), SHOW all / on / off / problems lines and "SHOW updates shown=2",
-  NEEDTEXT for HUD Clock in words ("OR LATER", "YOU HAVE"; never ^, >= or MET), PANEL lines with visible=0 and 1, the
+  NEEDTEXT for HUD Clock in words ("OR LATER", "YOU HAVE"; never ^, >= or MET), PANEL lines with visible=1 only (story 16: the panel is never hidden), the
   Waypoints install, the HUD Clock and core updates, TOGGLE ModManagerFixture on and off (UNDO), TOGGLE WhistleMute off,
   its uninstall, CONFIGURE HudClock, one ACTION line per action, the driver's LY* checks (five LYSHOW, the LYFIXSIZE
   steps), RESTART NOW; computed: every TAB line followed by one MROW line per row, and every FIXSIZE line (at least 8)
@@ -720,7 +720,7 @@ if ($Scenario -eq 'layout') {
         "\[$M\] NEEDTEXT $HC \d+ .+ or later \u00B7 you have \S+\s*$"
         "!\[$M\] NEEDTEXT .*(\^|>=|\bMET\b)"
         "#1|\[$M\] TOGGLE ${name}Fixture on\s*$", "#1|\[$M\] TOGGLE ${name}Fixture off\s*$"
-        "\[$M\] PANEL \S+ visible=0\s*$"
+        "!\[$M\] PANEL \S+ visible=0\s*$"
         "\[$M\] PANEL \S+ visible=1\s*$"
         "#1|\[$M\] INSTALL ask $WP set=$WP@\S+\s*$"
         "#1|\[$M\] INSTALL done outcome=ok txn=[0-9a-f]{32} owners=1 ops=\d+\s*$"
