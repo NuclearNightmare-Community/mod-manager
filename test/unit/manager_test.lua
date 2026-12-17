@@ -83,14 +83,14 @@ local function standard(o)
 end
 
 do -- The window and its elements (v2 story 13: core's tabs and hints, the state column and the flag; UI design system
-    -- story 4: core's standard panel in the nucleus theme).
+    -- story 4: core's standard panel in the polar-night theme).
     local U, m, L = new()
     local w = m:open(standard(), "en", SIZE)
     eq(w.id, "main", "the window's id")
     local open = U.calls[1]
     ok(open.name == "screen.open" and open.args[1].close == true, "screen.open{ id = 'main', close = true }")
     ok(open.args[1].size == nil, "story 4: no size (the panel's default card, 1500 x 876)")
-    ok(open.args[1].theme == "nucleus" and open.args[1].title == "Mod Manager" and open.args[1].eyebrow == "FIELD TERMINAL MODIFICATIONS",
+    ok(open.args[1].theme == "polar-night" and open.args[1].title == "Mod Manager" and open.args[1].eyebrow == "FIELD TERMINAL MODIFICATIONS",
         "story 4: a panel in nucleus, titled Mod Manager under FIELD TERMINAL MODIFICATIONS")
     local acts = U.actions.main
     ok(acts and type(acts.x) == "function" and type(acts.y) == "function" and acts.lb == nil and acts.rb == nil, "actions x, y (LB/RB are core's tab keys)")

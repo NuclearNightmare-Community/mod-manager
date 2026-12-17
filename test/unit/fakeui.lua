@@ -509,13 +509,13 @@ function F.new()
     U.screen = {
         open = function(o)
             rec("screen.open", o)
-            -- UI design system story 1 / 3 (Nucleus 0.41.0): theme nightmare | nucleus; title and eyebrow (1-64 bytes or
+            -- UI design system story 1 / 3 (Nucleus 0.41.0): theme nightmare | polar-night; title and eyebrow (1-64 bytes or
             -- a table by language with en; eyebrow needs title) make the window a panel (applied at a fresh open)
             for k in pairs(o) do
                 assert(({ id = true, close = true, actions = true, over = true, returnTo = true, size = true, dismiss = true, theme = true,
                     title = true, eyebrow = true })[k], "screen.open: unknown key " .. tostring(k))
             end
-            assert(o.theme == nil or o.theme == "nightmare" or o.theme == "nucleus", "screen.open: theme must be nightmare or nucleus")
+            assert(o.theme == nil or o.theme == "nightmare" or o.theme == "polar-night", "screen.open: theme must be nightmare or polar-night")
             if o.title ~= nil then validLabel(o.title, "screen.open: title") end
             if o.eyebrow ~= nil then
                 assert(o.title ~= nil, "screen.open: eyebrow needs title")

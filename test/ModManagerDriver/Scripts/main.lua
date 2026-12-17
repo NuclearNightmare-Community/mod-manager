@@ -344,10 +344,10 @@ function CHIP.isChip(w)
     return on, string.format("%s parent %s base %s,%s,%s scale %s content %s", cls, par, tostring(cr), tostring(cg), tostring(cb), tostring(sb), tostring(sc))
 end
 -- UI design system story 4: Mod Manager's windows are nucleus, whose focus chip is flat: Btn's Normal brush has no
--- resource and is tinted the nucleus accent (#d0443a; core's SetColors). The accent's linear value, from its hex the
+-- resource and is tinted the polar-night accent (#6dd5ed, core's N_ACCENT in lua/pkg/ui/theme.lua; red #d0443a is only for errors). The accent's linear value, from its hex the
 -- way core's theme.srgb works it out (read from the widget: core's theme module isn't on this state's path).
 local function lin(c) c = c / 255 if c <= 0.04045 then return c / 12.92 end return ((c + 0.055) / 1.055) ^ 2.4 end
-CHIP.ACCENT = { r = lin(0xd0), g = lin(0x44), b = lin(0x3a) }
+CHIP.ACCENT = { r = lin(0x6d), g = lin(0xd5), b = lin(0xed) } -- #6dd5ed, core N_ACCENT
 function CHIP.isFlat(w)
     local b = prop(w, "Btn")
     local mo = try(function() return b.WidgetStyle.Normal.ResourceObject end)
@@ -1482,7 +1482,7 @@ local function buildScreen()
     local SETTINGS_REL = "ModManagerFixture\\settings.json"
     clickOn("the Flag checkbox", function() local i = setOf("Flag")() return i and setCell(i, "cb") end)
     fileWait("flag in settings.json", SETTINGS_REL, settingsHas('"flag"%s*:%s*true'))
-    -- ds story 22: Mode is a drop-down under the nucleus theme (story 15): a click opens its list, a click picks "two"
+    -- ds story 22: Mode is a drop-down under the polar-night theme (story 15): a click opens its list, a click picks "two"
     clickOn("Mode's drop-down", function() local i = setOf("Mode")() local c = i and setCell(i, "ch") return c and (prop(c, "Btn") or c) end)
     waitFor("Mode's list open", function() return screenOf("#dd") ~= nil end, 10)
     settle(1)
