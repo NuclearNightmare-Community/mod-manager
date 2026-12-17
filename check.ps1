@@ -802,7 +802,7 @@ if ($Scenario -eq 'layout') {
     # ---- the screenshots (VM): sp-p13-installed, -panel, -browse, -updates, -session2; v2 story 14's
     # sp-f14-show-open, -cat-open, -line-installed, -cleared
     if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
-    $shots = 'p13-installed', 'p13-panel', 'p13-browse', 'p13-updates', 'p13-session2', 'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared'
+    $shots = 'p13-installed', 'p13-panel', 'p13-browse', 'p13-updates', 'p13-session2', 'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared', 's16-browse-install'
     # A screenshot from an earlier run fails like a missing one: older than two hours before the kept log was written
     # (the end of the run; a layout run takes about 15 minutes). The log's own timestamps are the VM's wall clock in
     # its time zone (VM layout run 2: Europe/Bucharest), so they can't be compared with the host's file times.

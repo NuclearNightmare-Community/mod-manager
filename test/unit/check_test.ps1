@@ -731,7 +731,7 @@ $l1 = LayoutSession 1; $l2 = LayoutSession 2
 $shotDir = Join-Path $tmp 'shots'
 New-Item -ItemType Directory -Force $shotDir | Out-Null
 foreach ($sh in 'p13-installed', 'p13-panel', 'p13-browse', 'p13-updates', 'p13-session2', 'pz-staged', 'pz-notice', 'p13-paused', 'pz-session3',
-    'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared') { [IO.File]::WriteAllBytes((Join-Path $shotDir "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
+    'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared', 's16-browse-install') { [IO.File]::WriteAllBytes((Join-Path $shotDir "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
 function LayoutLog($p1 = $l1, $p2 = $l2, $tl = $utail) { @($p1) + $iS2 + @($p2) + @($tl) }
 function RunLayout([string[]] $log, [string] $shots = $shotDir) {
     $p = Join-Path $tmp "layout-$([guid]::NewGuid().ToString('N').Substring(0, 6)).log"

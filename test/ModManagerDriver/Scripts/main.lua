@@ -3339,6 +3339,7 @@ local function buildLayout()
         end)
         key("ENTER") -- story 16: A on the row goes into the panel, onto INSTALL
         step("layout: in the panel (INSTALL)", function() check(hasKeyFocus(dpAct("dp.inst")), "LYENTRY A on the row moved focus to the panel's INSTALL") end)
+        shot("s16-browse-install")
         key("ENTER")
         confirmed("install")
         step("layout: the install confirm", function()
