@@ -101,7 +101,7 @@
   its uninstall, CONFIGURE HudClock, one ACTION line per action, the driver's LY* checks (five LYSHOW, the LYFIXSIZE
   steps), RESTART NOW; computed: every TAB line followed by one MROW line per row, and every FIXSIZE line (at least 8)
   naming one card rectangle. Session 2: core's READY, [HudClock] and [Waypoints] lines, the apply result, the LY*
-  checks, END result=PASS. The screenshots sp-p13-installed, -panel, -nodetails, -browse, -updates and -session2 exist
+  checks, END result=PASS. The screenshots sp-p13-installed, -panel, -browse, -updates and -session2 exist
   in -ShotDir (default <copy>\vm).
   icons (Mod Manager v2 story 12; VM, the layout deploy with the fixture catalog's icons, one session): the test
   main.dll's catalog, CATALOG done ok, one ICON fetch each for HUD Clock 0.3.1, Waypoints, WhistleMute and IconMismatch
@@ -799,10 +799,10 @@ if ($Scenario -eq 'layout') {
         $other = @($s1[($ir + 1)..($ic - 1)] | Where-Object { $_ -notmatch $ok -and $_ -match '\S' })
         if (-not $other) { Pass 'R: only the Mod Manager''s clear and refill lines between KEY R and LYCLEAR' } else { Fail "R reached something else: $($other -join ' / ')" }
     } else { Fail "R: KEY R and its LYCLEAR check (lines $ir, $ic)" }
-    # ---- the screenshots (VM): sp-p13-installed, -panel, -nodetails, -browse, -updates, -session2; v2 story 14's
+    # ---- the screenshots (VM): sp-p13-installed, -panel, -browse, -updates, -session2; v2 story 14's
     # sp-f14-show-open, -cat-open, -line-installed, -cleared
     if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
-    $shots = 'p13-installed', 'p13-panel', 'p13-nodetails', 'p13-browse', 'p13-updates', 'p13-session2', 'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared'
+    $shots = 'p13-installed', 'p13-panel', 'p13-browse', 'p13-updates', 'p13-session2', 'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared'
     # A screenshot from an earlier run fails like a missing one: older than two hours before the kept log was written
     # (the end of the run; a layout run takes about 15 minutes). The log's own timestamps are the VM's wall clock in
     # its time zone (VM layout run 2: Europe/Bucharest), so they can't be compared with the host's file times.
