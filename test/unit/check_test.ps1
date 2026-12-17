@@ -710,7 +710,7 @@ function LayoutSession([int] $n) {
             "$WMID state=on flag=none act=configure", "ModManagerFixture state=off flag=needs act=configure", "ModManagerBase state=on flag=none act=configure") { $l += L $M "MROW installed $mr" }
         $l += L $M 'FILTERS tab=installed shown=6 total=6 active=-'
         $l += L $D 'OK LYCLEAR CLEAR reset every filter'
-        foreach ($k in 'LYINSTALLED', 'LYUPDCOUNT', 'LYPANEL', 'LYPANELDOWN', 'LYPANELHOVER', 'LYPANELCLICK', 'LYNOF2', 'LYBROWSE', 'LYSEARCH', 'LYWPINSTALL', 'LYENTRY', 'LYINTITLE',
+        foreach ($k in 'LYINSTALLED', 'LYUPDCOUNT', 'LYPANEL', 'LYPANELDOWN', 'LYPANELHOVER', 'LYPANELCLICK', 'LYNOF2', 'LYBROWSE', 'ROWHEIGHTBROWSE', 'LYSEARCH', 'LYWPINSTALL', 'LYENTRY', 'LYINTITLE',
             'LYINDONE', 'LYUPDROWS', 'LYHCUPDATE', 'LYUPD1', 'LYCOREFOCUS', 'LYCORETITLE', 'LYUPD2', 'LYQQ', 'LYRIGHT', 'LYTOGFOCUS', 'LYTOGGLE', 'LYUNFOCUS',
             'LYUNTITLE', 'LYUNDONE', 'LYWAIT', 'LYCFG', 'LYRESTART', 'LYTABS', 'LYSTATECOL', 'LYNODESC', 'LYALWAYS', 'LYFLAGS', 'LYREVFIRST', 'LYCOUNT', 'LYHINTS',
             'LYBACKRIGHT', 'LYNOBACK', 'LYNEEDS', 'LYVERLINE', 'LYLOCKLINE', 'LYFXON', 'LYONAFTER', 'LYUNDOFOCUS', 'LYUNDO', 'LYOFFAFTER') { $l += L $D "OK $k x" }

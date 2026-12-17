@@ -747,7 +747,7 @@ if ($Scenario -eq 'layout') {
         "\[$M\] COUNTS show \d+,\d+,\d+,\d+,\d+\s*$", "\[$M\] COUNTS cat \d+(,\d+){14}\s*$"
         "\[$D\] OK LYFIXSIZE open ", "\[$D\] OK LYFIXSIZE focus ", "\[$D\] OK LYFIXSIZE f2 ", "\[$D\] OK LYFIXSIZE show all "
         "\[$D\] OK LYLOCKLINE ", "\[$D\] OK LYFXON ", "\[$D\] OK LYONAFTER ", "\[$D\] OK LYUNDOFOCUS ", "\[$D\] OK LYUNDO ", "\[$D\] OK LYOFFAFTER "
-        "\[$D\] OK LYNOF2 ", "\[$D\] OK LYBROWSE ", "\[$D\] OK LYSEARCH ", "\[$D\] OK LYWPINSTALL ", "\[$D\] OK LYENTRY ", "\[$D\] OK LYINTITLE "
+        "\[$D\] OK LYNOF2 ", "\[$D\] OK LYBROWSE ", "\[$D\] OK ROWHEIGHTBROWSE ", "\[$D\] OK LYSEARCH ", "\[$D\] OK LYWPINSTALL ", "\[$D\] OK LYENTRY ", "\[$D\] OK LYINTITLE "
         "\[$D\] OK LYINDONE ", "\[$D\] OK LYUPDROWS ", "\[$D\] OK LYHCUPDATE ", "\[$D\] OK LYUPD1 ", "\[$D\] OK LYCOREFOCUS ", "\[$D\] OK LYCORETITLE "
         "\[$D\] OK LYUPD2 ", "\[$D\] OK LYQQ ", "\[$D\] OK LYRIGHT ", "\[$D\] OK LYTOGFOCUS ", "\[$D\] OK LYTOGGLE ", "\[$D\] OK LYUNFOCUS "
         "\[$D\] OK LYUNTITLE ", "\[$D\] OK LYUNDONE ", "\[$D\] OK LYWAIT ", "\[$D\] OK LYCFG ", "\[$D\] OK LYRESTART "

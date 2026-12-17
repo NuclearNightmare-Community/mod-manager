@@ -840,6 +840,8 @@ function Manager:fillBrowseRow(c, it)
     end
     fillTile(self, c, it)
     fillName(self, c, it)
+    -- story 16: a row is 38 units high: one line (state and category); the description is the panel's, not the row's
+    cellShow(self, c, "ds", "text", c.dsH, false)
     local ds = cut(Catalog.cutChars(it.desc or "", Catalog.MAX_DESCRIPTION), Screen.MAX_TEXT)
     if c.ds ~= ds then ui.text.set(c.dsH, ds); c.ds = ds end
     local st, stKey = self:stateText(it)

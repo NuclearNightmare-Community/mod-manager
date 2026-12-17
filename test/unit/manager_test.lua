@@ -296,6 +296,8 @@ do -- Tabs: BROWSE (offered rows, SCOPE, FOR); LB / RB with wrap (core's keys); 
     ok(U.byId["m3.tx"].visible and not U.byId["m3.sp"].visible and not U.byId["m3.sm"].visible and not U.byId["m3.sw"].visible and not U.byId["m3.fi"].visible,
         "BROWSE: the description and state line in the spacer's place, no state column, no flag")
     ok(U.byId["m3.ds"].style.font == "meta" and U.byId["m3.sub"].style.font == "meta", "story 4: BROWSE's description and state line meta")
+    ok(U.byId["m3.ds"].visible == false and U.byId["m3.sub"].visible ~= false, "story 16: a BROWSE row is one line (38 units): the description is the panel's, only state and category show")
+    for n = 1, 3 do ok(U.byId["m" .. n .. ".ic"].style.minWidth <= Manager.ROW_H and U.byId["m" .. n .. ".im"].size <= Manager.ROW_H, "story 16: row " .. n .. "'s tile and icon fit 38 units") end
     eq(U.focused, "m1.nm", "focus on the first row after a switch")
     ok(U.byId.refresh.visible and U.byId.foot.visible, "REFRESH on BROWSE")
     ok(U.byId.msg.text:find("^Catalog updated 2 hours ago"), "story 4: the age line on BROWSE, on the message line", U.byId.msg.text)

@@ -296,6 +296,25 @@ local function cell(n, part)
     if part == "act" then part = "nm" end -- story 16: no action button in a row; its stop is the name
     return childTagged(prop(rowW(n), "HBox"), "m" .. n .. "." .. part)
 end
+-- Story 16: every visible row of the list is 38 units high. Measured in Slate (layout) units with the widget's desired
+-- size, as core's listsel scenario does (LSROWH): the viewport scale is not the canvas scale, so desktop pixels over it
+-- are 1.5 x too big in the VM (rows read 57). The pixel height over the viewport scale is logged beside it.
+local function rowHeights(id, tab)
+    local sc = scale()
+    local bad, n = {}, 0
+    for k = 1, 256 do
+        local rw = rowW(k)
+        if not rw then break end
+        if visOf(rw) ~= VIS_COLLAPSED and visOf(rw) ~= VIS_HIDDEN then
+            local h = try(function() rw:ForceLayoutPrepass() return rw:GetDesiredSize().Y end) or -1
+            local rr = absR(rw)
+            n = n + 1
+            say("ROWH %s m%d desired=%.1f px/scale=%.1f", tab, k, h, rr and (rr.b - rr.t) / sc or -1)
+            if math.abs(h - 38) > 1.0 then bad[#bad + 1] = string.format("m%d=%.1f", k, h) end
+        end
+    end
+    check(n > 0 and #bad == 0, "%s every %s row is 38 units high (%d rows; off: %s)", id, tab, n, #bad > 0 and table.concat(bad, ",") or "none")
+end
 local function rowText(n, part)
     if part == "nm" or part == "vr" then return cell(n, part) end
     return childTagged(prop(cell(n, "tx"), "VBox"), "m" .. n .. "." .. part)
@@ -1300,23 +1319,10 @@ local function buildScreen()
         local function u(x) return x and x / sc or -1 end
         local cut = (labelOf(nameW) or ""):find("\u{2026}$") ~= nil
         local lr = absR(mainList())
-        local rowH = ar and (ar.b - ar.t) / sc or -1
+        local rowH = try(function() rowW(long.n):ForceLayoutPrepass() return rowW(long.n):GetDesiredSize().Y end) or -1
         say("MEASURE name width=%.1f cut=%s right=%.1f verLeft=%.1f verRight=%.1f rowRight=%.1f listRight=%.1f rowH=%.1f ver=%s", nr and (nr.r - nr.l) / sc or -1, tostring(cut),
             u(nr and nr.r), u(vr and vr.l), u(vr and vr.r), u(ar and ar.r), u(lr and lr.r), rowH, tostring(textOf(verW)))
-        -- story 16: every visible row is 38 units high (rowHeight 38), logged per row
-        local bad, n = {}, 0
-        for k = 1, 256 do
-            local rw = rowW(k)
-            if not rw then break end
-            local rr = visOf(rw) ~= VIS_COLLAPSED and absR(rw)
-            if rr then
-                local h = (rr.b - rr.t) / sc
-                n = n + 1
-                say("ROWH m%d %.1f", k, h)
-                if math.abs(h - 38) > 1.5 then bad[#bad + 1] = string.format("m%d=%.1f", k, h) end
-            end
-        end
-        check(n > 0 and #bad == 0, "ROWHEIGHT every row is 38 units high (%d rows; off: %s)", n, #bad > 0 and table.concat(bad, ",") or "none")
+        rowHeights("ROWHEIGHT", "installed")
         check(cut, "MEASURECUT the long name is cut with an ellipsis (%s)", tostring(labelOf(nameW)))
         check(nr ~= nil and vr ~= nil and ar ~= nil and nr.r <= vr.l + 0.5 and vr.r <= ar.r + 0.5 and lr ~= nil and ar.r <= lr.r + 0.5 and textOf(verW) == long.ver,
             "MEASUREEDGE the name %s, then its version %s (%s), inside the row %s (desktop px)", rs(nr), rs(vr), tostring(textOf(verW)), rs(ar))
@@ -3281,6 +3287,7 @@ local function buildLayout()
             local wp = false
             for _, x in ipairs(names) do if x == WP then wp = true end end
             check((logCount("[" .. MOD .. "] BROWSE open ") or 0) >= 1 and #names >= 4 and wp, "LYBROWSE E: BROWSE lists %d rows with %s (%s)", #names, WP, table.concat(names, ", "))
+            rowHeights("ROWHEIGHTBROWSE", "browse")
         end)
         fixsize("browse")
         away()
