@@ -396,8 +396,8 @@ do -- A refill puts another mod into the row that last held focus: core keeps th
     drain(m)
     eq(U.byId["m2.nm"].label, "ModManagerPak", "m2 now holds the pak")
     eq(U.byId["dp.title"].text, "ModManagerPak", "the panel follows row m2's new mod")
-    eq(U.hints.items(U.byId.hints.handle)[1].label, "ACTIONS", "A ACTIONS stays: the pak has buttons")
-    eq(U.byId.list.entry, U.byId["dp.tog"].handle, "the entry follows the mod: the pak's TURN OFF")
+    ok(U.hints.items(U.byId.hints.handle)[1].key ~= "a", "the pak has no usable button: no A ACTIONS")
+    eq(U.byId.list.entry, nil, "the entry follows the mod: the pak's disabled TURN OFF is none")
     eq(m.panelKey, m.shown[2].key, "panelKey is m2's item")
     -- a fresh open forgets the row, as core does
     U.back("main")
@@ -594,6 +594,71 @@ do -- Story 16 (direction A): hover only lights a row (no selection, no panel ch
     local U2, m2 = new()
     m2:open({ inv = {}, cat = {}, rev = {}, state = "none", pending = {} }, "en", SIZE)
     eq(U2.byId.list.entry, nil, "no mod: no entry")
+end
+
+do -- Story 16: the entry (A / Right's target) skips a disabled or dimmed button: a pak-fixed or paused mod's TURN ON / OFF and a
+    -- CONFIGURE without settings; with none usable there is no entry and no A ACTIONS, and the hint bar follows the panel.
+    local U, m = new{ queue = true }
+    m:open(standard(), "en", SIZE)
+    drain(m)
+    local function hintA() local it = U.hints.items(U.byId.hints.handle)[1] return it and it.key == "a" and it.label or nil end
+    U.selectRow("m2"); drain(m)
+    eq(U.byId.list.entry, U.byId["dp.tog"].handle, "HUD Clock: TURN ON is the entry")
+    eq(hintA(), "ACTIONS", "HUD Clock: A ACTIONS")
+    U.selectRow("m3"); drain(m) -- the pak: TURN OFF disabled (switch fixed), CONFIGURE dimmed (no settings)
+    eq(U.byId["dp.tog"].enabled, false, "the pak: TURN OFF is disabled")
+    eq(U.byId.list.entry, nil, "the pak: no usable button, no entry")
+    eq(m.entryId, nil, "the pak: entryId nil")
+    eq(hintA(), nil, "the pak: the hint bar dropped A ACTIONS (moved from a mod with buttons to one without)")
+    U.selectRow("m2"); drain(m)
+    eq(hintA(), "ACTIONS", "back on HUD Clock: A ACTIONS again")
+    -- paused: TURN ON disabled; CONFIGURE (HUD Clock has settings) is the entry
+    local dp = standard()
+    dp.isPaused, dp.paused = true, { hudclock = true }
+    m.d = dp
+    m:fill(); drain(m)
+    eq(U.byId["dp.tog"].enabled, false, "paused: TURN ON disabled")
+    eq(U.byId.list.entry, U.byId["dp.cfg"].handle, "paused: the entry skips the disabled TURN ON, to CONFIGURE")
+    -- CONFIGURE without settings: Base-like mod, always-on lock with no settings has UPDATE first, so use the pak's row
+    -- of a mod that switches but has no settings: its TURN ON / OFF is the entry, CONFIGURE (dimmed) never is
+    local d2 = standard()
+    d2.inv[2].settings = nil
+    m.d = d2
+    m:fill(); drain(m)
+    eq(U.byId["dp.cfg"].dimmed, true, "CONFIGURE without settings is dimmed")
+    ok(U.byId.list.entry ~= U.byId["dp.cfg"].handle, "a dimmed CONFIGURE is never the entry")
+end
+
+do -- Story 16 (ds 16): the row checkbox: for a mod that switches only; it is a focus stop; a click runs onToggle with the item's
+   -- key; a refusal reverts the box; a paused row and BROWSE rows show none, INSTALLED shows it again.
+    local U, m, L = new{ queue = true }
+    local got = {}
+    m.onToggle = function(k) got[#got + 1] = k end
+    m:open(standard(), "en", SIZE)
+    drain(m)
+    ok(not U.byId["m1.cb"].visible and U.byId["m1.sm"].visible and U.byId["m1.sm"].image.icon == "lock", "story 16: the lock row keeps its image")
+    ok(U.byId["m2.cb"].visible and not U.byId["m2.sm"].visible and U.byId["m2.cb"].checked == false, "story 16: an off mod shows an unticked checkbox")
+    ok(not U.byId["m3.cb"].visible and U.byId["m3.sm"].visible, "story 16: a pak-fixed row keeps its image, no box")
+    ok(U.toggle("m2.cb"), "story 16: a click on the box")
+    eq(#got, 0, "story 16: nothing runs inside the hook")
+    drain(m)
+    eq(table.concat(got, ","), "hudclock", "story 16: onToggle(inv.key) with the item at the click")
+    eq(count(L, "^ACTION toggle x%.hud%-clock$"), 1, "story 16: ACTION toggle logged")
+    -- paused: the image, not the box
+    local dp = standard()
+    dp.isPaused, dp.paused = true, { hudclock = true }
+    m.d = dp
+    m:fill()
+    ok(not U.byId["m2.cb"].visible and U.byId["m2.sm"].visible, "story 16: a paused row shows no box and keeps its image")
+    m.d = standard()
+    m:fill(); drain(m)
+    ok(U.byId["m2.cb"].visible, "story 16: the box is back after resume")
+    -- BROWSE reuses the row cells: no row checkbox there, and it is back on INSTALLED
+    m:switchTab("browse"); drain(m)
+    ok(not U.byId["m1.cb"].visible and not U.byId["m2.cb"].visible and not U.byId["m3.cb"].visible, "story 16: BROWSE rows show no checkbox")
+    for _, l in ipairs(U.lines("main")) do for _, id in ipairs(l) do ok(not id:match("%.cb$"), "story 16: no stale box is a focus stop on BROWSE (" .. id .. ")") end end
+    m:switchTab("installed"); drain(m)
+    ok(U.byId["m2.cb"].visible, "story 16: INSTALLED shows the box again after BROWSE")
 end
 
 do -- Y focuses the search box; typing filters; a commit focuses the first row; Empty: NO MODS MATCH, NO MOD SELECTED, 0 OF n.
@@ -1080,7 +1145,7 @@ do -- The boxes (UI design system story 4): the panel's body as core works it ou
         local bx = x[1]
         ok(Manager.HEAD_H + bx.list.h + Manager.FOOT_H <= bx.inner.h, "the body holds the filter row, the list and the footer row (banner " .. tostring(x[2]) .. ")")
     end
-    eq(b.list.w + Manager.PANEL_W + Manager.INSET, b.wide.w, "the list and the panel's box fill the width")
+    eq(b.list.w + Manager.PANEL_W + Manager.INSET, b.inner.w - 2 * Manager.INSET, "the list and the panel's box fill the width")
     ok(b.lines >= 4, "the panel fits a few lines", b.lines)
     local tiny = Manager.boxes({ w = 640, h = 480 }, true)
     ok(tiny.list.w >= Manager.LIST_MIN.w and tiny.list.h >= Manager.LIST_MIN.h and tiny.lines >= 1, "a tiny viewport: the minimums")

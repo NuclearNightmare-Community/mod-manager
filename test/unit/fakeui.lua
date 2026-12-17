@@ -105,6 +105,7 @@ function F.new()
             U.els[el.handle] = el
         end
         for k, v in pairs(opts) do el[k] = v end
+        if kind == "list" then el.entry, el.rowHeight = opts.entry, opts.rowHeight end -- creating again clears them (core)
         -- Story 27 (core 0.52.0's bound actions): target (a string of 1-128 bytes or an integer) and check on a button or
         -- checkbox; the same id again replaces both (a create without them unbinds)
         if kind == "button" or kind == "checkbox" then

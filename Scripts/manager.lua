@@ -212,7 +212,7 @@ function Manager.cardInner(vp, banner)
     return { w = math.max(ow - 2 * Manager.CARD_PAD, 0), h = math.max(h, 0) }
 end
 
--- The fixed boxes for a viewport: { list = { w, h } (with the panel), wide = { w, h } (the panel hidden), panelW,
+-- The fixed boxes for a viewport: { list = { w, h } (with the panel), panelW,
 -- panelTop (the panel's offset down from the body's top: the list's top), titleMin (the panel title's minimum width: it
 -- fixes the panel's width), lines (the panel's text lines that fit), inner (the body) }. notice: the paused notice
 -- shows in the banner area (the body is shorter by it). noLine (v2 story 14): no filter line (an older core): the list
@@ -223,7 +223,7 @@ function Manager.boxes(vp, notice, noLine)
     local h = math.max(Manager.LIST_MIN.h, inner.h - head - Manager.FOOT_H)
     local full = inner.w - 2 * Manager.INSET
     local w = math.max(Manager.LIST_MIN.w, full - Manager.PANEL_W - Manager.INSET)
-    return { list = { w = math.floor(w), h = math.floor(h) }, wide = { w = math.floor(math.max(Manager.LIST_MIN.w, full)), h = math.floor(h) },
+    return { list = { w = math.floor(w), h = math.floor(h) },
         panelW = Manager.PANEL_W, panelTop = head,
         titleMin = Manager.PANEL_WRAP - Manager.ICON_PX - Manager.GAP,
         lines = math.max(1, math.floor((h - Manager.PANEL_FIXED) / Manager.PANEL_LINE_H)), inner = inner }
@@ -842,8 +842,6 @@ function Manager:fillBrowseRow(c, it)
     fillName(self, c, it)
     -- story 16: a row is 38 units high: one line (state and category); the description is the panel's, not the row's
     cellShow(self, c, "ds", "text", c.dsH, false)
-    local ds = cut(Catalog.cutChars(it.desc or "", Catalog.MAX_DESCRIPTION), Screen.MAX_TEXT)
-    if c.ds ~= ds then ui.text.set(c.dsH, ds); c.ds = ds end
     local st, stKey = self:stateText(it)
     local sub = it.primary and (st .. " · " .. self:str("cat." .. it.primary)) or st
     if c.sub ~= sub then ui.text.set(c.subH, cut(sub, Screen.MAX_TEXT)); c.sub = sub end
@@ -1238,12 +1236,16 @@ function Manager:fillPanel()
     self:show("row", "dp.acts", p.acts, act ~= nil or cfg or tog or det or fg)
     self:show("row", "dp.acts2", p.acts2, un)
     -- the list's entry: the first visible button but UNINSTALL; the list is created again when it changes
-    local want = { ["dp.tog"] = tog, ["dp.inst"] = act ~= nil, ["dp.cfg"] = cfg, ["dp.det"] = det, ["dp.fg"] = fg }
+    -- a disabled TURN ON / OFF (pak-fixed or paused) and a dimmed CONFIGURE (no settings) are not entries: A goes to the next
+    -- usable button, else nowhere
+    local want = { ["dp.tog"] = tog and kind == "box" and not paused, ["dp.inst"] = act ~= nil,
+        ["dp.cfg"] = cfg and (it.inv.settings and true or false), ["dp.det"] = det, ["dp.fg"] = fg }
     local eid = nil
     for _, id in ipairs(Manager.ENTRY_ORDER) do if want[id] then eid = id break end end
     if self.entryId ~= eid then
         self.entryId = eid
         if self.list and self.win then self:makeList() end
+        self:applyPrompt() -- A ACTIONS follows the entry
     end
     -- the log: which mod the panel shows (the panel is always shown) and its first button
     local sig = (it and Catalog.token(it.logId) or "none") .. " visible=1"

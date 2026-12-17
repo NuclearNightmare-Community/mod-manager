@@ -1232,6 +1232,18 @@ local function buildScreen()
             -- core returns to the row's first focusable: its box (Base is switchable) or its name
             check(n ~= nil and rowHeld(n) and not hasKeyFocus(dpAct("dp.tog")) and screenOf("main") ~= nil, "ROWAB B (Escape) in the panel returned focus to Base's row (box or name)")
         end)
+        -- story 16: Left from the name reaches the row's box (RIGHT first when focus came back on the box)
+        step("rowleft: onto the name", function()
+            local n = nOf(BASE)()
+            if n and hasKeyFocus(cell(n, "cb")) then return request("key RIGHT"), 30, "key RIGHT" end
+        end)
+        settle(1)
+        step("rowleft: LEFT", function() say("KEY LEFT on Base's name (to its box)") return request("key LEFT"), 30, "key LEFT" end)
+        settle(1)
+        step("rowleft: judged", function()
+            local n = nOf(BASE)()
+            check(n ~= nil and hasKeyFocus(cell(n, "cb")) and not hasKeyFocus(cell(n, "nm")), "ROWLEFT Left from Base's name reached the row's box")
+        end)
     end
     -- the row's checkbox: a click on Dep's turns it off (the restart icon, ': 0' in mods.txt) and selects its row (the
     -- panel shows Dep), and a second click turns it on again.
