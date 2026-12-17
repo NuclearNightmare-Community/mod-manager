@@ -301,6 +301,11 @@ end
 -- are 1.5 x too big in the VM (rows read 57). The pixel height over the viewport scale is logged beside it.
 local function rowHeights(id, tab)
     local sc = scale()
+    do -- the scale it used, and the card it is derived from: the card is 1500 units wide at core's default
+        local _, c = screenOf("main")
+        local cr = c and absR(prop(screenOf("main"), "Card"))
+        say("ROWH scale=%.3f (GetViewportScale); card %.1f desktop px = %.1f units at that scale (want 1500)", sc, cr and (cr.r - cr.l) or -1, cr and (cr.r - cr.l) / sc or -1)
+    end
     local bad, n = {}, 0
     for k = 1, 256 do
         local rw = rowW(k)

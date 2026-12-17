@@ -572,7 +572,9 @@ function Manager:makeRow(n)
     end }
     c.cbH = ui.checkbox.create(c.cbSpec)
     c.swH = ui.text.create{ id = p .. ".sw", text = "", place = { row = c.row }, style = { font = "caption", minWidth = Manager.STATE_W } }
-    c.icSpec = { id = p .. ".ic", text = "?", place = { row = c.row }, style = { font = "heading", minWidth = Manager.ROW_ICON, align = "center", background = Rows.PALETTE[1] } }
+    c.icSpec = { id = p .. ".ic", text = "?", place = { row = c.row }, style = { font = "heading", minWidth = Manager.ROW_ICON, align = "center", background = Rows.PALETTE[1], padding = "none" } }
+    -- (padding "none": a text with a background and no padding gets core's "normal" padding on all sides, which made the
+    -- tile 57 units high, so every row was; VM run of story 16: ROWH desired=57.0 on all ten rows)
     c.icH = ui.text.create(c.icSpec)
     c.colour = 1
     -- v2 story 12: the icon, made once next to the tile and hidden until the item's icon is ready
@@ -585,7 +587,7 @@ function Manager:makeRow(n)
     -- Direction A (v2 story 16): the name is the row's one stop, a plain button with no face and no action of its own
     -- (core selects a row through its controls: a click on it or focus on it selects the row; A on it goes into the
     -- panel, which core does before any click).
-    c.nmSpec = { id = p .. ".nm", label = "", place = { row = c.row }, style = { background = "none" }, onClick = function() end }
+    c.nmSpec = { id = p .. ".nm", label = "", place = { row = c.row }, style = { background = "none", padding = "none" }, onClick = function() end }
     c.nmH = ui.button.create(c.nmSpec)
     c.vrH = ui.text.create{ id = p .. ".vr", text = "", place = { row = c.row }, style = { font = "meta" } }
     c.spH = ui.text.create{ id = p .. ".sp", text = "", place = { row = c.row, fill = 1 }, style = { font = "meta" } }

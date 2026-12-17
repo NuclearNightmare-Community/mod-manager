@@ -297,6 +297,10 @@ do -- Tabs: BROWSE (offered rows, SCOPE, FOR); LB / RB with wrap (core's keys); 
         "BROWSE: the description and state line in the spacer's place, no state column, no flag")
     ok(U.byId["m3.ds"].style.font == "meta" and U.byId["m3.sub"].style.font == "meta", "story 4: BROWSE's description and state line meta")
     ok(U.byId["m3.ds"].visible == false and U.byId["m3.sub"].visible ~= false, "story 16: a BROWSE row is one line (38 units): the description is the panel's, only state and category show")
+    for n = 1, 3 do
+        eq(U.byId["m" .. n .. ".ic"].style.padding, "none", "story 16: row " .. n .. "'s tile has no padding (a background alone makes core pad it: 57-unit rows)")
+        eq(U.byId["m" .. n .. ".nm"].style.padding, "none", "story 16: row " .. n .. "'s name button has no padding")
+    end
     for n = 1, 3 do ok(U.byId["m" .. n .. ".ic"].style.minWidth <= Manager.ROW_H and U.byId["m" .. n .. ".im"].size <= Manager.ROW_H, "story 16: row " .. n .. "'s tile and icon fit 38 units") end
     eq(U.focused, "m1.nm", "focus on the first row after a switch")
     ok(U.byId.refresh.visible and U.byId.foot.visible, "REFRESH on BROWSE")
