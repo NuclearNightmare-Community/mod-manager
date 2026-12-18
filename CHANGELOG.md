@@ -4,6 +4,8 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-17
+
 ### Changed
 
 - Direction A (Mod Manager v2 story 16, CAP-10; needs Nucleus 0.55.0's list, `dependsOn` stays `>=0.55.0`): every action is in the details panel and rows are compact. INSTALLED and BROWSE rows are 38 units high (about 16 at 1080p) with no action button; the name is the row's one stop (a button with no face). The panel's buttons are TURN ON / OFF, INSTALL or UPDATE, CONFIGURE, DETAILS (the revoked window, or why a mod can't be installed; formerly the row's button) and FORGET MY ANSWER; UNINSTALL sits apart in its own row at the bottom. For players: a mod's buttons are now in the panel on the right, not in its row.
