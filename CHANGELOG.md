@@ -4,6 +4,10 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+### Verified
+
+- Re-verified on V8.3.8 (build 27470737, 2026-12-18; game update V8.3.8 story 3): in the VM on Tower Island against Nucleus main b0b85f3 (`alert` 22 checks 0 failures, `screen` 215 checks 0 failures (a first screen run, before the fixtures named V8.3.8, failed 5 checks: the game asked about the fixtures' V8.3.7 build)). `mod.json` `game` names V8.3.8 and 27470737. The test fixtures and `deploy_test.ps1` name V8.3.8 and 27470737 too. For players: none.
+
 ## [0.17.0] - 2026-12-17
 
 ### Changed
