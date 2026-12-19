@@ -129,7 +129,7 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $D 'OK ROWTILE a click on Mod Manager Dep''s tile selected its row: the panel followed from Mod Manager Base to Mod Manager Dep'
     $l += L $D 'OK ROWVER a click on Mod Manager Base''s version selected its row: the panel followed from Mod Manager Dep to Mod Manager Base'
     $l += L $D 'OK ROWEMPTY a click on Mod Manager Dep''s empty part selected its row: the panel followed from Mod Manager Base to Mod Manager Dep'
-    $l += L $D 'OK ROWGAP the selection bar (drawn) clears the row''s checkbox by 10.0 units (at least 8)'
+    $l += L $D 'OK ROWGAP the selection bar (drawn) clears the row''s checkbox by 10.0 units (more than 0, core LSGAP)'
     $l += L $D 'OK MORE_SHOWN Nucleus''s panel (Nucleus (Mod Core)) shows the ...more button under its cut description (2 lines)'
     $l += L $D 'OK MORE ...more opened the confirm with the whole description (400 characters, the panel shows 120)'
     $l += L $D 'OK THLABELS to the other the Theme options read: Auto, Nightmare, Polar Night (Auto, Nightmare, Polar Night)'

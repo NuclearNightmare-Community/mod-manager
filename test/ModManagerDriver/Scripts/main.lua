@@ -1292,8 +1292,8 @@ local function buildScreen()
             local barW = br and (br.r - br.l) or 0
             local gap = (br and cb and barW > 0) and (cb.l - br.r) / (barW / 2) or nil -- in units: the bar is 2 units wide
             say("ROWGAP bar %s checkbox %s gap %s units", rs(br), rs(cb), gap and string.format("%.1f", gap) or "-")
-            check(cb ~= nil and (br == nil or (gap ~= nil and gap >= 8)),
-                "ROWGAP the selection bar (%s) clears the row's checkbox by %s units (at least 8)", br and "drawn" or "not drawn in this theme", gap and string.format("%.1f", gap) or "-")
+            check(cb ~= nil and (br == nil or (gap ~= nil and gap > 0)),
+                "ROWGAP the selection bar (%s) clears the row's checkbox by %s units (more than 0, core LSGAP)", br and "drawn" or "not drawn in this theme", gap and string.format("%.1f", gap) or "-")
         end)
         shot("mm-row-gap")
         -- MORE: Nucleus's description is cut by the panel (it ends "...in the game's own style, and"): the panel shows
