@@ -257,9 +257,10 @@ function Manager.panelBudget(l, n)
         for _, k in ipairs({ "cat", "who" }) do if l[k] then c = c + weight(l[k], V) end end
         return c
     end
+    local own = l.descOwn or #l.desc -- the lines that are the description (a map mod's credits lines are not)
     if count() > n then l.src = nil end
     -- story 17: a description line removed here cuts it: the panel shows …more (descCut) and its line counts at once
-    while count() > n and #l.desc > 2 do table.remove(l.desc); l.descCut = true end
+    while count() > n and #l.desc > 2 do table.remove(l.desc); if #l.desc < own then l.descCut = true end end
     while count() > n and #l.st > 1 do table.remove(l.st) end
     if count() > n then l.cat = nil end
     while count() > n and #l.needs > 1 do
@@ -270,7 +271,7 @@ function Manager.panelBudget(l, n)
     -- v2 story 18: the hand-installed line (story 19) goes before WHO NEEDS IT: a mod with three needs lost WHO NEEDS IT to it
     if count() > n and l.lockHand then l.lock = nil end
     if count() > n then l.who = nil end
-    while count() > n and #l.desc > 0 do table.remove(l.desc); l.descCut = true end -- the rest of the description last
+    while count() > n and #l.desc > 0 do table.remove(l.desc); if #l.desc < own then l.descCut = true end end -- the rest of the description last
     return l
 end
 
@@ -1133,7 +1134,8 @@ function Manager:panelLines(it)
     -- story 17: a description the wrap's own line limit cut (the map case: only its first 2 lines are the description)
     -- shows …more; panelBudget sets it too when it removes a description line
     local fullLines = #Catalog.wrap(it.desc or "", Manager.DESC_WIDTH, 1000)
-    if fullLines > (map and 2 or #l.desc) then l.descCut = true end
+    l.descOwn = map and math.min(#l.desc, 2) or #l.desc
+    if fullLines > l.descOwn then l.descCut = true end
     Manager.panelBudget(l, self.boxes and self.boxes.lines or 99)
     if l.more then l.more = self:fmt("andMoreNeeds", l.hidden or 0) end
     local W = Manager.PANEL_LINE_CHARS
@@ -1226,7 +1228,8 @@ function Manager:fillPanel()
     end
     -- the actions
     local pend = self.d.pending
-    local descCut = it ~= nil and l.descCut == true
+    local cf = ui.confirm -- an older core without confirm.open: the button would do nothing
+    local descCut = it ~= nil and l.descCut == true and type(cf) == "table" and type(cf.open) == "function"
     local act = it and Catalog.action(it.cat, pend)
     local cfg = it ~= nil and it.inv ~= nil
     local kind = it and it.inv and Screen.toggleKind(it.inv)
@@ -1352,7 +1355,9 @@ end
 -- UI design system story 38: F1 / FULL TEXT: the focused (else the shown) mod's whole description in core's confirm dialog
 -- (the details panel and the rows cut it). Nothing when no mod is shown, or an older core has no confirm.
 function Manager:fullText(key)
-    local it = (key and self:itemOf(key)) or (self.focusKey and self:itemOf(self.focusKey)) or (self.panelKey and self:itemOf(self.panelKey))
+    local it
+    if key ~= nil then it = self:itemOf(key) -- a given key never falls back to another mod
+    else it = (self.focusKey and self:itemOf(self.focusKey)) or (self.panelKey and self:itemOf(self.panelKey)) end
     local c = self.ui.confirm
     if not (it and type(c) == "table" and type(c.open) == "function") then return false end
     local text = Catalog.clean(it.desc or "", Catalog.MAX_DESCRIPTION_KEPT)
