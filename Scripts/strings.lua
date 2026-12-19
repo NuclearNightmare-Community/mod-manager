@@ -101,6 +101,11 @@ S.TABLES = {
         needsCore = "Needs Nucleus %s",              -- the warning icon's tooltip
         details = "DETAILS",
         refresh = "REFRESH",
+        -- v2 story 18: SAVE PROBLEM REPORT (the footer button; its hint: the pad's X, F3) and the message line after it
+        saveReport = "SAVE PROBLEM REPORT",
+        reportHint = "SAVE REPORT",
+        reportSaved = "Drag this file into Discord: %s",
+        reportFailed = "Could not save the report (%s)",
         catalogUpdated = "Catalog updated %s",
         revocationsChecked = "Revocations checked %s",
         justNow = "just now", hoursAgo = "%d hours ago", daysAgo = "%d days ago",

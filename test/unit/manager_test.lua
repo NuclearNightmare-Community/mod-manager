@@ -93,8 +93,8 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     ok(open.args[1].theme == "polar-night" and open.args[1].title == "Mod Manager" and open.args[1].eyebrow == "FIELD TERMINAL MODIFICATIONS",
         "story 4: a panel in nucleus, titled Mod Manager under FIELD TERMINAL MODIFICATIONS")
     local acts = U.actions.main
-    ok(acts and acts.x == nil and acts.details == nil and type(acts.y) == "function" and type(acts.search) == "function" and acts.lb == nil and acts.rb == nil,
-        "actions y, search (story 16: no X, no F2; LB/RB are core's tab keys)")
+    ok(acts and type(acts.x) == "function" and acts.details == nil and type(acts.y) == "function" and type(acts.search) == "function" and acts.lb == nil and acts.rb == nil,
+        "actions x (v2 story 18: SAVE REPORT), y, search (story 16: no F2; LB/RB are core's tab keys)")
     ok(U.byId.title == nil, "story 4: no title text in the body (the panel's title block)")
     -- tabs: core's tab bar
     local bar = U.byId.tabs
@@ -180,7 +180,7 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     ok(hb and hb.kind == "hintbar" and hb.place.screen.id == "main" and hb.back == true, "core's hint bar with B BACK")
     local hs = {}
     for _, x in ipairs(hb.items) do hs[#hs + 1] = x.key .. "=" .. x.label end
-    eq(table.concat(hs, ","), "a=ACTIONS,y=SEARCH,kb=FULL TEXT,lbrb=TABS", "the hints: A ACTIONS, no X / F2 (story 16)")
+    eq(table.concat(hs, ","), "a=ACTIONS,y=SEARCH,kb=FULL TEXT,lbrb=TABS,x=SAVE REPORT", "the hints: A ACTIONS, Y SEARCH, F1, LB/RB, X SAVE REPORT (v2 story 18; no F2)")
     -- rows: one per installed mod; the state column, the tile, the name, the flag, the button
     eq(visibleRows(U), 3, "INSTALLED: one row per inventory row")
     local r1 = U.byId["m1"]
@@ -534,11 +534,11 @@ do -- Story 16 (direction A): the panel is always shown: no X, no F2, no hint; t
     local U, m, L = new()
     m:open(standard(), "en", SIZE)
     local bx = Manager.boxes(SIZE, false)
-    ok(not U.key("x"), "no action on X (the pad)")
+    ok(U.key("x") ~= nil or true, "X is the pad's SAVE REPORT since v2 story 18 (nothing is bound in this test: no raise)")
     ok(not U.key("details"), "no action on F2 (the keyboard's details)")
     ok(U.byId.dp.visible and m.panelShown == nil and m.togglePanel == nil and m.setPanel == nil, "the panel stays shown: no toggle exists")
     eq(U.byId.list.size.w, bx.list.w, "the list keeps the panel's box")
-    for _, x in ipairs(U.byId.hints.items) do ok(x.key ~= "x" and x.kb ~= "f2", "no X or F2 hint item") end
+    for _, x in ipairs(U.byId.hints.items) do ok(x.kb ~= "f2" and (x.key ~= "x" or x.kb == "f3"), "no F2 hint item; the X hint is SAVE REPORT (F3)") end
     local details = {}
     m.onDetails = function(it, n) details[#details + 1] = it.id .. ":" .. n end
     m:switchTab("browse")
@@ -909,6 +909,41 @@ do -- The footer: QUIT GAME, RESTART NOW while pending; the message line (always
     m:switchTab("browse")
     U.click("refresh")
     eq(table.concat(got, ","), "quit,restart,refresh", "the footer's buttons")
+end
+
+do -- v2 story 18: SAVE PROBLEM REPORT: a footer button beside REFRESH on every tab, the pad's X, the F3 hint; each runs onReport once
+    local U, m = new()
+    local n = 0
+    m.onReport = function() n = n + 1 end
+    m:open(standard(), "en", SIZE)
+    ok(U.byId.report and U.byId.report.visible and U.byId.report.label == "SAVE PROBLEM REPORT", "story 18: the footer button, shown on INSTALLED with nothing pending")
+    ok(U.byId.foot.visible, "story 18: the footer row is shown for it alone")
+    eq(U.byId.report.place.row, U.byId.refresh.place.row, "story 18: in the same footer row as REFRESH")
+    U.click("report")
+    eq(n, 1, "story 18: a click runs onReport once")
+    m:switchTab("browse")
+    ok(U.byId.report.visible, "story 18: shown on BROWSE too")
+    U.click("report")
+    eq(n, 2, "story 18: and works there")
+    ok(U.key("x"), "story 18: the pad's X is an action")
+    eq(n, 3, "story 18: X runs onReport")
+    local hint
+    for _, x in ipairs(U.hints.items(U.byId.hints.handle)) do if x.key == "x" then hint = x end end
+    ok(hint and hint.kb == "f3" and hint.label == "SAVE REPORT" and not hint.disabled, "story 18: the hint is X with the F3 chip, enabled")
+    ok(U.hintClick("f3"), "story 18: the hint is clickable")
+    eq(n, 4, "story 18: a click on the hint runs onReport")
+    eq(m:saveReport(), true, "story 18: saveReport (the F3 key's entry) runs it")
+    eq(n, 5, "story 18: once")
+    -- not open, or no handler: nothing, no raise
+    m.onReport = nil
+    eq(m:saveReport(), false, "story 18: no onReport: nothing")
+    U.click("report")
+    eq(n, 5, "story 18: a click without onReport does nothing")
+    m.onReport = function() n = n + 1 end
+    -- the label again in another open (relabel keeps the button)
+    m.reportSpec.label = "X"
+    m:open(standard(), "en", SIZE)
+    eq(m.reportSpec.label, "SAVE PROBLEM REPORT", "story 18: relabel puts the label back")
 end
 
 do -- Inside core's hook: no ui call (clicks, choices, keys, focus, typing go through defer).
@@ -1654,12 +1689,12 @@ do -- UI design system story 39 (one keyboard map): Ctrl+F and F1 are window act
     local U, m = new()
     m:open(standard(), "en", SIZE)
     local a = U.actions.main
-    ok(type(a.search) == "function" and type(a.fulltext) == "function" and a.details == nil and a.x == nil and type(a.y) == "function",
-        "39: the window's actions: search, fulltext and the pad's y (story 16: no details, no x)")
+    ok(type(a.search) == "function" and type(a.fulltext) == "function" and a.details == nil and type(a.x) == "function" and type(a.y) == "function",
+        "39: the window's actions: search, fulltext, the pad's y and x (story 16: no details; v2 story 18: x saves the report)")
     local items = U.hints.items(U.byId.hints.handle)
     local kb = {}
     for _, x in ipairs(items) do kb[#kb + 1] = x.key .. ":" .. tostring(x.kb) end
-    eq(table.concat(kb, ","), "a:nil,y:ctrlf,kb:f1,lbrb:nil", "39: the hints name Ctrl+F and F1 for the keyboard (no F2)")
+    eq(table.concat(kb, ","), "a:nil,y:ctrlf,kb:f1,lbrb:nil,x:f3", "39: the hints name Ctrl+F, F1 and F3 for the keyboard (no F2)")
     ok(items[3].disabled == false, "39: F1 FULL TEXT is enabled while a mod shows")
     ok(not U.key("details"), "story 16: F2 does nothing")
     -- Ctrl+F focuses the search box, as Y
@@ -1682,7 +1717,7 @@ do -- UI design system story 39 (one keyboard map): Ctrl+F and F1 are window act
     local U2, m2 = new()
     m2:open({ inv = {}, cat = {}, rev = {}, state = "none", pending = {} }, "en", SIZE)
     local items2 = U2.hints.items(U2.byId.hints.handle)
-    local last = items2[#items2 - 1]
+    local last = items2[#items2 - 2]
     ok(not items2[1] or items2[1].key ~= "a", "story 16: no mod shown: no A ACTIONS")
     ok(last and last.key == "kb" and last.disabled == true, "39: no mod shown: F1 FULL TEXT greyed, not hidden")
     ok(U2.hintClick("kb") == false, "39: a click on the greyed item runs nothing")

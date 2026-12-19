@@ -53,6 +53,7 @@ end
 local function allowed(p)
     local function under(base) return p == base or p == base .. ".mm-tmp" or p == base .. ".mm-bak" end
     if under(TXT) or under(STATE) or under(MODS .. "\\Nucleus\\unverified.txt") then return true end
+    if p:match("\\NN%-problem%-report%-[%d%-]+%.txt$") then return true end -- v2 story 18: the problem report
     local f = p:match("^" .. MODS:gsub("%p", "%%%0") .. "\\([A-Za-z0-9_-]+)\\enabled%.txt$") or p:match("^" .. MODS:gsub("%p", "%%%0") .. "\\([A-Za-z0-9_-]+)\\enabled%.txt%.disabled$")
     return f ~= nil
 end
@@ -1429,7 +1430,7 @@ do -- German: the entry label table carries every language; the window follows t
 end
 
 do -- The sources: no shell, no load of data; writes only through the adapter's three primitives.
-    for _, f in ipairs({ "main", "screen", "status", "modstxt", "files", "state", "json", "strings", "catalog", "browse", "manager", "rows" }) do
+    for _, f in ipairs({ "main", "screen", "status", "modstxt", "files", "state", "json", "strings", "catalog", "browse", "manager", "rows", "report" }) do
         local src = assert(realOpen(ROOT .. "/Scripts/" .. f .. ".lua", "rb")):read("a"):gsub("%-%-[^\n]*", "")
         ok(not src:find("popen") and not src:find("os%.execute") and not src:find("loadfile") and not src:find("[^%w_%.:]load%(")
             and not src:find("os%.rename") and not src:find("os%.remove") and not src:find('"wb"') and not src:find('"w"'),
@@ -2665,7 +2666,7 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     U.selectRow("m3") tick()
     eq(#lines("^%[ModManager%] PANEL ") - panels, 2, "pad: a hover, one more PANEL line")
     -- story 16: no X: the panel stays shown
-    ok(not U.key("x"), "no action on X")
+    ok(U.key("x"), "X saves the problem report (v2 story 18)")
     tick()
     ok(U.byId.dp.visible and #lines("visible=0$") == 0, "no X: the panel stays shown")
     -- RB: BROWSE; Y: the search box; type and Enter: the first row; A: INSTALL
@@ -3627,6 +3628,208 @@ do
     package.preload["nucleus.unverified"] = nil
     pick(U, "Mod Manager Dep"); ok(not U.byId["dp.fg"].visible, "story 58: an older core: no button")
     restore()
+end
+
+
+-- ---------------------------------------------------------------- v2 story 18: SAVE PROBLEM REPORT
+do
+    local UE = R .. "\\Binaries\\Win64\\ue4ss"
+    local DESK, LOGS, CRASH = "C:\\Users\\Zoltan\\Desktop", "C:\\Users\\Zoltan\\AppData\\Local\\NuclearNightmare\\Saved\\Logs", "C:\\Users\\Zoltan\\AppData\\Local\\NuclearNightmare\\Saved\\Crashes"
+    local realGetenv = os.getenv
+    local function xml(time, msg, stack)
+        return "<FGenericCrashContext><RuntimeProperties><ErrorMessage>" .. msg .. "</ErrorMessage><CallStack>mods</CallStack><PCallStack>\n" .. stack
+            .. "\n</PCallStack><TimeOfCrash>" .. time .. "</TimeOfCrash></RuntimeProperties></FGenericCrashContext>"
+    end
+    local UELOG = "[2026-12-19 06:05:36.9] UE4SS - v3.0.1 Beta #0 - Git SHA #83330635\n[2026-12-19 06:05:37.0] [Nucleus] READY\n"
+        .. "[2026-12-19 06:05:38.0] loaded C:\\Users\\Zoltan\\x from 10.1.2.3:7777 by 76561198012345678\n[Lobby] Mallory Q has joined the crew...\n"
+    -- the fake core.fs: o.list[kind] = the entries (or a string: the failure reason), o.path[kind] = the path
+    local function fsOf(o)
+        return { list = function(kind) local l = o.list[kind] if o.raise then error("boom fs") end if type(l) == "string" then return nil, l end return l end,
+            path = function(kind) local p = o.path[kind] if p == nil then return nil, kind .. " unknown" end return p end }
+    end
+    local function session(o)
+        o = o or {}
+        boot()
+        os.getenv = function(n) if n == "USERNAME" then return "Zoltan" elseif n == "USERPROFILE" then return "C:\\Users\\Zoltan" elseif n == "COMPUTERNAME" then return "ZOLTAN-PC" end return realGetenv(n) end
+        W.files[UE .. "\\UE4SS.log"] = o.ueLog or UELOG
+        for k, v in pairs(o.files or {}) do W.files[k] = v end
+        local core = newCore()
+        if o.fs then core.fs = fsOf(o.fs) end
+        connect(core)
+        local U = openMainWin(core)
+        return core, U
+    end
+    local function endIt() os.getenv = realGetenv RegisterKeyBind, Key, ExecuteInGameThread = nil, nil, nil restore() end
+    local function reportFile()
+        local found
+        for p, c in pairs(W.files) do if p:match("NN%-problem%-report%-[%d%-]+%.txt$") then found = { path = p, text = c } end end
+        return found
+    end
+    local FS = { path = { desktop = DESK, ["saved-logs"] = LOGS, ["saved-crashes"] = CRASH },
+        list = { ["saved-crashes"] = { { name = "UECC-Windows-NEW_0000", isDir = true, size = 0, mtime = 1000 },
+                { name = "UECC-Windows-OLD_0000", isDir = true, size = 0, mtime = 3000 }, { name = "..\\evil", isDir = true, size = 0, mtime = 5000 } },
+            ["saved-logs"] = { { name = "NuclearNightmare.log", isDir = false, size = 5, mtime = 9000 },
+                { name = "NuclearNightmare-backup-2026.12.19-05.00.00.log", isDir = false, size = 5, mtime = 4000 },
+                { name = "NuclearNightmare-backup-2026.12.18-05.00.00.log", isDir = false, size = 5, mtime = 100 } } } }
+    local NEWX = CRASH .. "\\UECC-Windows-NEW_0000\\CrashContext.runtime-xml"
+    local BACKUP = LOGS .. "\\NuclearNightmare-backup-2026.12.19-05.00.00.log"
+    local FILES = { [NEWX] = xml("200", "Fatal error in C:\\Users\\Zoltan\\Game", "NuclearNightmare 0x1 + 2"),
+        [CRASH .. "\\UECC-Windows-OLD_0000\\CrashContext.runtime-xml"] = xml("100", "an older crash", "OLD STACK"),
+        [CRASH .. "\\..\\evil\\CrashContext.runtime-xml"] = xml("999", "EVIL", "EVIL STACK"),
+        [BACKUP] = "LogA: start\nLogB: Player Mallory Q was hit\nLogC: crashing here\n",
+        [LOGS .. "\\NuclearNightmare-backup-2026.12.18-05.00.00.log"] = "OLDER LOG\nLogExit: Exiting.\n" }
+
+    -- the button, normal save: one file on the Desktop with every section, scrubbed; the message shows the path and the hint
+    local core, U = session{ fs = FS, files = FILES }
+    ok(U.byId.report and U.byId.report.visible, "story 18: the button is in the footer")
+    U.click("report")
+    local r = reportFile()
+    ok(r ~= nil, "story 18: a report file was written")
+    eq(r and r.path:match("^(.*)\\[^\\]+$"), DESK, "story 18: on the Desktop")
+    eq(#lines("^%[ModManager%] REPORT saved NN%-problem%-report%-%d+%-%d+%.txt where=desktop bytes=%d+$"), 1, "story 18: one REPORT saved line (the name only, no path)")
+    for _, sct in ipairs({ "PRIVACY", "== Game ==", "Game version: V8.2.3", "UE4SS: v3.0.1 Beta #0 - Git SHA #83330635", "== Nucleus ==", "Core version (as loaded): 0.12.1",
+        "== Installed mods (", "nuclearnightmare-community.mod-manager-base | 1.0.0 | on | no", "== UE4SS.log", "READY", "== Previous session ==", "backup-2026.12.19-05.00.00.log", "LogC: crashing here",
+        "== Latest crash ==", "UECC-Windows-NEW_0000", "Fatal error in %USERPROFILE%", "NuclearNightmare 0x1 + 2" }) do
+        ok(r and r.text:find(sct, 1, true) ~= nil, "story 18: the report has " .. sct)
+    end
+    ok(r and not r.text:find("an older crash", 1, true) and not r.text:find("OLDER LOG", 1, true), "story 18: the newest crash and the newest backup only")
+    ok(r and not r.text:lower():find("zoltan", 1, true), "story 18: the account name appears nowhere")
+    ok(r and not r.text:find("10.1.2.3", 1, true) and not r.text:find("76561198012345678", 1, true) and not r.text:find("Mallory", 1, true), "story 18: no IP, Steam ID or lobby name")
+    ok(r and r.text:find("player1", 1, true) ~= nil, "story 18: the lobby name is player1")
+    ok(U.byId.msg.text:find("Drag this file into Discord: %USERPROFILE%\\Desktop\\NN-problem-report-", 1, true) == 1 and not U.byId.msg.text:lower():find("zoltan", 1, true),
+        "story 18: the message: the hint and the path, the profile folder as %USERPROFILE%", U.byId.msg.text)
+    for _, o in ipairs(W.opens) do ok(not o.path:find("evil", 1, true), "story 18: a crash folder name with a path in it is never opened") end
+    eq(#badWrites(), 0, "story 18: nothing else was written")
+    ok(#lines("WARN") == 0, "story 18: no WARN")
+    endIt()
+
+    -- the pad's X runs it too
+    core, U = session{ fs = FS, files = FILES }
+    ok(U.key("x"), "story 18: X is bound")
+    ok(reportFile() ~= nil, "story 18: X wrote the report")
+    endIt()
+
+    -- F3 (a key bind): works only while the window is open
+    local bound
+    RegisterKeyBind = function(k, fn) bound = { key = k, fn = fn } end
+    Key = { F3 = "F3-KEY" }
+    boot()
+    ExecuteInGameThread = function(fn) fn() end
+    os.getenv = function(n) if n == "USERNAME" then return "Zoltan" end return realGetenv(n) end
+    W.files[UE .. "\\UE4SS.log"] = UELOG
+    core = newCore(); connect(core)
+    ok(bound and bound.key == "F3-KEY", "story 18: F3 is bound once")
+    bound.fn()
+    ok(reportFile() == nil, "story 18: F3 with the window closed does nothing")
+    U = openMainWin(core)
+    bound.fn()
+    ok(reportFile() ~= nil, "story 18: F3 with the window open saves the report")
+    endIt()
+    -- a failing bind is one WARN, never an error
+    RegisterKeyBind = function() error("no keys") end
+    Key = { F3 = 1 }
+    boot()
+    core = newCore(); connect(core)
+    eq(#lines("WARN could not bind F3"), 1, "story 18: a failing key bind is one WARN")
+    endIt()
+
+    -- Desktop unwritable: NucleusData\reports
+    core, U = session{ fs = FS, files = FILES }
+    W.failWrite = "Desktop"
+    U.click("report")
+    r = reportFile()
+    ok(r and r.path == UE .. "\\NucleusData\\reports\\" .. r.path:match("[^\\]+$"), "story 18: Desktop unwritable: NucleusData\\reports", r and r.path)
+    ok(U.byId.msg.text:find("NucleusData\\reports", 1, true) ~= nil, "story 18: the message says where", U.byId.msg.text)
+    ok(#lines("where=reports") == 1, "story 18: the log says reports")
+    endIt()
+    -- no Desktop path from core
+    core, U = session{ fs = { path = { ["saved-logs"] = LOGS, ["saved-crashes"] = CRASH }, list = FS.list }, files = FILES }
+    U.click("report")
+    r = reportFile()
+    ok(r and r.path:find("NucleusData\\reports\\", 1, true) ~= nil, "story 18: no Desktop path from core: NucleusData\\reports", r and r.path)
+    endIt()
+    -- Desktop and reports both unwritable: NucleusData itself
+    core, U = session{ fs = FS, files = FILES }
+    W.failWrite, W.failWriteSkip = "Desktop", 0
+    local failBoth = io.open
+    io.open = function(p, mode)
+        if mode == "wb" and p:find("NucleusData\\reports", 1, true) then return nil, "No such file or directory" end
+        return failBoth(p, mode)
+    end
+    U.click("report")
+    io.open = failBoth
+    r = reportFile()
+    ok(r and r.path == UE .. "\\NucleusData\\" .. r.path:match("[^\\]+$"), "story 18: reports missing too: NucleusData", r and r.path)
+    endIt()
+
+    -- every folder unwritable: the failure message, nothing raised
+    core, U = session{ fs = FS, files = FILES }
+    local failAll = io.open
+    io.open = function(p, mode) if mode == "wb" and p:find("NN-problem-report", 1, true) then return nil, "Permission denied" end return failAll(p, mode) end
+    ok(pcall(U.click, "report"), "story 18: a write failure raises nothing")
+    io.open = failAll
+    ok(reportFile() == nil, "story 18: nothing written")
+    ok(U.byId.msg.text:find("Could not save the report", 1, true) == 1, "story 18: the message says it failed", U.byId.msg.text)
+    ok(#lines("REPORT failed") == 1, "story 18: REPORT failed is logged once")
+    endIt()
+
+    -- no crash, no backup log
+    core, U = session{ fs = { path = FS.path, list = { ["saved-crashes"] = {}, ["saved-logs"] = {} } } }
+    U.click("report")
+    r = reportFile()
+    ok(r and r.text:find("none: no crash folder", 1, true) and r.text:find("== Previous session ==\nnone:", 1, true), "story 18: empty listings: the sections say none")
+    endIt()
+
+    -- a previous session that ended normally is left out, unless a crash came at its end
+    local NORMAL = "LogB: fine\nLogExit: Exiting.\nLog file closed\n"
+    core, U = session{ fs = { path = FS.path, list = { ["saved-crashes"] = {}, ["saved-logs"] = FS.list["saved-logs"] } }, files = { [BACKUP] = NORMAL } }
+    U.click("report")
+    r = reportFile()
+    ok(r and r.text:find("ended normally", 1, true) and not r.text:find("LogB: fine", 1, true), "story 18: a normal exit: no previous-session tail")
+    endIt()
+    local near = { path = FS.path, list = { ["saved-crashes"] = { { name = "UECC-Windows-NEW_0000", isDir = true, size = 0, mtime = 4100 } },
+        ["saved-logs"] = FS.list["saved-logs"] } }
+    core, U = session{ fs = near, files = { [BACKUP] = NORMAL, [NEWX] = FILES[NEWX] } }
+    U.click("report")
+    r = reportFile()
+    ok(r and r.text:find("LogB: fine", 1, true), "story 18: a crash written at the end of that session: its tail is included")
+    endIt()
+
+    -- core.fs missing (an older core): the crash and previous sections say so, the rest is written
+    core, U = session{ files = FILES }
+    U.click("report")
+    r = reportFile()
+    ok(r and r.text:find("== Previous session ==\nunavailable: core.fs is missing", 1, true) and r.text:find("== Latest crash ==\nunavailable: core.fs is missing", 1, true),
+        "story 18: no core.fs: those sections say it is unavailable")
+    ok(r and r.text:find("== Installed mods (", 1, true) and r.text:find("READY", 1, true), "story 18: no core.fs: the rest is written")
+    ok(r and r.path:find("NucleusData\\reports\\", 1, true), "story 18: no core.fs: no Desktop path, so NucleusData\\reports")
+    endIt()
+
+    -- core.fs failing: raises, an error reason, a table of the wrong shape
+    for _, o in ipairs({ { raise = true }, { list = { ["saved-crashes"] = "saved folder unknown", ["saved-logs"] = "native part missing" } },
+        { list = { ["saved-crashes"] = { "junk", 5, { name = 7 } }, ["saved-logs"] = { { name = "NuclearNightmare-backup-x.log", mtime = "no" } } } } }) do
+        o.path = FS.path
+        o.list = o.list or FS.list
+        core, U = session{ fs = o, files = FILES }
+        ok(pcall(U.click, "report"), "story 18: a failing core.fs raises nothing")
+        r = reportFile()
+        ok(r and r.text:find("== Installed mods (", 1, true), "story 18: a failing core.fs: the rest is written")
+        endIt()
+    end
+
+    -- hostile content: a huge log with an account name, Steam IDs and addresses, a huge crash message
+    local big = {}
+    for i = 1, 40000 do big[i] = "line " .. i .. " Zoltan 76561198012345678 10.0.0." .. (i % 200) .. " C:\\Users\\Zoltan\\a" end
+    local hostile = {}
+    for k, v in pairs(FILES) do hostile[k] = v end
+    hostile[NEWX] = xml("200", string.rep("M", 900000), string.rep("S\n", 400000))
+    hostile[BACKUP] = table.concat(big, "\n")
+    core, U = session{ fs = FS, files = hostile, ueLog = table.concat(big, "\n") .. "\n" .. string.rep("z", 3000000) }
+    U.click("report")
+    r = reportFile()
+    ok(r and #r.text <= 2 * 1024 * 1024, "story 18: hostile: at most 2 MB", r and #r.text)
+    ok(r and not r.text:lower():find("zoltan", 1, true) and not r.text:find("76561198012345678", 1, true) and not r.text:find("10.0.0.", 1, true), "story 18: hostile: scrubbed")
+    endIt()
 end
 
 io.stdout:write(("main_test: %d passed, %d failed\n"):format(passed, failed))

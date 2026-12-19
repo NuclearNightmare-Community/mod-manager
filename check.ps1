@@ -251,6 +251,10 @@ $expect = @{
         "\[$D\] OK PANELBOUND_KEEP ", "\[$D\] OK PANELBOUND_OPEN ", "!\[$D\] FAIL PANELBOUND"
         "\[$D\] OK BLOCKEDGEAR ", "\[$D\] OK BLOCKED ", "\[$D\] OK CFGCLOSE2 ", "\[$D\] OK CLOSEMAIN ", "\[$D\] OK MENUBACK "
         "\[$D\] OK ENTRYUP2 ", "\[$D\] OK OPEN after the match ", "\[$D\] OK SAME "
+        # v2 story 18: SAVE PROBLEM REPORT (run.ps1 plants a newest crash folder, an older one that is newer on disk and a backup log in the VM copy's _userdir\Saved)
+        "\[$D\] OK REPORTBTN ", "\[$D\] OK REPORTMSG ", "\[$D\] OK REPORTFILE ", "\[$D\] OK REPORTSECT ", "\[$D\] OK REPORTCRASH ", "\[$D\] OK REPORTCRASHPICK "
+        "\[$D\] OK REPORTPREV ", "\[$D\] OK REPORTPRIVACY ", "\[$D\] OK REPORTPROFILE ", "\[$D\] OK REPORTMASK ", "\[$D\] OK REPORTNAMES ", "!\[$D\] FAIL REPORT"
+        "#1|\[$M\] REPORT saved NN-problem-report-\d{8}-\d{6}\.txt where=desktop bytes=\d+\s*$"
         # core story 35: no menu-entry pop-in on the first menu and three returns from a match (a per-frame sampler)
         "\[$D\] OK NOPOPIN menu1 ", "\[$D\] OK NOPOPIN menu2 ", "\[$D\] OK NOPOPIN menu3 ", "\[$D\] OK NOPOPIN menu4 "
         "\[$D\] OK HIDDENFIRST menu2 ", "\[$D\] OK HIDDENFIRST menu3 ", "\[$D\] OK HIDDENFIRST menu4 "

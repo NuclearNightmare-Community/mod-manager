@@ -428,7 +428,7 @@ function F.new()
         return true
     end
     local HINT_KEYS = { a = true, x = true, y = true, lb = true, rb = true, lbrb = true, dpad = true, kb = true }
-    local KB_KEYS = { del = true, shiftdel = true, ctrlf = true, f1 = true, f2 = true }
+    local KB_KEYS = { del = true, shiftdel = true, ctrlf = true, f1 = true, f2 = true, f3 = true }
     local function validHints(items)
         assert(type(items) == "table" and #items <= 8, "hints: items")
         for _, x in ipairs(items) do

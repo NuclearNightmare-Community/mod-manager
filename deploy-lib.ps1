@@ -11,7 +11,7 @@
 
 # The Scripts/ files a deploy installs and a release ships under ue4ss/Mods/<name>/Scripts/ (deploy.ps1 and
 # build.ps1 both use this list).
-$ModScripts = 'main.lua', 'json.lua', 'inventory.lua', 'strings.lua', 'screen.lua', 'status.lua', 'modstxt.lua', 'files.lua', 'state.lua', 'catalog.lua', 'browse.lua', 'rows.lua', 'manager.lua', 'need.lua'
+$ModScripts = 'main.lua', 'json.lua', 'inventory.lua', 'strings.lua', 'screen.lua', 'status.lua', 'modstxt.lua', 'files.lua', 'state.lua', 'catalog.lua', 'browse.lua', 'rows.lua', 'report.lua', 'manager.lua', 'need.lua'
 # v2 story 13: the img/ files a deploy installs and a release ships under ue4ss/Mods/<name>/img/ (our own art: img/draw.ps1).
 $ModImages = 'paused.png', 'custom.png'
 
