@@ -2756,6 +2756,7 @@ local function rvEl(k, part) return childTagged(prop(rvRow(k), "HBox"), "rv.r" .
 local function winEl(win, id) local _, c = screenOf(win) return childTagged(c, id) end
 local function buildUpdate()
     local HC, NU, WM = "HUD Clock", "Nucleus (Mod Core)", "Whistle Emote Mute"
+    local ORPH, BASE = "Mod Manager Orphan", "Mod Manager Base" -- v2 story 19: no catalog row; recorded in installed.txt / not
     local SESSION = scriptDir .. "\\update-session.txt"
     local n = 1
     do
@@ -2969,6 +2970,38 @@ local function buildUpdate()
         end)
         away()
         shot("update-session2")
+        -- v2 story 19: a mod the verified catalog no longer lists. ModManagerOrphan is recorded in core's installed.txt (deploy.ps1
+        -- wrote it): UNINSTALL, from the record; ModManagerBase has no record (hand-installed): no UNINSTALL, the line says why.
+        step("update: the catalog-less rows", function()
+            check(bwRowNamed(ORPH) ~= nil and bwRowNamed(BASE) ~= nil, "UPORPHROWS %s and %s are listed (%s)", ORPH, BASE, table.concat(bwNames(), ", "))
+        end)
+        hoverRow(BASE, function() return bwRowNamed(BASE) end)
+        step("update: the hand-installed row's panel", function()
+            local l = textOf(dpEl("dp.lock"))
+            check(l == "Not installed by Nucleus, so it can't be uninstalled here. Remove its folder yourself." and not shownW(dpAct("dp.un")),
+                "UPHAND %s's panel: %s, no UNINSTALL", BASE, tostring(l))
+        end)
+        shot("update-hand")
+        hoverRow(ORPH, function() return bwRowNamed(ORPH) end)
+        waitFor("the orphan's UNINSTALL", function() return shownW(dpAct("dp.un")) end, 15)
+        step("update: the orphan's panel", function()
+            check(not shownW(dpEl("dp.lock")) or (textOf(dpEl("dp.lock")) or "") == "", "UPORPHNOLINE %s's panel has no reason line (%s)", ORPH, tostring(textOf(dpEl("dp.lock"))))
+        end)
+        shot("update-orphan")
+        clickOn("UNINSTALL (orphan)", function() return dpAct("dp.un") end)
+        waitFor("the uninstall confirm (orphan)", function() return screenOf("uninstall") ~= nil end, 15)
+        settle(2)
+        step("update: the orphan's uninstall confirm", function()
+            local t = textOf(winEl("uninstall", "un.title"))
+            check(t == "Uninstall " .. ORPH .. " 1.0.0?", "UPORPHTITLE the confirm reads %s", tostring(t))
+        end)
+        clickOn("the confirm's UNINSTALL (orphan)", function() return winEl("uninstall", "un.ok") end)
+        waitLogN("[" .. MOD .. "] UNINSTALL done ", 1, "UNINSTALL done (orphan)", 300)
+        settle(2)
+        step("update: the orphan's uninstall staged", function()
+            check((logCount("[" .. MOD .. "] UNINSTALL done outcome=ok ") or 0) == 1, "UPORPHDONE the orphan's uninstall staged ok, from installed.txt (core story 73)")
+            check((logCount("[" .. MOD .. "] UNINSTALL done outcome=not-in-catalog") or 0) == 0, "UPORPHNOTCAT never not-in-catalog")
+        end)
         -- UNINSTALL HUD Clock 0.3.1 (its files from installed.txt, which the helper wrote): core's helper starts and
         -- waits, deleting the old helper copy. The run stops that helper before the game closes and the VM restore puts
         -- the copy back, so the removal is never applied.
@@ -2984,10 +3017,10 @@ local function buildUpdate()
             check(t == "Uninstall HUD Clock 0.3.1?", "UPUNTITLE2 the confirm reads %s", tostring(t))
         end)
         clickOn("the confirm's UNINSTALL", function() return winEl("uninstall", "un.ok") end)
-        waitLogN("[" .. MOD .. "] UNINSTALL done ", 1, "UNINSTALL done (HUD Clock)", 300)
+        waitLogN("[" .. MOD .. "] UNINSTALL done ", 2, "UNINSTALL done (HUD Clock)", 300)
         settle(2)
         step("update: HUD Clock uninstall staged", function()
-            check((logCount("[" .. MOD .. "] UNINSTALL done outcome=ok ") or 0) == 1, "UPUNDONE2 the HUD Clock uninstall staged ok (from installed.txt)")
+            check((logCount("[" .. MOD .. "] UNINSTALL done outcome=ok ") or 0) == 2, "UPUNDONE2 the HUD Clock uninstall staged ok (from installed.txt), after the orphan's")
             local s, why = applyStatus()
             check(s ~= nil and s.staged == "waiting", "UPWAIT2 core's helper started and waits (%s)", s and tostring(s.staged) or tostring(why))
         end)

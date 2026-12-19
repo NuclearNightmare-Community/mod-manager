@@ -88,7 +88,9 @@
   "[HudClock]" line, CATALOG done ok from the network (the live catalog: the fixture's serials are 1, no higher than
   its), no NOTICE shown, no UPDATE or INSTALL, the helper's renamed copy bin\<Core>Restart.<txn>.old still
   there (UPOLDBEFORE), WhistleMute at its old version and off (UPWMKEPT, UPWMLINE, UPWMROW2, no [WhistleMute] line),
-  then "UNINSTALL ask" HUD Clock, "UNINSTALL done outcome=ok ... kept=0" (its files from
+  then (v2 story 19) "UNINSTALL ask" ModManagerOrphan (no catalog row; recorded in installed.txt) and its "UNINSTALL done
+  outcome=ok ... files=1 kept=0" (never not-in-catalog; UPORPHROWS, UPHAND, UPORPHNOLINE, UPORPHTITLE, UPORPHDONE,
+  UPORPHNOTCAT), then "UNINSTALL ask" HUD Clock, "UNINSTALL done outcome=ok ... kept=0" (its files from
   installed.txt) and "APPLY start ok" (a helper starts: only one in apply mode deletes the .old), the driver's UP*
   checks (UPOLD: the .old gone), END result=PASS.
   layout (Mod Manager v2 story 9, reworked by v2 story 13; VM, the update scenario's fixture catalog, two sessions split
@@ -676,11 +678,18 @@ if ($Scenario -eq 'update') {
         "\[$D\] OK UPAPPLIED ", "\[$D\] OK UPCORE ", "\[$D\] OK UPLOADED ", "\[$D\] OK UPJSON ", "\[$D\] OK UPOLDFILE ", "\[$D\] OK UPWMKEPT "
         "\[$D\] OK UPWMLINE ", "\[$D\] OK UPMODSTXT ", "\[$D\] OK UPNONOTICE2 ", "\[$D\] OK UPROW2 ", "\[$D\] OK UPWMROW2 ", "\[$D\] OK UPOLDBEFORE "
         "!\[WhistleMute\] "
+        # v2 story 19 (core story 73): ModManagerOrphan, which no catalog lists, uninstalled from its installed.txt record (never
+        # not-in-catalog); ModManagerBase, with no record, has no UNINSTALL and says why
+        "\[$D\] OK UPORPHROWS ", "\[$D\] OK UPHAND ", "\[$D\] OK UPORPHNOLINE ", "\[$D\] OK UPORPHTITLE "
+        "#1|\[$M\] UNINSTALL ask nuclearnightmare-community\.mod-manager-orphan\s*$"
+        "#1|\[$M\] UNINSTALL done outcome=ok txn=[0-9a-f]{32} files=1 kept=0\s*$"
+        "!\[$M\] UNINSTALL done outcome=not-in-catalog"
+        "\[$D\] OK UPORPHDONE ", "\[$D\] OK UPORPHNOTCAT "
         # the HUD Clock uninstall that starts core's helper (from installed.txt: kept=0), then the .old gone
         "#1|\[$M\] UNINSTALL ask $HC\s*$"
-        "#1|\[$M\] UNINSTALL done outcome=ok txn=[0-9a-f]{32} files=[1-9]\d* kept=0\s*$"
+        "#2|\[$M\] UNINSTALL done outcome=ok txn=[0-9a-f]{32} files=[1-9]\d* kept=0\s*$"
         "!\[$M\] UNINSTALL refuse "
-        "#1|\[$M\] APPLY start ok\s*$"
+        "\[$M\] APPLY start ok\s*$"
         "\[$D\] OK UPUNTITLE2 ", "\[$D\] OK UPUNDONE2 ", "\[$D\] OK UPWAIT2 ", "\[$D\] OK UPOLD "
         "\[$D\] END result=PASS"
         "!\[$M\] RESTART mode="

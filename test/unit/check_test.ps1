@@ -608,6 +608,10 @@ function UpdateSession([int] $n) {
         $l += L $M 'APPLY result applied reason=- path=- attempts=0'
         $l += L $M 'APPLY ack ok'
         foreach ($k in 'UPAPPLIED', 'UPCORE', 'UPLOADED', 'UPJSON', 'UPOLDFILE', 'UPWMKEPT', 'UPWMLINE', 'UPMODSTXT', 'UPNONOTICE2', 'UPOLDBEFORE', 'UPROW2', 'UPWMROW2') { $l += L $D "OK $k x" }
+        foreach ($k in 'UPORPHROWS', 'UPHAND', 'UPORPHNOLINE', 'UPORPHTITLE', 'UPORPHDONE', 'UPORPHNOTCAT') { $l += L $D "OK $k x" }
+        $l += L $M 'UNINSTALL ask nuclearnightmare-community.mod-manager-orphan'
+        $l += L $M 'UNINSTALL stage job=3'
+        $l += L $M "UNINSTALL done outcome=ok txn=$TX files=1 kept=0"
         $l += L $M "UNINSTALL ask $HCID"
         $l += L $M 'UNINSTALL stage job=2'
         $l += L 'Nucleus' "native: catalog: unstage job 2 started ($HCID 0.3.1)"
@@ -625,6 +629,8 @@ $ugood = UpdateLog
 Expect $ugood 'update' 0 'update: passes' 'All checks passed' 'vm'
 Expect (UpdateLog -p2 ($u2 -replace 'OK UPOLD x', 'FAIL UPOLD x')) 'update' 1 'update: the helper''s .old still there fails' 'session 2: .*OK UPOLD ' 'vm'
 Expect (UpdateLog -p2 ($u2 -replace 'kept=0', 'kept=1')) 'update' 1 'update: session 2''s uninstall keeping a file fails' 'session 2: ' 'vm'
+Expect (UpdateLog -p2 ($u2 | Where-Object { $_ -notmatch 'mod-manager-orphan' })) 'update' 1 'update: no orphan uninstall in session 2 fails' 'session 2: ' 'vm'
+Expect (UpdateLog -p2 ($u2 -replace 'UNINSTALL done outcome=ok txn=(\w+) files=1 ', 'UNINSTALL done outcome=not-in-catalog txn=$1 files=1 ')) 'update' 1 'update: the orphan refused as not-in-catalog fails' 'session 2: ' 'vm'
 Expect (UpdateLog -p2 ($u2 | Where-Object { $_ -notmatch 'APPLY start ok' })) 'update' 1 'update: no helper started in session 2 fails' 'session 2: ' 'vm'
 Expect (UpdateLog -tl $itail) 'update' 1 'update: no fixture server fails' 'FIXTURE server' 'vm'
 Expect (UpdateLog -p1 ($u1 | Where-Object { $_ -notmatch 'NOTICE shown' })) 'update' 1 'update: no title notice fails' 'session 1: ' 'vm'

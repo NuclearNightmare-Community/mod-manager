@@ -4,6 +4,11 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+### Added
+
+- UNINSTALL for a mod that left the catalog (Mod Manager v2 story 19; needs Nucleus 0.57.0, core story 73, so `dependsOn` is `>=0.57.0` and `Scripts/need.lua` follows). An installed mod folder with a mod.json id and a version but no row in the verified catalog (a mod the catalog dropped, such as Bunker) used to have no UNINSTALL, because `Catalog.canUninstall` needed a catalog row. It now gets UNINSTALL in the details panel, with the usual confirm, when core's own `NucleusData/installed.txt` has records for its folder (the Mod Manager reads that file once per open, `main.lua` `readRecorded`; core removes only the recorded files whose hash still matches, plus the `mods.txt` line). A mod core did not install (no record: copied in by hand) shows the line "Not installed by Nucleus, so it can't be uninstalled here. Remove its folder yourself." in its panel instead. Nothing is offered while there is no verified catalog (every installed mod would look catalog-less), when `installed.txt` can't be read (no claim either way), for Nucleus, the Mod Manager, a pak-only or id-less row, or on a core without `core.catalog.unstage`. A catalog mod keeps its UNINSTALL as before. For players: a mod that is no longer in the catalog can be uninstalled from the Mod Manager when the Mod Manager's installer put it there; a mod you copied in yourself says to remove its folder.
+- Tests: `catalog_test` (`Catalog.orphanRow`), `manager_test` (the panel: UNINSTALL with a record, the line without, the cases that offer neither), `main_test` (the confirm, `core.catalog.unstage(id, installed version)`, `UNINSTALL done outcome=ok`, no `installed.txt`, a record for another owner), `strings_test`. The `update` scenario's session 2 uninstalls the new fixture `test/ModManagerOrphan` (deployed with a record in `installed.txt`; no catalog lists it) and checks ModManagerBase (hand-installed) shows the line with no UNINSTALL; `check.ps1` and its test follow (UPORPH* and UPHAND checks, two `UNINSTALL done outcome=ok` lines, never `not-in-catalog`).
+
 ## [0.17.1] - 2026-12-18
 
 ### Verified

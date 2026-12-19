@@ -238,26 +238,26 @@ try {
     [IO.File]::WriteAllText($modsTxt, $coreTxt)
     Set-Core '0.52.0'
     $d = Deploy @()
-    Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus 0.52.0 is installed, but ModManager needs >=0.55.0; update Nucleus\.') 'deploy: core 0.52.0 -> refused, naming both versions' $d.Out
-    Set-Core '0.57.0' '0.57.0'
+    Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus 0.52.0 is installed, but ModManager needs >=0.57.0; update Nucleus\.') 'deploy: core 0.52.0 -> refused, naming both versions' $d.Out
+    Set-Core '0.58.0' '0.58.0'
     $d = Deploy @()
-    Ok ($d.Code -eq 1 -and $d.Out -match 'ModManager was made for Nucleus >=0.55.0, which this Nucleus 0.57.0 no longer supports') 'deploy: floor above the need -> refused' $d.Out
-    Set-Core '0.56.0' $null 'other.nucleus'
+    Ok ($d.Code -eq 1 -and $d.Out -match 'ModManager was made for Nucleus >=0.57.0, which this Nucleus 0.58.0 no longer supports') 'deploy: floor above the need -> refused' $d.Out
+    Set-Core '0.57.0' $null 'other.nucleus'
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match "is not Nucleus's manifest") 'deploy: a manifest with another id -> refused' $d.Out
-    Set-Core '0.56.0' $null 'nucleus'
+    Set-Core '0.57.0' $null 'nucleus'
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match "is not Nucleus's manifest") 'deploy: the old bare id nucleus -> refused (no legacy alias)' $d.Out
-    Set-Core '0.56.0' $null 'nuclearnightmare-community.nucleus'
+    Set-Core '0.57.0' $null 'nuclearnightmare-community.nucleus'
     [IO.File]::WriteAllText($modsTxt, "Nucleus : 0`r`n" + $stockTxt)
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus is installed but disabled in mods\.txt') 'deploy: core disabled -> refused' $d.Out
 
     # Good core: installed below Nucleus, above Keybinds.
-    Set-Core '0.56.0'
+    Set-Core '0.57.0'
     [IO.File]::WriteAllText($modsTxt, "ModManager : 1`r`n" + $coreTxt)
     $d = Deploy @()
-    Ok ($d.Code -eq 0) 'deploy: core 0.56.0 -> installed' $d.Out
+    Ok ($d.Code -eq 0) 'deploy: core 0.57.0 -> installed' $d.Out
     Eq (Txt) ("Nucleus : 1`r`nModManager : 1`r`n" + $stockTxt) 'deploy: ModManager below Nucleus, above Keybinds'
     $files = @(Get-ChildItem (Join-Path $mods 'ModManager') -Recurse -File | ForEach-Object { $_.FullName.Substring((Join-Path $mods 'ModManager').Length + 1) } | Sort-Object)
     Eq ($files -join ',') ((@('mod.json') + @($ModScripts | ForEach-Object { "Scripts\$_" }) + @($ModImages | ForEach-Object { "img\$_" }) | Sort-Object) -join ',') 'deploy: exactly the Mod Manager files (v2 story 13: and img/)'
@@ -390,7 +390,12 @@ try {
             Ok ((@($tpl.keys.role) -join ',') -eq 'release,backup,revoke' -and -not ($tpl.PSObject.Properties.Name -contains 'proxy')) 'deploy -Scenario update: the template has the three keys, no proxy'
             Ok (@(Get-ChildItem $fx -Recurse -File | Where-Object { $_.Extension -eq '.key' }).Count -eq 0) 'deploy -Scenario update: no secret key left in the stage'
             Ok ((Test-Path (Join-Path $mods 'HudClock\Scripts\old-0.3.0.txt')) -and (Get-Content (Join-Path $mods 'HudClock\mod.json') -Raw) -match '"version": "0\.3\.0"' -and (Test-Path (Join-Path $mods 'WhistleMute\Scripts\main.lua'))) 'deploy -Scenario update: HudClock 0.3.0 (with its old-only file) and WhistleMute installed'
-            Ok ((Txt) -match "HudClock : 1`r`n" -and (Txt) -match "WhistleMute : 0`r`n" -and (Txt).IndexOf('WhistleMute : 0') -lt (Txt).IndexOf('Keybinds : 1') -and (Txt).IndexOf('HudClock : 1') -lt (Txt).IndexOf('Keybinds : 1') -and -not (Test-Path (Join-Path $win64 'ue4ss\NucleusData\installed.txt'))) 'deploy -Scenario update: their mods.txt lines above Keybinds (v2 story 13: WhistleMute off), no installed.txt' (Txt)
+            Ok ((Txt) -match "HudClock : 1`r`n" -and (Txt) -match "WhistleMute : 0`r`n" -and (Txt).IndexOf('WhistleMute : 0') -lt (Txt).IndexOf('Keybinds : 1') -and (Txt).IndexOf('HudClock : 1') -lt (Txt).IndexOf('Keybinds : 1') -and -not (Txt).Contains('ModManagerOrphan')) 'deploy -Scenario update: their mods.txt lines above Keybinds (v2 story 13: WhistleMute off), the orphan fixture not in mods.txt' (Txt)
+            # v2 story 19: ModManagerOrphan is laid out and recorded alone in installed.txt (header, one record per file with its SHA-256)
+            $it = Join-Path $win64 'ue4ss\NucleusData\installed.txt'
+            $orphJson = Join-Path $mods 'ModManagerOrphan\mod.json'
+            $itLines = if (Test-Path $it) { @(Get-Content $it) } else { @() }
+            Ok ((Test-Path $orphJson) -and $itLines.Count -eq 2 -and $itLines[0] -eq "nucleus-installed`t1" -and $itLines[1] -eq ("ModManagerOrphan`t" + (Get-FileHash $orphJson -Algorithm SHA256).Hash.ToLowerInvariant() + "`tNuclearNightmare\Binaries\Win64\ue4ss\Mods\ModManagerOrphan\mod.json")) 'deploy -Scenario update: ModManagerOrphan recorded in installed.txt' ($itLines -join '|')
             # v2 story 9: -Scenario layout deploys the same (the update fixture), with its own scenario.txt
             Remove-Item (Join-Path $mods 'HudClock'), (Join-Path $mods 'WhistleMute') -Recurse -Force
             [IO.File]::WriteAllText($modsTxt, ((Txt) -replace "(HudClock|WhistleMute) : [01]`r`n", ''))

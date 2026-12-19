@@ -270,6 +270,25 @@ local function start(core)
         if not fs then warnOnce("fs", "the game folder could not be read (%s); the list is empty", tostring(paths)) return nil end
         return fs, paths
     end
+    -- v2 story 19: the owners core's installed.txt has records for ({ [<lower-case folder>] = true }), or nil when the file
+    -- can't be read (a missing file is an empty set: nothing was installed by the installer). Core removes a mod it has
+    -- no catalog entry for only from these records.
+    local function readRecorded(fs, paths)
+        if not (fs and paths and type(paths.mods) == "string") then return nil end
+        local dir = paths.mods:gsub("[\\/][^\\/]*$", "")
+        local path = dir .. "\\" .. CORE .. "Data\\installed.txt"
+        local okE, there = pcall(fs.exists, path)
+        if not okE then return nil end
+        local out = {}
+        if not there then return out end
+        local okR, text = pcall(fs.readFile, path, 4194304)
+        if not okR or type(text) ~= "string" then return nil end
+        for line in text:gmatch("[^\r\n]+") do
+            local owner = line:match("^([^\t]+)\t%x+\t")
+            if owner and #owner <= 128 then out[owner:lower()] = true end
+        end
+        return out
+    end
     local function scan(fs, paths)
         if not fs then fs, paths = gameFs() end
         if not fs then return { rows = {}, total = 0, warns = {} } end
@@ -518,6 +537,7 @@ local function start(core)
             end
         end
         computeStatus(result.rows)
+        session.recorded = readRecorded(fs, paths) -- v2 story 19
         return result, fs, paths
     end
 
@@ -528,7 +548,7 @@ local function start(core)
         return { inv = inv or view.data or {}, cat = cat and cat.rows or {}, rev = cat and cat.revRows or {}, state = cat and cat.state or "none",
             outcome = cat and cat.outcome, buildKnown = cat ~= nil and cat.build ~= nil, indexIssued = d and d.indexIssued,
             revokedIssued = d and d.revokedIssued, now = os.time(), pending = ins and ins.staged or {}, catalog = catalogApi ~= nil,
-            canUninstall = catalogApi ~= nil and type(catalogApi.unstage) == "function", images = iconsOn, iconReady = icons and icons.ready or {},
+            canUninstall = catalogApi ~= nil and type(catalogApi.unstage) == "function", recorded = session.recorded, images = iconsOn, iconReady = icons and icons.ready or {},
             pauseOn = pz.api ~= nil, isPaused = pz.paused, paused = pz.set } -- v2 story 11
     end
 
@@ -1424,6 +1444,14 @@ local function start(core)
         -- v2 story 6: a revoked package the index dropped (an orphan: UNINSTALL only), or the last verified catalog's
         -- revoked row after a refresh that failed
         for _, r in ipairs(cat.revRows or {}) do if r.id == id then return r end end
+        -- v2 story 19: an installed mod folder the verified catalog does not list (UNINSTALL from core's installed.txt)
+        if cat.state == "ok" or cat.state == "copy" then
+            for _, inv in ipairs(view.data or {}) do
+                if inv.id == id and session.recorded and type(inv.folder) == "string" and session.recorded[inv.folder:lower()] then
+                    return Catalog.orphanRow(inv)
+                end
+            end
+        end
         return nil
     end
     local TAG = { install = "INSTALL", update = "UPDATE", uninstall = "UNINSTALL" }
