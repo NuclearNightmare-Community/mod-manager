@@ -216,6 +216,72 @@ function Add-FilesLine([string] $kept, [string] $line) {
     if (Test-Path $kept) { Add-Content -LiteralPath $kept -Value $line }
 }
 
+# ---------------------------------------------------------------- v2 story 18: the problem report's fixtures (VM, screen)
+# The screen scenario's SAVE PROBLEM REPORT case needs a crash folder and a previous session's log in the VM copy's own
+# _userdir\Saved (never the real game's Saved): a newest crash (the greater TimeOfCrash), an older one that is newer on
+# disk (so the choice by TimeOfCrash is what the run proves), and a backup log without the engine's exit line holding the
+# VM account name in a path, a Steam ID, an address and a lobby name. Every folder and file is new and its path recorded in
+# $script:planted; Remove-ReportPlant removes exactly those after the run. Names are unique per run (a time stamp).
+$script:planted = @()
+function Add-ReportPlant($copy, $session, $p) {
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $user = Get-NNBUser
+    $made = Invoke-NNB -Session $session -ArgumentList $p.UserDir, $stamp, $user -ScriptBlock {
+        param($userDir, $stamp, $user)
+        $ErrorActionPreference = 'Stop'
+        $saved = Join-Path $userDir 'Saved'
+        $crashes = Join-Path $saved 'Crashes'
+        $logs = Join-Path $saved 'Logs'
+        New-Item -ItemType Directory -Force $crashes, $logs | Out-Null
+        $enc = New-Object Text.UTF8Encoding($false)
+        $ticks = (Get-Date).ToUniversalTime().Ticks
+        function Xml($ticks, $msg, $frame) {
+            "<?xml version=`"1.0`" encoding=`"UTF-8`"?>`n<FGenericCrashContext>`n`t<RuntimeProperties>`n`t`t<ErrorMessage>$msg</ErrorMessage>`n" +
+            "`t`t<CallStack>NuclearNightmare_Win64_Shipping</CallStack>`n`t`t<PCallStack>`n$frame`n</PCallStack>`n`t`t<TimeOfCrash>$ticks</TimeOfCrash>`n`t</RuntimeProperties>`n</FGenericCrashContext>`n"
+        }
+        $paths = @()
+        $newest = Join-Path $crashes "UECC-Windows-NNPLANT${stamp}A_0000"
+        New-Item -ItemType Directory $newest | Out-Null
+        [IO.File]::WriteAllText((Join-Path $newest 'CrashContext.runtime-xml'),
+            (Xml $ticks "NNPLANT-CRASH-MESSAGE failed in C:\Users\$user\Source\x.cpp" "NNPLANT-CRASH-FRAME NuclearNightmare-Win64-Shipping 0x00007ff691190000 + 2ed399c"), $enc)
+        $paths += $newest
+        Start-Sleep -Milliseconds 1100
+        $older = Join-Path $crashes "UECC-Windows-NNPLANT${stamp}B_0000"   # written last: the newer folder on disk, the earlier TimeOfCrash
+        New-Item -ItemType Directory $older | Out-Null
+        [IO.File]::WriteAllText((Join-Path $older 'CrashContext.runtime-xml'),
+            (Xml ($ticks - 36000000000) "NNPLANT-OLDER-CRASH message" "NNPLANT-OLDER-CRASH frame"), $enc)
+        $paths += $older
+        $backup = Join-Path $logs ("NuclearNightmare-backup-" + (Get-Date).ToString('yyyy.MM.dd-HH.mm.ss') + ".log")
+        $lines = @('[2026.12.19-01.00.00:000][  0]LogInit: NNPLANT-PREVIOUS-SESSION start',
+            "[2026.12.19-01.00.01:000][  1]LogTemp: opened C:\Users\$user\AppData\Local\x from 203.0.113.77:7777 for 76561198099999999",
+            '[2026.12.19-01.00.02:000][  2]LogTemp: [Lobby] PlantedPlayer has joined the crew...',
+            '[2026.12.19-01.00.03:000][  3]LogTemp: NNPLANT-PREVIOUS-SESSION last line before the crash')
+        [IO.File]::WriteAllText($backup, (($lines -join "`r`n") + "`r`n"), $enc)
+        $paths += $backup
+        $paths
+    }
+    $script:planted += @($made)
+    Write-Host "Report fixtures planted in VM copy ${copy}: $((@($made) | ForEach-Object { Split-Path $_ -Leaf }) -join ', ')"
+}
+function Remove-ReportPlant {
+    if (-not $script:planted) { return }
+    $list = @($script:planted)
+    $script:planted = @()
+    try {
+        $s = New-NNBSession
+        try {
+            Invoke-NNB -Session $s -ArgumentList (, $list) -ScriptBlock {
+                param($paths)
+                foreach ($path in $paths) {
+                    # only what this run planted: under a copy's _userdir\Saved, named NNPLANT or a backup log of this run
+                    if ($path -like '*\_userdir\Saved\*' -and $path -notmatch '\.\.' -and (Test-Path -LiteralPath $path)) { Remove-Item -LiteralPath $path -Recurse -Force }
+                }
+            }
+            Write-Host "Report fixtures removed from the VM copy ($($list.Count))."
+        } finally { Remove-PSSession $s }
+    } catch { Write-Host "run.ps1: could not remove the planted report fixtures ($($_.Exception.Message)); they are under the VM copy's _userdir\Saved: $($list -join '; ')" }
+}
+
 if ($Target -eq 'vm') {
     . (Join-Path $root 'tools\vm\vm-sp.ps1')
     Assert-NNBSpScenario -Scenario $Scenario -HostOnly @()
@@ -283,6 +349,8 @@ if ($Target -eq 'vm') {
     }
     try {
         $bypass = if ($PreflightBypass) { @{ PreflightBypass = $PreflightBypass } } else { @{} }
+        # v2 story 18: the screen scenario's report fixtures, planted right after the stage is published
+        if ($Scenario -eq 'screen') { $bypass.AfterPublish = { param($copy, $session, $p) Add-ReportPlant $copy $session $p } }
         $run = Invoke-NNBSpRun -Instance $inst -TestMod $driver -Mods $runMods -Paks $runPaks -BasePaks $runBasePaks @bypass -FileState `
             -EndPattern $endRx -TimeoutSec (Get-NNBSpTimeout $hostTimeout $TimeoutSec) -LogOut $kept @relaunch -Prepare {
                 param($stage)
@@ -293,7 +361,7 @@ if ($Target -eq 'vm') {
                 Set-DeployTarget $stage
                 Deploy-Scenario
             }
-    } catch { if ("$($_.Exception.Message)".StartsWith('refused: ')) { Write-Host $_.Exception.Message; exit 1 }; throw }
+    } catch { if ("$($_.Exception.Message)".StartsWith('refused: ')) { Write-Host $_.Exception.Message; exit 1 }; throw } finally { Remove-ReportPlant }
     $code = 0
     if ($run.Log) {
         Add-FilesLine $kept "[run.ps1] RUN $($run.Result)"

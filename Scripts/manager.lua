@@ -33,7 +33,7 @@
 -- as=<icon|letter> and ICON failed <id> <reason>, only on change and for at most MAX_ICON_LOGS ids.
 -- Callbacks the caller sets (each runs after core's hook, through defer): onInstall(id) (INSTALL or UPDATE),
 -- onUpdateAll(ids) (UPDATE ALL), onUninstall(id), onConfigure(invKey), onToggle(invKey), onForget(invKey) (FORGET MY ANSWER, story 58), onRevoked(id) (DETAILS on a
--- revoked row: the revoked window), onRefresh(), onQuit(), onRestart(), onPause() (PAUSE MODS), onEnable() (RESUME
+-- revoked row: the revoked window), onRefresh(), onReport() (v2 story 18: SAVE PROBLEM REPORT, X, F3), onQuit(), onRestart(), onPause() (PAUSE MODS), onEnable() (RESUME
 -- MODS), onBeforeTab(tab) -> data | nil (before a switch fills), onTab(tab) (after it), onFilled(tab, shown, matched,
 -- total, all) (after every fill), onDetails(item, lines) (DETAILS showed the panel); defer(what, fn); after(ms, what, fn)
 -- (v2 story 12: fn about ms later; defer when unset); log(fmt, ...) (INFO lines); warn(fmt, ...) (one WARN line: v2
@@ -245,7 +245,7 @@ Manager._weight = weight
 -- The panel's lines cut to a budget of n text lines (a wrapped text counts its lines; the always-on line counts too):
 -- SOURCE first, then the
 -- description down to 2 lines, then the status lines down to 1, then CATEGORY, then the needs down to 1 (with AND n
--- MORE), then WHO NEEDS IT, then the rest of the description. l as panelLines'; changed in place and returned.
+-- MORE), then the hand-installed line (lockHand), then WHO NEEDS IT, then the rest of the description. l as panelLines'; changed in place and returned.
 function Manager.panelBudget(l, n)
     local function count()
         local c = #l.desc + (#l.needs == 0 and 1 or 0) -- NEEDS NOTHING ELSE (a need's row holds the caption)
@@ -265,6 +265,8 @@ function Manager.panelBudget(l, n)
         table.remove(l.needs)
         l.more = true
     end
+    -- v2 story 18: the hand-installed line (story 19) goes before WHO NEEDS IT: a mod with three needs lost WHO NEEDS IT to it
+    if count() > n and l.lockHand then l.lock = nil end
     if count() > n then l.who = nil end
     while count() > n and #l.desc > 0 do table.remove(l.desc) end -- the rest of the description last
     return l
@@ -419,14 +421,16 @@ function Manager:build()
     self.footRow = foot
     local function fb(id, key, fn) return { id = id, label = self:str(key), place = { row = foot }, onClick = function() later(self, self:str(key), fn) end } end
     self.refreshSpec = fb("refresh", "refresh", function() if self.onRefresh then self.onRefresh() end end)
+    self.reportSpec = fb("report", "saveReport", function() if self.onReport then self.onReport() end end) -- v2 story 18
     self.pauseSpec = fb("pause", "pauseMods", function() if self.onPause then self.onPause() end end) -- v2 story 11 / 13
     self.restartSpec = fb("restart", "restart", function() if self.onRestart then self.onRestart() end end)
     self.quitSpec = fb("quit", "quit", function() if self.onQuit then self.onQuit() end end)
     self.refreshBtn = ui.button.create(self.refreshSpec)
+    self.reportBtn = ui.button.create(self.reportSpec)
     self.pauseBtn = ui.button.create(self.pauseSpec)
     self.restartBtn = ui.button.create(self.restartSpec)
     self.quitBtn = ui.button.create(self.quitSpec)
-    self.vis.refresh, self.vis.pause, self.vis.restart, self.vis.quit, self.vis.foot = true, true, true, true, true
+    self.vis.refresh, self.vis.report, self.vis.pause, self.vis.restart, self.vis.quit, self.vis.foot = true, true, true, true, true, true
     -- core's key-hint bar at the card's bottom edge (B BACK at its right; no BACK button of core's own)
     self.hintSig = nil
     self.hints = ui.hints.create{ id = "hints", place = { screen = win }, items = self:hintItems(), back = true }
@@ -1106,7 +1110,8 @@ function Manager:panelLines(it)
         if i > Manager.STATUS_LINES then break end
         l.st[i] = s
     end
-    l.lock = self:alwaysLine(it) or self:handLine(it)
+    l.lock = self:alwaysLine(it)
+    if not l.lock then l.lock = self:handLine(it); l.lockHand = l.lock ~= nil end
     -- game update V8.3.6 story 4: why DETAILS on a row with nothing to install has nothing to install
     local why = it.cat and not it.cat.offered and it.cat.why
     if why and not l.lock and (why == "block" or why == "dep" or why == "revoked" or why == "build") then
@@ -1312,7 +1317,18 @@ function Manager:hintItems()
     items[#items + 1] = { key = "kb", kb = "f1", label = self:str("fullText"), disabled = it == nil,
         onClick = function() later(self, "F1", function() if self:isOpen() then self:fullText() end end) end }
     items[#items + 1] = { key = "lbrb", label = self:str("tabs") }
+    -- v2 story 18: the pad's X and F3 save the problem report (main.lua binds F3; core has no F3 action)
+    items[#items + 1] = { key = "x", kb = "f3", label = self:str("reportHint"),
+        onClick = function() later(self, "F3", function() if self:isOpen() then self:saveReport() end end) end }
     return items
+end
+
+-- v2 story 18: SAVE PROBLEM REPORT (the footer button, the pad's X, F3): main.lua writes the file and shows where.
+-- Nothing when the window is closed or main.lua gave no onReport.
+function Manager:saveReport()
+    if not self:isOpen() or type(self.onReport) ~= "function" then return false end
+    self.onReport()
+    return true
 end
 
 -- UI design system story 38: F1 / FULL TEXT: the focused (else the shown) mod's whole description in core's confirm dialog
@@ -1350,8 +1366,9 @@ function Manager:applyFooter()
     self:show("button", "quit", self.quitBtn, pend)
     self:show("button", "restart", self.restartBtn, rs)
     self:show("button", "refresh", self.refreshBtn, rf)
+    self:show("button", "report", self.reportBtn, true) -- v2 story 18: on every tab
     self:show("button", "pause", self.pauseBtn, pz)
-    self:show("row", "foot", self.footRow, pend or rf or pz)
+    self:show("row", "foot", self.footRow, true)
     -- the message line always takes its space: the message, else the pending text, else story 4's status line, else
     -- its age line (BROWSE), else blank
     local text = self.message or (pend and self:str("banner")) or self.statusLine or self.ageText or " "
@@ -1554,6 +1571,7 @@ function Manager:relabel()
         local spec = self[k .. "Spec"]
         if spec.label ~= self:str(k) then spec.label = self:str(k); ui.button.create(spec) end
     end
+    if self.reportSpec.label ~= self:str("saveReport") then self.reportSpec.label = self:str("saveReport"); ui.button.create(self.reportSpec) end
     if self.pauseSpec.label ~= self:str("pauseMods") then self.pauseSpec.label = self:str("pauseMods"); ui.button.create(self.pauseSpec) end
     -- the panel's title block is the open's (screen.open's title and eyebrow); the notice's text and action here
     if self.pzSpec.text ~= self:str("pausedBanner") or self.pzSpec.action.label ~= self:str("resumeMods") then
@@ -1569,6 +1587,7 @@ function Manager:actions()
         -- UI design system story 39: the keyboard map (Ctrl+F, F1); the printable X and Y are no keys any more
         search = search,
         fulltext = function() later(self, "F1", function() if self:isOpen() then self:fullText() end end) end,
+        x = function() later(self, "X", function() if self:isOpen() then self:saveReport() end end) end, -- v2 story 18
     }
 end
 

@@ -2015,6 +2015,47 @@ local function buildScreen()
         check(textOf(mainEl("msg")) == BANNER, "BANNER the message line reads %s", tostring(textOf(mainEl("msg"))))
     end)
     shot("mm-reopen")
+    -- 9b. v2 story 18: SAVE PROBLEM REPORT. run.ps1 planted (in the VM copy's _userdir\Saved) a newest crash folder with a
+    -- message and a stack, an older one that is newer on disk (it must lose by TimeOfCrash) and a backup log with no exit
+    -- line holding the account name in a path, a Steam ID, an address and a lobby name. The click writes the file, the
+    -- message line names it; the file is read back and checked, then removed (it is on the VM's Desktop).
+    do
+        local RP = {}
+        clickOn("SAVE PROBLEM REPORT", function() return footEl("report") end)
+        step("REPORT: the button and the message", function()
+            check(shownW(footEl("report")), "REPORTBTN the footer shows SAVE PROBLEM REPORT")
+            local msg = textOf(mainEl("msg")) or ""
+            RP.path = msg:match("^Drag this file into Discord: (.+)$")
+            -- the path is shown with the profile folder as %USERPROFILE% (it fits the message line); the driver expands it
+            local prof = os.getenv("USERPROFILE")
+            if RP.path and prof then RP.path = RP.path:gsub("^%%USERPROFILE%%", (prof:gsub("%%", "%%%%"))) end
+            check(RP.path ~= nil, "REPORTMSG the message line shows the Discord hint and the path (%s)", msg)
+        end)
+        step("REPORT: the file", function()
+            local f = RP.path and io.open(RP.path, "rb")
+            local text = f and f:read("a") or ""
+            if f then f:close() end
+            check(#text > 0 and #text <= 2 * 1024 * 1024, "REPORTFILE the file exists and is within 2 MB (%d bytes)", #text)
+            local missing = {}
+            for _, h in ipairs({ "PRIVACY", "== Game ==", "== Nucleus ==", "== Installed mods (", "== UE4SS.log", "== Previous session ==",
+                "== Latest crash ==", "== End of report ==" }) do
+                if not text:find(h, 1, true) then missing[#missing + 1] = h end
+            end
+            check(#missing == 0, "REPORTSECT every section is in it (missing: %s)", table.concat(missing, ","))
+            check(text:find("NNPLANT-CRASH-MESSAGE", 1, true) ~= nil and text:find("NNPLANT-CRASH-FRAME", 1, true) ~= nil,
+                "REPORTCRASH the planted newest crash's message and call stack are in it")
+            check(text:find("NNPLANT-OLDER-CRASH", 1, true) == nil, "REPORTCRASHPICK the crash with the earlier TimeOfCrash (newer on disk) is not in it")
+            check(text:find("NNPLANT-PREVIOUS-SESSION", 1, true) ~= nil, "REPORTPREV the planted backup log's tail is in it")
+            local user = os.getenv("USERNAME") or ""
+            check(#user >= 3 and text:lower():find(user:lower(), 1, true) == nil, "REPORTPRIVACY the account name (%d characters) appears nowhere in it", #user)
+            check(text:find("%USERPROFILE%", 1, true) ~= nil, "REPORTPROFILE the profile path is shown as %%USERPROFILE%%")
+            check(text:find("[steamid]", 1, true) ~= nil and text:find("7656119", 1, true) == nil and text:find("[ip]", 1, true) ~= nil
+                and text:find("203.0.113.", 1, true) == nil, "REPORTMASK the planted Steam ID and address are masked")
+            check(text:find("PlantedPlayer", 1, true) == nil and text:find("player1", 1, true) ~= nil, "REPORTNAMES the planted lobby name is player1")
+            if RP.path then os.remove(RP.path) end
+        end)
+        shot("mm-report")
+    end
     -- 10. END, then QUIT GAME: the game closes itself (run.ps1 waits for that; check.ps1 wants [ModManager] QUIT after
     -- END result=PASS and no crash). Nothing runs after this step.
     step("end and quit", function()

@@ -87,6 +87,7 @@ local Mt = require("modstxt")
 local Files = require("files")
 local State = require("state")
 local Catalog = require("catalog")
+local Report = require("report") -- v2 story 18: the problem report
 local Browse = require("browse") -- v2 story 9: the install and uninstall confirm windows
 local Manager = require("manager")
 
@@ -1406,6 +1407,216 @@ local function start(core)
         if tab == "browse" then log.info("BROWSE open shown=%d total=%d state=%s", mgr.matched, #cat.rows, stateLog()) end
     end
     mgr.onRefresh = function() startRefresh() end
+
+    -- v2 story 18 (finishes story 15): SAVE PROBLEM REPORT (the footer button, the pad's X, F3). One scrubbed plain-text file
+    -- for Discord: this machine's facts and the tails of the logs, written to the Desktop (core.fs.path("desktop"); else
+    -- NucleusData/reports, else NucleusData: Lua can't create a folder, so reports/ is used only when it exists). The
+    -- pure builder is report.lua; this part reads the files. Every core.fs call is pcall'd and a missing core.fs or any
+    -- failure only turns that section into "unavailable: <why>". Nothing read from a file becomes a path or code: a crash
+    -- folder's name must pass a name check first, and the folders come from core.fs, never from Lua.
+    local MAX_XML = 1048576
+    local MAX_CRASHES = 8
+    local MAX_MOD_JSON = 65536
+    local function why1(v) return Screen.clean(tostring(v or "?"):match("^[^\n]*") or "?", 96) end
+    local function readEnd(path, maxBytes)
+        local f = io.open(path, "rb")
+        if not f then return nil, "cannot open it" end
+        local okR, text = pcall(function()
+            local size = f:seek("end")
+            if math.type(size) ~= "integer" then return nil end
+            -- one byte more than wanted when the file is longer: Report.tail then drops the partial first line (and marks the cut)
+            local from = math.max(0, size - maxBytes - 1)
+            f:seek("set", from)
+            return f:read(size - from) or ""
+        end)
+        pcall(f.close, f)
+        if not okR or type(text) ~= "string" then return nil, "cannot read it" end
+        return text
+    end
+    local function readStart(path, maxBytes)
+        local f = io.open(path, "rb")
+        if not f then return nil, "cannot open it" end
+        local okR, text = pcall(function() return f:read(maxBytes) or "" end)
+        pcall(f.close, f)
+        if not okR or type(text) ~= "string" then return nil, "cannot read it" end
+        return text
+    end
+    -- written through the adapter's writeFile (flushed and closed), like every other write of this mod
+    local function writeText(fs, path, text)
+        if not (fs and type(fs.writeFile) == "function") then return nil, "the game folder could not be read" end
+        local okW, res = pcall(fs.writeFile, path, text)
+        if not (okW and res == true) then return nil, "cannot write the file" end
+        return true
+    end
+    local function envOf(name)
+        local okE, v = pcall(os.getenv, name)
+        return okE and type(v) == "string" and v ~= "" and v or nil
+    end
+    local function coreFs()
+        local f = core.fs
+        if type(f) == "table" and type(f.list) == "function" and type(f.path) == "function" then return f end
+        return nil
+    end
+    local function fsList(cf, kind)
+        local okL, list, why = pcall(cf.list, kind)
+        if not okL then return nil, "error: " .. why1(list) end
+        if type(list) ~= "table" then return nil, why1(why) end
+        return list
+    end
+    local function fsPath(cf, kind)
+        local okP, p, why = pcall(cf.path, kind)
+        if not okP then return nil, "error: " .. why1(p) end
+        if type(p) ~= "string" then return nil, why1(why) end
+        return p
+    end
+    local function safeName(n) return type(n) == "string" and #n >= 1 and #n <= 128 and n:match("^[%w%._%-]+$") ~= nil and n ~= "." and n ~= ".." end
+    local function newest(list, want)
+        local out = {}
+        for _, e in ipairs(list) do
+            if type(e) == "table" and want(e) and safeName(e.name) and math.type(e.mtime) == "integer" then out[#out + 1] = e end
+        end
+        table.sort(out, function(a, b) if a.mtime ~= b.mtime then return a.mtime > b.mtime end return a.name < b.name end)
+        return out
+    end
+
+    local function gatherReport(fs, paths)
+        local run = session.running or {} -- nil-safe: runningGame is only read at an open
+        local inp = { time = os.date("%Y-%m-%d %H:%M:%S"),
+            identity = { user = envOf("USERNAME"), profile = envOf("USERPROFILE"), computer = envOf("COMPUTERNAME") },
+            game = { version = run.version, build = run.build }, ue4ss = nil, mods = {} }
+        local ueDir = paths and parentOf(paths.mods)
+        -- the installed mods and Nucleus's view, from the last scan
+        local nuc
+        for _, r in ipairs(view.data or {}) do
+            inp.mods[#inp.mods + 1] = { id = r.id or (r.folder and r.name) or ("pak:" .. tostring(r.key)), name = r.name, version = r.version,
+                state = r.state, map = r.map ~= nil }
+            if r.folder and r.key == Inv.CORE_FOLDER:lower() then nuc = r end
+        end
+        local function at(v, b) return fmt("gameAt", Screen.clean(v or "-", 64), Screen.clean(b or "-", 64)) end
+        if nuc then
+            local dev
+            if fs and paths then
+                local okR, text = pcall(fs.readFile, paths.mods .. "\\" .. nuc.folder .. "\\mod.json", MAX_MOD_JSON)
+                if okR and type(text) == "string" then dev = text:match('"devBuild"%s*:%s*([%w%.%-"]+)') end
+            end
+            inp.nucleus = { coreVersion = type(core.version) == "string" and core.version or nil, version = nuc.version, devBuild = dev and dev:gsub('"', "") or nil,
+                madeFor = at(nuc.gameVersion, nuc.gameBuild), running = at(run.version, run.build),
+                otherBuild = Status.differs(nuc, run) == true, unverified = nuc.gameUnverified and "allow" or "absent" }
+        else
+            inp.nucleus = { missing = true }
+        end
+        -- UE4SS: its version from the head of its log, and the tail of the current session's log
+        if ueDir then
+            local head = readStart(ueDir .. "\\UE4SS.log", 8192)
+            inp.ue4ss = head and head:match("UE4SS %- (v[^\r\n]+)") or nil
+            local text, why = readEnd(ueDir .. "\\UE4SS.log", Report.CAP_LOG)
+            inp.ue4ssLog = text and { text = text } or { why = why or "not read" }
+        else
+            inp.ue4ssLog = { why = "the game folder could not be read" }
+        end
+        -- the previous session and the newest crash: core.fs
+        local cf = coreFs()
+        if not cf then
+            local why = "core.fs is missing (an older Nucleus)"
+            inp.previous, inp.crash = { why = why }, { why = why }
+            return inp, nil
+        end
+        local crashPick
+        local crashes, cwhy = fsList(cf, "saved-crashes")
+        local cdir = crashes and fsPath(cf, "saved-crashes")
+        if not crashes or not cdir then
+            inp.crash = { why = "cannot list the crash folders (" .. (cwhy or "no path") .. ")" }
+        else
+            local cands = {}
+            local dirs = newest(crashes, function(x) return x.isDir == true end)
+            for i, e in ipairs(dirs) do
+                if i > MAX_CRASHES then break end
+                local xml = readStart(cdir .. "\\" .. e.name .. "\\CrashContext.runtime-xml", MAX_XML)
+                if xml then cands[#cands + 1] = { name = e.name, mtime = e.mtime, xml = xml } end
+            end
+            crashPick = Report.pickCrash(cands)
+            inp.crash = crashPick and { name = crashPick.name, message = crashPick.message, stack = crashPick.stack }
+                or (#dirs > 0 and { why = "crash folders found, none readable" } or {})
+        end
+        local logs, lwhy = fsList(cf, "saved-logs")
+        local ldir = logs and fsPath(cf, "saved-logs")
+        if not logs or not ldir then
+            inp.previous = { why = "cannot list the log folder (" .. (lwhy or "no path") .. ")" }
+        else
+            local backups = newest(logs, function(x) return x.isDir ~= true and x.name:match("^NuclearNightmare%-backup%-[%w%.%-]+%.log$") ~= nil end)
+            local b = backups[1]
+            if not b then
+                inp.previous = {}
+            else
+                local text, why = readEnd(ldir .. "\\" .. b.name, Report.CAP_LOG)
+                if not text then
+                    inp.previous = { why = "cannot read " .. b.name .. " (" .. (why or "?") .. ")" }
+                else
+                    -- only when that session crashed or ended abnormally: no exit line in its log, or a crash written then
+                    local near = crashPick and math.type(crashPick.mtime) == "integer" and math.abs(crashPick.mtime - b.mtime) <= 300
+                    inp.previous = { included = Report.endedAbnormally(text) or near == true, name = b.name, text = text }
+                end
+            end
+        end
+        return inp, cf
+    end
+
+    local saving = false -- a second press (or F3) while a save runs does nothing
+    local function saveReportOnce()
+        local fs, paths = gameFs()
+        local okG, got = pcall(runningGame, fs, paths)
+        session.running = (session.running and session.running.version and session.running) or (okG and type(got) == "table" and got) or {}
+        local inp, cf = gatherReport(fs, paths)
+        local text = Report.build(inp)
+        local name = Report.fileName(os.date("%Y%m%d-%H%M%S"))
+        local dirs = {}
+        local okD, desk = pcall(function() return cf and fsPath(cf, "desktop") end)
+        if okD and desk then dirs[#dirs + 1] = { desk, "desktop" } end
+        local ueDir = paths and parentOf(paths.mods)
+        if ueDir then
+            dirs[#dirs + 1] = { ueDir .. "\\" .. CORE .. "Data\\reports", "reports" }
+            dirs[#dirs + 1] = { ueDir .. "\\" .. CORE .. "Data", "data" }
+        end
+        local lastWhy = "no folder to write to"
+        for _, d in ipairs(dirs) do
+            local base = d[1]:gsub("[\\/]+$", "") .. "\\"
+            -- two saves in one second never overwrite each other: -2, -3 ... before the extension
+            local file = name
+            for n = 2, 50 do
+                if not (fs and fs.exists(base .. file)) then break end
+                file = name:gsub("%.txt$", "-" .. n .. ".txt")
+            end
+            local path = base .. file
+            local okW, why = writeText(fs, path, text)
+            if okW then
+                log.info("REPORT saved %s where=%s bytes=%d", file, d[2], #text)
+                -- the path as the player's own words: the profile folder as %USERPROFILE% (shorter, so it fits the message line)
+                mgr:setMessage(fmt("reportSaved", Screen.clean(Report.scrub(path, inp.identity), 180)))
+                return true
+            end
+            lastWhy = why or lastWhy
+        end
+        log.info("REPORT failed %s", lastWhy)
+        mgr:setMessage(fmt("reportFailed", lastWhy))
+        return false
+    end
+    local function saveReport()
+        if saving then return false end
+        saving = true
+        local okS, res = pcall(saveReportOnce)
+        saving = false
+        if not okS then error(res, 0) end
+        return res
+    end
+    mgr.onReport = function() guard("SAVE PROBLEM REPORT", saveReport) end
+    -- F3 (core has no F3 action): a UE4SS key bind, acting only while the window is open, on the game thread
+    if type(RegisterKeyBind) == "function" and type(Key) == "table" and Key.F3 ~= nil then
+        local okB, errB = pcall(RegisterKeyBind, Key.F3, function()
+            local function act() guard("F3", function() if mgr:isOpen() then mgr:saveReport() end end) end
+            if not (type(ExecuteInGameThread) == "function" and pcall(ExecuteInGameThread, act)) then act() end
+        end)
+        if not okB then warnOnce("f3", "could not bind F3: %s", why1(errB)) end
+    end
     -- story 4's filter line, on every BROWSE fill (SHOW is gone: always all)
     mgr.onFilled = function(tab, _, matched, _, all)
         if tab ~= "browse" then return end

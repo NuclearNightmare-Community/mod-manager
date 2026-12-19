@@ -185,6 +185,11 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
             'ENTRYLOOK menu2 x', 'OPEN after the match x', 'SAME x', 'QUITUI x', 'BANNER x', 'QUITPOINT x') {
         $l += L $D "OK $ok"
     }
+    # v2 story 18: SAVE PROBLEM REPORT
+    foreach ($ok in 'REPORTBTN x', 'REPORTMSG x', 'REPORTFILE x', 'REPORTSECT x', 'REPORTCRASH x', 'REPORTCRASHPICK x', 'REPORTPREV x', 'REPORTPRIVACY x', 'REPORTPROFILE x', 'REPORTMASK x', 'REPORTNAMES x') {
+        $l += L $D "OK $ok"
+    }
+    $l += L $M 'REPORT saved NN-problem-report-20261219-120000.txt where=desktop bytes=24680'
     $l += L $M 'OPEN rows=10 total=10 lang=en game=V8.2.3 build=- us=3000'
     if ($quitBeforeEnd) { $l += L $M 'QUIT pending=2' }
     $l += L $D 'END result=PASS checks=120 failures=0'
@@ -328,6 +333,14 @@ Expect ($good | Where-Object { $_ -notmatch 'OK BLOCKED ' }) 'screen' 1 'screen:
 Expect ($good | Where-Object { $_ -notmatch 'OK BLOCKEDGEAR' }) 'screen' 1 'screen: no BLOCKEDGEAR fails'
 Expect ($good | Where-Object { $_ -notmatch 'OK CFGDIMOPEN' }) 'screen' 1 'screen: no dimmed-gear Configure fails'
 Expect ($good | Where-Object { $_ -notmatch 'OK SAME' }) 'screen' 1 'screen: no SAME (DW-59) fails'
+# v2 story 18: SAVE PROBLEM REPORT
+foreach ($k in 'REPORTBTN', 'REPORTMSG', 'REPORTFILE', 'REPORTSECT', 'REPORTCRASH', 'REPORTCRASHPICK', 'REPORTPREV', 'REPORTPRIVACY', 'REPORTPROFILE', 'REPORTMASK', 'REPORTNAMES') {
+    $kk = $k
+    Expect ($good | Where-Object { $_ -notmatch "OK $kk " }) 'screen' 1 "screen: no $k fails"
+}
+Expect ($good | Where-Object { $_ -notmatch 'REPORT saved' }) 'screen' 1 'screen: no REPORT saved line fails'
+Expect ($good + (L $D 'FAIL REPORTPRIVACY x')) 'screen' 1 'screen: a failed REPORTPRIVACY fails'
+Expect ($good | ForEach-Object { $_ -replace 'where=desktop', 'where=reports' }) 'screen' 1 'screen: a report that did not reach the Desktop fails'
 Expect ($good | Where-Object { $_ -notmatch 'ENTRY menu1 text=' }) 'screen' 1 'screen: no entry text fails'
 Expect ($good + (L $M "READY entry=manage need=$NEEDV")) 'screen' 1 'screen: two READY lines fail'
 Expect (($good | Where-Object { $_ -notmatch "\[$M\] OPEN rows" }) + (L $M 'OPEN rows=8 total=8 lang=en')) 'screen' 1 'screen: one OPEN fails' 'opened twice'

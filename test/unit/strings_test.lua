@@ -57,6 +57,8 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     forGame = "This Game", forReady = "Ready to Run", forAll = "All Builds",
     stInstalled = "Installed", stConflict = "Conflict", stAvailable = "Not installed",
     stOtherBuild = "Other build", needsCore = "Needs Nucleus %s", details = "DETAILS", refresh = "REFRESH",
+    saveReport = "SAVE PROBLEM REPORT", reportHint = "SAVE REPORT", reportSaved = "Drag this file into Discord: %s",
+    reportFailed = "Could not save the report (%s)",
     catalogUpdated = "Catalog updated %s", revocationsChecked = "Revocations checked %s",
     justNow = "just now", hoursAgo = "%d hours ago", daysAgo = "%d days ago", offline = "Offline: saved catalog",
     checking = "Checking catalog...", unavailable = "Catalog unavailable. Check your connection and press REFRESH.",
@@ -130,7 +132,7 @@ end
 -- eyebrow are CAPS; window titles, field labels and choices are Title Case; everything else (descriptions, tooltips,
 -- banners, notices, status words) is sentence case.
 local CAPS = { manage = true, eyebrow = true, configureEyebrow = true, change = true, resetRow = true, resetAll = true,
-    configure = true, turnOff = true, quit = true, restart = true, details = true, refresh = true, install = true,
+    configure = true, turnOff = true, quit = true, restart = true, details = true, refresh = true, install = true, saveReport = true, reportHint = true,
     update = true, review = true, updateTo = true, uninstall = true, tabInstalled = true, tabBrowse = true, turnOn = true,
     actions = true, search = true, tabs = true, fullText = true, pauseMods = true, resumeMods = true,
     modsPaused = true, updateAll = true, undo = true, runAnyway = true, runIt = true, keepOff = true, forgetAnswer = true, forget = true }
