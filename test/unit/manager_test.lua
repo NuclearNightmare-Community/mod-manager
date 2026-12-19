@@ -1727,5 +1727,76 @@ do -- game update V8.3.6 story 4: an unverified-allow row is marked and installa
     ok(li.lock == nil, "unverified: an offered row has no reason line")
 end
 
+do -- v2 story 19: an installed mod the verified catalog does not list: UNINSTALL when core's installed.txt has records for its
+    -- folder, else the line that says why; Nucleus, the Mod Manager, a pak and an id-less folder get neither.
+    local function build(o)
+        o = o or {}
+        local rows = {
+            inv("Gone", { id = "x.gone", name = "Gone", version = "1.0.0", scope = "client" }),
+            inv("Hand", { id = "x.hand", name = "Hand", version = "2.0.0", scope = "client" }),
+            inv("Nucleus", { id = "nuclearnightmare-community.nucleus", version = "0.1.0", state = "locked", scope = "client" }),
+            inv("ModManager", { id = "nuclearnightmare-community.mod-manager", version = "0.1.0", state = "locked", scope = "client" }),
+            inv("NoId", { version = "1.0.0" }),
+            inv("SomePak", { pakOnly = true, paks = { "SomePak_P.pak" } }),
+            inv("Listed", { id = "x.listed", name = "Listed", version = "0.2.0", scope = "client" }),
+        }
+        local d = data(rows, { pkg("listed", { folder = "Listed", displayName = "Listed", version = "0.2.0" }) }, { state = o.state })
+        d.recorded = o.recorded
+        return d
+    end
+    local function panel(m, name)
+        local it, n
+        for i, x in ipairs(m.shown) do if x.name == name then it, n = x, i end end
+        assert(it, "no item " .. name)
+        m:focus(m.ui.byId["m" .. n].handle)
+        return m:panelLines(it), it
+    end
+    local U, m = new()
+    m:open(build{ recorded = { gone = true, listed = true } }, "en", SIZE)
+    local l, it = panel(m, "Gone")
+    ok(it.cat == nil and m:orphanOf(it) ~= nil and m:orphanOf(it).id == "x.gone" and m:orphanOf(it).installedVersion == "1.0.0", "orphan: the row shaped for the unstage call")
+    ok(U.byId["dp.un"].visible and l.lock == nil, "orphan with a record: UNINSTALL, no line")
+    l = panel(m, "Hand")
+    ok(not U.byId["dp.un"].visible, "hand-installed: no UNINSTALL")
+    eq(l.lock, "Not installed by Nucleus, so it can't be uninstalled here. Remove its folder yourself.", "hand-installed: the line says why")
+    ok(U.byId["dp.lock"].visible, "hand-installed: the line is shown")
+    l = panel(m, "Nucleus")
+    ok(not U.byId["dp.un"].visible and l.lock:find("Always on", 1, true) == 1, "Nucleus: no UNINSTALL, its own line")
+    l = panel(m, "ModManager")
+    ok(not U.byId["dp.un"].visible and l.lock:find("Always on", 1, true) == 1, "Mod Manager: no UNINSTALL, its own line")
+    l = panel(m, "NoId")
+    ok(not U.byId["dp.un"].visible and l.lock == nil, "no mod.json id: no UNINSTALL, no line")
+    l = panel(m, "SomePak")
+    ok(not U.byId["dp.un"].visible and l.lock == nil, "a pak: no UNINSTALL, no line")
+    l = panel(m, "Listed")
+    ok(U.byId["dp.un"].visible and l.lock == nil, "a catalog row keeps its UNINSTALL whatever installed.txt says")
+    -- installed.txt unreadable: nothing is offered, no wrong line
+    local U2, m2 = new()
+    m2:open(build{ recorded = nil }, "en", SIZE)
+    l = panel(m2, "Gone")
+    ok(not U2.byId["dp.un"].visible and l.lock == nil, "installed.txt unreadable: no UNINSTALL, no line")
+    l = panel(m2, "Hand")
+    ok(not U2.byId["dp.un"].visible and l.lock == nil, "installed.txt unreadable: no line for a hand-installed mod either")
+    -- no verified catalog (every installed mod lacks a row): nothing is an orphan
+    local U3, m3 = new()
+    m3:open(build{ recorded = { gone = true }, state = "unavailable" }, "en", SIZE)
+    l = panel(m3, "Gone")
+    ok(not U3.byId["dp.un"].visible and l.lock == nil, "no verified catalog: no UNINSTALL for a catalog-less row")
+    -- an older core without unstage
+    local U4, m4 = new()
+    local d4 = build{ recorded = { gone = true } }
+    d4.canUninstall = false
+    m4:open(d4, "en", SIZE)
+    l = panel(m4, "Gone")
+    ok(not U4.byId["dp.un"].visible and panel(m4, "Hand").lock == nil, "no core unstage: no UNINSTALL, no line")
+    -- a staged uninstall hides it
+    local U5, m5 = new()
+    local d5 = build{ recorded = { gone = true } }
+    d5.pending = { ["x.gone"] = true }
+    m5:open(d5, "en", SIZE)
+    panel(m5, "Gone")
+    ok(not U5.byId["dp.un"].visible, "staged this session: no UNINSTALL")
+end
+
 io.stdout:write(("manager_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

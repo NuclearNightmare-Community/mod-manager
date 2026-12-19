@@ -407,7 +407,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(#U.entries, 1, "one menu entry")
     local e = U.entries[1]
     ok(e.id == "manage" and e.style == "options" and e.label.en == "MANAGE MODS" and type(e.onClick) == "function", "entry{ id = 'manage', label = { en = 'MANAGE MODS' }, style = 'options' }")
-    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.55%.0$"), 1, "one READY line after onReady")
+    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.57%.0$"), 1, "one READY line after onReady")
     eq(W.iterations, 1, "onReady scans once (the session baseline)")
     eq(U.count("screen.open"), 0, "no window before a click")
     eq(#W.writes, 0, "onReady writes nothing")
@@ -2102,7 +2102,7 @@ local function revSession(o)
     o = o or {}
     local mods2 = { HudClock = modJson(NNC .. "hud-clock", o.hudVersion or "0.3.0", { NNC .. "nucleus" }), WhistleMute = modJson(NNC .. "whistle-mute", "0.2.1") }
     for k, v in pairs(o.mods or {}) do mods2[k] = v end
-    boot{ mods = mods2 }
+    boot{ mods = mods2, files = o.files }
     if o.footer then W.footer = o.footer end
     W.queue = {}
     os.time = function() return NOW end
@@ -2453,6 +2453,51 @@ do -- UNINSTALL from Details: the confirm, the unstage, Pending restart; Nucleus
     ok(U.byId.restart.visible and U.byId.quit.visible, "UNINSTALL: RESTART NOW and QUIT GAME show")
     eq(W.async, 0, "UNINSTALL: never LoopAsync or ExecuteInGameThread")
     eq(#lines("WARN"), 0, "UNINSTALL: no WARN")
+    endSession()
+end
+
+do -- v2 story 19: a mod the verified catalog does not list is uninstalled from core's installed.txt record; one core did not
+    -- install says why it can't be; a core without installed.txt (nothing installed by the installer) offers nothing.
+    local DATA = R .. "\\Binaries\\Win64\\ue4ss\\NucleusData\\installed.txt"
+    local HEX = string.rep("a", 64)
+    local rec = "nucleus-installed\t1\nDropped\t" .. HEX .. "\t" .. MODS .. "\\Dropped\\mod.json\n"
+    local function session(files)
+        return revSession{ files = files, unstagePoll = function() return "done", { outcome = "ok", message = "staged", payload = { txn = "fedcba9876543210fedcba9876543210",
+            owners = { { id = NNC .. "dropped", version = "1.0.0", name = "Dropped", files = 1, kept = 0 } }, ops = 2 } } end, stagePoll = stageOk({}),
+            mods = { Dropped = modJson(NNC .. "dropped", "1.0.0"), Loose = modJson(NNC .. "loose", "2.0.0") } }
+    end
+    local core, U, F, A = session{ [DATA] = rec }
+    openMainWin(core)
+    local n = mainRow(U, "Dropped")
+    ok(n ~= nil, "orphan: the installed row is listed")
+    focusRow(U, n)
+    ok(U.byId["dp.un"].visible, "orphan with a record: UNINSTALL")
+    focusRow(U, mainRow(U, "Loose"))
+    ok(not U.byId["dp.un"].visible and U.byId["dp.lock"].visible and U.byId["dp.lock"].text:find("Not installed by Nucleus", 1, true) == 1,
+        "hand-installed: no UNINSTALL, the line says why")
+    focusRow(U, n)
+    U.click("dp.un") tick()
+    ok(U.open.uninstall, "orphan: the confirm window")
+    eq(U.byId["un.title"].text, "Uninstall Dropped 1.0.0?", "orphan: the confirm's title")
+    eq(#lines("^%[ModManager%] UNINSTALL ask nuclearnightmare%-community%.dropped$"), 1, "orphan: UNINSTALL ask")
+    U.click("un.ok") tick()
+    ok(F.unstaged and F.unstaged.id == NNC .. "dropped" and F.unstaged.version == "1.0.0", "orphan: core.catalog.unstage(id, installed version)")
+    tick() tick()
+    eq(#lines("^%[ModManager%] UNINSTALL done outcome=ok "), 1, "orphan: UNINSTALL done")
+    eq(A.calls.start, 1, "orphan: core.apply.start()")
+    eq(#lines("WARN"), 0, "orphan: no WARN")
+    endSession()
+    -- installed.txt missing: core installed nothing, so nothing here is uninstallable and every orphan gets the line
+    local core2, U2 = session{}
+    openMainWin(core2)
+    focusRow(U2, mainRow(U2, "Dropped"))
+    ok(not U2.byId["dp.un"].visible and U2.byId["dp.lock"].visible, "no installed.txt: no UNINSTALL, the line")
+    endSession()
+    -- installed.txt holds records for another owner only: the same
+    local core3, U3 = session{ [DATA] = "nucleus-installed\t1\nOther\t" .. HEX .. "\t" .. MODS .. "\\Other\\mod.json\n" }
+    openMainWin(core3)
+    focusRow(U3, mainRow(U3, "Dropped"))
+    ok(not U3.byId["dp.un"].visible, "installed.txt without the Dropped owner: no UNINSTALL")
     endSession()
 end
 

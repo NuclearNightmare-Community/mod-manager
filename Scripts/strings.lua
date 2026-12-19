@@ -216,6 +216,7 @@ S.TABLES = {
         needOrLater = "%s %s or later", needHave = "%s · you have %s", needMissing = "%s · not installed",
         needOff = "%s · turned off", needUnknown = "%s · unknown version need",
         needFloor = "Made for an older Nucleus: this mod needs an update",
+        handInstalled = "Not installed by Nucleus, so it can't be uninstalled here. Remove its folder yourself.",
         alwaysCore = "Always on: other mods need it. Remove it with the installer.",
         alwaysSelf = "Always on: it runs this window. Remove it with the installer.",
         undo = "UNDO",

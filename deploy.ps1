@@ -91,6 +91,7 @@ $paksDir  = Join-Path $inst 'NuclearNightmare\Content\Paks'
 $coreData = Join-Path $ue4ss "${CoreName}Data"   # core's data folder (staged changes: staged\)
 $installTarget = 'HudClock' # Mod Manager v2 story 5: the install scenario's mod (the live catalog's HUD Clock)
 $updateMods = @('HudClock', 'WhistleMute') # Mod Manager v2 story 6: the update scenario's installed fixtures
+$orphanMod = "${name}Orphan" # Mod Manager v2 story 19: the update scenario's mod that no catalog lists, recorded in installed.txt
 $layoutTarget = 'Waypoints' # Mod Manager v2 story 9: the layout scenario installs it from the fixture catalog
 $pauseMods = @('HudClock', 'WhistleMute', 'Waypoints') # Mod Manager v2 story 11: the pause scenario's mods (all on)
 $testMarker = 'NN-CORE-CATALOG-TEST-BUILD-NEVER-PACKAGE' # core's test main.dll (build.ps1 -TestCatalog) carries it
@@ -116,6 +117,7 @@ $usesUpdateFixture = $Test -and $Scenario -in 'update', 'layout', 'icons'
 if ($usesUpdateFixture) {
     if (-not $Staged) { Stop-Deploy "the $Scenario scenario runs only in the VM (run.ps1 -Scenario $Scenario), which deploys into its stage with -Staged." }
     $mine += $updateMods
+    if ($Scenario -eq 'update') { $mine += $orphanMod }
     if ($Scenario -in 'layout', 'icons') { $mine += $layoutTarget }
 }
 # v2 story 11: the pause scenario installs its own HudClock (with a pak), WhistleMute and Waypoints (VM stage only).
@@ -251,6 +253,8 @@ if ($Test) {
     Copy-Item $fixturePak (Join-Path $paksDir $fixturePaks[1]) -Force
     $add = @($driver, $name, "${name}Base", "${name}Dep")
     $off = @("${name}Fixture")
+    # v2 story 19: the orphan fixture is only in the update scenario's stage (a stale one is removed in every other deploy)
+    Remove-Item (Join-Path $modsDir $orphanMod) -Recurse -Force -ErrorAction SilentlyContinue
     if ($Scenario -eq 'restart') {
         # Story 8: the mod the scenario turns off before RESTART NOW (the relaunched game must not load it).
         Copy-Item (Join-Path $here "test\${name}Restart") (Join-Path $modsDir "${name}Restart") -Recurse -Force
@@ -277,6 +281,16 @@ if ($Test) {
             [IO.File]::WriteAllBytes($to, [byte[]]$updateFixture.Files[$rel])
         }
         $add += $updateMods
+        if ($Scenario -eq 'update') {
+            # v2 story 19: ModManagerOrphan, as core's installer lays a mod out and records it (installed.txt: owner, SHA-256, target);
+            # no catalog lists it, and not in mods.txt, so nothing loads it. ModManagerBase is the hand-installed one (no record).
+            $od = Join-Path $modsDir $orphanMod
+            New-Item -ItemType Directory -Force $od | Out-Null
+            Copy-Item (Join-Path $here "test\$orphanMod\mod.json") $od -Force
+            $h = (Get-FileHash -LiteralPath (Join-Path $od 'mod.json') -Algorithm SHA256).Hash.ToLowerInvariant()
+            New-Item -ItemType Directory -Force $coreData | Out-Null
+            [IO.File]::WriteAllText((Join-Path $coreData 'installed.txt'), "nucleus-installed`t1`n$orphanMod`t$h`tNuclearNightmare\Binaries\Win64\ue4ss\Mods\$orphanMod\mod.json`n", [Text.UTF8Encoding]::new($false))
+        }
         # v2 story 13: the update scenario's WhistleMute is off (its update offered: UPDATE ALL leaves it out)
         if ($Scenario -eq 'update') { $add = @($add | Where-Object { $_ -ne 'WhistleMute' }); $off += 'WhistleMute' }
         if ($Scenario -in 'layout', 'icons') {

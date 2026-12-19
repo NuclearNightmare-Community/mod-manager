@@ -44,6 +44,8 @@
 --       index no longer lists that version (Catalog.revokedMatch). Both actions only flag; nothing is turned off.
 --   Catalog.installSet also takes an update target, and a revoked one whose fix is older (the only downgrade).
 --   Catalog.action(row, pending) -> "install" | "update" | nil;  Catalog.canUninstall(row, pending) -> boolean
+--   Catalog.orphanRow(inventoryRow) -> { id, name, installedVersion } | nil   (v2 story 19) an installed mod folder the
+--       catalog does not list, shaped for canUninstall and the unstage call; nil for a pak-only or id-less row, core, the Mod Manager
 --   Catalog.model's 4th result: orphans, installed revoked versions whose whole package the index dropped (no fix)
 --   Catalog.revokedInstalled(rows, pending) -> { { id, name, version, reason, action, fix }, ... }   rows: the model's
 --       rows and its orphans
@@ -601,6 +603,16 @@ function Catalog.canUninstall(r, pending)
     if type(r) ~= "table" or r.installedVersion == nil or r.installedVersion == "" then return false end
     if r.id == Catalog.CORE_ID or r.id == Catalog.MM_ID then return false end
     return not (pending and pending[r.id])
+end
+
+-- Core story 73 / v2 story 19: the row of an installed mod the verified catalog does not list (no catalog row), as
+-- canUninstall and the unstage call take it: { id, name, installedVersion }. nil for anything that is not a mod folder
+-- with a mod.json id and a version (a pak-only row, a stock mod, Nucleus, the Mod Manager).
+function Catalog.orphanRow(inv)
+    if type(inv) ~= "table" or type(inv.folder) ~= "string" or inv.folder == "" then return nil end
+    if type(inv.id) ~= "string" or inv.id == "" or type(inv.version) ~= "string" or inv.version == "" then return nil end
+    if inv.id == Catalog.CORE_ID or inv.id == Catalog.MM_ID then return nil end
+    return { id = inv.id, name = type(inv.name) == "string" and inv.name or inv.folder, installedVersion = inv.version }
 end
 
 -- Every installed revoked version not staged this session (a staged owner counts as resolved), sorted by name:

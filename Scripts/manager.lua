@@ -22,6 +22,8 @@
 -- data = { inv = <inventory rows>, cat = <Catalog.model rows>, rev = <revoked rows>, state = "checking" | "ok" | "copy" |
 --          "unavailable" | "refused" | "error" | "none", outcome, buildKnown, indexIssued, revokedIssued, now,
 --          pending = { [id] = true }, catalog = <boolean: core.catalog exists>, canUninstall = <boolean>,
+--          recorded = { [<lower-case folder>] = true } | nil (v2 story 19: the owners core's installed.txt has records for; nil
+--          when it could not be read),
 --          images = <boolean: core has ui.image.file and ui.image.status>, iconReady = { [sha256] = true },
 --          pauseOn = <core.pause exists>, isPaused = <the pause record exists>, paused = <rows.lua's paused set> }
 -- v2 story 12: a row or the panel shows the item's icon ({ cache = <sha256> }, 56 units) in place of its letter tile when
@@ -671,6 +673,26 @@ end
 function Manager:actOf(it) return Rows.action(it, self.d.pending) end
 
 -- The always-on line of an always-on item (Nucleus: other mods need it; the Mod Manager: it runs this window), or nil.
+-- v2 story 19: the catalog-less installed row as the unstage call takes it (Catalog.orphanRow), only once a verified catalog
+-- is shown (state ok, or the last verified copy): before that every installed mod lacks a row.
+function Manager:orphanOf(it)
+    local st = self.d.state
+    if not (it and it.inv and it.cat == nil and (st == "ok" or st == "copy")) then return nil end
+    return Catalog.orphanRow(it.inv)
+end
+
+-- Whether core's installed.txt has records for the row's folder (it installed the mod, so core can remove it).
+function Manager:recordedOf(it)
+    local rec = self.d.recorded
+    return type(rec) == "table" and it and it.inv and type(it.inv.folder) == "string" and rec[it.inv.folder:lower()] == true
+end
+
+-- Why UNINSTALL isn't there for a mod core did not install (a hand-installed mod the catalog does not list).
+function Manager:handLine(it)
+    if not (self.d.canUninstall == true and self:orphanOf(it) and type(self.d.recorded) == "table" and not self:recordedOf(it)) then return nil end
+    return self:str("handInstalled")
+end
+
 function Manager:alwaysLine(it)
     if not (it and it.inv and it.inv.state == "locked") then return nil end
     local f = type(it.inv.folder) == "string" and it.inv.folder:lower() or ""
@@ -1084,7 +1106,7 @@ function Manager:panelLines(it)
         if i > Manager.STATUS_LINES then break end
         l.st[i] = s
     end
-    l.lock = self:alwaysLine(it)
+    l.lock = self:alwaysLine(it) or self:handLine(it)
     -- game update V8.3.6 story 4: why DETAILS on a row with nothing to install has nothing to install
     local why = it.cat and not it.cat.offered and it.cat.why
     if why and not l.lock and (why == "block" or why == "dep" or why == "revoked" or why == "build") then
@@ -1188,7 +1210,10 @@ function Manager:fillPanel()
     local cfg = it ~= nil and it.inv ~= nil
     local kind = it and it.inv and Screen.toggleKind(it.inv)
     local tog = kind ~= nil and kind ~= "lock"
-    local un = it ~= nil and self.d.canUninstall == true and Catalog.canUninstall(it.cat, pend)
+    -- v2 story 19: an installed mod the verified catalog does not list is uninstalled from core's installed.txt record
+    local orphan = self:orphanOf(it)
+    local un = it ~= nil and self.d.canUninstall == true
+        and (it.cat ~= nil and Catalog.canUninstall(it.cat, pend) or (orphan ~= nil and self:recordedOf(it) and Catalog.canUninstall(orphan, pend)))
     local bk = it and bindable(it.key) or nil -- story 26: the panel's buttons follow the mod the panel shows
     local check = bk and function(k) return self:panelStill(k) end or nil
     local function btn(id, spec, h, on, label, extra)

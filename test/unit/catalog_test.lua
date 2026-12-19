@@ -446,6 +446,19 @@ do
     ok(Catalog.canUninstall(orphans[1]), "orphan: UNINSTALL")
     eq(Catalog.action(orphans[1]), nil, "orphan: no UPDATE")
 end
+do -- v2 story 19: an installed mod folder the catalog does not list, as the unstage call takes it
+    local o = Catalog.orphanRow({ folder = "Gone", id = "x.gone", name = "Gone Mod", version = "1.2.3" })
+    ok(o and o.id == "x.gone" and o.name == "Gone Mod" and o.installedVersion == "1.2.3", "orphanRow: id, name, installed version")
+    ok(Catalog.canUninstall(o) and not Catalog.canUninstall(o, { ["x.gone"] = true }), "orphanRow: UNINSTALL, not once staged")
+    eq(Catalog.action(o), nil, "orphanRow: no INSTALL or UPDATE")
+    eq(Catalog.orphanRow({ folder = "Gone", name = "Gone", version = "1.0.0" }), nil, "orphanRow: no mod.json id")
+    eq(Catalog.orphanRow({ folder = "Gone", id = "x.gone" }), nil, "orphanRow: no installed version")
+    eq(Catalog.orphanRow({ id = "x.gone", version = "1.0.0", pakOnly = true }), nil, "orphanRow: a pak-only row has no folder")
+    eq(Catalog.orphanRow({ folder = "Nucleus", id = Catalog.CORE_ID, version = "1.0.0" }), nil, "orphanRow: never Nucleus")
+    eq(Catalog.orphanRow({ folder = "ModManager", id = Catalog.MM_ID, version = "1.0.0" }), nil, "orphanRow: never the Mod Manager")
+    eq(Catalog.orphanRow(nil), nil, "orphanRow: nil")
+    eq(Catalog.orphanRow({ folder = "G", id = 5, version = "1" }), nil, "orphanRow: a wrong-typed id")
+end
 do -- dependents: installed rows and staged owners whose dependsOn names the id (normalized)
     local rows = {
         { folder = "A", id = "x.a", name = "Alpha", deps = {} },

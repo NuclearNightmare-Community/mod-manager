@@ -1,0 +1,8 @@
+{
+  "id": "nuclearnightmare-community.mod-manager-orphan",
+  "name": "ModManagerOrphan",
+  "displayName": "Mod Manager Orphan",
+  "version": "1.0.0",
+  "scope": "host",
+  "game": { "version": "V8.3.8", "build": "27470737" }
+}
