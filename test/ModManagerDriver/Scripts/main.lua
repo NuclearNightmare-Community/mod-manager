@@ -1279,7 +1279,7 @@ local function buildScreen()
         rowClick("ROWEMPTY", DEP, "empty part", function(n)
             local rr, sr = n and absR(rowW(n)), n and absR(cell(n, "sp"))
             if not rr then return nil end
-            local x = (sr and sr.r - 15 > sr.l) and sr.r - 15 or rr.r - 15
+            local x = math.floor((sr and sr.r - 15 > sr.l) and sr.r - 15 or rr.r - 15)
             say("ROWEMPTY row rect %s, spacer rect %s, click x %d", rs(rr), rs(sr), x)
             return math.floor(x), math.floor((rr.t + rr.b) / 2 + 0.5)
         end)
