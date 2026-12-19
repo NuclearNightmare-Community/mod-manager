@@ -186,6 +186,7 @@ S.TABLES = {
         turnOn = "TURN ON",
         actions = "ACTIONS",                         -- story 16: A's key hint (into the details panel)
         fullText = "FULL TEXT",                      -- UI design system story 39: F1's key hint
+        moreText = "…more",                          -- story 17: the panel's button under a cut description (opens the full text)
         search = "SEARCH", tabs = "TABS",            -- v2 story 13: Y's and LB/RB's key hints (core draws B BACK)
         searchLabel = "Search",                        -- the active-filter plate's label (the hint above is the key hint)
         -- v2 story 11, worded by v2 story 13 (user, 2026-11-23: "pause" is only the all-mods switch): the footer's PAUSE

@@ -29,7 +29,7 @@
       work (CIPROBE: the class, the subsystem, a number input type, a boolean simulated-click flag), the focus chip stays on
       the checkbox, over core's dark IconBack with the icon not in the chip's ink, after that ENTER (CHIP enter1, box
       off) and after a second ENTER (CHIP enter2, box on), a third ENTER turns it off again; a mouse click turns it back
-      on within 10 s (TGFIRSTCLICK) and the IconBack is collapsed after it (CHIP backoff); ROWA and ROWAB (story 16: A on Base's selected row moves focus into the panel's first button, TURN OFF, and B returns to the row) and ROWCB (a mouse click on Dep's row checkbox toggles it and selects its row), CBHOVER and CBAWAY (UI design system story 29: the tick that click draws reaches 3:1 on the hover face with the pointer still on it, and on the normal face once it leaves; VM: the screenshots sp-mm-cb-tick-hover and sp-mm-cb-tick-away exist in -ShotDir, not older than the log by more than two hours); so Dep is toggled off and on
+      on within 10 s (TGFIRSTCLICK) and the IconBack is collapsed after it (CHIP backoff); ROWA and ROWAB (story 16: A on Base's selected row moves focus into the panel's first button, TURN OFF, and B returns to the row) ROWTILE, ROWVER and ROWEMPTY (story 17: a real click on a row's tile, version or empty part selects it and the panel follows), ROWGAP (the selection bar clears the row's checkbox by 8 units), MORE_SHOWN and MORE (the ...more button under Nucleus's cut description opens the whole text in core's confirm), THLABELS (Configure's Theme options read Auto, Nightmare, Polar Night; VM: the screenshots sp-mm-row-empty, sp-mm-row-gap, sp-mm-cfg-theme and sp-mm-more exist too), and ROWCB (a mouse click on Dep's row checkbox toggles it and selects its row), CBHOVER and CBAWAY (UI design system story 29: the tick that click draws reaches 3:1 on the hover face with the pointer still on it, and on the normal face once it leaves; VM: the screenshots sp-mm-cb-tick-hover and sp-mm-cb-tick-away exist in -ShotDir, not older than the log by more than two hours); so Dep is toggled off and on
       three times in the run, nine TOGGLE lines in all.
     - FIXED: no [ModManager] line between the driver's FIXED begin and FIXED end (the lock and a pak's box log nothing).
     - QUIT: the game closed itself ("[run.ps1] RUN game exited") with "[ModManager] QUIT pending=" after the driver's
@@ -218,7 +218,7 @@ $expect = @{
         "\[$D\] OK CONFIRMCLOSED ", "\[$D\] OK CONFIRMOFF ", "\[$D\] OK TGBASEICON ", "\[$D\] OK DEPICON ", "\[$D\] OK PENDINGUI2 "
         "\[$D\] OK STATEBASE ", "\[$D\] OK PAKFIXED ", "\[$D\] OK LOCKPANEL ", "\[$D\] OK FIXEDINERT "
         # story 11: the first toggle before any Configure (cold T_Restart): ENTER on Dep's focused checkbox, then a mouse click
-        "\[$D\] OK TGFIRSTCOLD ", "\[$D\] OK TGFIRSTFOCUS ", "\[$D\] OK TGFIRST ", "\[$D\] OK TGFIRSTCLICK ", "\[$D\] OK ROWA ", "\[$D\] OK ROWAB ", "\[$D\] OK ROWLEFT ", "\[$D\] OK ROWCB ", "\[$D\] OK ROWCBFOCUS "
+        "\[$D\] OK TGFIRSTCOLD ", "\[$D\] OK TGFIRSTFOCUS ", "\[$D\] OK TGFIRST ", "\[$D\] OK TGFIRSTCLICK ", "\[$D\] OK ROWA ", "\[$D\] OK ROWAB ", "\[$D\] OK ROWLEFT ", "\[$D\] OK ROWTILE ", "\[$D\] OK ROWVER ", "\[$D\] OK ROWEMPTY ", "\[$D\] OK ROWGAP ", "\[$D\] OK MORE_SHOWN ", "\[$D\] OK MORE ", "\[$D\] OK THLABELS ", "\[$D\] OK ROWCB ", "\[$D\] OK ROWCBFOCUS "
         # UI design system story 29: the tick drawn by that click reads on the hover face under the pointer, and on the normal face after it leaves
         "\[$D\] OK CBHOVER ", "\[$D\] OK CBAWAY "
         # core story 39 (0.15.4): no focus chip after the mouse open; the chip on Base's row button, then (RIGHT) on the details panel's CONFIGURE; no chip WARN
@@ -1108,7 +1108,7 @@ if ($Scenario -eq 'screen') {
     if ($Target -eq 'vm') {
         if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
         $logStart = (Get-Item -LiteralPath $Log).LastWriteTime.AddHours(-2)
-        foreach ($sh in 'mm-cb-tick-hover', 'mm-cb-tick-away') {
+        foreach ($sh in 'mm-cb-tick-hover', 'mm-cb-tick-away', 'mm-row-empty', 'mm-row-gap', 'mm-cfg-theme', 'mm-more') {
             $f = Join-Path $ShotDir "sp-$sh.png"
             $it = if (Test-Path -LiteralPath $f) { Get-Item -LiteralPath $f } else { $null }
             if (-not $it -or $it.Length -le 0) { Fail "screenshot sp-$sh.png in $ShotDir" }

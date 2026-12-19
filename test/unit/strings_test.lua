@@ -94,7 +94,7 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     eyebrow = "FIELD TERMINAL MODIFICATIONS", configureEyebrow = "CONFIGURE", cfgNote = "Changes apply at once.",
     change = "CHANGE", resetRow = "RESET ROW", resetAll = "RESET ALL",
     source = "Source: %s", noModSelected = "No mod selected", modListChanged = "Mod list changed", turnOn = "TURN ON",
-    actions = "ACTIONS", search = "SEARCH", tabs = "TABS", fullText = "FULL TEXT",
+    actions = "ACTIONS", search = "SEARCH", tabs = "TABS", fullText = "FULL TEXT", moreText = "…more",
     -- v2 story 11, worded by v2 story 13: pausing mods
     pauseMods = "PAUSE MODS", resumeMods = "RESUME MODS", modsPaused = "MODS PAUSED (%d) · RESUME",
     pausedBanner = "Mods paused: only Nucleus and Mod Manager run.", paused = "Paused", pausedTip = "Paused: RESUME MODS turns it back on.",
@@ -143,7 +143,7 @@ local TITLE = { title = true, revokedTitle = true, installTitle = true, updateTi
     showProblems = true, scopeHost = true, scopeClient = true, scopeHostPlus = true, scopeBoth = true, scopeUnknown = true,
     searchLabel = true }
 local SMALL = { a = true, an = true, the = true, ["and"] = true, ["or"] = true, of = true, to = true, ["for"] = true, ["in"] = true, on = true }
-local EXEMPT = { unknown = true, justNow = true, hoursAgo = true, daysAgo = true, sizeKB = true, sizeMB = true, plate = true, gameAt = true } -- no letters to case, or units
+local EXEMPT = { moreText = true, unknown = true, justNow = true, hoursAgo = true, daysAgo = true, sizeKB = true, sizeMB = true, plate = true, gameAt = true } -- no letters to case, or units
 local function isTitle(s)
     local i = 0
     for w in s:gsub("%%[sd]", "X"):gmatch("%S+") do

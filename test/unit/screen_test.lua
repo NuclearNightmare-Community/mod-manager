@@ -98,6 +98,26 @@ do -- UI design system story 4 (MM 7): the Configure panel: titled with the mod'
     eq(Screen.cfgTitle({ name = string.rep("A", 90) }), string.rep("A", 64), "a 90-character name: 64 bytes")
 end
 
+do -- Story 17: a choice shows core's label for the value (labels[value]), else its value in Title Case.
+    local U = FakeUi.new()
+    local v = Screen.new(U, S)
+    local fx = row{ folder = "ModManagerFixture", name = "ModManagerFixture", version = "9.9.9", settings = true }
+    v.data, v.size = { fx }, SIZE
+    local function opts(labels, values)
+        local s = { { key = "t", type = "enum", value = values[1], default = values[1], values = values, labels = labels, label = "Theme", changeable = "anytime" } }
+        v:openConfigure(1, s)
+        return table.concat(U.byId["s1.ch"].options, "|")
+    end
+    eq(opts({ auto = "Auto", ["polar-night"] = "Polar Night" }, { "auto", "polar-night", "midnight" }), "Auto|Polar Night|Midnight", "story 17: a label is used, a value without one is in Title Case")
+    eq(opts({ ["polar-night"] = "Polar Night" }, { "polar-night" }), "Polar Night", "story 17: labels[value]")
+    eq(opts(nil, { "polar-night" }), "Polar-night", "story 17: no labels: the value in Title Case")
+    eq(opts({ a = 5, b = "", c = "  ", d = true }, { "a", "b", "c", "d" }), "A|B|C|D", "story 17: a non-string or empty label falls back")
+    eq(opts({ a = "X\1Y" }, { "a" }), "X Y", "story 17: control characters in a label are spaces")
+    eq(opts({ a = string.rep("z", 65) }, { "a" }), "A", "story 17: a 65-byte label falls back to the value in Title Case")
+    eq(opts({ a = string.rep("z", 64) }, { "a" }), string.rep("z", 64), "story 17: a 64-byte label is used")
+    eq(opts("not a table", { "a" }), "A", "story 17: labels that is not a table is ignored")
+end
+
 do -- Story 6: Configure's problem lines and settings controls.
     local U = FakeUi.new()
     local v = Screen.new(U, S)

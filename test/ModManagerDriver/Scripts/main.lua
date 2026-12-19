@@ -1250,6 +1250,81 @@ local function buildScreen()
             check(n ~= nil and hasKeyFocus(cell(n, "cb")) and not hasKeyFocus(cell(n, "nm")), "ROWLEFT Left from Base's name reached the row's box")
         end)
     end
+    -- 2e. Story 17 (core's row click, design-language story 41): a real click on a row's tile (ROWTILE), version
+    -- (ROWVER) or empty right part (ROWEMPTY) selects that row (the details panel follows); each on a row other than
+    -- the selected one. ROWGAP: the selection bar clears the row's checkbox by at least 8 units. Shots mm-row-empty and
+    -- mm-row-gap.
+    do
+        local RC = {}
+        local function rowClick(id, name, part, pointOf)
+            step("rowclick " .. id .. ": click", function()
+                local d = rowNamed(name)
+                RC.n = d and d.n
+                RC.before = textOf(dpEl("dp.title"))
+                local x, y = pointOf(RC.n)
+                if not check(x ~= nil, "POINT %s %s's %s has a point to click", id, name, part) then RC.n = nil return end
+                say("CLICK %s %s's %s at (%d,%d), the panel shows %s", id, name, part, x, y, tostring(RC.before))
+                return request(string.format("click %d %d", x, y)), 40, "click " .. id
+            end)
+            settle(1)
+            step("rowclick " .. id .. ": judged", function()
+                local now = textOf(dpEl("dp.title"))
+                local n = RC.n
+                check(n ~= nil and RC.before ~= nil and RC.before ~= now and now == name,
+                    "%s a click on %s's %s selected its row: the panel followed from %s to %s", id, name, part, tostring(RC.before), tostring(now))
+            end)
+        end
+        rowClick("ROWTILE", DEP, "tile", function(n) local r = n and absR(cell(n, "ic")) if r then return center(r) end end)
+        rowClick("ROWVER", BASE, "version", function(n) local r = n and absR(cell(n, "vr")) if r then return center(r) end end)
+        rowClick("ROWEMPTY", DEP, "empty part", function(n)
+            local rr, sr = n and absR(rowW(n)), n and absR(cell(n, "sp"))
+            if not rr then return nil end
+            local x = math.floor((sr and sr.r - 15 > sr.l) and sr.r - 15 or rr.r - 15)
+            say("ROWEMPTY row rect %s, spacer rect %s, click x %d", rs(rr), rs(sr), x)
+            return math.floor(x), math.floor((rr.t + rr.b) / 2 + 0.5)
+        end)
+        shot("mm-row-empty")
+        step("ROWGAP", function()
+            local n = RC.n
+            local row = n and rowW(n)
+            local sb = row and prop(row, "SelBar")
+            local br, cb = sb and absR(sb), n and absR(cell(n, "cb"))
+            local barW = br and (br.r - br.l) or 0
+            local gap = (br and cb and barW > 0) and (cb.l - br.r) / (barW / 2) or nil -- in units: the bar is 2 units wide
+            say("ROWGAP bar %s checkbox %s gap %s units", rs(br), rs(cb), gap and string.format("%.1f", gap) or "-")
+            check(cb ~= nil and (br == nil or (gap ~= nil and gap > 0)),
+                "ROWGAP the selection bar (%s) clears the row's checkbox by %s units (more than 0, core LSGAP)", br and "drawn" or "not drawn in this theme", gap and string.format("%.1f", gap) or "-")
+        end)
+        shot("mm-row-gap")
+        -- MORE: Nucleus's description is cut by the panel (it ends "...in the game's own style, and"): the panel shows
+        -- the ...more button, and a click on it opens core's confirm with the whole description (longer than the lines shown)
+        local function moreBtn() return childTagged(prop(dpEl("dp.mr"), "HBox"), "dp.more") end
+        clickOn("Nucleus's name (for MORE)", function() local d = rowNamed(CORE) return d and cell(d.n, "nm") end)
+        step("MORE: shown", function()
+            local b = moreBtn()
+            local shown = {}
+            for k = 1, 4 do local t = dpEl("dp.d" .. k) if t and shownW(t) then shown[#shown + 1] = textOf(t) or "" end end
+            RC.shown = table.concat(shown, " ")
+            RC.first = shown[1] or ""
+            check(b ~= nil and shownW(b) and textOf(dpEl("dp.title")) == (rowNamed(CORE) or {}).name, "MORE_SHOWN Nucleus's panel (%s) shows the ...more button under its cut description (%d lines)",
+                tostring(textOf(dpEl("dp.title"))), #shown)
+        end)
+        shot("mm-more-button") -- the panel before the click: the description ends with the ...more button
+        clickOn("...more", moreBtn)
+        waitFor("MORE: the confirm", function() return screenOf("#confirm") ~= nil end, 10)
+        step("MORE: judged", function()
+            local _, c = screenOf("#confirm")
+            local body = c and textOf(childTagged(c, "#confirm:body")) or nil
+            local cut = (RC.shown or ""):gsub("%.%.%.$", "")
+            check(body ~= nil and #body > #cut and RC.first ~= "" and body:sub(1, 20) == RC.first:sub(1, 20),
+                "MORE ...more opened the confirm with the whole description (%d characters, the panel shows %d)", body and #body or -1, #cut)
+        end)
+        shot("mm-more")
+        step("MORE: close", function() return request("key ESCAPE"), 30, "key ESCAPE" end)
+        waitFor("MORE: the confirm closed", function() return screenOf("#confirm") == nil end, 10)
+        -- back to Base's row (the state ROWCB below starts from)
+        clickOn("Base's name (after the row clicks)", function() local d = rowNamed(BASE) return d and cell(d.n, "nm") end)
+    end
     -- the row's checkbox: a click on Dep's turns it off (the restart icon, ': 0' in mods.txt) and selects its row (the
     -- panel shows Dep), and a second click turns it on again.
     local function depCb() local d = rowNamed(DEP) return d and cell(d.n, "cb") end
@@ -1716,6 +1791,20 @@ local function buildScreen()
         step("THINPUT " .. label .. " list open?", function()
             check(screenOf("#dd") ~= nil, "THINPUT_LIST %s the Theme drop-down's list opened (%s)", label, screenOf("#dd") ~= nil and "yes" or "no")
             thDump(label .. " list state")
+            -- story 17 THLABELS: the options read core's labels (Auto, Nightmare, Polar Night), never "Polar-night"
+            local texts, low = {}, {}
+            local _, dc = screenOf("#dd")
+            local dl = dc and prop(childTagged(dc, "#dd:list"), "VBox")
+            for n = 1, 16 do
+                local o = dl and childTagged(dl, "#dd:o" .. n)
+                if not o then break end
+                local t = try(function() return prop(o, "Label"):GetText():ToString() end) or "?"
+                texts[#texts + 1] = t
+                low[t:lower()] = true
+            end
+            check(low["auto"] and low["nightmare"] and low["polar night"] and not low["polar-night"],
+                "THLABELS %s the Theme options read: %s (Auto, Nightmare, Polar Night)", label, table.concat(texts, ", "))
+            if label == "to the other" then nested(function() shot("mm-cfg-theme") end) end
         end)
         clickOn(label .. ": Theme option", function()
             local _, c = screenOf("#dd")
