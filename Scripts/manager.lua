@@ -245,7 +245,7 @@ Manager._weight = weight
 -- The panel's lines cut to a budget of n text lines (a wrapped text counts its lines; the always-on line counts too):
 -- SOURCE first, then the
 -- description down to 2 lines, then the status lines down to 1, then CATEGORY, then the needs down to 1 (with AND n
--- MORE), then WHO NEEDS IT, then the rest of the description. l as panelLines'; changed in place and returned.
+-- MORE), then the hand-installed line (lockHand), then WHO NEEDS IT, then the rest of the description. l as panelLines'; changed in place and returned.
 function Manager.panelBudget(l, n)
     local function count()
         local c = #l.desc + (#l.needs == 0 and 1 or 0) -- NEEDS NOTHING ELSE (a need's row holds the caption)
@@ -265,6 +265,8 @@ function Manager.panelBudget(l, n)
         table.remove(l.needs)
         l.more = true
     end
+    -- v2 story 18: the hand-installed line (story 19) goes before WHO NEEDS IT: a mod with three needs lost WHO NEEDS IT to it
+    if count() > n and l.lockHand then l.lock = nil end
     if count() > n then l.who = nil end
     while count() > n and #l.desc > 0 do table.remove(l.desc) end -- the rest of the description last
     return l
@@ -1108,7 +1110,8 @@ function Manager:panelLines(it)
         if i > Manager.STATUS_LINES then break end
         l.st[i] = s
     end
-    l.lock = self:alwaysLine(it) or self:handLine(it)
+    l.lock = self:alwaysLine(it)
+    if not l.lock then l.lock = self:handLine(it); l.lockHand = l.lock ~= nil end
     -- game update V8.3.6 story 4: why DETAILS on a row with nothing to install has nothing to install
     local why = it.cat and not it.cat.offered and it.cat.why
     if why and not l.lock and (why == "block" or why == "dep" or why == "revoked" or why == "build") then

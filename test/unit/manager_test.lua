@@ -1313,6 +1313,13 @@ do -- Long name and description: the row's name in one line with an ellipsis, th
     l = Manager.panelBudget({ desc = { "1", "2" }, needs = { { text = "a" }, { text = "b" } }, st = { "s1" }, who = "w" }, 5)
     local used = #l.desc + (#l.needs == 0 and 1 or 0) + #l.needs + #l.st + (l.who and 1 or 0) + (l.more and 1 or 0) + (l.cat and 1 or 0)
     ok(used <= 5 and l.who == nil and #l.needs == 1 and l.more and #l.st == 1, "n = 5: the panel ends within its box (" .. used .. " lines)")
+    -- v2 story 18: a hand-installed mod with three needs keeps WHO NEEDS IT; the hand line goes first (the ModManagerFixture row)
+    l = Manager.panelBudget({ desc = {}, needs = { { text = "a" }, { text = "b" }, { text = "c" } }, st = { "s1" }, cat = "c", who = "w", lock = "hand", lockHand = true }, 4)
+    ok(l.who == "w" and l.lock == nil, "budget: the hand line is dropped before WHO NEEDS IT")
+    l = Manager.panelBudget({ desc = {}, needs = { { text = "a" }, { text = "b" }, { text = "c" } }, st = { "s1" }, cat = "c", who = "w", lock = "Always on" }, 4)
+    ok(l.lock == "Always on", "budget: the always-on line is never dropped")
+    l = Manager.panelBudget({ desc = {}, needs = { { text = "a" } }, st = {}, who = "w", lock = "hand", lockHand = true }, 99)
+    ok(l.lock == "hand" and l.who == "w", "budget: room enough, both stay")
 end
 
 do -- UPDATE ALL: the updates of mods that are on (the off one skipped), its log line, onUpdateAll(ids) after the hook.
