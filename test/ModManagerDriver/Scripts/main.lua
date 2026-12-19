@@ -3005,8 +3005,8 @@ local function buildUpdate()
         -- UNINSTALL HUD Clock 0.3.1 (its files from installed.txt, which the helper wrote): core's helper starts and
         -- waits, deleting the old helper copy. The run stops that helper before the game closes and the VM restore puts
         -- the copy back, so the removal is never applied.
-        openTab("browse")
-        search("clock")
+        -- (v2 story 19: from the INSTALLED row, not BROWSE: session 2 reads the live catalog, whose HUD Clock is made for another
+        -- game build, so BROWSE for this game no longer lists it)
         hoverRow(HC, function() return bwRowNamed(HC) end)
         waitFor("the details panel's UNINSTALL", function() return shownW(dpAct("dp.un")) end, 15)
         clickOn("UNINSTALL", function() return dpAct("dp.un") end)
