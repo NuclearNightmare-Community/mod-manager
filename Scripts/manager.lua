@@ -249,6 +249,7 @@ Manager._weight = weight
 function Manager.panelBudget(l, n)
     local function count()
         local c = #l.desc + (#l.needs == 0 and 1 or 0) -- NEEDS NOTHING ELSE (a need's row holds the caption)
+        if l.descCut then c = c + 1 end -- story 17: the …more button's row
         local V = Manager.VALUE_LINE_CHARS
         for _, x in ipairs(l.needs) do c = c + weight(x, V) end
         for _, x in ipairs(l.st) do c = c + weight(x) end
@@ -257,7 +258,8 @@ function Manager.panelBudget(l, n)
         return c
     end
     if count() > n then l.src = nil end
-    while count() > n and #l.desc > 2 do table.remove(l.desc) end
+    -- story 17: a description line removed here cuts it: the panel shows …more (descCut) and its line counts at once
+    while count() > n and #l.desc > 2 do table.remove(l.desc); l.descCut = true end
     while count() > n and #l.st > 1 do table.remove(l.st) end
     if count() > n then l.cat = nil end
     while count() > n and #l.needs > 1 do
@@ -268,7 +270,7 @@ function Manager.panelBudget(l, n)
     -- v2 story 18: the hand-installed line (story 19) goes before WHO NEEDS IT: a mod with three needs lost WHO NEEDS IT to it
     if count() > n and l.lockHand then l.lock = nil end
     if count() > n then l.who = nil end
-    while count() > n and #l.desc > 0 do table.remove(l.desc) end -- the rest of the description last
+    while count() > n and #l.desc > 0 do table.remove(l.desc); l.descCut = true end -- the rest of the description last
     return l
 end
 
@@ -481,6 +483,10 @@ function Manager:buildPanel()
     p.ver = ui.text.create{ id = "dp.ver", text = "", place = { panel = p.hx }, style = { font = "meta" } }
     self.vis["dp.ver"] = true
     for k = 1, Manager.DESC_LINES do p.desc[k] = body("dp.d" .. k) end
+    -- story 17: the row of the …more button (made right after the description lines: creation order is layout order);
+    -- the button itself is made with the others below (act)
+    p.mr = ui.row.create{ id = "dp.mr", place = at() }
+    self.vis["dp.mr"] = true
     p.cat = pair("dp.cat", "category")
     p.who = pair("dp.who", "whoNeedsCaption")
     p.nh = pair("dp.nh", "needsHeading") -- NEEDS NOTHING ELSE
@@ -533,6 +539,11 @@ function Manager:buildPanel()
         info(self, "ACTION forget %s", Catalog.token(it.logId))
         if self.onForget and it.inv then self.onForget(it.inv.key) end
     end)
+    -- story 17: …more under a cut description opens the whole text (not a list entry: ENTRY_ORDER is unchanged)
+    p.moreSpec, p.moreBtn = act("dp.more", "moreText", function(it)
+        info(self, "ACTION more %s", Catalog.token(it.logId))
+        self:fullText(it.key)
+    end, p.mr)
     p.lock = body("dp.lock", true)
     p.none = ui.text.create{ id = "dp.none", text = self:str("noModSelected"), place = at(), style = { font = "body" } }
     self.vis["dp.none"] = true
@@ -1119,6 +1130,10 @@ function Manager:panelLines(it)
         local function g(v) return Catalog.clean(v or "-", Catalog.MAX_FIELD) end
         l.lock = self:fmt("why" .. why:sub(1, 1):upper() .. why:sub(2), g(c.gameVersion), g(c.gameBuild), g(c.runVersion), g(c.runBuild))
     end
+    -- story 17: a description the wrap's own line limit cut (the map case: only its first 2 lines are the description)
+    -- shows …more; panelBudget sets it too when it removes a description line
+    local fullLines = #Catalog.wrap(it.desc or "", Manager.DESC_WIDTH, 1000)
+    if fullLines > (map and 2 or #l.desc) then l.descCut = true end
     Manager.panelBudget(l, self.boxes and self.boxes.lines or 99)
     if l.more then l.more = self:fmt("andMoreNeeds", l.hidden or 0) end
     local W = Manager.PANEL_LINE_CHARS
@@ -1211,6 +1226,7 @@ function Manager:fillPanel()
     end
     -- the actions
     local pend = self.d.pending
+    local descCut = it ~= nil and l.descCut == true
     local act = it and Catalog.action(it.cat, pend)
     local cfg = it ~= nil and it.inv ~= nil
     local kind = it and it.inv and Screen.toggleKind(it.inv)
@@ -1260,6 +1276,8 @@ function Manager:fillPanel()
     local fg = it ~= nil and it.inv ~= nil and it.inv.answered == true
     btn("dp.fg", p.fgSpec, p.fg, fg, self:str("forgetAnswer"))
     btn("dp.un", p.unSpec, p.un, un, self:str("uninstall"))
+    btn("dp.more", p.moreSpec, p.moreBtn, descCut, self:str("moreText"))
+    self:show("row", "dp.mr", p.mr, descCut)
     -- disabled: INSTALL / UPDATE / UNINSTALL while a job runs; TURN OFF / ON on a pak-fixed row
     local function enable(k, h, e) if p.enabled[k] ~= e then ui.button.setEnabled(h, e); p.enabled[k] = e end end
     if act ~= nil then enable("inst", p.inst, not self.installing) end
@@ -1333,8 +1351,8 @@ end
 
 -- UI design system story 38: F1 / FULL TEXT: the focused (else the shown) mod's whole description in core's confirm dialog
 -- (the details panel and the rows cut it). Nothing when no mod is shown, or an older core has no confirm.
-function Manager:fullText()
-    local it = (self.focusKey and self:itemOf(self.focusKey)) or (self.panelKey and self:itemOf(self.panelKey))
+function Manager:fullText(key)
+    local it = (key and self:itemOf(key)) or (self.focusKey and self:itemOf(self.focusKey)) or (self.panelKey and self:itemOf(self.panelKey))
     local c = self.ui.confirm
     if not (it and type(c) == "table" and type(c.open) == "function") then return false end
     local text = Catalog.clean(it.desc or "", Catalog.MAX_DESCRIPTION_KEPT)

@@ -24,7 +24,7 @@ Set-Content $catalogIndex ('{ "packages": [ ' + ((@('nucleus|Nucleus (Mod Core)|
 # UI design system story 29: the VM screen run's two screenshots (check.ps1 -ShotDir)
 $script:screenShots = Join-Path $tmp 'sshots'
 New-Item -ItemType Directory -Force $script:screenShots | Out-Null
-foreach ($sh in 'mm-cb-tick-hover', 'mm-cb-tick-away') { Set-Content (Join-Path $script:screenShots "sp-$sh.png") 'png' }
+foreach ($sh in 'mm-cb-tick-hover', 'mm-cb-tick-away', 'mm-row-empty', 'mm-row-gap', 'mm-cfg-theme', 'mm-more') { Set-Content (Join-Path $script:screenShots "sp-$sh.png") 'png' }
 
 $script:t = 0
 function L([string] $tag, [string] $msg) { $script:t++; "[2026-11-14 01:00:{0:D2}.{1:D7}] [Lua] [$tag] $msg" -f [int]($script:t / 1000 % 60), $script:t }
@@ -126,6 +126,13 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $D 'OK ROWA A on Base''s selected row moved focus to the panel''s first button (TURN OFF), the panel shows Mod Manager Base, nothing ran'
     $l += L $D 'OK ROWAB B (Escape) in the panel returned focus to Base''s row'
     $l += L $D 'OK ROWLEFT Left from Base''s name reached the row''s box'
+    $l += L $D 'OK ROWTILE a click on Mod Manager Dep''s tile selected its row: the panel followed from Mod Manager Base to Mod Manager Dep'
+    $l += L $D 'OK ROWVER a click on Mod Manager Base''s version selected its row: the panel followed from Mod Manager Dep to Mod Manager Base'
+    $l += L $D 'OK ROWEMPTY a click on Mod Manager Dep''s empty part selected its row: the panel followed from Mod Manager Base to Mod Manager Dep'
+    $l += L $D 'OK ROWGAP the selection bar (drawn) clears the row''s checkbox by 10.0 units (at least 8)'
+    $l += L $D 'OK MORE_SHOWN Nucleus''s panel (Nucleus (Mod Core)) shows the ...more button under its cut description (2 lines)'
+    $l += L $D 'OK MORE ...more opened the confirm with the whole description (400 characters, the panel shows 120)'
+    $l += L $D 'OK THLABELS to the other the Theme options read: Auto, Nightmare, Polar Night (Auto, Nightmare, Polar Night)'
     $l += L $D 'OK ROWCB a mouse click on Dep''s row checkbox turned Dep off (state Off after restart, icons restart); the click selected Dep''s row (the panel shows Mod Manager Dep)'
     $l += L $D 'OK ROWCBFOCUS after the refresh the keyboard focus is on row 5 (Dep is row 5), the panel shows Mod Manager Dep'
     $l += L $M 'TOGGLE ModManagerDep off'
@@ -291,7 +298,7 @@ Expect ($good | Where-Object { $_ -notmatch 'STATUS ModManagerDep dep \|' }) 'sc
 Expect ($good | Where-Object { $_ -notmatch 'TOGGLE ModManagerDep on' }) 'screen' 1 'screen: no TOGGLE Dep on fails' 'TOGGLE ModManagerDep on'
 Expect ($good + (L $M 'TOGGLE ModManagerFixture on')) 'screen' 1 'screen: an extra TOGGLE fails' '#9'
 # story 11: the first toggle's checks are required; without its two toggles the counts fail.
-foreach ($k in 'TGFIRSTCOLD', 'TGFIRSTFOCUS', 'TGFIRST ', 'TGFIRSTCLICK', 'ROWA', 'ROWAB', 'ROWLEFT', 'ROWCB', 'CBHOVER', 'CBAWAY', 'THINPUT_OPEN', 'THINPUT_CLICK', 'THINPUT_RESTORED', 'PANELBOUND_KEEP', 'PANELBOUND_OPEN') {
+foreach ($k in 'TGFIRSTCOLD', 'TGFIRSTFOCUS', 'TGFIRST ', 'TGFIRSTCLICK', 'ROWA', 'ROWAB', 'ROWLEFT', 'ROWTILE', 'ROWVER', 'ROWEMPTY', 'ROWGAP', 'MORE_SHOWN', 'MORE ', 'THLABELS', 'ROWCB', 'CBHOVER', 'CBAWAY', 'THINPUT_OPEN', 'THINPUT_CLICK', 'THINPUT_RESTORED', 'PANELBOUND_KEEP', 'PANELBOUND_OPEN') {
     Expect ($good | Where-Object { $_ -notmatch "OK $k" }) 'screen' 1 "screen: no $($k.Trim()) fails" "OK $($k.Trim())"
 }
 Expect ($good + (L $D 'FAIL PANELBOUND_KEEP the details panel moved')) 'screen' 1 'screen: a failed PANELBOUND check fails' 'FAIL PANELBOUND'

@@ -531,8 +531,12 @@ function Screen:control(i, k, e, step)
     elseif k == "ch" then
         local opts, sel = {}, 1
         for j, v in ipairs(e.values) do
+            -- story 17: core's label for the value (labels[value], 1-64 bytes) as written; else the value in Title Case
+            -- (story 18). Only the display: the stored value is e.values[j]
+            local raw = (type(e.labels) == "table" and type(v) == "string") and e.labels[v] or nil
+            local lab = (type(raw) == "string" and #raw <= 64) and Screen.clean(raw, 64) or "" -- 65 bytes or more: not a label
             local o = Screen.clean(v, 64)
-            opts[j] = o ~= "" and Screen.titled(o) or "-" -- story 18: a choice is shown in Title Case; the stored value is e.values[j]
+            opts[j] = lab:match("%S") and lab or (o ~= "" and Screen.titled(o) or "-")
             if v == e.value then sel = j end
         end
         h = ui.choice.create{ id = p .. ".ch", options = opts, selected = sel, place = place, enabled = not lobby, tooltip = tip,

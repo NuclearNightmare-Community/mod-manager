@@ -1293,15 +1293,15 @@ do -- Long name and description: the row's name in one line with an ellipsis, th
     eq(U.byId["m1.nm"].label, string.rep("N", Manager.ROW_NAME_CHARS - 1) .. "\u{2026}", "story 4: the row's name cut with an ellipsis")
     eq(U.byId["m1.vr"].text, "1.0.0", "story 4: the version still shows")
     eq(m.boxes.lines, 7, "v2 story 14: the filter line takes LINE_H and a gap: 7 panel lines")
-    ok(U.byId["dp.d3"].visible and not U.byId["dp.d4"].visible and not U.byId["dp.src"].visible and U.byId["dp.d5"] == nil,
-        "7 lines (WHO NEEDS IT wraps to 2): SOURCE dropped, the description down to 3")
+    ok(U.byId["dp.d2"].visible and not U.byId["dp.d3"].visible and not U.byId["dp.src"].visible and U.byId["dp.d5"] == nil and U.byId["dp.more"].visible,
+        "7 lines (WHO NEEDS IT wraps to 2): SOURCE dropped, the description down to 2 and the more button (story 17)")
     -- an older core (no filter line): 9 lines, the description's 4
     local U2, m2 = new()
     m2.hasFilterKinds = false
     m2:open(d, "en", SIZE)
     eq(m2.boxes.lines, 9, "no filter line: 9 panel lines")
     ok(U2.byId["dp.d4"].visible and U2.byId["dp.d4"].text:find("%.%.%.$") and U2.byId["dp.d5"] == nil, "the description: 4 lines, the last ends in ...")
-    local l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" }, { text = "b" } }, st = { "s1", "s2" }, cat = "c", who = "w", src = "s" }, 8) -- (story 4: the needs' rows hold the NEEDS caption)
+    local l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" }, { text = "b" } }, st = { "s1", "s2" }, cat = "c", who = "w", src = "s" }, 9) -- (story 4: the needs' rows hold the NEEDS caption; story 17: a cut description's button counts a line)
     ok(l.src == nil and #l.desc == 2 and #l.st == 2, "the budget: SOURCE first, then the description down to 2")
     l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" } }, st = {}, cat = "c", who = "w", src = "s" }, 99)
     ok(l.src == "s" and #l.desc == 4, "room: nothing dropped")
@@ -1320,6 +1320,41 @@ do -- Long name and description: the row's name in one line with an ellipsis, th
     ok(l.lock == "Always on", "budget: the always-on line is never dropped")
     l = Manager.panelBudget({ desc = {}, needs = { { text = "a" } }, st = {}, who = "w", lock = "hand", lockHand = true }, 99)
     ok(l.lock == "hand" and l.who == "w", "budget: room enough, both stay")
+end
+
+do -- Story 17: a description the panel cuts shows ...more, which opens the whole text in core's confirm.
+    local function open(desc, lines)
+        local U, m = new()
+        if lines == 9 then m.hasFilterKinds = false end
+        m:open(data({ inv("Wordy", { id = "x.wordy", name = "Wordy", version = "1.0.0" }) },
+            { pkg("wordy", { fullId = "x.wordy", folder = "Wordy", displayName = "Wordy", description = desc, version = "1.0.0" }) }), "en", SIZE)
+        return U, m
+    end
+    -- cut by the wrap's 4 lines (9 panel lines)
+    local whole = string.rep("word ", 800)
+    local U, m = open(whole, 9)
+    ok(U.byId["dp.more"] and U.byId["dp.more"].visible and U.byId["dp.mr"].visible and U.byId["dp.more"].label == "\u{2026}more", "story 17: a description cut by the wrap shows ...more")
+    local opened = {}
+    m.ui.confirm = { open = function(o) opened[#opened + 1] = o return true end }
+    drain(m)
+    U.click("dp.more"); drain(m)
+    ok(#opened == 1 and opened[1].title == "Wordy" and #opened[1].text > 4 * Manager.DESC_WIDTH and opened[1].text:sub(1, 9) == "word word",
+        "story 17: ...more opens the confirm with the description's whole text", #opened)
+    -- cut by the budget (7 panel lines: the description goes down to 2 lines)
+    local U2, m2 = open(string.rep("word ", 46), 7)
+    ok(U2.byId["dp.d2"].visible and not U2.byId["dp.d3"].visible and U2.byId["dp.more"].visible, "story 17: a description cut by the budget shows ...more")
+    -- not cut: a short description (and a 4-line one with room) has no button
+    local U3 = open("A short one.", 9)
+    ok(not U3.byId["dp.more"].visible and not U3.byId["dp.mr"].visible, "story 17: a short description: no ...more")
+    local U4 = open(string.rep("word ", 46), 9)
+    ok(U4.byId["dp.d4"].visible and not U4.byId["dp.more"].visible, "story 17: a description that fits whole: no ...more")
+    -- the budget sets descCut only when it removes a description line
+    local l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" } }, st = {}, cat = "c", who = "w" }, 99)
+    ok(not l.descCut, "story 17: room: not cut")
+    l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" } }, st = {}, cat = "c", who = "w" }, 5)
+    ok(l.descCut and #l.desc < 4, "story 17: the budget removes a description line: cut")
+    l = Manager.panelBudget({ desc = { "1", "2" }, needs = {}, st = {}, descCut = true }, 99)
+    eq(#l.desc, 2, "story 17: a cut one keeps its lines when there is room")
 end
 
 do -- UPDATE ALL: the updates of mods that are on (the off one skipped), its log line, onUpdateAll(ids) after the hook.
