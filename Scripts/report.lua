@@ -24,6 +24,7 @@ local R = {}
 
 R.MAX_FILE = 2 * 1024 * 1024  -- the whole file
 R.LINE_MAX = 1500             -- one line, then "[line cut]"
+R.SCRUB_MAX = 65536          -- a line is scrubbed up to here, then cut to LINE_MAX
 R.MAX_NAMES = 64              -- other players' names remembered
 R.MAX_NAME = 32
 R.CAP_LOG = 512 * 1024        -- the UE4SS.log tail and the previous session's tail
@@ -193,7 +194,7 @@ local function valueAt(line, from)
 end
 
 function Ctx:learnLine(line)
-    if #line > R.LINE_MAX then line = line:sub(1, R.LINE_MAX) end
+    if #line > R.SCRUB_MAX then line = line:sub(1, R.SCRUB_MAX) end
     local low = line:lower()
     -- account names in profile paths
     if low:find("users", 1, true) then
@@ -247,7 +248,7 @@ local function v6(tok)
 end
 
 function Ctx:scrubLine(line)
-    if #line > R.LINE_MAX then line = line:sub(1, R.LINE_MAX) .. LINE_CUT end
+    if #line > R.SCRUB_MAX then line = line:sub(1, R.SCRUB_MAX) end
     line = line:gsub("%c", function(ch) if ch == "\t" then return ch end return ch == "\r" and "" or " " end)
     local low = line:lower()
     -- the profile path and the account name
@@ -285,6 +286,8 @@ function Ctx:scrubLine(line)
     if line:find("7656119", 1, true) then
         line = line:gsub("%f[%d]7656119%d%d%d%d%d%d%d%d%d%d%f[%D]", "[steamid]")
     end
+    -- the whole line is scrubbed first, then cut: a secret split at the cut can not survive it
+    if #line > R.LINE_MAX then line = line:sub(1, R.LINE_MAX) .. LINE_CUT end
     return line
 end
 
@@ -417,6 +420,7 @@ function R.build(inp, opts)
         field("Dev build", n.devBuild or "no")
         field("Made for", n.madeFor or "unknown")
         field("Running", n.running or "unknown")
+        field("Unverified game builds (mod.json game.unverified)", n.unverified or "unknown")
         field("Made for another game build", n.otherBuild == nil and "unknown" or (n.otherBuild and "yes" or "no"))
     end
     add("")

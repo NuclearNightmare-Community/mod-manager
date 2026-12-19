@@ -3817,6 +3817,71 @@ do
         endIt()
     end
 
+    -- crash folders that exist but can't be read: said so, not "no crash folder"
+    core, U = session{ fs = { path = FS.path, list = { ["saved-crashes"] = { { name = "UECC-Windows-GONE_0000", isDir = true, size = 0, mtime = 1000 } }, ["saved-logs"] = {} } } }
+    U.click("report")
+    r = reportFile()
+    ok(r and r.text:find("crash folders found, none readable", 1, true) and not r.text:find("none: no crash folder", 1, true), "story 18: unreadable crash folders are not 'no crash folder'")
+    endIt()
+
+    -- Nucleus's unverified-build state from its mod.json (absent, or game.unverified = "allow")
+    core, U = session{ fs = FS, files = FILES }
+    U.click("report")
+    r = reportFile()
+    ok(r and r.text:find("Unverified game builds (mod.json game.unverified): absent", 1, true), "story 18: the Nucleus view says unverified: absent")
+    endIt()
+    core, U = session{ fs = FS, files = { [MODS .. "\\Nucleus\\mod.json"] = MJ.Nucleus:gsub('"build":"26601774"', '"build":"26601774","unverified":"allow"') } }
+    U.click("report")
+    r = reportFile()
+    ok(r and r.text:find("Unverified game builds (mod.json game.unverified): allow", 1, true), "story 18: the Nucleus view says unverified: allow")
+    endIt()
+
+    -- no game version known (no menu footer, the lookup raising): the report is still written
+    core, U = session{ fs = FS, files = FILES }
+    W.footer = ""
+    FindAllOf = function() error("no widgets") end
+    ok(pcall(U.click, "report"), "story 18: no running game facts raises nothing")
+    r = reportFile()
+    ok(r and r.text:find("== Game ==", 1, true), "story 18: no live game facts: still written")
+    endIt()
+
+    -- two saves in the same second keep both files (-2); a press while a save runs does nothing
+    core, U = session{ fs = FS, files = FILES }
+    local realDate = os.date
+    os.date = function(f) if f and f:find("%Y%m%d", 1, true) then return "20261219-120000" end return realDate(f) end
+    U.click("report")
+    U.click("report")
+    local n1, n2 = 0, 0
+    for p in pairs(W.files) do
+        if p:match("NN%-problem%-report%-20261219%-120000%.txt$") then n1 = n1 + 1 end
+        if p:match("NN%-problem%-report%-20261219%-120000%-2%.txt$") then n2 = n2 + 1 end
+    end
+    ok(n1 == 1 and n2 == 1, "story 18: a second save in the same second is -2, nothing overwritten", n1 .. "/" .. n2)
+    local pressed = false
+    local openW = io.open
+    io.open = function(p, mode)
+        if mode == "wb" and p:find("report-20261219-120000-3", 1, true) and not pressed then pressed = true U.click("report") end
+        return openW(p, mode)
+    end
+    U.click("report")
+    io.open = openW
+    os.date = realDate
+    local n3 = 0
+    for p in pairs(W.files) do if p:match("%-4%.txt$") and p:find("problem%-report") then n3 = n3 + 1 end end
+    ok(pressed and n3 == 0, "story 18: a press while a save runs does nothing", tostring(n3))
+    endIt()
+
+    -- a log longer than its tail cap: the tail starts at a whole line (the partial first line is dropped, the cut marked)
+    local lines = {}
+    for i = 1, 60000 do lines[i] = "line" .. i .. " 10.9.8.7" end
+    core, U = session{ fs = FS, files = FILES, ueLog = table.concat(lines, "\n") .. "\n" }
+    U.click("report")
+    r = reportFile()
+    local sect = r and r.text:match("== UE4SS.log[^\n]*\n(.-)\n== Previous") or ""
+    local first = sect:match("^[^\n]*\n([^\n]*)")
+    ok(r and sect:find("cut:", 1, true) ~= nil and first and first:match("^line%d+ %[ip%]$") ~= nil, "story 18: a cut log tail starts at a whole line", tostring(first))
+    endIt()
+
     -- hostile content: a huge log with an account name, Steam IDs and addresses, a huge crash message
     local big = {}
     for i = 1, 40000 do big[i] = "line " .. i .. " Zoltan 76561198012345678 10.0.0." .. (i % 200) .. " C:\\Users\\Zoltan\\a" end

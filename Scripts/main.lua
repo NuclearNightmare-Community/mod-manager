@@ -1424,7 +1424,8 @@ local function start(core)
         local okR, text = pcall(function()
             local size = f:seek("end")
             if math.type(size) ~= "integer" then return nil end
-            local from = math.max(0, size - maxBytes)
+            -- one byte more than wanted when the file is longer: Report.tail then drops the partial first line (and marks the cut)
+            local from = math.max(0, size - maxBytes - 1)
             f:seek("set", from)
             return f:read(size - from) or ""
         end)
@@ -1479,9 +1480,10 @@ local function start(core)
     end
 
     local function gatherReport(fs, paths)
+        local run = session.running or {} -- nil-safe: runningGame is only read at an open
         local inp = { time = os.date("%Y-%m-%d %H:%M:%S"),
             identity = { user = envOf("USERNAME"), profile = envOf("USERPROFILE"), computer = envOf("COMPUTERNAME") },
-            game = { version = session.running.version, build = session.running.build }, ue4ss = nil, mods = {} }
+            game = { version = run.version, build = run.build }, ue4ss = nil, mods = {} }
         local ueDir = paths and parentOf(paths.mods)
         -- the installed mods and Nucleus's view, from the last scan
         local nuc
@@ -1498,8 +1500,8 @@ local function start(core)
                 if okR and type(text) == "string" then dev = text:match('"devBuild"%s*:%s*([%w%.%-"]+)') end
             end
             inp.nucleus = { coreVersion = type(core.version) == "string" and core.version or nil, version = nuc.version, devBuild = dev and dev:gsub('"', "") or nil,
-                madeFor = at(nuc.gameVersion, nuc.gameBuild), running = at(session.running.version, session.running.build),
-                otherBuild = Status.differs(nuc, session.running) == true }
+                madeFor = at(nuc.gameVersion, nuc.gameBuild), running = at(run.version, run.build),
+                otherBuild = Status.differs(nuc, run) == true, unverified = nuc.gameUnverified and "allow" or "absent" }
         else
             inp.nucleus = { missing = true }
         end
@@ -1526,13 +1528,15 @@ local function start(core)
             inp.crash = { why = "cannot list the crash folders (" .. (cwhy or "no path") .. ")" }
         else
             local cands = {}
-            for i, e in ipairs(newest(crashes, function(x) return x.isDir == true end)) do
+            local dirs = newest(crashes, function(x) return x.isDir == true end)
+            for i, e in ipairs(dirs) do
                 if i > MAX_CRASHES then break end
                 local xml = readStart(cdir .. "\\" .. e.name .. "\\CrashContext.runtime-xml", MAX_XML)
                 if xml then cands[#cands + 1] = { name = e.name, mtime = e.mtime, xml = xml } end
             end
             crashPick = Report.pickCrash(cands)
-            inp.crash = crashPick and { name = crashPick.name, message = crashPick.message, stack = crashPick.stack } or {}
+            inp.crash = crashPick and { name = crashPick.name, message = crashPick.message, stack = crashPick.stack }
+                or (#dirs > 0 and { why = "crash folders found, none readable" } or {})
         end
         local logs, lwhy = fsList(cf, "saved-logs")
         local ldir = logs and fsPath(cf, "saved-logs")
@@ -1557,9 +1561,11 @@ local function start(core)
         return inp, cf
     end
 
-    local function saveReport()
+    local saving = false -- a second press (or F3) while a save runs does nothing
+    local function saveReportOnce()
         local fs, paths = gameFs()
-        session.running = (session.running and session.running.version) and session.running or runningGame(fs, paths)
+        local okG, got = pcall(runningGame, fs, paths)
+        session.running = (session.running and session.running.version and session.running) or (okG and type(got) == "table" and got) or {}
         local inp, cf = gatherReport(fs, paths)
         local text = Report.build(inp)
         local name = Report.fileName(os.date("%Y%m%d-%H%M%S"))
@@ -1573,10 +1579,17 @@ local function start(core)
         end
         local lastWhy = "no folder to write to"
         for _, d in ipairs(dirs) do
-            local path = d[1]:gsub("[\\/]+$", "") .. "\\" .. name
+            local base = d[1]:gsub("[\\/]+$", "") .. "\\"
+            -- two saves in one second never overwrite each other: -2, -3 ... before the extension
+            local file = name
+            for n = 2, 50 do
+                if not (fs and fs.exists(base .. file)) then break end
+                file = name:gsub("%.txt$", "-" .. n .. ".txt")
+            end
+            local path = base .. file
             local okW, why = writeText(fs, path, text)
             if okW then
-                log.info("REPORT saved %s where=%s bytes=%d", name, d[2], #text)
+                log.info("REPORT saved %s where=%s bytes=%d", file, d[2], #text)
                 -- the path as the player's own words: the profile folder as %USERPROFILE% (shorter, so it fits the message line)
                 mgr:setMessage(fmt("reportSaved", Screen.clean(Report.scrub(path, inp.identity), 180)))
                 return true
@@ -1586,6 +1599,14 @@ local function start(core)
         log.info("REPORT failed %s", lastWhy)
         mgr:setMessage(fmt("reportFailed", lastWhy))
         return false
+    end
+    local function saveReport()
+        if saving then return false end
+        saving = true
+        local okS, res = pcall(saveReportOnce)
+        saving = false
+        if not okS then error(res, 0) end
+        return res
     end
     mgr.onReport = function() guard("SAVE PROBLEM REPORT", saveReport) end
     -- F3 (core has no F3 action): a UE4SS key bind, acting only while the window is open, on the game thread

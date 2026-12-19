@@ -534,7 +534,7 @@ do -- Story 16 (direction A): the panel is always shown: no X, no F2, no hint; t
     local U, m, L = new()
     m:open(standard(), "en", SIZE)
     local bx = Manager.boxes(SIZE, false)
-    ok(U.key("x") ~= nil or true, "X is the pad's SAVE REPORT since v2 story 18 (nothing is bound in this test: no raise)")
+    ok(U.key("x") == true, "X is bound (SAVE REPORT, v2 story 18); with no onReport it does nothing")
     ok(not U.key("details"), "no action on F2 (the keyboard's details)")
     ok(U.byId.dp.visible and m.panelShown == nil and m.togglePanel == nil and m.setPanel == nil, "the panel stays shown: no toggle exists")
     eq(U.byId.list.size.w, bx.list.w, "the list keeps the panel's box")
@@ -1776,6 +1776,8 @@ do -- v2 story 19: an installed mod the verified catalog does not list: UNINSTAL
         local rows = {
             inv("Gone", { id = "x.gone", name = "Gone", version = "1.0.0", scope = "client" }),
             inv("Hand", { id = "x.hand", name = "Hand", version = "2.0.0", scope = "client" }),
+            inv("Hand3", { id = "x.hand3", name = "Hand3", version = "2.0.0", scope = "client",
+                deps = { { id = "x.m1", need = ">=1.0.0" }, { id = "x.m2", need = ">=1.0.0" }, { id = "x.m3", need = ">=1.0.0" } } }),
             inv("Nucleus", { id = "nuclearnightmare-community.nucleus", version = "0.1.0", state = "locked", scope = "client" }),
             inv("ModManager", { id = "nuclearnightmare-community.mod-manager", version = "0.1.0", state = "locked", scope = "client" }),
             inv("NoId", { version = "1.0.0" }),
@@ -1802,8 +1804,19 @@ do -- v2 story 19: an installed mod the verified catalog does not list: UNINSTAL
     ok(not U.byId["dp.un"].visible, "hand-installed: no UNINSTALL")
     eq(l.lock, "Not installed by Nucleus, so it can't be uninstalled here. Remove its folder yourself.", "hand-installed: the line says why")
     ok(U.byId["dp.lock"].visible, "hand-installed: the line is shown")
+    ok(l.lockHand == true, "hand-installed: the line is flagged lockHand")
     l = panel(m, "Nucleus")
     ok(not U.byId["dp.un"].visible and l.lock:find("Always on", 1, true) == 1, "Nucleus: no UNINSTALL, its own line")
+    ok(l.lockHand == nil, "Nucleus: the always-on line is not lockHand (never dropped)")
+    -- v2 story 18: three needs and the hand line in a tight box: WHO NEEDS IT stays, the hand line goes (through panelLines)
+    local _, it3 = panel(m, "Hand3")
+    local lines0 = m.boxes.lines
+    m.boxes.lines = 4
+    l = m:panelLines(it3)
+    m.boxes.lines = lines0
+    ok(l.who ~= nil and l.lock == nil, "hand-installed with 3 needs in a tight box: WHO NEEDS IT kept, the hand line dropped", tostring(l.who) .. "/" .. tostring(l.lock))
+    l = m:panelLines(it3)
+    ok(l.who ~= nil, "hand-installed with 3 needs at the real box height: WHO NEEDS IT kept")
     l = panel(m, "ModManager")
     ok(not U.byId["dp.un"].visible and l.lock:find("Always on", 1, true) == 1, "Mod Manager: no UNINSTALL, its own line")
     l = panel(m, "NoId")

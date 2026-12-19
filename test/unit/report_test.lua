@@ -81,6 +81,20 @@ do -- at most MAX_NAMES players; the file stays usable
     lacks(out, "Pilot001", "a name is gone")
 end
 
+do -- a secret split by the line cut is scrubbed before the cut
+    local c = R.context(ID)
+    local out = c:scrubLine(string.rep("y", R.LINE_MAX - 3) .. "10.20.30.40 and Zoltan")
+    ok(not out:find("10.2", 1, true) and not out:lower():find("zol", 1, true), "cut: no fragment of an address or name at the cut", out:sub(-20))
+    out = c:scrubLine(string.rep("y", R.LINE_MAX - 4) .. " 76561198012345678")
+    ok(not out:find("7656", 1, true), "cut: no fragment of a Steam ID at the cut")
+    ok(#out <= R.LINE_MAX + 12, "cut: still cut")
+end
+do -- one byte over the cap drops the partial first line and marks the cut
+    local t, cut = R.tail("part-of-a-secret\nline2\nline3", 8)
+    ok(cut and t == "line3", "tail: starts at a line start", t)
+    t, cut = R.tail("0123456789\nabc\n", 4)
+    ok(cut and t == "", "tail: a cap inside the last line leaves nothing, not a fragment", t)
+end
 -- ---------------------------------------------------------------- tails, heads, crash XML
 do
     local t, cut = R.tail("a\nbb\nccc\ndddd", 9, nil)
