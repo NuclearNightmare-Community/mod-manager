@@ -1309,6 +1309,7 @@ local function buildScreen()
             check(b ~= nil and shownW(b) and textOf(dpEl("dp.title")) == (rowNamed(CORE) or {}).name, "MORE_SHOWN Nucleus's panel (%s) shows the ...more button under its cut description (%d lines)",
                 tostring(textOf(dpEl("dp.title"))), #shown)
         end)
+        shot("mm-more-button") -- the panel before the click: the description ends with the ...more button
         clickOn("...more", moreBtn)
         waitFor("MORE: the confirm", function() return screenOf("#confirm") ~= nil end, 10)
         step("MORE: judged", function()
