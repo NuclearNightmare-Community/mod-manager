@@ -1297,31 +1297,67 @@ local function buildScreen()
         end)
         shot("mm-row-gap")
         -- MORE: Nucleus's description is cut by the panel (it ends "...in the game's own style, and"): the panel shows
-        -- the ...more button, and a click on it opens core's confirm with the whole description (longer than the lines shown)
+        -- the ...more button, and a click on it opens core's one-button confirm (story 20: cancel = false, CLOSE) with the
+        -- whole description (longer than the lines shown). CLOSE and Escape close it, and focus is back on ...more. Both themes.
         local function moreBtn() return childTagged(prop(dpEl("dp.mr"), "HBox"), "dp.more") end
-        clickOn("Nucleus's name (for MORE)", function() local d = rowNamed(CORE) return d and cell(d.n, "nm") end)
-        step("MORE: shown", function()
-            local b = moreBtn()
-            local shown = {}
-            for k = 1, 4 do local t = dpEl("dp.d" .. k) if t and shownW(t) then shown[#shown + 1] = textOf(t) or "" end end
-            RC.shown = table.concat(shown, " ")
-            RC.first = shown[1] or ""
-            check(b ~= nil and shownW(b) and textOf(dpEl("dp.title")) == (rowNamed(CORE) or {}).name, "MORE_SHOWN Nucleus's panel (%s) shows the ...more button under its cut description (%d lines)",
-                tostring(textOf(dpEl("dp.title"))), #shown)
-        end)
-        shot("mm-more-button") -- the panel before the click: the description ends with the ...more button
-        clickOn("...more", moreBtn)
-        waitFor("MORE: the confirm", function() return screenOf("#confirm") ~= nil end, 10)
-        step("MORE: judged", function()
+        local function confirmBtns()
             local _, c = screenOf("#confirm")
-            local body = c and textOf(childTagged(c, "#confirm:body")) or nil
-            local cut = (RC.shown or ""):gsub("%.%.%.$", "")
-            check(body ~= nil and #body > #cut and RC.first ~= "" and body:sub(1, 20) == RC.first:sub(1, 20),
-                "MORE ...more opened the confirm with the whole description (%d characters, the panel shows %d)", body and #body or -1, #cut)
+            local row = c and childTagged(c, "#confirm:btns")
+            local box = row and (prop(row, "HBox") or row)
+            return box and childTagged(box, "#confirm:ok"), box and childTagged(box, "#confirm:cancel")
+        end
+        local function moreRound(theme, tag)
+            step("MORE " .. theme .. ": theme", function()
+                ModRef:SetSharedVariable(CORE:lower() .. ".ui.theme", theme)
+                return after(2.5), 10, "theme " .. theme
+            end)
+            clickOn("Nucleus's name (for MORE, " .. theme .. ")", function() local d = rowNamed(CORE) return d and cell(d.n, "nm") end)
+            step("MORE " .. theme .. ": shown", function()
+                local b = moreBtn()
+                local shown = {}
+                for k = 1, 4 do local t = dpEl("dp.d" .. k) if t and shownW(t) then shown[#shown + 1] = textOf(t) or "" end end
+                RC.shown = table.concat(shown, " ")
+                RC.first = shown[1] or ""
+                check(b ~= nil and shownW(b) and textOf(dpEl("dp.title")) == (rowNamed(CORE) or {}).name, "MORE_SHOWN%s Nucleus's panel (%s) shows the ...more button under its cut description (%d lines)",
+                    tag, tostring(textOf(dpEl("dp.title"))), #shown)
+            end)
+            if tag == "" then shot("mm-more-button") end -- the panel before the click: the description ends with the ...more button
+            clickOn("...more (" .. theme .. ")", moreBtn)
+            waitFor("MORE " .. theme .. ": the confirm", function() return screenOf("#confirm") ~= nil end, 10)
+            step("MORE " .. theme .. ": judged", function()
+                local _, c = screenOf("#confirm")
+                local body = c and textOf(childTagged(c, "#confirm:body")) or nil
+                local cut = (RC.shown or ""):gsub("%.%.%.$", "")
+                check(body ~= nil and #body > #cut and RC.first ~= "" and body:sub(1, 20) == RC.first:sub(1, 20),
+                    "MORE%s ...more opened the confirm with the whole description (%d characters, the panel shows %d)", tag, body and #body or -1, #cut)
+                local ok, cancel = confirmBtns()
+                local shown = (ok and shownW(ok) and 1 or 0) + (cancel and shownW(cancel) and 1 or 0)
+                check(ok ~= nil and shownW(ok) and (cancel == nil or not shownW(cancel)) and labelOf(ok) == "CLOSE",
+                    "MOREONE%s the box has one button, %s (buttons shown %d, cancel %s)", tag, tostring(ok and labelOf(ok)), shown, cancel and (shownW(cancel) and "shown" or "hidden") or "absent")
+            end)
+            shot("mm-more" .. (tag == "" and "" or "-" .. theme))
+            clickOn("CLOSE (" .. theme .. ")", function() local ok = confirmBtns() return ok end)
+            waitFor("MORE " .. theme .. ": CLOSE closed the confirm", function() return screenOf("#confirm") == nil end, 10)
+            step("MORE " .. theme .. ": CLOSE judged", function()
+                local b = moreBtn()
+                check(screenOf("#confirm") == nil and b ~= nil and hasKeyFocus(b), "MORECLOSE%s CLOSE closed the box and focus is back on ...more (focus %s)", tag, tostring(b ~= nil and hasKeyFocus(b)))
+            end)
+            clickOn("...more again (" .. theme .. ")", moreBtn)
+            waitFor("MORE " .. theme .. ": the confirm again", function() return screenOf("#confirm") ~= nil end, 10)
+            step("MORE " .. theme .. ": Escape", function() return request("key ESCAPE"), 30, "key ESCAPE" end)
+            waitFor("MORE " .. theme .. ": Escape closed the confirm", function() return screenOf("#confirm") == nil end, 10)
+            settle(1)
+            step("MORE " .. theme .. ": Escape judged", function()
+                local b = moreBtn()
+                check(screenOf("#confirm") == nil and b ~= nil and hasKeyFocus(b), "MOREESC%s Escape closed the box and focus is back on ...more (focus %s)", tag, tostring(b ~= nil and hasKeyFocus(b)))
+            end)
+        end
+        moreRound("nightmare", "")
+        moreRound("polar-night", "PN")
+        step("MORE: theme back", function()
+            ModRef:SetSharedVariable(CORE:lower() .. ".ui.theme", "auto")
+            return after(2.5), 10, "theme auto (the setting's default; the checks below were written for it)"
         end)
-        shot("mm-more")
-        step("MORE: close", function() return request("key ESCAPE"), 30, "key ESCAPE" end)
-        waitFor("MORE: the confirm closed", function() return screenOf("#confirm") == nil end, 10)
         -- back to Base's row (the state ROWCB below starts from)
         clickOn("Base's name (after the row clicks)", function() local d = rowNamed(BASE) return d and cell(d.n, "nm") end)
     end
