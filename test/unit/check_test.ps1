@@ -306,7 +306,7 @@ Expect ($good | Where-Object { $_ -notmatch 'STATUS ModManagerDep dep \|' }) 'sc
 Expect ($good | Where-Object { $_ -notmatch 'TOGGLE ModManagerDep on' }) 'screen' 1 'screen: no TOGGLE Dep on fails' 'TOGGLE ModManagerDep on'
 Expect ($good + (L $M 'TOGGLE ModManagerFixture on')) 'screen' 1 'screen: an extra TOGGLE fails' '#9'
 # story 11: the first toggle's checks are required; without its two toggles the counts fail.
-foreach ($k in 'TGFIRSTCOLD', 'TGFIRSTFOCUS', 'TGFIRST ', 'TGFIRSTCLICK', 'ROWA', 'ROWAB', 'ROWLEFT', 'ROWTILE', 'ROWVER', 'ROWEMPTY', 'ROWGAP', 'MORE_SHOWN', 'MORE ', 'MOREONE', 'MORECLOSE', 'MOREESC', 'MORE_SHOWNPN', 'MOREPN', 'MOREONEPN', 'MORECLOSEPN', 'MOREESCPN', 'THLABELS', 'ROWCB', 'CBHOVER', 'CBAWAY', 'THINPUT_OPEN', 'THINPUT_CLICK', 'THINPUT_RESTORED', 'PANELBOUND_KEEP', 'PANELBOUND_OPEN') {
+foreach ($k in 'TGFIRSTCOLD', 'TGFIRSTFOCUS', 'TGFIRST ', 'TGFIRSTCLICK', 'ROWA', 'ROWAB', 'ROWLEFT', 'ROWTILE', 'ROWVER', 'ROWEMPTY', 'ROWGAP', 'MORE_SHOWN ', 'MORE ', 'MOREONE ', 'MORECLOSE ', 'MOREESC ', 'MORE_SHOWNPN', 'MOREPN', 'MOREONEPN', 'MORECLOSEPN', 'MOREESCPN', 'THLABELS', 'ROWCB', 'CBHOVER', 'CBAWAY', 'THINPUT_OPEN', 'THINPUT_CLICK', 'THINPUT_RESTORED', 'PANELBOUND_KEEP', 'PANELBOUND_OPEN') {
     Expect ($good | Where-Object { $_ -notmatch "OK $k" }) 'screen' 1 "screen: no $($k.Trim()) fails" "OK $($k.Trim())"
 }
 Expect ($good + (L $D 'FAIL PANELBOUND_KEEP the details panel moved')) 'screen' 1 'screen: a failed PANELBOUND check fails' 'FAIL PANELBOUND'
