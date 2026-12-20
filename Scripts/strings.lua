@@ -186,6 +186,7 @@ S.TABLES = {
         turnOn = "TURN ON",
         actions = "ACTIONS",                         -- story 16: A's key hint (into the details panel)
         fullText = "FULL TEXT",                      -- UI design system story 39: F1's key hint
+        closeBox = "CLOSE",                          -- story 20: the one button of the full-description box (…more and F1)
         moreText = "…more",                          -- story 17: the panel's button under a cut description (opens the full text)
         search = "SEARCH", tabs = "TABS",            -- v2 story 13: Y's and LB/RB's key hints (core draws B BACK)
         searchLabel = "Search",                        -- the active-filter plate's label (the hint above is the key hint)

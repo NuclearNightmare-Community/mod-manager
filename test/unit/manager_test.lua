@@ -731,6 +731,8 @@ do -- story 17: a map mod's ...more follows its own description lines, not its c
     m2:focus(U2.byId.m1.handle)
     ok(m2:fullText("no such key") == false and #opened == 0, "story 17: fullText with an unknown key opens nothing")
     ok(m2:fullText() == true and #opened == 1, "story 17: fullText without a key uses the focused mod")
+    ok(opened[1].cancel == false and opened[1].confirm == "CLOSE" and opened[1].onCancel == nil,
+        "story 20: the full-description box is core's one-button confirm: cancel = false, labelled CLOSE, no cancel callback")
 end
 
 do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, locked, pak-fixed, UNINSTALL, NEEDS, SOURCE.

@@ -1362,7 +1362,7 @@ function Manager:fullText(key)
     if not (it and type(c) == "table" and type(c.open) == "function") then return false end
     local text = Catalog.clean(it.desc or "", Catalog.MAX_DESCRIPTION_KEPT)
     if text == "" then text = self:str("unknown") end
-    local ok, err = pcall(c.open, { title = cut(it.name or "", 64), text = cut(text, 400), onConfirm = function() end, screen = self.win })
+    local ok, err = pcall(c.open, { title = cut(it.name or "", 64), text = cut(text, 400), confirm = self:str("closeBox"), cancel = false, screen = self.win })
     if ok then info(self, "FULLTEXT %s", cut(it.name or "", 64)) else info(self, "F1 full text: %s", tostring(err)) end
     return ok
 end
