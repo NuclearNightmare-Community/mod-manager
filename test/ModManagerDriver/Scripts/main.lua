@@ -1355,8 +1355,8 @@ local function buildScreen()
         moreRound("nightmare", "")
         moreRound("polar-night", "PN")
         step("MORE: theme back", function()
-            ModRef:SetSharedVariable(CORE:lower() .. ".ui.theme", "nightmare")
-            return after(2.5), 10, "theme nightmare"
+            ModRef:SetSharedVariable(CORE:lower() .. ".ui.theme", "auto")
+            return after(2.5), 10, "theme auto (the setting's default; the checks below were written for it)"
         end)
         -- back to Base's row (the state ROWCB below starts from)
         clickOn("Base's name (after the row clicks)", function() local d = rowNamed(BASE) return d and cell(d.n, "nm") end)
