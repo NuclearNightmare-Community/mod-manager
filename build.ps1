@@ -4,7 +4,7 @@
   "name". -Fixtures instead builds the screen scenario's fixture pak.
 .DESCRIPTION
   Writes only build/ (ignored by git). The package, deleted first, is in the layout tools/release/release.ps1 maps to
-  the player zip (_bmad-output/specs/spec-distribution-v0/packages.md): Mods/<name>/mod.json (this repo's, byte for
+  the player zip (_bmad-output/initiative-nuclear-nightmare/tickets/epic-distribution-v0/packages.md): Mods/<name>/mod.json (this repo's, byte for
   byte), Mods/<name>/Scripts/ with the Lua files deploy.ps1 installs (deploy-lib.ps1 $ModScripts) and Mods/<name>/img/
   with our own images (v2 story 13: $ModImages, drawn by img/draw.ps1). No DLL, no pak,
   no settings file: the mod is Lua only, and it never ships any of core's files or a test file.
