@@ -363,7 +363,7 @@ do -- SHOW: ON / OFF / UPDATES / PROBLEMS, the count, the SHOW log line; revoked
     eq(count(L, "^SHOW updates shown=1 total=3$"), 1, "SHOW updates line")
     U.pick("f.show", 5)
     eq(names(), "", "SHOW PROBLEMS: none")
-    eq(U.byId.msg.text, "No mods match", "PROBLEMS, none: NO MODS MATCH (story 4: on the message line)")
+    ok(U.byId.nomatch.visible and U.byId.msg.text == " ", "PROBLEMS, none: NO MODS MATCH in the list, the corner blank")
     U.pick("f.show", 1)
     eq(names(), "Nucleus,HUD Clock,ModManagerPak", "SHOW ALL")
     -- without the catalog SHOW has no UPDATES
@@ -665,15 +665,15 @@ do -- Story 16 (ds 16): the row checkbox: for a mod that switches only; it is a 
     ok(U.byId["m2.cb"].visible, "story 16: INSTALLED shows the box again after BROWSE")
 end
 
-do -- Y focuses the search box; typing filters; a commit focuses the first row; Empty: NO MODS MATCH, NO MOD SELECTED, 0 OF n.
+do -- Y focuses the search box; typing filters; a commit focuses the first row; Empty: NO MODS MATCH, a blank panel, 0 OF n.
     local U, m = new()
     m:open(standard(), "en", SIZE)
     U.key("y")
     eq(U.focused, "q", "Y: the search box")
     U.typeText("q", "zzz")
     eq(visibleRows(U), 0, "no match: no rows")
-    eq(U.byId.msg.text, "No mods match", "the noMatch line (story 4: the message line)")
-    ok(U.byId["dp.none"].visible and U.byId["dp.none"].text == "No mod selected", "NO MOD SELECTED")
+    ok(U.byId.nomatch.visible and U.byId.nomatch.text == "No mods match" and U.byId.msg.text == " ", "No mods match in the list, not the corner")
+    ok(not U.byId["dp.none"].visible, "no NO MOD SELECTED with no match")
     ok(not U.byId["dp.title"].visible and not U.byId["dp.acts"].visible and not U.byId["dp.cat"].visible, "nothing else in the panel")
     ok(U.byId.fline.shown == 0 and U.byId.fline.total == 3 and table.concat(U.byId.fline.filters, "|") == "Search: zzz", "SHOWING 0 OF 3, the plate SEARCH: zzz")
     eq(table.concat(U.optCounts("f.show"), ","), "0,0,0,0,0", "v2 story 14: the counts follow the search (setOptions on the fill)")
@@ -1063,7 +1063,7 @@ do -- A ready icon shows in the row and the panel; the letter tile elsewhere; IC
     ok(U.byId["dp.tile"].visible and not U.byId["dp.im"].visible and U.byId["dp.tile"].text == "N", "the panel: Nucleus's tile")
 end
 
-do -- Not shown: no ui.image.file / status (images false), the sha not ready; NO MOD SELECTED: neither.
+do -- Not shown: no ui.image.file / status (images false), the sha not ready; no match: neither.
     local U, m = new()
     m:open(iconData{ images = false, ready = { [SHA_HC] = true } }, "en", SIZE)
     local n = rowN(m, "x.hud-clock")
@@ -1072,7 +1072,7 @@ do -- Not shown: no ui.image.file / status (images false), the sha not ready; NO
     m:update(iconData{ ready = {} })
     ok(U.byId["m" .. n .. ".ic"].visible and not U.byId["m" .. n .. ".im"].visible, "not ready: the tile")
     U.typeText("q", "nothing matches this")
-    ok(not U.byId["dp.tile"].visible and not U.byId["dp.im"].visible and not U.byId["dp.hd"].visible and U.byId["dp.none"].visible, "NO MOD SELECTED: neither tile nor icon")
+    ok(not U.byId["dp.tile"].visible and not U.byId["dp.im"].visible and not U.byId["dp.hd"].visible and not U.byId["dp.none"].visible, "no match: neither tile nor icon")
 end
 
 do -- An icon becomes ready while the window is open: refreshIcons switches only the slots.
@@ -1917,6 +1917,104 @@ do -- v2 story 19: an installed mod the verified catalog does not list: UNINSTAL
     m5:open(d5, "en", SIZE)
     panel(m5, "Gone")
     ok(not U5.byId["dp.un"].visible, "staged this session: no UNINSTALL")
+end
+
+do -- v2 story 25 (R10): a search or filter that hides every row shows NO MODS MATCH in the middle of the list, a blank
+    -- corner and a blank panel, on INSTALLED and BROWSE.
+    local function blankPanel(U, name)
+        local n = 0
+        local function inPanel(e)
+            local up = e
+            for _ = 1, 6 do
+                local pl = up.place
+                local h = pl and (pl.panel or pl.row)
+                if not h then return false end
+                up = U.els[h]
+                if up.id == "dp" then return true end
+                if not up.visible then return false end
+            end
+            return false
+        end
+        for _, e in pairs(U.byId) do if e.visible and not e.removed and inPanel(e) then n = n + 1; io.stdout:write("  visible in the panel: " .. e.id .. "\n") end end
+        eq(n, 0, name .. ": nothing visible in the panel")
+    end
+    local function centred(U, m, name)
+        local ls = m.boxes.list
+        local e = U.byId.nomatch
+        local mw = math.min(ls.w, 1024)
+        ok(e.place.screen.id == "main" and e.place.corner == nil and e.place.absolute.anchor == "top-left", name .. ": on the window, absolute from the top left")
+        eq(e.style.minWidth, mw, name .. ": as wide as the list")
+        ok(e.style.align == "center" and e.style.font == "body", name .. ": centred body text")
+        eq(e.place.absolute.x + mw / 2, Manager.GAP + ls.w / 2, name .. ": its middle across is the list's")
+        ok(math.abs(e.place.absolute.y + Manager.NOMATCH_H / 2 - (m.boxes.panelTop + ls.h / 2)) <= 1, name .. ": its middle down is the list's")
+        eq(U.byId.list.size.w, ls.w, name .. ": (the list's own box)")
+    end
+    for _, tab in ipairs({ "installed", "browse" }) do
+        for _, state in ipairs(tab == "browse" and { "ok", "copy" } or { "ok" }) do
+            local U, m = new()
+            m:open(standard{ state = state }, "en", SIZE)
+            if tab == "browse" then m:switchTab("browse") end
+            local name = "R10 " .. tab .. " " .. state
+            local age = tab == "browse" and U.byId.msg.text or nil
+            if age then ok(age:find("Catalog updated", 1, true) ~= nil, name .. ": the age line first", age) end
+            local first = m.panelKey
+            ok(U.byId.nomatch.visible == false, name .. ": rows: no centred text")
+            ok(U.byId.dp.visible == true, name .. ": rows: the panel shown")
+            U.typeText("q", "qzqzqz")
+            eq(visibleRows(U), 0, name .. ": no rows")
+            ok(U.byId.nomatch.visible and U.byId.nomatch.text == "No mods match", name .. ": the centred text")
+            centred(U, m, name)
+            eq(U.byId.msg.text, " ", name .. ": the corner blank (no age line)")
+            ok(not U.byId["dp.none"].visible, name .. ": no No mod selected")
+            blankPanel(U, name)
+            ok(U.byId.dp.visible == false, name .. ": the panel itself hidden")
+            -- a staged change: the corner keeps the pending banner; a message stays too
+            m:setPending(1)
+            eq(U.byId.msg.text, "Changes apply after a restart.", name .. ": the pending banner stays in the corner")
+            ok(U.byId.nomatch.visible, name .. ": and the centred text with it")
+            m:setMessage("HELLO")
+            eq(U.byId.msg.text, "HELLO", name .. ": a message stays in the corner")
+            m:setMessage(nil); m:setPending(0)
+            eq(U.byId.msg.text, " ", name .. ": blank again")
+            m:setInstalling(true); m:setInstalling(false)
+            ok(not U.byId["dp.none"].visible and U.byId.dp.visible == false, name .. ": a panel refill keeps it blank and hidden")
+            U.typeText("q", "")
+            ok(not U.byId.nomatch.visible, name .. " cleared: the centred text hidden")
+            ok(visibleRows(U) > 0, name .. " cleared: rows back")
+            eq(m.panelKey, first, name .. " cleared: the selection back")
+            ok(U.byId["dp.title"].visible and not U.byId["dp.none"].visible, name .. " cleared: its details")
+            ok(U.byId.dp.visible == true, name .. " cleared: the panel shown again")
+            eq(U.byId.msg.text, age or " ", name .. " cleared: the age line back on BROWSE")
+        end
+    end
+    -- a filter alone, not only the search
+    local U, m = new()
+    m:open(standard(), "en", SIZE)
+    U.pick("f.show", 5)
+    ok(U.byId.nomatch.visible and U.byId.msg.text == " " and not U.byId["dp.none"].visible, "R10: a filter alone does the same")
+    -- another viewport and the paused notice: placed again from the new boxes
+    local d = standard()
+    d.pauseOn, d.isPaused, d.paused = true, true, { hudclock = true }
+    m:open(d, "en", { w = 1280, h = 960 })
+    U.typeText("q", "qzqzqz")
+    centred(U, m, "R10 reopened, paused, narrow")
+    -- an unknown build keeps its corner status, the centred text with it
+    local U3, m3 = new()
+    m3:open(standard{ build = false }, "en", SIZE)
+    m3:switchTab("browse")
+    U3.typeText("q", "qzqzqz")
+    ok(U3.byId.msg.text == "Game build unknown" and U3.byId.nomatch.visible, "R10: the build unknown status stays in the corner")
+    -- BROWSE with no rows at all: the corner status and NO MOD SELECTED, no centred text
+    for _, state in ipairs({ "unavailable", "checking", "refused", "error" }) do
+        local U4, m4 = new()
+        m4:open(standard{ state = state, outcome = "bad-signature" }, "en", SIZE)
+        m4:switchTab("browse")
+        ok(U4.byId.dp.visible == true, "R10 total 0 (" .. state .. "): the panel shown")
+        ok(m4.total == 0 and not U4.byId.nomatch.visible and U4.byId["dp.none"].visible and U4.byId["dp.none"].text == "No mod selected"
+            and U4.byId.msg.text ~= " ", "R10 total 0 (" .. state .. "): status and No mod selected, no centred text")
+        U4.typeText("q", "qzqzqz")
+        ok(not U4.byId.nomatch.visible and U4.byId["dp.none"].visible, "R10 total 0 (" .. state .. "): the same with a search")
+    end
 end
 
 io.stdout:write(("manager_test: %d passed, %d failed\n"):format(passed, failed))

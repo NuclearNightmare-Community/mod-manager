@@ -107,6 +107,9 @@ Manager.HEAD_H = Manager.INSET + Manager.FLT_H + Manager.GAP + Manager.LINE_H + 
 function Manager.headH(noLine) return noLine and (Manager.INSET + Manager.FLT_H + Manager.GAP) or Manager.HEAD_H end
 Manager.FOOT_H = Manager.STACK_GAP + Manager.FOOT_ROW_H + Manager.GAP
 Manager.PANEL_W = 560
+-- v2 story 25: NO MODS MATCH in the middle of the empty list: its text's minimum width is the list's (core's most is
+-- 1024), and about a body line's height to centre it by.
+Manager.NOMATCH_W, Manager.NOMATCH_H = 1024, 28
 Manager.PANEL_PAD = 12        -- the panel's own padding (core's "normal": nucleus's space.s)
 Manager.PANEL_WRAP = Manager.PANEL_W - 2 * Manager.PANEL_PAD   -- a panel text's wrap width
 Manager.CAPTION_W = 144       -- the caption column of the panel's caption / value rows (CATEGORY, WHO NEEDS IT, NEEDS)
@@ -417,6 +420,10 @@ function Manager:build()
     -- the details panel (before the list: the list names it as its side panel)
     self:buildPanel()
     self:makeList()
+    -- v2 story 25: NO MODS MATCH over the empty list (made after it, so it draws on top)
+    self.nomatch = ui.text.create(self:noMatchSpec())
+    self.texts.nomatch, self.vis.nomatch = self:str("noMatch"), true
+    self:show("text", "nomatch", self.nomatch, false)
     -- the bottom: the message line (left) and the footer row (right), a plain row of buttons
     self.msg = ui.text.create{ id = "msg", text = " ", place = { screen = win, corner = "bottom-left", gap = "tight" }, style = { font = "body" } }
     self.texts.msg = " "
@@ -443,10 +450,11 @@ end
 -- (the tile dp.tile or the icon dp.im, then the vertical panel dp.hx: the name dp.title in rowTitle and the version
 -- line dp.ver in meta), the description lines (body), the caption / value rows dp.cat, dp.who and the needs (a caption
 -- of CAPTION_W, then the value in body; a need's met or unmet icon before its text), AND n MORE, SOURCE and the status
--- lines (body), the actions row (a plain row), the always-on line, and NO MOD SELECTED.
+-- lines (body), the actions row (a plain row), the always-on line, and NO MOD SELECTED (not with NO MODS MATCH).
 function Manager:buildPanel()
     local ui = self.ui
     self.dp = ui.panel.create{ id = "dp", place = self:panelPlace(), layout = "vertical" }
+    self.vis.dp = true
     local function at() return { panel = self.dp } end
     local function body(id, wrap, font)
         self.vis[id] = true
@@ -564,6 +572,20 @@ end
 -- which would count the panel beside the filter row. (The banner sits above the body: it moves nothing in it.)
 function Manager:panelPlace()
     return { screen = self.win, absolute = { anchor = "top-right", x = -Manager.INSET, y = self.boxes.panelTop } }
+end
+
+-- v2 story 25: a search or filter hides every row (never a tab with no rows at all).
+function Manager:noneMatch() return self.matched == 0 and self.total > 0 end
+
+-- v2 story 25: the NO MODS MATCH text's create spec: on the window (not in the list: rows are recycled and focusable),
+-- at least as wide as the list and centred in it, so its middle is the list's both ways.
+function Manager:noMatchSpec()
+    local ls = self.boxes.list
+    local mw = math.min(ls.w, Manager.NOMATCH_W)
+    return { id = "nomatch", text = self:str("noMatch"),
+        place = { screen = self.win, absolute = { anchor = "top-left", x = Manager.GAP + math.floor((ls.w - mw) / 2),
+            y = self.boxes.panelTop + math.floor((ls.h - Manager.NOMATCH_H) / 2) } },
+        style = { font = "body", minWidth = mw, align = "center" } }
 end
 
 -- Row n's elements (made once): both tabs' cells; fillRow shows the ones of the row's tab.
@@ -931,12 +953,11 @@ function Manager:statusText()
         if st == "error" or st == "none" then return self:str("catalogError") end
         if not d.buildKnown then return self:str("buildUnknown") end
     end
-    if self.matched == 0 and self.total > 0 then return self:str("noMatch") end
     return nil
 end
 function Manager:ageLine()
     local d = self.d
-    if self.tab ~= "browse" or (d.state ~= "ok" and d.state ~= "copy") then return nil end
+    if self.tab ~= "browse" or (d.state ~= "ok" and d.state ~= "copy") or self:noneMatch() then return nil end
     local s = self:fmt("catalogUpdated", ageText(self, d.indexIssued, d.now)) .. " - " .. self:fmt("revocationsChecked", ageText(self, d.revokedIssued, d.now))
     if d.state == "copy" then s = self:str("offline") .. " - " .. s end
     return s
@@ -946,6 +967,10 @@ end
 function Manager:fillInfo()
     self.statusLine, self.ageText = self:statusText(), self:ageLine()
     self:applyFooter()
+    if self.nomatch then -- v2 story 25: the text again (a later open's language), shown only with no match
+        self:setText("nomatch", self.nomatch, self:str("noMatch"))
+        self:show("text", "nomatch", self.nomatch, self:noneMatch())
+    end
 end
 
 -- ---------------------------------------------------------------- fill
@@ -1155,6 +1180,8 @@ function Manager:fillPanel()
     if not p then return end
     local ui = self.ui
     local it = self.panelKey and self:itemOf(self.panelKey)
+    -- v2 story 25: with no match the panel itself is hidden (an empty one still draws its padding box)
+    self:show("panel", "dp", self.dp, not self:noneMatch())
     local function txt(key, el, t) if t then self:setText(key, el, t) end self:show("text", key, el, t ~= nil) end
     local l = it and self:panelLines(it) or { desc = {}, needs = {}, st = {} }
     if p.titleMin ~= self.boxes.titleMin then
@@ -1214,7 +1241,8 @@ function Manager:fillPanel()
     txt("dp.src", p.src, l.src)
     for k = 1, Manager.STATUS_LINES do txt("dp.st" .. k, p.st[k], l.st[k]) end
     txt("dp.lock", p.lock, l.lock)
-    txt("dp.none", p.none, (not it) and self:str("noModSelected") or nil)
+    -- v2 story 25: with no match the panel is blank; NO MOD SELECTED is for a tab with no rows at all
+    txt("dp.none", p.none, (not it) and not self:noneMatch() and self:str("noModSelected") or nil)
     -- the log: each need line in words, once per item, line and text (at most MAX_NEEDTEXT_LOGS)
     if it then
         for i, x in ipairs(l.allNeeds or {}) do
@@ -1618,11 +1646,18 @@ end
 -- they changed. Nothing changes them until the next open.
 function Manager:layout(size)
     local b = Manager.boxes(size, self.pausedOpen, not self.kinds)
+    local ui = self.ui
     local old = self.boxes
     self.boxes = b
     if not self.built then return end
     if not old or old.panelTop ~= b.panelTop then self.ui.panel.create{ id = "dp", place = self:panelPlace(), layout = "vertical" } end
-    if not old or old.list.w ~= b.list.w or old.list.h ~= b.list.h then self:makeList() end
+    local resized = not old or old.list.w ~= b.list.w or old.list.h ~= b.list.h
+    if resized then self:makeList() end
+    if resized or old.panelTop ~= b.panelTop then -- v2 story 25: NO MODS MATCH stays in the list's middle
+        local spec = self:noMatchSpec()
+        ui.text.create(spec)
+        self.texts.nomatch = spec.text
+    end
 end
 
 function Manager:open(data, lang, size)
