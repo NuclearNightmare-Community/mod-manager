@@ -454,6 +454,7 @@ end
 function Manager:buildPanel()
     local ui = self.ui
     self.dp = ui.panel.create{ id = "dp", place = self:panelPlace(), layout = "vertical" }
+    self.vis.dp = true
     local function at() return { panel = self.dp } end
     local function body(id, wrap, font)
         self.vis[id] = true
@@ -1179,6 +1180,8 @@ function Manager:fillPanel()
     if not p then return end
     local ui = self.ui
     local it = self.panelKey and self:itemOf(self.panelKey)
+    -- v2 story 25: with no match the panel itself is hidden (an empty one still draws its padding box)
+    self:show("panel", "dp", self.dp, not self:noneMatch())
     local function txt(key, el, t) if t then self:setText(key, el, t) end self:show("text", key, el, t ~= nil) end
     local l = it and self:panelLines(it) or { desc = {}, needs = {}, st = {} }
     if p.titleMin ~= self.boxes.titleMin then

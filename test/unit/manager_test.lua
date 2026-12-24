@@ -1959,6 +1959,7 @@ do -- v2 story 25 (R10): a search or filter that hides every row shows NO MODS M
             if age then ok(age:find("Catalog updated", 1, true) ~= nil, name .. ": the age line first", age) end
             local first = m.panelKey
             ok(U.byId.nomatch.visible == false, name .. ": rows: no centred text")
+            ok(U.byId.dp.visible == true, name .. ": rows: the panel shown")
             U.typeText("q", "qzqzqz")
             eq(visibleRows(U), 0, name .. ": no rows")
             ok(U.byId.nomatch.visible and U.byId.nomatch.text == "No mods match", name .. ": the centred text")
@@ -1966,6 +1967,7 @@ do -- v2 story 25 (R10): a search or filter that hides every row shows NO MODS M
             eq(U.byId.msg.text, " ", name .. ": the corner blank (no age line)")
             ok(not U.byId["dp.none"].visible, name .. ": no No mod selected")
             blankPanel(U, name)
+            ok(U.byId.dp.visible == false, name .. ": the panel itself hidden")
             -- a staged change: the corner keeps the pending banner; a message stays too
             m:setPending(1)
             eq(U.byId.msg.text, "Changes apply after a restart.", name .. ": the pending banner stays in the corner")
@@ -1975,12 +1977,13 @@ do -- v2 story 25 (R10): a search or filter that hides every row shows NO MODS M
             m:setMessage(nil); m:setPending(0)
             eq(U.byId.msg.text, " ", name .. ": blank again")
             m:setInstalling(true); m:setInstalling(false)
-            ok(not U.byId["dp.none"].visible, name .. ": a panel refill keeps it blank")
+            ok(not U.byId["dp.none"].visible and U.byId.dp.visible == false, name .. ": a panel refill keeps it blank and hidden")
             U.typeText("q", "")
             ok(not U.byId.nomatch.visible, name .. " cleared: the centred text hidden")
             ok(visibleRows(U) > 0, name .. " cleared: rows back")
             eq(m.panelKey, first, name .. " cleared: the selection back")
             ok(U.byId["dp.title"].visible and not U.byId["dp.none"].visible, name .. " cleared: its details")
+            ok(U.byId.dp.visible == true, name .. " cleared: the panel shown again")
             eq(U.byId.msg.text, age or " ", name .. " cleared: the age line back on BROWSE")
         end
     end
@@ -2006,6 +2009,7 @@ do -- v2 story 25 (R10): a search or filter that hides every row shows NO MODS M
         local U4, m4 = new()
         m4:open(standard{ state = state, outcome = "bad-signature" }, "en", SIZE)
         m4:switchTab("browse")
+        ok(U4.byId.dp.visible == true, "R10 total 0 (" .. state .. "): the panel shown")
         ok(m4.total == 0 and not U4.byId.nomatch.visible and U4.byId["dp.none"].visible and U4.byId["dp.none"].text == "No mod selected"
             and U4.byId.msg.text ~= " ", "R10 total 0 (" .. state .. "): status and No mod selected, no centred text")
         U4.typeText("q", "qzqzqz")
