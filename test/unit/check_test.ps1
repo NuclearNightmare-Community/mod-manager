@@ -24,7 +24,7 @@ Set-Content $catalogIndex ('{ "packages": [ ' + ((@('nucleus|Nucleus (Mod Core)|
 # UI design system story 29: the VM screen run's two screenshots (check.ps1 -ShotDir)
 $script:screenShots = Join-Path $tmp 'sshots'
 New-Item -ItemType Directory -Force $script:screenShots | Out-Null
-foreach ($sh in 'mm-cb-tick-hover', 'mm-cb-tick-away', 'mm-row-empty', 'mm-row-gap', 'mm-cfg-theme', 'mm-more', 'mm-more-polar-night') { Set-Content (Join-Path $script:screenShots "sp-$sh.png") 'png' }
+foreach ($sh in 'mm-cb-tick-hover', 'mm-cb-tick-away', 'mm-row-empty', 'mm-row-gap', 'mm-cfg-theme', 'mm-more', 'mm-more-polar-night', 'mm-pending') { Set-Content (Join-Path $script:screenShots "sp-$sh.png") 'png' }
 
 $script:t = 0
 function L([string] $tag, [string] $msg) { $script:t++; "[2026-11-14 01:00:{0:D2}.{1:D7}] [Lua] [$tag] $msg" -f [int]($script:t / 1000 % 60), $script:t }
@@ -111,7 +111,7 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $D 'OK TGFIRSTFOCUS Dep''s checkbox (row 4) holds the keyboard focus (focus on row 4)'
     $l += L $M 'TOGGLE ModManagerDep off'
     $l += L $M 'STATUS ModManagerDep restart | TURNS OFF AFTER A RESTART'
-    $l += L $D 'OK TGFIRST ENTER on Dep''s checkbox: '': 0'', box off, icons restart, banner and QUIT GAME true, 1.2 s after the key (at most 10)'
+    $l += L $D 'OK TGFIRST ENTER on Dep''s checkbox: '': 0'', box off, icons restart, banner and RESTART NOW true, 1.2 s after the key (at most 10)'
     # core story 42: the chip stays on Dep's checkbox after ENTER (box off), a second ENTER (box on), a third (off again)
     $l += L $D 'OK CIPROBE class true subsystem true type 0 (number) simulated false'
     $l += L $D 'OK CHIP enter1 Dep''s checkbox (row 4): focus true, the focus chip (MaterialInstanceDynamic parent M_NN_CinematicSelection base 0.1529,0.6654,0.8469 scale 1.29 content 0.78), dark inside (IconBack true visibility 3 colour 0.0052,0.007,0.0091,1.0; icon 0.96,0.97,0.94,1.0), box off (want off)'
@@ -197,7 +197,7 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     foreach ($k in $hiddenFirst) { $l += L $D "OK HIDDENFIRST menu$k the column was hidden (frame 2) on or before Overlay_0 was first drawn (frame 15)" }
     foreach ($ok in 'ENTRYUP3 x', 'ENTRYPOS menu3 x', 'ENTRYLOOK menu3 x', 'ENTRYUP4 x', 'ENTRYPOS menu4 x', 'ENTRYLOOK menu4 x') { $l += L $D "OK $ok" }
     foreach ($ok in 'CFGCLOSE x', 'CFGDIM x', 'CFGDIMOPEN x', 'BLOCKEDGEAR x', 'BLOCKED x', 'CFGCLOSE2 x', 'CLOSEMAIN x', 'MENUBACK x', 'ENTRYUP2 x', 'ENTRYPOS menu2 x',
-            'ENTRYLOOK menu2 x', 'OPEN after the match x', 'SAME x', 'QUITUI x', 'BANNER x', 'QUITPOINT x') {
+            'ENTRYLOOK menu2 x', 'OPEN after the match x', 'SAME x', 'NOQUIT x', 'QUITPOINT x') {
         $l += L $D "OK $ok"
     }
     # v2 story 18: SAVE PROBLEM REPORT
@@ -206,10 +206,9 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     }
     $l += L $M 'REPORT saved NN-problem-report-20261219-120000.txt where=desktop bytes=24680'
     $l += L $M 'OPEN rows=10 total=10 lang=en game=V8.2.3 build=- us=3000'
-    if ($quitBeforeEnd) { $l += L $M 'QUIT pending=2' }
+    if ($quitBeforeEnd) { $l += L $D 'CLICK QUIT at (1000,600)' }
     $l += L $D 'END result=PASS checks=120 failures=0'
-    $l += L $D 'CLICK QUIT GAME at (1000,600)'
-    if (-not $quitBeforeEnd) { $l += L $M 'QUIT pending=2' }
+    if (-not $quitBeforeEnd) { $l += L $D 'CLICK QUIT at (1000,600)' }
     if ($run) { $l += $run }
     if ($files) { $l += $files }
     return $l
@@ -225,6 +224,7 @@ $keepShots = $script:screenShots
 $script:screenShots = Join-Path $tmp 'sshots-none'
 New-Item -ItemType Directory -Force $script:screenShots | Out-Null
 Set-Content (Join-Path $script:screenShots 'sp-mm-cb-tick-hover.png') 'png'
+Set-Content (Join-Path $script:screenShots 'sp-mm-pending.png') 'png'
 Expect $good 'screen' 1 'vm screen: no sp-mm-cb-tick-away screenshot fails (story 29)' 'FAIL: screenshot sp-mm-cb-tick-away.png' 'vm'
 Expect $good 'screen' 0 'host screen: the tick screenshots are not judged (story 29)' 'All checks passed'
 Set-Content (Join-Path $script:screenShots 'sp-mm-cb-tick-away.png') 'png'
@@ -325,15 +325,15 @@ $i1 = [array]::IndexOf($noFirst, ($noFirst | Where-Object { $_ -match '\] TOGGLE
 Expect ($noFirst[0..($i1 - 1)] + $noFirst[($i1 + 8)..($noFirst.Count - 1)]) 'screen' 1 'screen: only one Dep off/on (no first toggle) fails' '#4'
 Expect ($good | Where-Object { $_ -notmatch 'cancelled \(close\)' }) 'screen' 1 'screen: no BACK cancel fails' 'cancelled'
 Expect ($good | Where-Object { $_ -notmatch 'SET ModManagerFixture later=true' }) 'screen' 1 'screen: no restart setting SET fails' 'later=true'
-foreach ($k in 'TGDEPOFF', 'TGDEPON ', 'CONFIRMBACK', 'CONFIRMOFF', 'DEPICON', 'STATEBASE', 'FIXEDINERT', 'SETKINDS', 'SETFILE', 'RESTARTICON', 'QUITPOINT') {
+foreach ($k in 'TGDEPOFF', 'TGDEPON ', 'CONFIRMBACK', 'CONFIRMOFF', 'DEPICON', 'STATEBASE', 'FIXEDINERT', 'SETKINDS', 'SETFILE', 'RESTARTICON', 'NOQUIT', 'QUITPOINT') {
     Expect ($good | Where-Object { $_ -notmatch "OK $k" }) 'screen' 1 "screen: no $k fails"
 }
 Expect ($good + (L $M 'ALERT nucleus-build')) 'screen' 1 'screen: an ALERT fails' 'ALERT'
-# Story 6: the run ends with QUIT GAME after END: the game exited by itself, QUIT after END result=PASS.
+# The run ends with the game menu's QUIT after END: the game exited by itself, the click after END result=PASS.
 Expect (Screen-Log -run '[run.ps1] RUN finished') 'screen' 1 'screen: a run that did not end with the game closing fails' 'RUN game exited'
 Expect (Screen-Log -run '[run.ps1] RUN timeout (hang?)') 'screen' 1 'screen: a timeout fails' 'RUN game exited'
-Expect (Screen-Log -quitBeforeEnd) 'screen' 1 'screen: QUIT before END fails' 'after END result=PASS'
-Expect ($good | Where-Object { $_ -notmatch 'QUIT pending=' }) 'screen' 1 'screen: no QUIT line fails' 'QUIT pending'
+Expect (Screen-Log -quitBeforeEnd) 'screen' 1 'screen: QUIT clicked before END fails' 'after END result=PASS'
+Expect ($good | Where-Object { $_ -notmatch 'CLICK QUIT at' }) 'screen' 1 'screen: no QUIT click fails' 'CLICK QUIT at'
 Expect ($good + (U 'Unhandled Exception: EXCEPTION_ACCESS_VIOLATION')) 'screen' 1 'screen: a crash at the exit fails' 'Unhandled Exception'
 # FILES: mods.txt may change, a pak may not.
 Expect (Screen-Log -files '[run.ps1] FILES changed: Paks removed ModManagerPak_P.pak added ModManagerPak_P.pak.disabled') 'screen' 1 'screen: a renamed pak fails' 'Paks\|LogicMods'
@@ -388,13 +388,13 @@ function Session([int] $n) {
 }
 $s1 = (Session 1) + @(
     (L $D 'OK RSLOADED1 x'), (L $D 'OK RSROW1 x'), (L $D 'OK RSHIDDEN x'), (L $D 'OK RSTXT0 x'), (L $M "TOGGLE $R off"), (L $M "STATUS $R restart | TURNS OFF AFTER A RESTART"),
-    (L $D 'OK RSOFF x'), (L $D 'OK RSSHOWN x'), (L $D 'OK RSPLACE x'), (L 'Nucleus' 'native: restart: helper started (mode=direct, pid=4242)'),
+    (L $D 'OK RSOFF x'), (L $D 'OK RSSHOWN x'), (L $D 'OK RSNOQUIT x'), (L 'Nucleus' 'native: restart: helper started (mode=direct, pid=4242)'),
     (L $D 'OK RSMODULE x'), (L $D 'OK RSMODE x'), (L $D 'OK RSSTART1 x'), (L $D 'OK RSSTART2 x'), (L $D 'OK RSFACTS x'), (L $D 'CLICK RESTART NOW at (900,700)'),
     (L $M 'RESTART mode=direct pending=1'))
 $s2 = (Session 2) + @(
     (L $D 'FACTS mode=direct start1=true start2=nil already started checks=14 failures=0'), (L $D 'OK RSFACTS2 x'), (L $D 'OK RSNOTLOADED x'),
     (L $D 'OK RSROW2 x'), (L $D 'OK RSNOPENDING x'), (L $D 'OK RSTXT2 x'), (L $M "TOGGLE $R on"), (L $D 'OK RSSHOWN2 x'), (L $D 'OK QUITPOINT x'),
-    (L $D 'END result=PASS checks=9 failures=0'), (L $D 'CLICK QUIT GAME at (900,740)'), (L $M 'QUIT pending=1'))
+    (L $D 'END result=PASS checks=9 failures=0'), (L $D 'CLICK QUIT at (900,740)'))
 $tail = @('[run.ps1] RELAUNCH old=100 new=200 cmdline=same userdir=yes',
     '[run.ps1] MOTW NuclearNightmare/Binaries/Win64/ue4ss/Mods/Nucleus/bin/NucleusRestart.exe ZoneId=3',
     '[run.ps1] DEFENDER status realtime=True behavior=True smartappcontrol=Off signatures=1.463.380.0 since=2026-11-20T01:00:00',
@@ -414,7 +414,7 @@ Expect ($rgood -replace 'codeintegrity-blocks=0', 'codeintegrity-blocks=1') 'res
 Expect ($rgood -replace 'ZoneId=3', 'not set (read back: )') 'restart' 1 'restart: no Mark of the Web fails'
 Expect ($rgood -replace 'NucleusRestart\.exe no threats found(.*)package=same', 'NucleusRestart.exe no threats found$1package=differs') 'restart' 1 'restart: a scan of another helper fails'
 Expect ($s1 + @('[run.ps1] SESSION 2 (relaunched by the game)') + $s2 + (L $R 'loaded') + $tail) 'restart' 1 'restart: the fixture loading in session 2 fails' 'session 2: '
-Expect ($s1 + @('[run.ps1] SESSION 2 (relaunched by the game)') + (($s2 | Where-Object { $_ -notmatch 'QUIT pending' })) + $tail) 'restart' 1 'restart: no QUIT in session 2 fails'
+Expect ($s1 + @('[run.ps1] SESSION 2 (relaunched by the game)') + (($s2 | Where-Object { $_ -notmatch 'CLICK QUIT at' })) + $tail) 'restart' 1 'restart: no QUIT click in session 2 fails'
 Expect (($s1 | Where-Object { $_ -notmatch 'RESTART mode=' }) + @('[run.ps1] SESSION 2 (relaunched by the game)') + $s2 + $tail) 'restart' 1 'restart: no RESTART line in session 1 fails' 'session 1: '
 Expect ($s1 + (L $D 'END result=FAIL checks=3 failures=1') + @('[run.ps1] SESSION 2 (relaunched by the game)') + $s2 + $tail) 'restart' 1 'restart: an END line in session 1 fails'
 Expect ($s1 + @('[run.ps1] SESSION 2 (relaunched by the game)') + $s2 + (L 'Nucleus' 'native: restart: helper started (mode=direct, pid=5)') + $tail) 'restart' 1 'restart: a helper started in session 2 fails'
@@ -441,7 +441,10 @@ $a3 = (ApplySession 3 'staged=none result=applied changes=0 attempts=0' @($AA, $
 $a4 = (ApplySession 4 'staged=pending result=failed changes=4 attempts=1' @($AA, $AB)) + @(
     (L $M 'APPLY start ok'), (L $D 'OK APRESULT4 x'), (L $D 'OK APPENDING4 x'), (L $D 'OK APSAME4 x'), (L $D 'OK APNOC4 x'), (L $D 'OK APNOTLOADED4 x'),
     (L $M 'OPEN rows=12 total=12 lang=en game=V8.2.3 build=- us=4000'), (L $M "APPLY result failed reason=locked path=$lockRel attempts=1"),
-    (L $M 'APPLY ack ok'), (L $D 'OK APSHOWN4 x'), (L $D 'END result=PASS checks=30 failures=0'))
+    (L $M 'APPLY ack ok'), (L $D 'OK APSHOWN4 x'), (L $D 'OK APUNLOCK4 x'), (L $D 'OK APWAIT4 x'), (L $D 'CLICK QUIT at (900,740)'))
+$a5 = (ApplySession 5 'staged=none result=applied changes=0 attempts=0' @($AB, $AC)) + @(
+    (L "${AA}" 'overwritten by plan C'), (L $D 'OK APRESULT5 x'), (L $D 'OK APC5 x'), (L $D 'OK APTXT5 x'), (L $D 'OK APLOADED5 x'),
+    (L $D 'END result=PASS checks=34 failures=0'))
 $atail = @('[run.ps1] RELAUNCH old=100 new=200 cmdline=same userdir=yes',
     '[run.ps1] MOTW NuclearNightmare/Binaries/Win64/ue4ss/Mods/Nucleus/bin/NucleusRestart.exe ZoneId=3',
     '[run.ps1] DEFENDER status realtime=True behavior=True smartappcontrol=Off signatures=1.463.380.0 since=2026-11-20T01:00:00',
@@ -450,8 +453,8 @@ $atail = @('[run.ps1] RELAUNCH old=100 new=200 cmdline=same userdir=yes',
     '[run.ps1] RUN finished', '[run.ps1] FILES changed: mods.txt sha256 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA -> BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
     "[run.ps1] BUILDSCAN main.dll no threats found signatures=1.463.380.0 package=same",
     "[run.ps1] BUILDSCAN bin/NucleusRestart.exe no threats found signatures=1.463.380.0 package=same")
-$S2 = '[run.ps1] SESSION 2 (relaunched by the game)'; $S3 = '[run.ps1] SESSION 3 (relaunched by the runner after kill)'; $S4 = '[run.ps1] SESSION 4 (relaunched by the runner after close)'
-function ApplyLog($p1 = $a1, $p2 = $a2, $p3 = $a3, $p4 = $a4, $tl = $atail) { @($p1) + $S2 + @($p2) + $S3 + @($p3) + $S4 + @($p4) + @($tl) }
+$S2 = '[run.ps1] SESSION 2 (relaunched by the game)'; $S3 = '[run.ps1] SESSION 3 (relaunched by the runner after kill)'; $S4 = '[run.ps1] SESSION 4 (relaunched by the runner after close)'; $S5 = '[run.ps1] SESSION 5 (relaunched by the runner after exit)'
+function ApplyLog($p1 = $a1, $p2 = $a2, $p3 = $a3, $p4 = $a4, $tl = $atail, $p5 = $a5) { @($p1) + $S2 + @($p2) + $S3 + @($p3) + $S4 + @($p4) + $S5 + @($p5) + @($tl) }
 $agood = ApplyLog
 Expect $agood 'apply' 0 'apply: passes' 'All checks passed'
 Expect ($agood | Where-Object { $_ -ne $S3 }) 'apply' 1 'apply: a missing session fails'
@@ -471,9 +474,14 @@ Expect (ApplyLog -p4 ($a4 -replace 'reason=locked', 'reason=io-error')) 'apply' 
 Expect (ApplyLog -p4 ($a4 -replace 'attempts=1$', 'attempts=2')) 'apply' 1 'apply: a second attempt fails' 'session 4: '
 Expect (ApplyLog -p4 ($a4 -replace [regex]::Escape("$AA\Scripts\main.lua"), "$AA\mod.json")) 'apply' 1 'apply: another path fails' 'session 4: '
 Expect (ApplyLog -p4 ($a4 | Where-Object { $_ -notmatch 'OK APSAME4' })) 'apply' 1 'apply: A not checked byte-identical fails' 'session 4: '
-Expect (ApplyLog -p4 ($a4 + (L $AC 'loaded'))) 'apply' 1 'apply: C loading fails'
-Expect (ApplyLog -p4 ($a4 -replace 'END result=PASS', 'END result=FAIL')) 'apply' 1 'apply: END result=FAIL fails'
-Expect (ApplyLog -p4 ($a4 + (L $M 'QUIT pending=1'))) 'apply' 1 'apply: a QUIT GAME in session 4 fails' 'session 4: '
+Expect (ApplyLog -p4 ($a4 + (L $AC 'loaded'))) 'apply' 1 'apply: C loading before the QUIT fails' 'session 4: '
+Expect (ApplyLog -p5 ($a5 -replace 'END result=PASS', 'END result=FAIL')) 'apply' 1 'apply: END result=FAIL fails'
+Expect (ApplyLog -p4 ($a4 | Where-Object { $_ -notmatch 'CLICK QUIT at' })) 'apply' 1 'apply: no QUIT click in session 4 fails' 'session 4: '
+Expect (ApplyLog -p4 ($a4 + (L $D 'END result=PASS checks=30 failures=0'))) 'apply' 1 'apply: an END line in session 4 fails' 'session 4: '
+Expect ($agood -replace 'after exit\)', 'after close)') 'apply' 1 'apply: session 5 not after the game''s own exit fails'
+Expect (ApplyLog -p5 ($a5 | Where-Object { $_ -notmatch "\[$AC\] loaded" })) 'apply' 1 'apply: C not loaded after the QUIT fails' 'session 5: '
+Expect (ApplyLog -p5 ($a5 -replace 'result=applied', 'result=failed')) 'apply' 1 'apply: C not applied after the QUIT fails' 'session 5: '
+foreach ($k in 'APRESULT5', 'APC5', 'APTXT5', 'APLOADED5') { Expect (ApplyLog -p5 ($a5 | Where-Object { $_ -notmatch "OK $k " })) 'apply' 1 "apply: no $k fails" 'session 5: ' }
 Expect ($agood -replace 'RUN finished', 'RUN timeout (hang?)') 'apply' 1 'apply: a run that did not reach END fails'
 Expect ($agood -replace 'cmdline=same', 'cmdline=differs') 'apply' 1 'apply: a different command line fails'
 Expect ($agood -replace 'ZoneId=3', 'not set (read back: )') 'apply' 1 'apply: no Mark of the Web fails'

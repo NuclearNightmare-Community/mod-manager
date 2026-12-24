@@ -3,8 +3,9 @@
 -- Story 6: the toggle turns a mod on or off for the next start (mods.txt, and a folder's enabled.txt, written at once
 -- and atomically); the status slot shows another game build, dependency problems and changes pending a restart; turning
 -- off a mod others need asks first; Nucleus made for another game build shows one alert; the gear's Configure window
--- changes settings through core.settings; QUIT GAME shows while changes are pending, and story 8's RESTART NOW beside it
--- when core.restart can start the game again the way it was launched (core's relaunch helper, then the same QuitGame).
+-- changes settings through core.settings; while changes are pending, story 8's RESTART NOW shows when core.restart can
+-- start the game again the way it was launched (core's relaunch helper, then QuitGame). Without it the message line says
+-- to quit from the game's menu and start the game again.
 -- The Mod Manager's own state is
 -- Mods/ModManager/state.json. It writes only mods.txt, Mods/<Folder>/enabled.txt(.disabled) and its state.json (with
 -- their .mm-tmp/.mm-bak), never a pak, and settings only through core.settings.
@@ -208,7 +209,7 @@ local function start(core)
         return
     end
     local settingsApi = type(core.settings) == "table" and core.settings or nil
-    -- Story 8: core.restart (Nucleus 0.20.0). Missing, or a mode of nil: no RESTART NOW, QUIT GAME as before.
+    -- Story 8: core.restart (Nucleus 0.20.0). Missing, or a mode of nil: no RESTART NOW, the message line says how to restart.
     local restartApi = type(core.restart) == "table" and type(core.restart.mode) == "function" and type(core.restart.start) == "function" and core.restart or nil
     -- v2 story 3: core.apply (Nucleus 0.24.0): a change staged for the next exit, applied by core's helper.
     local applyApi = type(core.apply) == "table" and type(core.apply.status) == "function" and type(core.apply.start) == "function"
@@ -465,7 +466,7 @@ local function start(core)
             end
         end
         -- v2 story 3: a staged change (pending, waiting for the exit, applying or cut short) is one more pending change:
-        -- the banner, QUIT GAME and RESTART NOW show for it.
+        -- the banner and RESTART NOW show for it.
         if session.applyStaged ~= "none" then pending = pending + 1 end
         session.pending = pending
         return pending
@@ -556,6 +557,21 @@ local function start(core)
     -- v2 story 6: the catalog model again (buildModel, below): the startup refresh may finish before the menu's footer
     -- says this game's build, and offered versions (updates, a revoked version's fix) need it.
     local rebuildModel
+    -- Story 8: whether this game can be started again the way it was launched (asked once per session: the exe and its
+    -- folder don't change while it runs). The mode, or nil.
+    local function restartMode()
+        if session.restartAsked then return session.restartMode end
+        session.restartAsked = true
+        if restartApi then
+            local okM, m, why = pcall(restartApi.mode)
+            session.restartMode = okM and (m == "steam" or m == "direct") and m or nil
+            log.info("RESTARTMODE %s", session.restartMode or ("none (" .. Screen.clean(tostring(okM and why or m), 64) .. ")"))
+        else
+            log.info("RESTARTMODE none (%s has no core.restart)", CORE)
+        end
+        return session.restartMode
+    end
+
     local function openMain()
         local micros = type(core.clock) == "table" and core.clock.micros or nil
         local t0 = micros and micros()
@@ -571,19 +587,7 @@ local function start(core)
         view.size = layoutSize() -- the dialogs' list sizes (Configure, the revoked window)
         mgr:open(mgrData(result.rows), lang, view.size)
         if session.mmFailed then mgr:setMessage(fmt("couldNotSave")) end
-        -- Story 8: whether this game can be started again the way it was launched (asked once per session: the exe and
-        -- its folder don't change while it runs).
-        if not session.restartAsked then
-            session.restartAsked = true
-            if restartApi then
-                local okM, m, why = pcall(restartApi.mode)
-                session.restartMode = okM and (m == "steam" or m == "direct") and m or nil
-                log.info("RESTARTMODE %s", session.restartMode or ("none (" .. Screen.clean(tostring(okM and why or m), 64) .. ")"))
-            else
-                log.info("RESTARTMODE none (%s has no core.restart)", CORE)
-            end
-        end
-        mgr:setRestartable(session.restartMode ~= nil)
+        mgr:setRestartable(restartMode() ~= nil)
         mgr:setPending(session.pending)
         log.info("OPEN rows=%d total=%d lang=%s game=%s build=%s%s", #result.rows, result.total, lang, session.running.version or "-",
             session.running.build or "-", t0 and string.format(" us=%d", micros() - t0) or "")
@@ -1021,21 +1025,15 @@ local function start(core)
     end)
     if not okW then warnOnce("watch", "the confirm window can't be watched: %s", tostring(errW):match("^[^\n]*")) end
 
-    -- ---------------------------------------------------------------- Quit and Restart now
+    -- ---------------------------------------------------------------- Restart now
     local function quitGame()
         local ksl = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
         local pc = FindFirstOf("PlayerController") -- fresh; nothing kept
         if not (ksl and ksl:IsValid() and pc and pc:IsValid()) then error("no KismetSystemLibrary or PlayerController") end
         ksl:QuitGame(pc:GetWorld(), pc, 0, false)
     end
-    mgr.onQuit = function()
-        guard("QUIT GAME", function()
-            quitGame()
-            log.info("QUIT pending=%d", session.pending) -- only once QuitGame returned
-        end)
-    end
     -- Story 8: core starts its relaunch helper (it waits for this game to exit, then starts it again the way it was
-    -- launched), then the same QuitGame as QUIT GAME. "already started": a helper is already waiting, so quitting still
+    -- launched), then QuitGame. "already started": a helper is already waiting, so quitting still
     -- restarts. Any other answer: the game keeps running, the message line says so, one WARN per reason.
     mgr.onRestart = function()
         guard("RESTART NOW", function()
@@ -1719,7 +1717,7 @@ local function start(core)
 
     -- ---------------------------------------------------------------- the stage and unstage jobs
     -- After a stage or unstage that went through: core's apply helper waits for this game to exit ("already started":
-    -- one waits already), and the status again, so the pending count (QUIT GAME, RESTART NOW) includes this change.
+    -- one waits already), and the status again, so the pending count (the banner, RESTART NOW) includes this change.
     local function afterStaged()
         if applyApi then
             local okA, r, why = pcall(applyApi.start)
@@ -1732,6 +1730,12 @@ local function start(core)
             local st = applyStatus()
             if st then session.applyStaged = st.staged end
         end
+    end
+
+    -- The message line's text once a change is staged: without RESTART NOW the instruction to restart by hand (the
+    -- pending text) takes its place, so a message never covers it.
+    local function stagedText(text)
+        return restartMode() and text or fmt("bannerQuit")
     end
 
     -- ---------------------------------------------------------------- v2 story 11: PAUSE MODS / RESUME MODS (the log
@@ -1805,7 +1809,7 @@ local function start(core)
         log.info("PAUSE stage n=%d asked=%d", r.mods, #names)
         afterStaged()
         pz.read()
-        mgr:setMessage(fmt("pauseStaged", r.mods))
+        mgr:setMessage(stagedText(fmt("pauseStaged", r.mods)))
         if mgr:isOpen() then refresh() end
     end
     -- RESUME MODS (the window's notice slot, the title-screen notice; after core's hook): the inverse, from core's
@@ -1818,7 +1822,7 @@ local function start(core)
         log.info("ENABLE stage n=%d missing=%s", r.mods, tostring(math.tointeger(r.missing) or 0))
         afterStaged()
         pz.read()
-        mgr:setMessage(fmt("resumeStaged", r.mods))
+        mgr:setMessage(stagedText(fmt("resumeStaged", r.mods)))
         if mgr:isOpen() then refresh() end
     end
     mgr.onPause = function() guard("PAUSE MODS", pz.disable) end
@@ -1867,8 +1871,8 @@ local function start(core)
             end
         end
         afterStaged()
-        if ins.many then say(fmt("updateAllOnRestart", ins.many)) -- v2 story 13: UPDATE ALL
-        else say(fmt(kind == "update" and "updatesOnRestart" or "installsOnRestart", ins.name or "-")) end
+        if ins.many then say(stagedText(fmt("updateAllOnRestart", ins.many))) -- v2 story 13: UPDATE ALL
+        else say(stagedText(fmt(kind == "update" and "updatesOnRestart" or "installsOnRestart", ins.name or "-"))) end
         updateNotices()
     end
 
@@ -1900,7 +1904,7 @@ local function start(core)
             ins.info[id] = { name = ins.name or id, deps = {}, removal = true }
         end
         afterStaged()
-        say(fmt("removedOnRestart", ins.name or "-"))
+        say(stagedText(fmt("removedOnRestart", ins.name or "-")))
         updateNotices()
     end
     local function jobDone(res)

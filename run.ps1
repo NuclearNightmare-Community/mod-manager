@@ -14,9 +14,10 @@
   "click|move <x> <y>" and "wheel <x> <y> <n>" as real mouse input on the game window only (it is brought to the front
   first, so it takes the mouse for a moment), "shot <label>" skipped (VM only).
   Either way it stops when the driver logs its END line, the game exits (crash), or -TimeoutSec runs out (hang); then
-  closes the game. The screen scenario (story 6) ends differently: after "END result=PASS" the driver clicks QUIT GAME,
+  closes the game. The screen scenario (story 6) ends differently: after "END result=PASS" the driver clicks the game
+  menu's QUIT,
   so the run waits for the game to close itself (only "END result=FAIL" stops it early); check.ps1 accepts that exit
-  only with "[ModManager] QUIT pending=" after "END result=PASS" and no crash line. run.ps1 appends
+  only with the driver's "CLICK QUIT at" after "END result=PASS" and no crash line. run.ps1 appends
   "[run.ps1] RUN <how the run ended>" to the kept log.
   Files: it records the SHA-256 of mods.txt and the file names under Content/Paks and Content/Paks/LogicMods after the
   deploy and again after the game closed, and appends "[run.ps1] FILES unchanged" or "[run.ps1] FILES changed: <what>"
@@ -32,7 +33,7 @@
   ..." lines). run.ps1 then appends "[run.ps1] BUILDSCAN <file> <result> package=same|differs" for each line of
   Nucleus's build/logs/defender.txt (build.ps1's Windows Defender scans), comparing the scanned SHA-256 with the
   file in Nucleus's build/package.
-  The apply scenario (Mod Manager v2 story 3; VM only, title screen only, four game sessions in one run) checks that a
+  The apply scenario (Mod Manager v2 story 3; VM only, title screen only, five game sessions in one run) checks that a
   staged change reaches the disk however the game exits. deploy.ps1 -Test -Scenario apply stages plan A
   (test/ModManagerApplyA) in the stage's ue4ss/NucleusData/staged/. The VM runner is called with -RepeatUntilEnd (after
   an exit that isn't the game's own relaunch it waits for core's helpers to exit, then launches the game itself; each
@@ -43,7 +44,8 @@
   driver's requests "stage B|C", "lock <A's main.lua>", "kill" and "close" are served by tools/vm/vm-sp.ps1. Session
   1 ends with RESTART NOW (the game relaunches itself after A is applied), session 2 with "kill" (B applied), session 3
   with "close" (WM_CLOSE, as Alt+F4) while A's main.lua is locked (C fails and is rolled back), session 4 checks the
-  failure and ends at the driver's END line; the runner then stops the waiting helper and releases the lock. Like
+  failure, sends "unlock" and clicks the game menu's QUIT (C applied), session 5 checks it and ends at the driver's END
+  line. Like
   restart: -MarkOfTheWeb on the helper, -DefenderReport (with Controlled Folder Access) and the BUILDSCAN lines.
   The install scenario (Mod Manager v2 story 5; VM only, the live catalog, two game sessions in one run) installs HUD
   Clock from Browse: deploy.ps1 -Test -Scenario install leaves HudClock out of the stage (the VM copy's HudClock, its
@@ -97,14 +99,14 @@ param(
     [Parameter(Mandatory)] [string] $Instance,
     [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause', 'alert')]
     [string] $Scenario = 'screen',
-    [int] $TimeoutSec = 0, # 0: screen 1200 s (about 90 requests and two map loads), restart 600 s (two launches), apply 1200 s (four launches and three helper runs), browse 600 s (two live refreshes), install 900 s (two launches, a download and an apply), update 900 s (two launches, three stages and an apply), layout 1200 s (two launches, four stages, a toggle and an apply), icons 900 s (one launch, the icons and one stage), pause 900 s (three launches and two applies), others 420 s; x1.5 in the VM
+    [int] $TimeoutSec = 0, # 0: screen 1200 s (about 90 requests and two map loads), restart 600 s (two launches), apply 1500 s (five launches and four helper runs), browse 600 s (two live refreshes), install 900 s (two launches, a download and an apply), update 900 s (two launches, three stages and an apply), layout 1200 s (two launches, four stages, a toggle and an apply), icons 900 s (one launch, the icons and one stage), pause 900 s (three launches and two applies), others 420 s; x1.5 in the VM
     [ValidateSet('host', 'vm')] [string] $Target = 'vm',
     [switch] $AllowOtherDrivers, # run even when another runner's test mod is enabled in the copy (tools/run-guard)
     [string] $PreflightBypass, # -Target vm: a reason (3 to 200 printable characters) that lets the run go on past the VM pre-flight's refusals, logged by vm-sp.ps1; the update, layout and icons scenarios stage HudClock 0.3.0 on purpose, which the pre-flight reads as stale
     [string] $CoreRepo # -Target vm: a core checkout (a worktree) whose deploy.ps1 and build/package are staged instead of the workspace's mods\Nucleus (as the Custom Game Settings runner)
 )
 $ErrorActionPreference = 'Stop'
-$hostTimeout = switch ($Scenario) { 'screen' { 1200 } 'restart' { 600 } 'apply' { 1200 } 'browse' { 600 } 'keys' { 900 } 'hints' { 900 } 'install' { 900 } 'update' { 900 } 'layout' { 1200 } 'icons' { 900 } 'pause' { 900 } default { 420 } }
+$hostTimeout = switch ($Scenario) { 'screen' { 1200 } 'restart' { 600 } 'apply' { 1500 } 'browse' { 600 } 'keys' { 900 } 'hints' { 900 } 'install' { 900 } 'update' { 900 } 'layout' { 1200 } 'icons' { 900 } 'pause' { 900 } default { 420 } }
 if ($Scenario -in 'restart', 'apply', 'install', 'update', 'layout', 'icons', 'pause' -and $Target -ne 'vm') { throw "The $Scenario scenario runs only in the VM (-Target vm): the host runner does not follow a game that starts itself again." }
 if ($Scenario -eq 'keys' -and $Target -ne 'vm') { throw "The keys scenario runs only in the VM (-Target vm): its driver asks for 'key CTRLF' and 'key SHIFTDELETE' (real Ctrl and Shift state), which only the VM runner serves." }
 if ($Scenario -eq 'alert' -and $Target -ne 'vm') { throw "The alert scenario runs only in the VM (-Target vm): it clicks and presses keys on the real window." }
@@ -115,8 +117,8 @@ $CoreName = 'Nucleus'
 $here     = $PSScriptRoot
 $name     = (Get-Content (Join-Path $here 'mod.json') -Raw | ConvertFrom-Json).name
 $driver   = "${name}Driver"
-# The line that ends a run early: screen and restart end with QUIT GAME after END result=PASS, so only a FAIL stops it
-# here. apply ends at its END line: the runner then stops the helper that waits to apply plan C again.
+# The line that ends a run early: screen and restart end with the game menu's QUIT after END result=PASS, so only a FAIL
+# stops it here. apply ends at its END line.
 $endRx = if ($Scenario -in 'screen', 'restart') { "\[$driver\] END result=FAIL" } else { "\[$driver\] END result=" }
 $fixtures = @("${name}Fixture", "${name}Bare", "${name}Long", "${name}Base", "${name}Dep", "${name}Restart")
 $fixturePaks = @("${name}Pak_P.pak", "${name}PakOff_P.pak.disabled")
@@ -334,7 +336,7 @@ if ($Target -eq 'vm') {
         $relaunch = @{ RepeatUntilEnd = $true; DataDirs = "${CoreName}Data" }
     }
     if ($Scenario -eq 'apply') {
-        # Story 3 (v2): four sessions; core's data folder saved and put back; plans B and C staged on request. The blocks
+        # Story 3 (v2): five sessions; core's data folder saved and put back; plans B and C staged on request. The blocks
         # run inside vm-sp.ps1's functions (dot-sourced here), which see this script's functions; its variables are
         # named with $script: because a function's own variables (Send-NNBSpStageFixture's $Name) would hide them.
         if (-not (Test-Path -LiteralPath $planWriter)) { throw "The apply scenario needs core's plan writer: $planWriter (Nucleus 0.24.0 or newer)." }

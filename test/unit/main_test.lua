@@ -1,7 +1,7 @@
 -- Unit tests for Scripts/main.lua outside the game: the bootstrap (Nucleus missing or older: only connect's one line),
 -- the entry, the click (scan, open, warnings once per session, faults caught), the gear; story 6: every row of its I/O
 -- matrix offline (the toggle and mods.txt's bytes, the confirm, enabled.txt, a failing write, the .mm-bak restore, the
--- status icons, the Nucleus alert once, Configure's settings, a corrupt state.json, QUIT GAME), and that writes go only to
+-- status icons, the Nucleus alert once, Configure's settings, a corrupt state.json, RESTART NOW), and that writes go only to
 -- the allowed paths. Against a fake core (client.connect, core.ui from test/unit/fakeui.lua, core.settings, core.log),
 -- stubbed UE4SS globals and an in-memory file system behind io.open, os.rename and os.remove.
 -- Run from the repo root:  texlua test/unit/main_test.lua
@@ -274,9 +274,13 @@ local function icons(U, n)
     return ""
 end
 -- v2 story 13: the message line shows the pending text (or a message) while changes are pending.
+-- v2 story 26: without RESTART NOW the pending text says to quit from the game's menu (there is no quit button).
 local BANNER = "Changes apply after a restart."
-local function bannerOn(U) return U.byId.msg.text == BANNER or (U.byId.quit.visible and U.byId.msg.text ~= " ") end
-local function msgNone(U) return U.byId.msg.visible and (U.byId.msg.text == " " or U.byId.msg.text == BANNER) end
+local BANNER_QUIT = "Changes apply after a restart. Quit from the game's menu, then start the game again."
+local function pendingText(U) return U.byId.msg.text == BANNER or U.byId.msg.text == BANNER_QUIT end
+-- changes pending: the pending text, or RESTART NOW beside a message that covers it
+local function bannerOn(U) return pendingText(U) or (U.byId.restart.visible and U.byId.msg.text ~= " ") end
+local function msgNone(U) return U.byId.msg.visible and (U.byId.msg.text == " " or pendingText(U)) end
 local function toggle(U, name) pick(U, name) return U.click("dp.tog") end
 -- The panel on row n (the pointer into it). With the queue on, the panel's fill after the hover runs first: a click
 -- then finds the panel's buttons as shown.
@@ -439,7 +443,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     pick(U, "ModManagerFixture")
     eq(U.byId["dp.st1"].text, "Made for game V0.0.0 (build 1). This game: V8.2.3 (build -).", "the panel's status lines (as many as its box holds)")
     eq(#lines("ALERT"), 0, "Nucleus made for this game: no alert")
-    ok(not U.byId.quit.visible and not bannerOn(U), "nothing pending: no QUIT GAME, no banner")
+    ok(U.byId.quit == nil and not bannerOn(U), "no QUIT GAME button; nothing pending: no banner")
 
     -- A second click: rescans, reopens, logs no data or STATUS line again (unchanged).
     U.open.main = nil
@@ -496,7 +500,7 @@ local function session(opts)
     return core, core.ui
 end
 
-do -- Off, no dependents; back on: mods.txt bytes, restart icon, banner, QUIT GAME, state.json.
+do -- Off, no dependents; back on: mods.txt bytes, restart icon, banner, state.json.
     local core, U = session()
     local dep = rowOf(U, "Mod Manager Dep")
     pick(U, "Mod Manager Dep")
@@ -509,14 +513,14 @@ do -- Off, no dependents; back on: mods.txt bytes, restart icon, banner, QUIT GA
     eq(icons(U, dep), "restart", "Dep: a change waiting for a restart")
     eq(U.byId["m" .. dep .. ".sw"].text, "Off after restart", "the state column: Off after restart")
     eq(U.byId["m" .. dep .. ".sm"].image.icon, "checkbox-off", "its mark: the next state")
-    ok(U.byId.quit.visible and bannerOn(U), "banner and QUIT GAME shown")
+    ok(U.byId.msg.text == BANNER_QUIT and U.byId.quit == nil, "no core.restart: the banner says to quit from the game's menu")
     eq(W.files[STATE], '{"version":1,"off":["ModManagerDep"],"seen":[]}', "state.json: off has Dep")
     eq(#lines("^%[ModManager%] STATUS ModManagerDep restart | Turns off after a restart$"), 1, "STATUS line for the change")
     toggleN(U, dep)
     eq(W.files[TXT], TXT0, "back on: mods.txt's bytes equal the session start")
     eq(#lines("^%[ModManager%] TOGGLE ModManagerDep on$"), 1, "TOGGLE ModManagerDep on")
     eq(icons(U, rowOf(U, "Mod Manager Dep")), "", "no restart icon")
-    ok(not U.byId.quit.visible and not bannerOn(U), "banner and QUIT GAME hidden")
+    ok(not bannerOn(U), "banner hidden")
     eq(W.files[STATE], '{"version":1,"off":[],"seen":[]}', "state.json: removed from off")
     eq(#badWrites(), 0, "writes only to the allowed paths", table.concat(badWrites(), ", "))
     for k in pairs(W.files) do ok(not k:find("%.mm%-tmp$") and not k:find("%.mm%-bak$"), "no leftover " .. k) end
@@ -704,7 +708,7 @@ do -- A toggle, queued: nothing on return; after the tick: ': 0', TOGGLE, STATUS
     eq(#lines("^%[ModManager%] TOGGLE ModManagerDep off$"), 1, "after the tick: TOGGLE")
     eq(#lines("^%[ModManager%] STATUS ModManagerDep restart | "), 1, "after the tick: STATUS")
     eq(icons(U, rowOf(U, "Mod Manager Dep")), "restart", "after the tick: the restart icon")
-    ok(U.byId.quit.visible and bannerOn(U), "after the tick: banner and QUIT GAME")
+    ok(bannerOn(U), "after the tick: the banner")
     toggleN(U, rowOf(U, "Mod Manager Dep"))
     eq(W.files[TXT], off, "back on, queued: nothing written on return")
     drain()
@@ -1071,7 +1075,7 @@ do -- Configure's controls; SET; a refusal; a raise; a restart setting.
     eq(icons(U, fx), "warning", "the fixture: its first problem's icon")
     eq(#lines("^%[ModManager%] STATUS ModManagerFixture build,dep,restart | "), 1, "the fixture: build, dependency, restart")
     ok(U.byId["dp.st1"].visible and not U.byId["dp.st4"], "the panel: its first status lines (of four), as many as its box holds")
-    ok(bannerOn(U) and U.byId.quit.visible, "banner and QUIT GAME")
+    ok(bannerOn(U), "the banner")
 
     ok(not U.byId["s4.rs"].dimmed, "the restart mark undimmed")
     -- a later open still sees it pending (describe at the open)
@@ -1133,28 +1137,6 @@ do -- A state.json that can't be saved: one WARN, the toggle stands (mods.txt is
 end
 
 -- ---------------------------------------------------------------- Quit
-do -- Pending, QUIT GAME: QUIT pending=<n>, QuitGame once with a fresh PlayerController.
-    local core, U = session()
-    toggleN(U, rowOf(U, "Mod Manager Dep"))
-    local finds = W.finds
-    U.byId.quit.onClick()
-    eq(#lines("^%[ModManager%] QUIT pending=1$"), 1, "QUIT pending=1")
-    eq(#W.quits, 1, "QuitGame called once")
-    ok(W.quits[1][1] == "world" and W.quits[1][3] == 0 and W.quits[1][4] == false, "QuitGame(world, pc, 0 (Quit), false)")
-    ok(W.finds > finds, "the PlayerController found fresh")
-    restore()
-end
-do -- A QuitGame that raises: no QUIT line, one WARN.
-    local core, U = session()
-    toggleN(U, rowOf(U, "Mod Manager Dep"))
-    local realSFO = StaticFindObject
-    StaticFindObject = function(p) if p:find("KismetSystemLibrary", 1, true) then return { IsValid = function() return true end, QuitGame = function() error("boom quit") end } end return realSFO(p) end
-    U.byId.quit.onClick()
-    eq(#lines("QUIT pending"), 0, "a failed quit logs no QUIT line")
-    eq(#lines("^%[ModManager%] WARN QUIT GAME failed: .*boom quit"), 1, "one WARN")
-    restore()
-end
-
 -- ---------------------------------------------------------------- Restart now (story 8)
 local function restartSession(o)
     boot()
@@ -1174,16 +1156,18 @@ do -- Nothing pending: RESTART NOW made, hidden; mode asked once per session, lo
     eq(R.calls.mode, 1, "mode asked once per session")
     restore()
 end
-do -- Pending, mode direct: RESTART NOW beside QUIT GAME; a click starts the helper, logs RESTART, quits.
+do -- Pending, mode direct: RESTART NOW and no QUIT GAME; a click starts the helper, logs RESTART, quits.
     local core, U, R = restartSession()
     toggleN(U, rowOf(U, "Mod Manager Dep"))
-    ok(U.byId.restart.visible and U.byId.quit.visible, "pending: RESTART NOW and QUIT GAME shown")
+    ok(U.byId.restart.visible and U.byId.quit == nil, "pending: RESTART NOW shown, no QUIT GAME button")
+    eq(U.byId.msg.text, BANNER, "pending with RESTART NOW: the plain pending text")
+    local finds = W.finds
     U.byId.restart.onClick()
+    ok(W.finds > finds, "the PlayerController found fresh")
     eq(R.calls.start, 1, "start called once")
     eq(#lines("^%[ModManager%] RESTART mode=direct pending=1$"), 1, "RESTART mode=direct pending=1")
-    eq(#W.quits, 1, "QuitGame called once (the QUIT GAME path)")
+    eq(#W.quits, 1, "QuitGame called once")
     ok(W.quits[1] and W.quits[1][1] == "world" and W.quits[1][3] == 0 and W.quits[1][4] == false, "QuitGame(world, pc, 0 (Quit), false)")
-    eq(#lines("QUIT pending"), 0, "no QUIT line for a restart")
     eq(#lines("WARN"), 0, "no WARN")
     restore()
 end
@@ -1203,11 +1187,19 @@ for _, why in ipairs({ "helper missing", "start failed: 5", "unsupported launch"
     U.byId.restart.onClick()
     eq(#W.quits, 0, why .. ": no quit")
     eq(#lines("RESTART mode"), 0, why .. ": no RESTART line")
-    ok(U.byId.msg.visible and U.byId.msg.text == "Can't restart: use QUIT GAME and start the game again.", why .. ": the message line", U.byId.msg.text)
+    ok(U.byId.msg.visible and U.byId.msg.text == "Can't restart: quit from the game's menu and start the game again.", why .. ": the message line", U.byId.msg.text)
     eq(#lines("^%[ModManager%] WARN RESTART NOW could not restart the game %(" .. why:gsub("%p", "%%%0") .. "%); the game keeps running$"), 1, why .. ": one WARN")
-    ok(U.byId.restart.visible and U.byId.quit.visible, why .. ": both buttons stay")
-    U.byId.quit.onClick()
-    eq(#W.quits, 1, why .. ": QUIT GAME still works")
+    ok(U.byId.restart.visible, why .. ": RESTART NOW stays")
+    restore()
+end
+do -- A QuitGame that raises: one WARN, the game keeps running.
+    local core, U = restartSession()
+    toggleN(U, rowOf(U, "Mod Manager Dep"))
+    local realSFO = StaticFindObject
+    StaticFindObject = function(p) if p:find("KismetSystemLibrary", 1, true) then return { IsValid = function() return true end, QuitGame = function() error("boom quit") end } end return realSFO(p) end
+    U.byId.restart.onClick()
+    eq(#W.quits, 0, "a failed quit: no quit")
+    eq(#lines("^%[ModManager%] WARN RESTART NOW failed: .*boom quit"), 1, "one WARN")
     restore()
 end
 do -- start() raising: no quit, the message line, one WARN.
@@ -1219,23 +1211,20 @@ do -- start() raising: no quit, the message line, one WARN.
     ok(U.byId.msg.visible, "raise: the message line")
     restore()
 end
-do -- Neither a manifest nor steam_appid.txt (mode nil): RESTART NOW absent while pending, QUIT GAME works (AC 3).
+do -- Neither a manifest nor steam_appid.txt (mode nil): no footer button while pending; the text says how to restart.
     local core, U, R = restartSession{ mode = false }
     eq(#lines("^%[ModManager%] RESTARTMODE none %(unsupported launch%)$"), 1, "RESTARTMODE none (unsupported launch)")
     toggleN(U, rowOf(U, "Mod Manager Dep"))
-    ok(U.byId.quit.visible and bannerOn(U), "pending: QUIT GAME and the banner")
-    ok(not U.byId.restart.visible, "mode nil: RESTART NOW absent")
-    U.byId.quit.onClick()
-    eq(#W.quits, 1, "mode nil: QUIT GAME quits")
-    eq(#lines("^%[ModManager%] QUIT pending=1$"), 1, "mode nil: QUIT pending=1")
+    eq(U.byId.msg.text, BANNER_QUIT, "mode nil: the pending text says to quit from the game's menu")
+    ok(not U.byId.restart.visible and U.byId.quit == nil, "mode nil: no RESTART NOW, no QUIT GAME")
     eq(R.calls.start, 0, "mode nil: start never called")
     restore()
 end
-do -- An older core without core.restart: no RESTART NOW, QUIT GAME as before.
+do -- An older core without core.restart: no RESTART NOW; the pending text says how to restart.
     local core, U = restartSession(false)
     eq(#lines("^%[ModManager%] RESTARTMODE none %(Nucleus has no core%.restart%)$"), 1, "no core.restart: RESTARTMODE none")
     toggleN(U, rowOf(U, "Mod Manager Dep"))
-    ok(U.byId.quit.visible and not U.byId.restart.visible, "no core.restart: QUIT GAME only")
+    ok(U.byId.msg.text == BANNER_QUIT and not U.byId.restart.visible, "no core.restart: the instruction, no RESTART NOW")
     restore()
 end
 do -- mode() raising: treated as none.
@@ -1293,13 +1282,13 @@ local function applySession(o, restart)
 end
 local function reopen(core) core.ui.open.main = nil core.ui.entries[1].onClick() end
 
-do -- A change staged at launch, no helper: start() at onReady; one pending change: QUIT GAME, RESTART NOW, the banner (AC 3).
+do -- A change staged at launch, no helper: start() at onReady; one pending change: RESTART NOW, the banner (AC 3).
     local core, U, A = applySession{ status = { staged = "pending", txn = TXN, changes = 2 } }
     eq(A.calls.start, 1, "pending: start() once at onReady")
     eq(#lines("^%[ModManager%] APPLY status staged=pending result=none changes=2 attempts=0$"), 1, "APPLY status line")
     eq(#lines("^%[ModManager%] APPLY start ok$"), 1, "APPLY start ok")
     core.ui.entries[1].onClick()
-    ok(U.byId.quit.visible and U.byId.restart.visible and bannerOn(U), "staged: QUIT GAME, RESTART NOW and the banner show")
+    ok(U.byId.restart.visible and bannerOn(U), "staged: RESTART NOW and the banner show")
     eq(#lines("^%[ModManager%] APPLY staged waiting$"), 1, "the status re-read at the open: waiting")
     ok(msgNone(U), "no result: no message")
     eq(A.calls.ack, 0, "no result: no ack")
@@ -1317,7 +1306,7 @@ do -- Interrupted: start() too. waiting (a helper of this session already waits)
         core, U, A = applySession{ status = { staged = st, txn = TXN, changes = 1 } }
         eq(A.calls.start, 0, st .. ": no start()")
         core.ui.entries[1].onClick()
-        ok(U.byId.quit.visible and bannerOn(U), st .. ": pending (QUIT GAME, the banner)")
+        ok(U.byId.restart.visible and bannerOn(U), st .. ": pending (RESTART NOW, the banner)")
         restore()
     end
 end
@@ -1326,7 +1315,7 @@ do -- start() refused or raising: logged, the change still counts as pending.
         local core, U, A = applySession{ status = { staged = "pending", txn = TXN, changes = 1 }, start = a[1] }
         eq(#lines("^%[ModManager%] APPLY start " .. a[2]), 1, "APPLY start " .. a[2])
         core.ui.entries[1].onClick()
-        ok(U.byId.quit.visible and bannerOn(U), a[2] .. ": still pending")
+        ok(U.byId.restart.visible and bannerOn(U), a[2] .. ": still pending")
         restore()
     end
 end
@@ -1335,7 +1324,7 @@ do -- Nothing staged, no result: no start, nothing pending, no message.
     eq(A.calls.start, 0, "none: no start()")
     eq(#lines("^%[ModManager%] APPLY status staged=none result=none changes=0 attempts=0$"), 1, "none: the APPLY status line")
     core.ui.entries[1].onClick()
-    ok(not U.byId.quit.visible and not U.byId.restart.visible and not bannerOn(U) and msgNone(U), "none: no button, banner or message")
+    ok(not U.byId.restart.visible and U.byId.msg.text == " ", "none: no button, banner or message")
     restore()
 end
 for _, c in ipairs({
@@ -1356,7 +1345,7 @@ for _, c in ipairs({
     eq(A.calls.ack, 1, c.result .. ": acked once")
     eq(A.acked[1], TXN, c.result .. ": acked with its txn")
     eq(#lines("^%[ModManager%] APPLY ack ok$"), 1, c.result .. ": APPLY ack ok")
-    ok((U.byId.quit.visible and bannerOn(U)) == (c.staged ~= "none"), c.result .. ": pending only while staged")
+    ok(U.byId.restart.visible == (c.staged ~= "none"), c.result .. ": pending only while staged")
     reopen(core)
     ok(msgNone(U), c.result .. ": no message on the next open")
     eq(A.calls.ack, 1, c.result .. ": not acked again")
@@ -1376,7 +1365,7 @@ do -- An older core without core.apply: one line, the rest as before.
     local core, U = applySession(false)
     eq(#lines("^%[ModManager%] APPLY none %(Nucleus has no core%.apply%)$"), 1, "no core.apply: APPLY none")
     core.ui.entries[1].onClick()
-    ok(not U.byId.quit.visible and msgNone(U), "no core.apply: nothing pending, no message")
+    ok(not U.byId.restart.visible and msgNone(U), "no core.apply: nothing pending, no message")
     eq(#lines("WARN"), 0, "no core.apply: no WARN")
     restore()
 end
@@ -1385,7 +1374,7 @@ do -- status() raising: one WARN per reason, nothing pending.
     core.ui.entries[1].onClick()
     reopen(core)
     eq(#lines("^%[ModManager%] WARN the staged change's status could not be read %(.*boom status.*%)$"), 1, "status raising: one WARN")
-    ok(not U.byId.quit.visible, "status raising: nothing pending")
+    ok(not U.byId.restart.visible, "status raising: nothing pending")
     restore()
 end
 
@@ -1802,7 +1791,7 @@ local function installSession(o)
     }
     local core = newCore{ catalog = F.api }
     if o.call then core.call = o.call end
-    fakeRestart(core)
+    fakeRestart(core, o.restart)
     local A = fakeApply(core, o.apply)
     connect(core)
     tick() -- the refresh's done
@@ -1901,7 +1890,7 @@ do -- A plain install: HUD Clock (the installed Nucleus 0.12.1 meets >=0.9.0): t
     eq(U.byId.msg.text, "HUD Clock installs when the game restarts", "plain: the result message")
     eq(stateOf(U, n), "Pending restart", "plain: the row reads Pending restart")
     eq(actBtn(U, n).label, "DETAILS", "plain: and has no INSTALL (DETAILS)")
-    ok(U.byId.quit.visible and U.byId.restart.visible, "plain: QUIT GAME and RESTART NOW show (the staged change is pending)")
+    ok(U.byId.restart.visible and U.byId.quit == nil, "plain: RESTART NOW shows (the staged change is pending)")
     eq(U.byId.msg.text, "HUD Clock installs when the game restarts", "plain: the main window's message line too")
     -- the panel of a staged row: no INSTALL
     clickAct(U, "m" .. n) tick()
@@ -2123,7 +2112,7 @@ local function revSession(o)
         end,
     }
     local core = newCore{ catalog = F.api }
-    fakeRestart(core)
+    fakeRestart(core, o.restart)
     local A = fakeApply(core, o.apply)
     if o.before then o.before(core) end -- v2 story 11: e.g. a core.pause (fakePause)
     connect(core)
@@ -2451,7 +2440,7 @@ do -- UNINSTALL from Details: the confirm, the unstage, Pending restart; Nucleus
     eq(U.byId.msg.text, "Whistle Emote Mute is removed when the game restarts", "UNINSTALL: the message")
     eq(stateOf(U, n), "Pending restart", "UNINSTALL: the row reads Pending restart")
     eq(U.byId["dp.un"].visible, false, "UNINSTALL: Details has no UNINSTALL any more")
-    ok(U.byId.restart.visible and U.byId.quit.visible, "UNINSTALL: RESTART NOW and QUIT GAME show")
+    ok(U.byId.restart.visible, "UNINSTALL: RESTART NOW shows")
     eq(W.async, 0, "UNINSTALL: never LoopAsync or ExecuteInGameThread")
     eq(#lines("WARN"), 0, "UNINSTALL: no WARN")
     endSession()
@@ -3101,7 +3090,7 @@ local function pauseSession(o)
     o = o or {}
     boot{ files = o.files }
     local core = newCore()
-    fakeRestart(core)
+    fakeRestart(core, o.restart)
     local A = fakeApply(core, { status = o.apply })
     local P = fakePause(core, o)
     connect(core)
@@ -3121,7 +3110,7 @@ do -- PAUSE MODS: every mod that is on but core, the Mod Manager and UE4SS's own
     eq(#lines("^%[ModManager%] PAUSE stage n=3 asked=3$"), 1, "PAUSE stage n=3")
     eq(A.calls.start, 1, "the apply helper started after the stage")
     eq(U.byId.msg.text, "3 mods pause when the game restarts.", "the message line")
-    ok(U.byId.restart.visible and U.byId.quit.visible, "RESTART NOW and QUIT GAME")
+    ok(U.byId.restart.visible and U.byId.quit == nil, "RESTART NOW, no QUIT GAME")
     -- a second switch, and a toggle, while the pause is staged
     U.click("pause")
     eq(P.calls.stage, 1, "a second PAUSE MODS: refused")
@@ -3353,7 +3342,7 @@ do
     local dep = rowOf(U, "Mod Manager Dep")
     ok(#lines("STATUS ModManagerDep build,restart | Made for game V8%.1%.0 %(build 26000000%)%..*Turned off: made for 26000000, setting Block%.") == 1, "Block: the row says Turned off", lines("STATUS ModManagerDep")[1])
     ok(#lines("STATUS ModManagerDep .*Turns off after a restart") == 1, "Block: a restart is pending")
-    ok(U.byId.quit.visible, "Block: the restart prompt (QUIT GAME) shows")
+    ok(U.byId.msg.text == BANNER_QUIT, "Block: the restart prompt shows")
     ok(W.files[STATE]:find('"policyOff":["ModManagerDep"]', 1, true), "Block: remembered in state.json policyOff", W.files[STATE])
     ok(not W.files[STATE]:find('"off":["ModManagerDep"', 1, true), "Block: not added to the hand-made off list")
     eq(#lines("UNVERIFIED ModManagerDep turned off %(setting block%)"), 1, "Block: logged")
@@ -3385,7 +3374,7 @@ do
     pick(U, "Mod Manager Dep"); eq(U.byId["dp.tog"].label, "RUN ANYWAY", "after the restart: RUN ANYWAY")
     U.click("dp.tog")
     eq(W.files[TXT], TXT0, "after the restart: RUN ANYWAY turns it on in mods.txt")
-    ok(U.byId.quit.visible, "after the restart: the restart prompt shows (turns on after a restart)")
+    ok(U.byId.msg.text == BANNER_QUIT, "after the restart: the restart prompt shows (turns on after a restart)")
     eq(W.files[ANS], KEY .. "=run\n", "after the restart: the answer is recorded")
     restore()
     -- Allow: nothing changes
@@ -3415,7 +3404,7 @@ do
     ok(not U.open.ask, "KEEP IT OFF closes the window")
     eq(W.files[ANS], KEY .. "=off\n", "KEEP IT OFF: the answer off")
     eq(W.files[TXT], DEPOFF, "KEEP IT OFF: Dep is 0 in mods.txt")
-    ok(U.byId.quit.visible, "KEEP IT OFF: the restart prompt shows")
+    ok(U.byId.msg.text == BANNER_QUIT, "KEEP IT OFF: the restart prompt shows")
     ok(#lines("STATUS ModManagerDep .*Turned off: made for 26000000, you chose KEEP IT OFF") == 1, "KEEP IT OFF: the row says so", lines("STATUS ModManagerDep")[#lines("STATUS ModManagerDep")])
     pick(U, "Mod Manager Dep"); eq(U.byId["dp.tog"].label, "RUN ANYWAY", "KEEP IT OFF: RUN ANYWAY in the panel")
     restore()
@@ -3895,6 +3884,45 @@ do
     ok(r and #r.text <= 2 * 1024 * 1024, "story 18: hostile: at most 2 MB", r and #r.text)
     ok(r and not r.text:lower():find("zoltan", 1, true) and not r.text:find("76561198012345678", 1, true) and not r.text:find("10.0.0.", 1, true), "story 18: hostile: scrubbed")
     endIt()
+end
+
+-- ---------------------------------------------------------------- v2 story 26: a staged message without RESTART NOW
+do -- install, update, uninstall, pause and resume just staged, no restart mode: the message line keeps the instruction.
+    local none = { mode = false }
+    local core, U = installSession{ restart = none, stagePoll = stageOk({ NNC .. "hud-clock" }) }
+    U = openBrowse(core)
+    clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
+    U.click("in.ok") tick() tick()
+    eq(#lines("^%[ModManager%] INSTALL done outcome=ok "), 1, "no mode: INSTALL staged")
+    eq(U.byId.msg.text, BANNER_QUIT, "no mode: install: the instruction")
+    ok(not U.byId.restart.visible, "no mode: install: no RESTART NOW")
+    endSession()
+    core, U = revSession{ restart = none, stagePoll = stageOk({ NNC .. "hud-clock" }) }
+    U.click("tn.review") tick()
+    U.click("rv.r1.upd") tick()
+    U.click("in.ok") tick() tick()
+    eq(#lines("^%[ModManager%] UPDATE done outcome=ok "), 1, "no mode: UPDATE staged")
+    eq(U.byId["rv.msg"].text, BANNER_QUIT, "no mode: update: the instruction (the revoked window)")
+    endSession()
+    core, U = revSession{ restart = none, unstagePoll = unstageOk(3, 1), stagePoll = stageOk({}) }
+    U = openBrowse(core)
+    focusRow(U, rowNamed(U, "Whistle Emote Mute"))
+    U.click("dp.un") tick()
+    U.click("un.ok") tick() tick()
+    eq(#lines("^%[ModManager%] UNINSTALL done outcome=ok "), 1, "no mode: UNINSTALL staged")
+    eq(U.byId.msg.text, BANNER_QUIT, "no mode: uninstall: the instruction")
+    endSession()
+    core, U = pauseSession{ restart = none }
+    core.ui.entries[1].onClick()
+    U.click("pause")
+    eq(#lines("^%[ModManager%] PAUSE stage n=3 "), 1, "no mode: PAUSE staged")
+    eq(U.byId.msg.text, BANNER_QUIT, "no mode: pause: the instruction")
+    restore()
+    core, U = pauseSession{ restart = none, status = { paused = true, count = 3, mods = { "ModManagerBase", "ModManagerDep", "ModManagerPak" } } }
+    U.byId["tn.paused"].onClick()
+    eq(#lines("^%[ModManager%] ENABLE stage n=3 "), 1, "no mode: RESUME staged")
+    eq(U.byId.msg.text, BANNER_QUIT, "no mode: resume: the instruction")
+    restore()
 end
 
 io.stdout:write(("main_test: %d passed, %d failed\n"):format(passed, failed))

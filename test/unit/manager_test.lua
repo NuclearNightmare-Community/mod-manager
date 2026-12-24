@@ -243,7 +243,7 @@ do -- The window and its elements (v2 story 13: core's tabs and hints, the state
     ok(not U.byId["dp.tog"].visible and not U.byId["dp.un"].visible, "Nucleus: no TURN OFF, no UNINSTALL")
     ok(not U.byId["dp.none"].visible, "no NO MOD SELECTED")
     -- footer: nothing pending; REFRESH with the catalog
-    ok(not U.byId.quit.visible and not U.byId.restart.visible and U.byId.refresh.visible and U.byId.foot.visible, "footer: REFRESH (the catalog) only")
+    ok(U.byId.quit == nil and not U.byId.restart.visible and U.byId.refresh.visible and U.byId.foot.visible, "footer: REFRESH (the catalog) only")
     -- logs
     eq(count(L, "^TAB installed shown=3 total=3$"), 1, "TAB line")
     eq(count(L, "^SHOW all shown=3 total=3$"), 1, "SHOW line")
@@ -890,7 +890,7 @@ do -- Catalog states on BROWSE and UPDATES (INSTALLED unaffected); checking, ref
     ok(U.byId.msg.text:find("^Offline: saved catalog %- Catalog updated"), "copy: OFFLINE and the ages")
     -- story 4: the message line: a message first, then the pending text, then the status, then the age
     m:setPending(1)
-    eq(U.byId.msg.text, "Changes apply after a restart.", "story 4: the pending text over the age")
+    eq(U.byId.msg.text, "Changes apply after a restart. Quit from the game's menu, then start the game again.", "story 4: the pending text over the age")
     m:setMessage("HELLO")
     eq(U.byId.msg.text, "HELLO", "story 4: a message over the pending text")
     m:setMessage(nil)
@@ -914,30 +914,31 @@ do -- 200 installed and 300 catalog packages: 200 rows; BROWSE capped at 120 wit
     ok(U.byId.m201 == nil, "no row past the largest count")
 end
 
-do -- The footer: QUIT GAME, RESTART NOW while pending; the message line (always its space: the message, the pending text).
+do -- The footer: RESTART NOW while pending and restartable; the message line (always its space: the message, the pending text).
     local U, m = new()
     local got = {}
-    m.onQuit = function() got[#got + 1] = "quit" end
     m.onRestart = function() got[#got + 1] = "restart" end
     m.onRefresh = function() got[#got + 1] = "refresh" end
     m:open(standard(), "en", SIZE)
     m:setPending(1)
-    ok(U.byId.quit.visible and U.byId.foot.visible and not U.byId.restart.visible, "pending: QUIT GAME")
-    ok(U.byId.msg.visible and U.byId.msg.text == "Changes apply after a restart.", "pending, no message: the pending text")
+    local QUIT = "Changes apply after a restart. Quit from the game's menu, then start the game again."
+    ok(U.byId.quit == nil and U.byId.foot.visible and not U.byId.restart.visible, "pending: no footer button for it")
+    ok(U.byId.msg.visible and U.byId.msg.text == QUIT, "pending, not restartable: the text says how to restart")
     m:setRestartable(true)
-    ok(U.byId.restart.visible, "restartable: RESTART NOW")
+    ok(U.byId.restart.visible and U.byId.quit == nil, "restartable: RESTART NOW, no QUIT GAME")
+    ok(U.byId.msg.text == "Changes apply after a restart.", "restartable: the plain pending text")
     m:setMessage("HELLO")
     ok(U.byId.msg.visible and U.byId.msg.text == "HELLO", "the message line")
     m:setMessage(nil)
     ok(U.byId.msg.visible and U.byId.msg.text == "Changes apply after a restart.", "cleared: the pending text again")
     m:setPending(0)
     ok(U.byId.msg.visible and U.byId.msg.text == " ", "nothing pending: a blank line that keeps its space")
-    ok(not U.byId.quit.visible and not U.byId.restart.visible, "nothing pending: no QUIT GAME, no RESTART NOW")
+    ok(not U.byId.restart.visible, "nothing pending: no RESTART NOW")
     m:setPending(1)
-    U.click("quit"); U.click("restart")
+    U.click("restart")
     m:switchTab("browse")
     U.click("refresh")
-    eq(table.concat(got, ","), "quit,restart,refresh", "the footer's buttons")
+    eq(table.concat(got, ","), "restart,refresh", "the footer's buttons")
 end
 
 do -- v2 story 18: SAVE PROBLEM REPORT: a footer button beside REFRESH on every tab, the pad's X, the F3 hint; each runs onReport once
@@ -1970,7 +1971,7 @@ do -- v2 story 25 (R10): a search or filter that hides every row shows NO MODS M
             ok(U.byId.dp.visible == false, name .. ": the panel itself hidden")
             -- a staged change: the corner keeps the pending banner; a message stays too
             m:setPending(1)
-            eq(U.byId.msg.text, "Changes apply after a restart.", name .. ": the pending banner stays in the corner")
+            eq(U.byId.msg.text, "Changes apply after a restart. Quit from the game's menu, then start the game again.", name .. ": the pending banner stays in the corner")
             ok(U.byId.nomatch.visible, name .. ": and the centred text with it")
             m:setMessage("HELLO")
             eq(U.byId.msg.text, "HELLO", name .. ": a message stays in the corner")

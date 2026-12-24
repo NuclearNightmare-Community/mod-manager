@@ -11,7 +11,8 @@
 --   m:isOpen() -> boolean
 --   m:switchTab(tab)           "installed" | "browse" (a disabled tab: nothing)
 --   m:setMessage(text | nil)   the message line (bottom left)
---   m:setPending(count)        QUIT GAME and the pending text while count > 0; m:setRestartable(on) RESTART NOW beside them
+--   m:setPending(count)        the pending text while count > 0; m:setRestartable(on) RESTART NOW with it (without it the
+--                              text says to quit from the game's menu and start the game again)
 --   m:setInstalling(on)        while a stage or unstage runs, the panel's INSTALL / UPDATE / UNINSTALL are disabled
 --   m:refreshIcons()           v2 story 12: the rows' and the panel's tile or icon again (an icon became ready)
 --   m:updateAll()              v2 story 13: UPDATE ALL (the filter row's button)
@@ -33,7 +34,7 @@
 -- as=<icon|letter> and ICON failed <id> <reason>, only on change and for at most MAX_ICON_LOGS ids.
 -- Callbacks the caller sets (each runs after core's hook, through defer): onInstall(id) (INSTALL or UPDATE),
 -- onUpdateAll(ids) (UPDATE ALL), onUninstall(id), onConfigure(invKey), onToggle(invKey), onForget(invKey) (FORGET MY ANSWER, story 58), onRevoked(id) (DETAILS on a
--- revoked row: the revoked window), onRefresh(), onReport() (v2 story 18: SAVE PROBLEM REPORT, X, F3), onQuit(), onRestart(), onPause() (PAUSE MODS), onEnable() (RESUME
+-- revoked row: the revoked window), onRefresh(), onReport() (v2 story 18: SAVE PROBLEM REPORT, X, F3), onRestart(), onPause() (PAUSE MODS), onEnable() (RESUME
 -- MODS), onBeforeTab(tab) -> data | nil (before a switch fills), onTab(tab) (after it), onFilled(tab, shown, matched,
 -- total, all) (after every fill), onDetails(item, lines) (DETAILS showed the panel); defer(what, fn); after(ms, what, fn)
 -- (v2 story 12: fn about ms later; defer when unset); log(fmt, ...) (INFO lines); warn(fmt, ...) (one WARN line: v2
@@ -55,9 +56,10 @@
 --                     WARN, the search box and UPDATE ALL only.
 --   top-right:        the details panel dp, the list's side panel, in a fixed box beside the list (down at the list's
 --                     top), always shown (story 16: no X, no F2).
---   bottom-left:      the message line msg (always shown: the message, else CHANGES APPLY AFTER A RESTART. while
---                     changes are pending, else story 4's status line, else its age line, else blank).
---   bottom-right:     the footer row foot (REFRESH, PAUSE MODS, RESTART NOW, QUIT GAME), a plain row.
+--   bottom-left:      the message line msg (always shown: the message, else CHANGES APPLY AFTER A RESTART. (without
+--                     RESTART NOW: and how to restart) while changes are pending, else story 4's status line, else its
+--                     age line, else blank).
+--   bottom-right:     the footer row foot (REFRESH, PAUSE MODS, RESTART NOW), a plain row.
 --   the footer:       core's hint bar "hints" (A ACTIONS while the panel has a button, Y SEARCH, F1 FULL TEXT, LB/RB TABS; B BACK
 --                     at the right).
 --   row m<n>:         INSTALLED: the state column (the mark m<n>.sm and the word m<n>.sw, a caption), the letter tile
@@ -434,13 +436,11 @@ function Manager:build()
     self.reportSpec = fb("report", "saveReport", function() if self.onReport then self.onReport() end end) -- v2 story 18
     self.pauseSpec = fb("pause", "pauseMods", function() if self.onPause then self.onPause() end end) -- v2 story 11 / 13
     self.restartSpec = fb("restart", "restart", function() if self.onRestart then self.onRestart() end end)
-    self.quitSpec = fb("quit", "quit", function() if self.onQuit then self.onQuit() end end)
     self.refreshBtn = ui.button.create(self.refreshSpec)
     self.reportBtn = ui.button.create(self.reportSpec)
     self.pauseBtn = ui.button.create(self.pauseSpec)
     self.restartBtn = ui.button.create(self.restartSpec)
-    self.quitBtn = ui.button.create(self.quitSpec)
-    self.vis.refresh, self.vis.report, self.vis.pause, self.vis.restart, self.vis.quit, self.vis.foot = true, true, true, true, true, true
+    self.vis.refresh, self.vis.report, self.vis.pause, self.vis.restart, self.vis.foot = true, true, true, true, true
     -- core's key-hint bar at the card's bottom edge (B BACK at its right; no BACK button of core's own)
     self.hintSig = nil
     self.hints = ui.hints.create{ id = "hints", place = { screen = win }, items = self:hintItems(), back = true }
@@ -1414,7 +1414,6 @@ function Manager:applyFooter()
     local rf = self:catalogTabs()
     -- v2 story 11 / 13: PAUSE MODS only while nothing is paused (RESUME MODS is the notice slot's, never the footer's)
     local pz = d.pauseOn == true and d.isPaused ~= true
-    self:show("button", "quit", self.quitBtn, pend)
     self:show("button", "restart", self.restartBtn, rs)
     self:show("button", "refresh", self.refreshBtn, rf)
     self:show("button", "report", self.reportBtn, true) -- v2 story 18: on every tab
@@ -1422,7 +1421,7 @@ function Manager:applyFooter()
     self:show("row", "foot", self.footRow, true)
     -- the message line always takes its space: the message, else the pending text, else story 4's status line, else
     -- its age line (BROWSE), else blank
-    local text = self.message or (pend and self:str("banner")) or self.statusLine or self.ageText or " "
+    local text = self.message or (pend and self:str(rs and "banner" or "bannerQuit")) or self.statusLine or self.ageText or " "
     self:setText("msg", self.msg, text)
 end
 function Manager:setPending(count) self.pending = count or 0; self:applyFooter() end
@@ -1618,7 +1617,7 @@ function Manager:relabel()
     self.qSpec.hint, self.qSpec.tooltip = self:str("searchHint"), self:str("searchTip")
     self.qSpec.text = self.filters.q or "" -- a re-create sets the text: keep the search
     if self.qLang ~= self.lang then self.qLang = self.lang; self.ui.textbox.create(self.qSpec) end
-    for _, k in ipairs({ "refresh", "restart", "quit" }) do
+    for _, k in ipairs({ "refresh", "restart" }) do
         local spec = self[k .. "Spec"]
         if spec.label ~= self:str(k) then spec.label = self:str(k); ui.button.create(spec) end
     end

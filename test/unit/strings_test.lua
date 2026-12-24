@@ -33,12 +33,13 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     needsMissing = "Needs %s", needsOff = "Needs %s", needsVersion = "Needs %s",
     turnsOn = "Turns on after a restart", turnsOff = "Turns off after a restart", settingRestart = "A setting applies after a restart",
     confirm = "Turn off %s? %s need it.", andMore = "%s and %d more", turnOff = "TURN OFF",
-    couldNotSave = "Could not save the change", banner = "Changes apply after a restart.", quit = "QUIT GAME",
+    couldNotSave = "Could not save the change", banner = "Changes apply after a restart.",
+    bannerQuit = "Changes apply after a restart. Quit from the game's menu, then start the game again.",
     alert = "Nucleus %s was made for game %s. This game is %s. Mods may not work until Nucleus is updated.",
     gameAt = "%s (build %s)", appliesAfterRestart = "Applies after a restart", lobbyOnly = "Can only be changed in a lobby",
     setBy = "Set by %s", notSaved = "Not saved (%s)", noSettings = "No settings",
     -- story 8
-    restart = "RESTART NOW", cantRestart = "Can't restart: use QUIT GAME and start the game again.",
+    restart = "RESTART NOW", cantRestart = "Can't restart: quit from the game's menu and start the game again.",
     -- v2 story 3
     applied = "The staged change was applied.",
     applyFailed = "A staged change could not be applied (%s). It is tried again at the next restart.",
@@ -132,7 +133,7 @@ end
 -- eyebrow are CAPS; window titles, field labels and choices are Title Case; everything else (descriptions, tooltips,
 -- banners, notices, status words) is sentence case.
 local CAPS = { manage = true, eyebrow = true, configureEyebrow = true, change = true, resetRow = true, resetAll = true,
-    configure = true, turnOff = true, quit = true, restart = true, details = true, refresh = true, install = true, saveReport = true, reportHint = true,
+    configure = true, turnOff = true, restart = true, details = true, refresh = true, install = true, saveReport = true, reportHint = true,
     update = true, review = true, updateTo = true, uninstall = true, tabInstalled = true, tabBrowse = true, turnOn = true,
     actions = true, search = true, tabs = true, fullText = true, closeBox = true, pauseMods = true, resumeMods = true,
     modsPaused = true, updateAll = true, undo = true, runAnyway = true, runIt = true, keepOff = true, forgetAnswer = true, forget = true }
