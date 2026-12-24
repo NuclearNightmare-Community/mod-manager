@@ -1544,8 +1544,8 @@ do -- Online: the startup refresh, polled every 250 ms from the game thread, the
     U.pick("f.cat", 15) -- MAPS
     tick()
     eq(#lines("^%[ModManager%] BROWSE filter cat=maps show=all scope=all for=game q= shown=0 ids=%-$"), 1, "CATEGORY maps: none")
-    eq(U.byId.msg.text, "No mods match", "no match: the status line says so")
-    ok(U.byId["dp.none"].visible, "no match: NO MOD SELECTED")
+    ok(U.byId.nomatch.visible and U.byId.nomatch.text == "No mods match" and U.byId.msg.text == " ", "no match: NO MODS MATCH in the list, the corner blank")
+    ok(not U.byId["dp.none"].visible, "no match: a blank panel")
     ok(U.byId.fline.shown == 0 and U.byId.fline.total == 5 and U.byId.fline.filters[1] == "Category: Maps", "no match: SHOWING 0 OF 5, CATEGORY: MAPS")
     U.pick("f.cat", 1); U.pick("f.for", 2) -- ALL; READY TO RUN: not Mod Manager (needs Nucleus 0.21.0)
     tick()

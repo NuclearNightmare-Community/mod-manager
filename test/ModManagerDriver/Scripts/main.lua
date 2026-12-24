@@ -3265,6 +3265,48 @@ local function buildLayout()
         end)
         settle(1)
     end
+    -- v2 story 25 (R10): a search no mod matches, on the tab shown (tag I: INSTALLED, B: BROWSE). LYNOMATCH: NO MODS
+    -- MATCH drawn with its centre within 24 px of the list's on both axes, the corner blank, nothing shown in the details
+    -- panel. Then the search is cleared with BACK and ENTER (no CLEAR line; ENTER focuses the first row, as before):
+    -- LYCLEARED: the rows back, the panel on the first one, the centred text hidden, BROWSE's age line back.
+    local function noMatch(tag, shotLabel)
+        local query = "qzqzqz"
+        step("layout: rows before " .. query .. " " .. tag, function() R.nmRows = #bwNames() end)
+        searchKey()
+        step("type " .. query, function() return request("type " .. query), 30, "type " .. query end)
+        settle(2)
+        step("layout: no match " .. tag, function()
+            local t = mainEl("nomatch")
+            local a, b = absR(t), absR(mainList())
+            local dx, dy
+            if a and b then dx, dy = (a.l + a.r - b.l - b.r) / 2, (a.t + a.b - b.t - b.b) / 2 end
+            local corner = textOf(mainEl("msg"))
+            local shown = {}
+            local box = prop(mainEl("dp"), "VBox")
+            for i = 0, (try(function() return box:GetChildrenCount() end) or 0) - 1 do
+                local c = try(function() return box:GetChildAt(i) end)
+                if shownW(c) then shown[#shown + 1] = tostring(ctag(c)) end
+            end
+            check(#bwNames() == 0 and shownW(t) and textOf(t) == "No mods match" and dx ~= nil and math.abs(dx) <= 24 and math.abs(dy) <= 24
+                and corner ~= nil and corner:match("^%s*$") ~= nil and box ~= nil and #shown == 0,
+                "LYNOMATCH_%s %d rows, centred text %s '%s' %s in the list %s (off by %s, %s), corner '%s', shown in the panel: %s", tag, #bwNames(),
+                tostring(shownW(t)), tostring(textOf(t)), rs(a), rs(b), tostring(dx), tostring(dy), tostring(corner), #shown == 0 and "nothing" or table.concat(shown, ", "))
+        end)
+        away()
+        shot(shotLabel)
+        searchKey()
+        for _ = 1, #query do key("BACK") end
+        key("ENTER")
+        settle(1.5)
+        step("layout: cleared " .. tag, function()
+            local rows, title = #bwNames(), textOf(dpEl("dp.title"))
+            local corner = textOf(mainEl("msg")) or ""
+            check(rows > 0 and rows == R.nmRows and not shownW(mainEl("nomatch")) and shownW(dpEl("dp.hd")) and title == (readRow(1) or {}).name
+                and (tag ~= "B" or corner:find("Catalog updated", 1, true) ~= nil),
+                "LYCLEARED_%s %d rows (before %s), the panel shows %s, centred text shown %s, corner '%s'", tag, rows, tostring(R.nmRows), tostring(title),
+                tostring(shownW(mainEl("nomatch"))), corner)
+        end)
+    end
     -- Keys (UP / DOWN) until the row named name holds the focus, then (story 16) RIGHT off its box onto its name.
     local toRowRaw
     local function toRow(name)
@@ -3503,6 +3545,7 @@ local function buildLayout()
         end)
         away()
         shot("f14-cleared")
+        noMatch("I", "nomatch-installed")
         -- 6. E (RB): BROWSE
         key("E")
         settle(1)
@@ -3516,6 +3559,7 @@ local function buildLayout()
         fixsize("browse")
         away()
         shot("p13-browse")
+        noMatch("B", "nomatch-browse")
         -- 7. Y (the search box), "way", ENTER: the first row; ENTER on Waypoints' INSTALL; the confirm by a click
         searchKey()
         step("type way", function() return request("type way"), 30, "type way" end)

@@ -747,7 +747,8 @@ function LayoutSession([int] $n) {
         foreach ($k in 'LYINSTALLED', 'LYUPDCOUNT', 'LYPANEL', 'LYPANELDOWN', 'LYPANELHOVER', 'LYPANELCLICK', 'LYNOF2', 'LYBROWSE', 'ROWHEIGHTBROWSE', 'LYSEARCH', 'LYWPINSTALL', 'LYENTRY', 'LYINTITLE',
             'LYINDONE', 'LYUPDROWS', 'LYHCUPDATE', 'LYUPD1', 'LYCOREFOCUS', 'LYCORETITLE', 'LYUPD2', 'LYQQ', 'LYRIGHT', 'LYTOGFOCUS', 'LYTOGGLE', 'LYUNFOCUS',
             'LYUNTITLE', 'LYUNDONE', 'LYWAIT', 'LYCFG', 'LYRESTART', 'LYTABS', 'LYSTATECOL', 'LYNODESC', 'LYALWAYS', 'LYFLAGS', 'LYREVFIRST', 'LYCOUNT', 'LYHINTS',
-            'LYBACKRIGHT', 'LYNOBACK', 'LYNEEDS', 'LYVERLINE', 'LYLOCKLINE', 'LYFXON', 'LYONAFTER', 'LYUNDOFOCUS', 'LYUNDO', 'LYOFFAFTER') { $l += L $D "OK $k x" }
+            'LYBACKRIGHT', 'LYNOBACK', 'LYNEEDS', 'LYVERLINE', 'LYLOCKLINE', 'LYFXON', 'LYONAFTER', 'LYUNDOFOCUS', 'LYUNDO', 'LYOFFAFTER',
+            'LYNOMATCH_I', 'LYCLEARED_I', 'LYNOMATCH_B', 'LYCLEARED_B') { $l += L $D "OK $k x" }
         $l += L $D 'CLICK RESTART NOW at (10,10)'
         $l += L $M 'RESTART mode=direct pending=4'
     } else {
@@ -765,7 +766,7 @@ $l1 = LayoutSession 1; $l2 = LayoutSession 2
 $shotDir = Join-Path $tmp 'shots'
 New-Item -ItemType Directory -Force $shotDir | Out-Null
 foreach ($sh in 'p13-installed', 'p13-panel', 'p13-browse', 'p13-updates', 'p13-session2', 'pz-staged', 'pz-notice', 'p13-paused', 'pz-session3',
-    'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared', 's16-browse-install') { [IO.File]::WriteAllBytes((Join-Path $shotDir "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
+    'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared', 's16-browse-install', 'nomatch-installed', 'nomatch-browse') { [IO.File]::WriteAllBytes((Join-Path $shotDir "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
 function LayoutLog($p1 = $l1, $p2 = $l2, $tl = $utail) { @($p1) + $iS2 + @($p2) + @($tl) }
 function RunLayout([string[]] $log, [string] $shots = $shotDir) {
     $p = Join-Path $tmp "layout-$([guid]::NewGuid().ToString('N').Substring(0, 6)).log"
@@ -805,6 +806,7 @@ ExpectLayout (LayoutLog -p1 ($l1 + (L $M "PANEL $HCID visible=0"))) 1 'layout: a
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'TOGGLE WhistleMute off' })) 1 'layout: no TOGGLE fails' 'TOGGLE'
 ExpectLayout (LayoutLog -p1 ($l1 -replace "UNINSTALL done outcome=ok", 'UNINSTALL done outcome=changed')) 1 'layout: a refused uninstall fails' 'session 1: '
 ExpectLayout (LayoutLog -p1 ($l1 + (L $M 'ACTION stale m3'))) 1 'layout: a stale click fails' 'ACTION stale'
+ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'OK LYNOMATCH_B' })) 1 'layout: a missing no-match check fails (story 25)' 'LYNOMATCH_B'
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'OK LYPANELHOVER' })) 1 'layout: no hover PANEL check fails' 'LYPANELHOVER'
 ExpectLayout (LayoutLog -p2 ($l2 | Where-Object { $_ -notmatch '\[Waypoints\]' })) 1 'layout: Waypoints not running in session 2 fails' 'Waypoints'
 ExpectLayout (LayoutLog -p2 ($l2 | Where-Object { $_ -notmatch 'OK LYWMGONE' })) 1 'layout: WhistleMute not gone fails' 'LYWMGONE'
