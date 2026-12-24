@@ -25,7 +25,7 @@ S.TABLES = {
         gameBuild = "Game Build",
         unmanaged = "Unmanaged",      -- the version of a pak with no mod folder
         unknown = "-",                -- a missing, wrong-typed or unreadable value
-        -- story 6: the toggle, the status slot, the confirm and alert windows, Quit, Configure's settings
+        -- story 6: the toggle, the status slot, the confirm and alert windows, Configure's settings
         pakFixed = "Blueprint mods can't be switched from the game yet", -- a pak's disabled box
         madeFor = "Made for game %s (build %s). This game: %s (build %s).", -- the build icon's tooltip
         -- game update V8.3.3 story 45: what Nucleus does with a mod made for another game (one line after madeFor)
@@ -60,10 +60,11 @@ S.TABLES = {
         turnOff = "TURN OFF",
         couldNotSave = "Could not save the change",  -- the main window's message line
         banner = "Changes apply after a restart.",   -- the message line's text while a change is pending (and no message)
-        quit = "QUIT GAME",
-        -- story 8: Restart now (shown beside QUIT GAME when the game can be started again the way it was launched)
+        -- the same when RESTART NOW can't be offered (v2 story 26: there is no quit button, the game's menu has one)
+        bannerQuit = "Changes apply after a restart. Quit from the game's menu, then start the game again.",
+        -- story 8: Restart now (shown when the game can be started again the way it was launched)
         restart = "RESTART NOW",
-        cantRestart = "Can't restart: use QUIT GAME and start the game again.", -- the message line when the helper can't start
+        cantRestart = "Can't restart: quit from the game's menu and start the game again.", -- the message line when the helper can't start
         -- v2 story 3: the result of the last staged change (the message line, on the first open after it)
         applied = "The staged change was applied.",
         applyFailed = "A staged change could not be applied (%s). It is tried again at the next restart.",

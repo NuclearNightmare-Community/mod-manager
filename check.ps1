@@ -32,8 +32,8 @@
       on within 10 s (TGFIRSTCLICK) and the IconBack is collapsed after it (CHIP backoff); ROWA and ROWAB (story 16: A on Base's selected row moves focus into the panel's first button, TURN OFF, and B returns to the row) ROWTILE, ROWVER and ROWEMPTY (story 17: a real click on a row's tile, version or empty part selects it and the panel follows), ROWGAP (the selection bar clears the row's checkbox by 8 units), MORE_SHOWN and MORE (the ...more button under Nucleus's cut description opens the whole text in core's confirm); MOREONE, MORECLOSE and MOREESC (story 20: that box has one button, CLOSE; CLOSE and Escape close it and focus is back on ...more), each again with a PN suffix in Polar Night, and the shot sp-mm-more-polar-night, THLABELS (Configure's Theme options read Auto, Nightmare, Polar Night; VM: the screenshots sp-mm-row-empty, sp-mm-row-gap, sp-mm-cfg-theme and sp-mm-more exist too), and ROWCB (a mouse click on Dep's row checkbox toggles it and selects its row), CBHOVER and CBAWAY (UI design system story 29: the tick that click draws reaches 3:1 on the hover face with the pointer still on it, and on the normal face once it leaves; VM: the screenshots sp-mm-cb-tick-hover and sp-mm-cb-tick-away exist in -ShotDir, not older than the log by more than two hours); so Dep is toggled off and on
       three times in the run, nine TOGGLE lines in all.
     - FIXED: no [ModManager] line between the driver's FIXED begin and FIXED end (the lock and a pak's box log nothing).
-    - QUIT: the game closed itself ("[run.ps1] RUN game exited") with "[ModManager] QUIT pending=" after the driver's
-      "END result=PASS".
+    - QUIT: the game closed itself ("[run.ps1] RUN game exited") with the driver's "CLICK QUIT at" (a real click on the
+      game menu's QUIT; v2 story 26) after its "END result=PASS".
     - FILES (run.ps1 appends it): screen: the pak folders as they were after the deploy (mods.txt may change: the
       scenario turns Base off); no-core and old-core: unchanged.
   restart (story 8; the VM runner's log holds both sessions, split at "[run.ps1] SESSION 2"): the whole log has no
@@ -43,11 +43,11 @@
   packaged files (BUILDSCAN ... package=same); session 1: ModManagerRestart loaded, the driver's RS* checks, core's
   "helper started (mode=direct" once, "[ModManager] RESTART mode=direct pending=1" once, no END line; session 2: the
   Mod Manager running once more, no ModManagerRestart line, no helper started, the driver's facts and RS* checks, END
-  result=PASS, then "[ModManager] QUIT pending=1" and the game closing itself. A failed check here is the story's
+  result=PASS, then "CLICK QUIT at" (the game menu's QUIT) and the game closing itself. A failed check here is the story's
   evidence: a Defender, SmartScreen or Smart App Control line means stop and report, never work around it.
-  apply (Mod Manager v2 story 3; the VM runner's log holds four sessions, split at its "[run.ps1] SESSION <n>" lines,
-  which must read 2 relaunched by the game, 3 relaunched by the runner after kill, 4 after close): the whole log has no
-  crash or driver FAIL, no "[ModManagerApplyC] loaded", one "RELAUNCH ... cmdline=same userdir=yes", "RUN finished",
+  apply (Mod Manager v2 story 3; the VM runner's log holds five sessions, split at its "[run.ps1] SESSION <n>" lines,
+  which must read 2 relaunched by the game, 3 relaunched by the runner after kill, 4 after close, 5 after exit): the whole log has no
+  crash or driver FAIL, "[ModManagerApplyC] loaded" only in session 5, one "RELAUNCH ... cmdline=same userdir=yes", "RUN finished",
   the MOTW and BUILDSCAN lines as restart, Defender's real-time and behaviour monitoring on, detections=0, events=0,
   cfa-events=0 (Controlled Folder Access 1123/1124), codeintegrity-blocks=0. Session 1: the Mod Manager's "APPLY
   status staged=pending result=none" and "APPLY start ok", the driver's AP*1 checks (the helper waiting, RESTART NOW
@@ -55,7 +55,9 @@
   "APPLY ack ok", the driver's AP*2 checks (stage B pending, start() true, waiting); session 3: A and B loaded, the
   AP*3 checks (stage C, A's file locked, waiting); session 4: "APPLY start ok", "APPLY result failed reason=locked
   path=<A's Scripts\main.lua> attempts=1", "APPLY ack ok", the AP*4 checks (A byte-identical, none of C's files, C
-  still pending, the buttons shown), END result=PASS. Any detection, event or block fails the run with a line saying
+  still pending, RESTART NOW shown; "unlock", a helper waiting), "CLICK QUIT at" (the game menu's QUIT), no END line;
+  session 5: "APPLY status staged=none result=applied", "[ModManagerApplyC] loaded", "[ModManagerApplyA] overwritten by
+  plan C", the AP*5 checks, END result=PASS. Any detection, event or block fails the run with a line saying
   the story stops blocked with that evidence.
   install (Mod Manager v2 story 5; VM, the live catalog, two sessions split at "[run.ps1] SESSION 2 (relaunched by the
   game)"): the whole log has no crash or driver FAIL, one RELAUNCH line with the same command line and the userdir,
@@ -211,7 +213,7 @@ $expect = @{
         "\[$D\] OK OPEN first ", "\[$D\] OK TITLE first "
         "\[$D\] OK MEASURECUT ", "\[$D\] OK MEASUREEDGE ", "\[$D\] OK ROWHEIGHT "
         "\[$D\] OK CARDFIT "
-        # story 6: on/off, the confirm, the icons, the banner and QUIT GAME, state.json, the fixed rows
+        # story 6: on/off, the confirm, the icons, the banner and RESTART NOW, state.json, the fixed rows
         "\[$D\] OK TGROWS ", "\[$D\] OK TXT0 ", "\[$D\] OK TGLIVE ", "\[$D\] OK TGSTART ", "\[$D\] OK TGDEPOFF ", "\[$D\] OK TGNOCONFIRM "
         "\[$D\] OK TGDEPICON ", "\[$D\] OK PENDINGUI ", "\[$D\] OK STATEOFF ", "\[$D\] OK CARDFIT2 ", "\[$D\] OK TGDEPON ", "\[$D\] OK TGDEPON2 "
         "\[$D\] OK PENDINGOFF ", "\[$D\] OK STATEON ", "\[$D\] OK CONFIRMTEXT ", "\[$D\] OK CONFIRMWAIT ", "\[$D\] OK CONFIRMBACK "
@@ -239,9 +241,9 @@ $expect = @{
         "#1|\[$M\] SET ModManagerFixture example=7\s*$", "#1|\[$M\] SET ModManagerFixture later=true\s*$"
         "\[$M\] STATUS ModManagerFixture build,dep \| Made for game V0\.0\.0 \(build 1\)\. This game: V\d[^ ]* \(build [-\d]+\)\. / Needs nuclearnightmare-community\.mod-manager-missing 1\.0\.0 or later \u00B7 not installed / Needs Mod Manager Base 2\.0\.0 or later \u00B7 you have 1\.0\.0\s*$"
         "\[$M\] STATUS ModManagerDep dep \| Needs Mod Manager Base \u00B7 turned off\s*$"
-        # story 6: the end: QUIT GAME after END
-        "\[$D\] OK QUITUI ", "\[$D\] OK BANNER ", "\[$D\] OK QUITPOINT "
-        "#1|\[$M\] QUIT pending=[1-9]\d*\s*$"
+        # v2 story 26: no QUIT GAME button while pending; the end: the game menu's QUIT after END
+        "\[$D\] OK NOQUIT ", "\[$D\] OK QUITPOINT "
+        "#1|\[$D\] CLICK QUIT at \(\d+,\d+\)\s*$"
         '^\[run\.ps1\] RUN game exited'
         '^\[run\.ps1\] FILES (unchanged|changed: mods\.txt sha256 [0-9A-F]{64} -> [0-9A-F]{64})$'
         "\[$D\] OK CFGTOP ", "\[$D\] OK CFGCLOSE ", "\[$D\] OK CFGDIM ", "\[$D\] OK CFGDIMOPEN "
@@ -416,7 +418,8 @@ $expect = @{
         '^\[run\.ps1\] SESSION 2 \(relaunched by the game\)\s*$'
         '^\[run\.ps1\] SESSION 3 \(relaunched by the runner after kill\)\s*$'
         '^\[run\.ps1\] SESSION 4 \(relaunched by the runner after close\)\s*$'
-        '#3|^\[run\.ps1\] SESSION '
+        '^\[run\.ps1\] SESSION 5 \(relaunched by the runner after exit\)\s*$'
+        '#4|^\[run\.ps1\] SESSION '
         '#1|^\[run\.ps1\] RELAUNCH old=\d+ new=\d+ cmdline=same userdir=yes\s*$'
         '!^\[run\.ps1\] RELAUNCH (old|new) cmdline'
         "^\[run\.ps1\] MOTW .*/$K/bin/${K}Restart\.exe ZoneId=3\s*$"
@@ -432,7 +435,6 @@ $expect = @{
         '!^\[run\.ps1\] BUILDSCAN (missing|unreadable)'
         '^\[run\.ps1\] RUN finished\s*$'
         '^\[run\.ps1\] FILES (unchanged|changed: mods\.txt sha256 [0-9A-F]{64} -> [0-9A-F]{64})$'
-        "!\[${M}ApplyC\] loaded"
         "!\[$M\] APPLY none"
         "#1|\[$D\] END result="
     )
@@ -483,7 +485,7 @@ if ($Scenario -eq 'restart') {
         "\[$D\] RESTART session 1\s*$"
         "#1|\[$R\] loaded\s*$"
         "\[$D\] OK RSLOADED1 ", "\[$D\] OK RSROW1 ", "\[$D\] OK RSHIDDEN ", "\[$D\] OK RSTXT0 ", "\[$D\] OK RSOFF ", "\[$D\] OK RSSHOWN "
-        "\[$D\] OK RSPLACE ", "\[$D\] OK RSMODULE ", "\[$D\] OK RSMODE ", "\[$D\] OK RSSTART1 ", "\[$D\] OK RSSTART2 ", "\[$D\] OK RSFACTS "
+        "\[$D\] OK RSNOQUIT ", "\[$D\] OK RSMODULE ", "\[$D\] OK RSMODE ", "\[$D\] OK RSSTART1 ", "\[$D\] OK RSSTART2 ", "\[$D\] OK RSFACTS "
         "\[$D\] CLICK RESTART NOW at "
         "#1|\[$M\] TOGGLE ${R} off\s*$"
         "#1|\[$M\] RESTARTMODE direct\s*$"
@@ -492,7 +494,7 @@ if ($Scenario -eq 'restart') {
         "#1|\[$M\] RESTART mode=direct pending=1\s*$"
         "!\[$M\] WARN RESTART NOW"
         "!\[$D\] END result="
-        "!\[$M\] QUIT pending="
+        "!\[$D\] CLICK QUIT at "
     )) $s1 'session 1: '
     Test-Patterns ($running + @(
         "\[$D\] SCENARIO restart\s*$"
@@ -505,30 +507,32 @@ if ($Scenario -eq 'restart') {
         "!\[$K\] native: restart: helper started"
         "!\[$M\] RESTART mode="
         "\[$D\] END result=PASS"
-        "#1|\[$M\] QUIT pending=1\s*$"
+        "#1|\[$D\] CLICK QUIT at \(\d+,\d+\)\s*$"
     )) $s2 'session 2: '
     $iend, $iquit = -1, -1
     for ($i = 0; $i -lt $s2.Count; $i++) {
         if ($iend -lt 0 -and $s2[$i] -match "\[$D\] END result=PASS") { $iend = $i }
-        if ($iquit -lt 0 -and $s2[$i] -match "\[$M\] QUIT pending=") { $iquit = $i }
+        if ($iquit -lt 0 -and $s2[$i] -match "\[$D\] CLICK QUIT at ") { $iquit = $i }
     }
-    if ($iend -ge 0 -and $iquit -gt $iend) { Pass 'session 2: QUIT GAME clicked after END result=PASS' } else { Fail "session 2: QUIT GAME clicked after END result=PASS (END at line $iend, QUIT at line $iquit)" }
+    if ($iend -ge 0 -and $iquit -gt $iend) { Pass 'session 2: the game menu''s QUIT clicked after END result=PASS' } else { Fail "session 2: the game menu's QUIT clicked after END result=PASS (END at line $iend, CLICK at line $iquit)" }
 }
 
 if ($Scenario -eq 'apply') {
-    # Mod Manager v2 story 3: four sessions, split at the runner's SESSION lines (the whole-log patterns above check
-    # that there are three, saying how each session started).
+    # Mod Manager v2 story 3: five sessions, split at the runner's SESSION lines (the whole-log patterns above check
+    # that there are four, saying how each later session started).
     $cuts = @(for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\[run\.ps1\] SESSION [2-9] ') { $i } })
     $bounds = @(-1) + $cuts + @($lines.Count)
-    $part = @(for ($k = 0; $k -lt 4; $k++) {
+    $part = @(for ($k = 0; $k -lt 5; $k++) {
         $a = if ($k -lt $bounds.Count - 1) { $bounds[$k] + 1 } else { $lines.Count }
         $b = if ($k + 1 -lt $bounds.Count) { $bounds[$k + 1] - 1 } else { -1 }
         , $(if ($b -ge $a) { @($lines[$a..$b]) } else { @() })
     })
     $MA = [regex]::Escape("${name}ApplyA"); $MB = [regex]::Escape("${name}ApplyB"); $MC = [regex]::Escape("${name}ApplyC")
     $lockRx = [regex]::Escape((Get-ApplyLockTarget $name))
-    $each = $running + @("\[$D\] SCENARIO apply\s*$", "!\[$MC\] loaded")
+    $each = $running + @("\[$D\] SCENARIO apply\s*$")
+    $notC = "!\[$MC\] loaded" # plan C is applied only by the game menu's QUIT in session 4
     Test-Patterns ($each + @(
+        $notC
         "#1|\[$D\] APPLY session 1\s*$"
         "!\[$MA\] loaded", "!\[$MB\] loaded"
         "#1|\[$M\] APPLY status staged=pending result=none "
@@ -540,6 +544,7 @@ if ($Scenario -eq 'apply') {
         "!\[$D\] END result="
     )) $part[0] 'session 1: '
     Test-Patterns ($each + @(
+        $notC
         "#1|\[$D\] APPLY session 2\s*$"
         "#1|\[$MA\] loaded\s*$", "!\[$MB\] loaded"
         "#1|\[$M\] APPLY status staged=none result=applied "
@@ -552,6 +557,7 @@ if ($Scenario -eq 'apply') {
         "!\[$D\] END result="
     )) $part[1] 'session 2: '
     Test-Patterns ($each + @(
+        $notC
         "#1|\[$D\] APPLY session 3\s*$"
         "#1|\[$MA\] loaded\s*$", "#1|\[$MB\] loaded\s*$"
         "#1|\[$M\] APPLY status staged=none result=applied "
@@ -562,6 +568,7 @@ if ($Scenario -eq 'apply') {
         "!\[$D\] END result="
     )) $part[2] 'session 3: '
     Test-Patterns ($each + @(
+        $notC
         "#1|\[$D\] APPLY session 4\s*$"
         "#1|\[$MA\] loaded\s*$", "#1|\[$MB\] loaded\s*$"
         "#1|\[$M\] APPLY status staged=pending result=failed "
@@ -569,10 +576,20 @@ if ($Scenario -eq 'apply') {
         "#1|\[$M\] APPLY result failed reason=locked path=$lockRx attempts=1\s*$"
         "#1|\[$M\] APPLY ack ok\s*$"
         "\[$D\] OK APRESULT4 ", "\[$D\] OK APSAME4 ", "\[$D\] OK APNOC4 ", "\[$D\] OK APNOTLOADED4 ", "\[$D\] OK APPENDING4 ", "\[$D\] OK APSHOWN4 "
+        "\[$D\] OK APUNLOCK4 ", "\[$D\] OK APWAIT4 "
+        "#1|\[$D\] CLICK QUIT at \(\d+,\d+\)\s*$"
+        "!\[$D\] END result="
+        "!\[$M\] RESTART mode="
+    )) $part[3] 'session 4: '
+    Test-Patterns ($each + @(
+        "#1|\[$D\] APPLY session 5\s*$"
+        "#1|\[$MC\] loaded\s*$", "#1|\[$MB\] loaded\s*$", "#1|\[$MA\] overwritten by plan C\s*$"
+        "#1|\[$M\] APPLY status staged=none result=applied "
+        "!\[$M\] APPLY start "
+        "\[$D\] OK APRESULT5 ", "\[$D\] OK APC5 ", "\[$D\] OK APTXT5 ", "\[$D\] OK APLOADED5 "
         "\[$D\] END result=PASS"
         "!\[$M\] RESTART mode="
-        "!\[$M\] QUIT pending="
-    )) $part[3] 'session 4: '
+    )) $part[4] 'session 5: '
     # The story's gate: a Defender detection or event, a Controlled Folder Access event or a Code Integrity block is
     # evidence, never something to work around.
     $gate = @($lines | Where-Object { $_ -match '^\[run\.ps1\] DEFENDER (detection|event|cfa-event|codeintegrity) ' -or $_ -match '^\[run\.ps1\] DEFENDER (detections|events|cfa-events|codeintegrity-blocks)=[1-9]' })
@@ -1109,7 +1126,7 @@ if ($Scenario -eq 'screen') {
     if ($Target -eq 'vm') {
         if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
         $logStart = (Get-Item -LiteralPath $Log).LastWriteTime.AddHours(-2)
-        foreach ($sh in 'mm-cb-tick-hover', 'mm-cb-tick-away', 'mm-row-empty', 'mm-row-gap', 'mm-cfg-theme', 'mm-more', 'mm-more-polar-night') {
+        foreach ($sh in 'mm-pending', 'mm-cb-tick-hover', 'mm-cb-tick-away', 'mm-row-empty', 'mm-row-gap', 'mm-cfg-theme', 'mm-more', 'mm-more-polar-night') {
             $f = Join-Path $ShotDir "sp-$sh.png"
             $it = if (Test-Path -LiteralPath $f) { Get-Item -LiteralPath $f } else { $null }
             if (-not $it -or $it.Length -le 0) { Fail "screenshot sp-$sh.png in $ShotDir" }
@@ -1118,9 +1135,9 @@ if ($Scenario -eq 'screen') {
         }
     }
 
-    # ---- QUIT: QUIT GAME after END result=PASS, then the game closed itself (no crash: the $always patterns)
-    $iend, $iquit = (IndexOf "\[$D\] END result=PASS"), (IndexOf "\[$M\] QUIT pending=")
-    if ($iend -ge 0 -and $iquit -gt $iend) { Pass 'QUIT GAME clicked after END result=PASS' } else { Fail "QUIT GAME clicked after END result=PASS (END at line $iend, QUIT at line $iquit)" }
+    # ---- QUIT: the game menu's QUIT after END result=PASS, then the game closed itself (no crash: the $always patterns)
+    $iend, $iquit = (IndexOf "\[$D\] END result=PASS"), (IndexOf "\[$D\] CLICK QUIT at ")
+    if ($iend -ge 0 -and $iquit -gt $iend) { Pass 'the game menu''s QUIT clicked after END result=PASS' } else { Fail "the game menu's QUIT clicked after END result=PASS (END at line $iend, CLICK at line $iquit)" }
 }
 
 if ($Scenario -eq 'browse') {

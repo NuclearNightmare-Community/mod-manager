@@ -18,39 +18,40 @@
 --             (CHIP enter2, box on, shot mm-chip-enter-on), a third ENTER turns it off again; a mouse click back on
 --             within 10 s (TGFIRSTCLICK), the IconBack hidden after it (CHIP backoff); MEASURE of the long name;
 --             CARDFIT (the content inside the card, the list above BACK); story 6: Dep off and on with mods.txt and state.json read back, Base off
---             through the confirm (BACK, then TURN OFF), the restart and dependency icons, the banner and QUIT GAME
+--             through the confirm (BACK, then TURN OFF), the restart and dependency icons, the banner and RESTART NOW
 --             (CARDFIT2), Nucleus's lock and a pak's disabled box changing nothing (FIXED); the fixture's Configure:
 --             its problem lines, its settings' controls, a checkbox click, a choice arrow, a typed slider value, the
 --             restart setting, settings.json read back; Configure on top of the main window, a dimmed gear's Configure,
 --             the main window's Close blocked under it; closes; Tower Island and back three times (core story 35:
 --             every menu sampled each frame for pop-in, NOPOPIN menu1..4, HIDDENFIRST menu2..4; a menu<k>-return shot once
 --             its entry is in);
---             the entry again, the same rows (DW-59); END; then QUIT GAME, which closes the game.
+--             the entry again, the same rows (DW-59); END; then the window closed and the game menu's QUIT, which closes the game.
 --   alert:    story 26 (F12-3, VM only): core's mod.json names another game build; the first OPEN shows the nucleus-build alert
 --             (ALERTSHOWN, ALERTTEXT, shot mm-alert), BACK closes it (ALERTCLOSED), the main window is up (ALERTMAIN), ALERTFOCUS lines
 --             record where the keyboard focus is, and the keys reach Dep's TURN OFF (ALERTKEYS); END.
 --   restart:  story 8, two sessions (VM only; the runner lets the game relaunch itself once). Session 1 (no
 --             restart-facts.txt next to this file): ModManagerRestart loaded; its row on, nothing pending, no RESTART NOW;
---             its box clicked off: the restart icon, the banner, QUIT GAME and RESTART NOW (right above QUIT GAME);
+--             its box clicked off: the restart icon, the banner and RESTART NOW (no QUIT GAME button);
 --             core.restart (core's own module, required here: this driver doesn't connect) mode() is "direct", start()
 --             is true, a second start() is nil, "already started"; the facts saved to restart-facts.txt; then a real
 --             click on RESTART NOW (the Mod Manager's start() gets "already started", the first helper relaunches the
 --             game). No END line in session 1 unless a check failed before the click (END result=FAIL, no click).
 --             Session 2 (the facts file there): the facts logged and judged; ModManagerRestart not loaded; its row
---             off with nothing pending (no banner, QUIT GAME or RESTART NOW), mods.txt ': 0'; the box clicked back on
---             (pending again, both buttons shown); END; then QUIT GAME.
---   apply:    Mod Manager v2 story 3, four sessions (VM only; the runner follows the game across exits: -RepeatUntilEnd),
+--             off with nothing pending (no banner or RESTART NOW), mods.txt ': 0'; the box clicked back on
+--             (pending again, RESTART NOW shown); END; then the window closed and the game menu's QUIT.
+--   apply:    Mod Manager v2 story 3, five sessions (VM only; the runner follows the game across exits: -RepeatUntilEnd),
 --             counted in apply-session.txt next to this file. Plan A (ModManagerApplyA) is staged by deploy.ps1; core's
 --             own nucleus.apply in this state reads the status and starts the helper (never acks: the Mod Manager does).
 --             Session 1: the Mod Manager started the helper at onReady (status waiting), no result yet, A not loaded;
---             the window shows the banner, QUIT GAME and RESTART NOW; a real click on RESTART NOW (the helper applies
+--             the window shows the banner and RESTART NOW; a real click on RESTART NOW (the helper applies
 --             A, then relaunches the game). Session 2: A loaded, the result applied; opening the window lets the Mod
 --             Manager show and ack it; "stage B" (pending), start() true (waiting), then "kill". Session 3: A and B
 --             loaded, the result applied; "stage C", "lock <A's Scripts\main.lua>" (a write open of it fails), start()
 --             true (waiting), then "close" (WM_CLOSE, as Alt+F4). Session 4: the result failed, reason locked, that
 --             path, attempts 1; A's files byte-identical to the copy deploy.ps1 put in Scripts\apply-expect\; none of
---             C's files; C not loaded and not in mods.txt; C still staged; the window shows the buttons; END (no QUIT
---             GAME: the runner ends at END and stops the waiting helper before closing the game).
+--             C's files; C not loaded and not in mods.txt; C still staged; the window shows RESTART NOW; "unlock", the helper waiting,
+--             the window closed and a real click on the game menu's QUIT (v2 story 26). Session 5: the result applied,
+--             nothing staged, C's files in place, C on in mods.txt and loaded; END.
 --   browse:   Mod Manager v2 story 4 (VM, the live catalog): waits for the startup refresh's "[ModManager] CATALOG done"
 --             (read back from UE4SS.log), opens Manage Mods (ROW <name> | <version> per installed row), BROWSE (BWOPEN,
 --             BWLIST, the filter line BWLINE0, the row BWFIT, shot browse); v2 story 14: CATEGORY's drop-down (its list
@@ -67,7 +68,7 @@
 --             0.3.0?, no ALSO INSTALLS, DOWNLOAD 9 KB (INTITLE, INNOALSO, INSIZE, INOK; shot install-confirm); its
 --             INSTALL; "[ModManager] INSTALL done" read back from UE4SS.log: ok, core's helper waiting, the row PENDING
 --             RESTART without INSTALL, the message (INDONE, INWAIT, INPENDING, INNOBUTTON, INMSG; shot install-pending);
---             BACK, QUIT GAME and RESTART NOW shown (INRESTART), a real click on RESTART NOW (the helper applies the
+--             BACK, RESTART NOW shown (INRESTART), a real click on RESTART NOW (the helper applies the
 --             change, then relaunches the game). Session 2: "[HudClock]" in UE4SS.log, nothing staged, mods.txt's
 --             HudClock line above Keybinds, Mods/HudClock/mod.json 0.3.0 (INAPPLIED, INLOADED, INMODSTXT, INJSON);
 --             BROWSE, "clock": HUD Clock INSTALLED without INSTALL (INROW2, ININSTALLED, INNOBUTTON2; shot
@@ -279,7 +280,7 @@ end
 -- m<n>.w (the warning image). Direction A (v2 story 16): a row has no action button; m<n>.nm is a button with no face
 -- (the row's stop, its label the name) and cell(n, "act") means it. The details panel "dp" (top right) holds texts and the
 -- actions row dp.acts (dp.tog, dp.inst, dp.cfg, dp.det, dp.fg) and, apart at the bottom, dp.acts2 (dp.un). The filter row "flt", the footer row "foot" (refresh, pause,
--- restart, quit) are rows on the window. v2 story 13: INSTALLED rows show the state column (m<n>.sm the mark, m<n>.sw
+-- restart) are rows on the window. v2 story 13: INSTALLED rows show the state column (m<n>.sm the mark, m<n>.sw
 -- the word) and at most one flag (m<n>.fi, m<n>.ft) instead of m<n>.ds, m<n>.sub and m<n>.w; the tabs are core's tab
 -- bar "tabs" (its HBox holds a WBP_<Core>Tab per tab tagged "#tab:tabs:<id>", with Label and Badge); the info row
 -- "info" holds age and status; the notice slot "pz" (pz.t, pz.res); core's hint bar is in the screen widget's
@@ -476,7 +477,7 @@ end
 -- Story 6: the main window's own elements (banner, msg), Configure's, and its settings rows (s<i>.<part>).
 local function mainEl(id) local _, c = screenOf("main") return childTagged(c, id) end
 -- v2 story 9: an element of a row placed on the main window (tabs, flt, foot, prompt), the details panel's texts and
--- its actions; QUIT GAME, RESTART NOW and REFRESH are in the footer row.
+-- its actions; RESTART NOW and REFRESH are in the footer row.
 local function winRowEl(rowId, id) return childTagged(prop(mainEl(rowId), "HBox"), id) end
 -- story 4: the details panel's name and version line sit in dp.hd's vertical panel dp.hx; a caption / value row's
 -- value is dp.<x>.v
@@ -492,6 +493,17 @@ local function dpAct(id)
     return childTagged(prop(dpEl("dp.acts"), "HBox"), id) or childTagged(prop(dpEl("dp.acts2"), "HBox"), id) -- UNINSTALL: its own row
 end
 local function footEl(id) return winRowEl("foot", id) end
+-- v2 story 26: the footer has no QUIT GAME button (none by id, none with that label).
+local function noQuitButton()
+    local box = prop(mainEl("foot"), "HBox")
+    local n = box and math.tointeger(tonumber(try(function() return box:GetChildrenCount() end)))
+    if not n then return false end
+    for i = 0, math.min(n, 64) - 1 do
+        local c = try(function() return box:GetChildAt(i) end)
+        if v(c) and labelOf(c) == "QUIT GAME" then return false end
+    end
+    return footEl("quit") == nil
+end
 local function tabEl(t) return childTagged(prop(areaEl("main", "tabs", "tabs"), "HBox"), "#tab:tabs:" .. t) end
 -- story 4: the paused notice (core's notice in the banner area), its text and its RESUME MODS
 local function pzEl() return areaEl("main", "banner", "pz") end
@@ -883,7 +895,39 @@ end
 
 -- ---------------------------------------------------------------- the screen scenario
 local R = { cfg = {} } -- what earlier steps read, for later ones
-local finish -- the runner's (below); the last screen step calls it before QUIT GAME
+local finish -- the runner's (below); a scenario's last step calls it before the game menu's QUIT
+
+-- v2 story 26: quitting goes through the game's own menu. Close the window (BACK), then a real click on the menu's
+-- QUIT, the button below MANAGE MODS (it quits at once, no confirm).
+local function closeForQuit()
+    clickOn("the main window's BACK", hintBack)
+    waitFor("main window closed", function() return screenOf("main") == nil end, 10)
+    settle(1)
+end
+local function menuQuit()
+    local mm = menu()
+    if not mm then return nil end
+    local _, _, below = entryPlace(mm)
+    if below and fname(below) == "UI_Button_Master_3" then return absR(below) end
+    return nil
+end
+local function clickQuit(r)
+    local x, y = center(r)
+    say("CLICK QUIT at (%d,%d)", x, y)
+    request(string.format("click %d %d", x, y))
+end
+-- The end of a scenario: END, and after a PASS the game menu's QUIT: the game closes itself (run.ps1 waits for that).
+-- Nothing runs after the last step.
+local function endAndQuit()
+    closeForQuit()
+    step("end and quit", function()
+        local r = menuQuit()
+        check(r ~= nil, "QUITPOINT the game menu's QUIT has a point to click")
+        local pass = S.failures == 0
+        finish()
+        if pass and r then clickQuit(r) end
+    end)
+end
 
 local function entryChecks(phase)
     step(phase .. ": entry", function()
@@ -1007,8 +1051,9 @@ local function buildScreen()
     local function fileWait(what, rel, pred, sec)
         waitFor(what, function() local t = readFile(rel) return t ~= nil and pred(t) end, sec or 10)
     end
-    local function pendingShown() return shownW(footEl("quit")) end
-    local function pendingHidden() return textOf(mainEl("msg")) ~= BANNER and not shownW(footEl("quit")) end
+    -- pending: RESTART NOW (the dev copy has a restart mode) and the pending text, no message covering it
+    local function pendingShown() return shownW(footEl("restart")) and textOf(mainEl("msg")) == BANNER end
+    local function pendingHidden() return textOf(mainEl("msg")) ~= BANNER and not shownW(footEl("restart")) end
     local BASE, DEP = "Mod Manager Base", "Mod Manager Dep"
 
     -- 2. The rows, each one's Configure data, the long name's measure, a screenshot.
@@ -1152,7 +1197,7 @@ local function buildScreen()
         local d = rowNamed(DEP)
         check(sec <= 10 and t ~= nil and R.txtFirst ~= nil and t == (R.txtFirst:gsub("ModManagerDep : 1", "ModManagerDep : 0")) and d ~= nil and d.toggle == "off"
             and d.icons == "restart" and pendingShown(),
-            "TGFIRST ENTER on Dep's TURN OFF: ': 0', state %s, icons %s, banner and QUIT GAME %s, %.1f s after the key (at most 10)",
+            "TGFIRST ENTER on Dep's TURN OFF: ': 0', state %s, icons %s, banner and RESTART NOW %s, %.1f s after the key (at most 10)",
             tostring(d and d.state), tostring(d and d.icons), tostring(pendingShown()), sec)
     end)
     -- 2c. Core story 42: ENTER keeps the focus chip on the panel's TURN OFF / TURN ON. CHIP enter1: focus, chip, Dep off
@@ -1488,7 +1533,7 @@ local function buildScreen()
 
     -- 3. Story 6: on/off. Dep off and on (mods.txt read back after each: the value, then the session start's bytes);
     -- Base off through the confirm (BACK first: nothing written; then TURN OFF); the restart and dependency icons, the
-    -- banner and QUIT GAME, state.json; then Nucleus's lock and a pak row's disabled box change nothing.
+    -- banner and RESTART NOW, state.json; then Nucleus's lock and a pak row's disabled box change nothing.
     step("toggle: begin", function()
         for _, r in ipairs(R.rows or {}) do
             if r.name == "ModManagerFixture" then R.fixture = r.n end
@@ -1505,7 +1550,7 @@ local function buildScreen()
             "TGLIVE Base and Dep show a live TURN OFF in the panel (%s/%s, %s/%s)", tostring(b and b.toggle), tostring(b and b.box), tostring(d and d.toggle), tostring(d and d.box))
         -- (the first toggle, off and back on, left state.json with nothing off)
         local st = readFile(STATE_REL)
-        check(pendingHidden() and (st == nil or st == '{"version":1,"off":[],"seen":[]}'), "TGSTART nothing pending: no banner, no QUIT GAME, nothing off in state.json (%s)", tostring(st))
+        check(pendingHidden() and (st == nil or st == '{"version":1,"off":[],"seen":[]}'), "TGSTART nothing pending: no banner, no RESTART NOW, nothing off in state.json (%s)", tostring(st))
         say("TOGGLE begin")
     end)
     -- Dep off: no dependents, so no confirm.
@@ -1519,11 +1564,11 @@ local function buildScreen()
         local d = rowNamed(DEP)
         check(d ~= nil and d.toggle == "off" and d.icons == "restart" and d.state == "Off after restart",
             "TGDEPICON Dep: off, OFF AFTER RESTART (%s, %s, %s)", tostring(d and d.toggle), tostring(d and d.icons), tostring(d and d.state))
-        check(pendingShown(), "PENDINGUI the banner and QUIT GAME are shown")
+        check(pendingShown() and noQuitButton(), "PENDINGUI the banner and RESTART NOW are shown, no QUIT GAME button")
         local st = readFile(STATE_REL)
         check(st == '{"version":1,"off":["ModManagerDep"],"seen":[]}', "STATEOFF state.json lists Dep (%s)", tostring(st))
     end)
-    -- CARDFIT2: with QUIT GAME and RESTART NOW in the footer row and the pending text on the message line, the body still
+    -- CARDFIT2: with RESTART NOW in the footer row and the pending text on the message line, the body still
     -- holds everything, below the list, and doesn't scroll.
     step("card fit pending", function()
         local sc = scale()
@@ -1536,7 +1581,7 @@ local function buildScreen()
         end
         local qr, mr, lr = absR(childTagged(c, "foot")), absR(childTagged(c, "msg")), absR(childTagged(c, "list"))
         check(ok2 and qr ~= nil and mr ~= nil and lr ~= nil and qr.t >= lr.b - 0.5 and mr.t >= lr.b - 0.5 and textOf(mainEl("msg")) == BANNER and not bodyScrolls("main"),
-            "CARDFIT2 with changes pending, the pending text and QUIT GAME sit in the body, below the list, no scrollbar")
+            "CARDFIT2 with changes pending, the pending text and the footer row sit in the body, below the list, no scrollbar")
     end)
     step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
     shot("mm-pending")
@@ -1547,7 +1592,7 @@ local function buildScreen()
         check(readFile("mods.txt") == R.txt0, "TGDEPON mods.txt's bytes equal the session start's")
         local d = rowNamed(DEP)
         check(d ~= nil and d.toggle == "on" and d.icons == "-", "TGDEPON2 Dep: box on, no icon (%s, %s)", tostring(d and d.toggle), tostring(d and d.icons))
-        check(pendingHidden(), "PENDINGOFF the banner and QUIT GAME are hidden again")
+        check(pendingHidden(), "PENDINGOFF the banner and RESTART NOW are hidden again")
         check(readFile(STATE_REL) == '{"version":1,"off":[],"seen":[]}', "STATEON state.json: Dep removed (%s)", tostring(readFile(STATE_REL)))
     end)
     -- Base: Dep needs it, so the confirm asks; BACK cancels.
@@ -1582,7 +1627,7 @@ local function buildScreen()
         check(d ~= nil and d.toggle == "on" and d.icons == "warning" and d.flag == "Needs" and tostring(d.tips[1]):find("Mod Manager Base", 1, true) ~= nil
             and tostring(d.tips[1]):find("turned off", 1, true) ~= nil,
             "DEPICON Dep: still on, the NEEDS flag, its tooltip naming Mod Manager Base TURNED OFF (%s, %s)", tostring(d and d.icons), tostring(d and d.tips[1]))
-        check(pendingShown(), "PENDINGUI2 the banner and QUIT GAME are shown")
+        check(pendingShown() and noQuitButton(), "PENDINGUI2 the banner and RESTART NOW are shown, no QUIT GAME button")
         check(readFile(STATE_REL) == '{"version":1,"off":["ModManagerBase"],"seen":[]}', "STATEBASE state.json lists exactly Base (%s)", tostring(readFile(STATE_REL)))
     end)
     -- Fixed rows: Nucleus's lock and a pak row's disabled box change nothing, write nothing, log nothing.
@@ -2136,7 +2181,7 @@ local function buildScreen()
         local same = sig(rows) == R.sig2
         check(same, "SAME the window after the match lists the same %d rows, with their states and icons (%d now)", R.rows and #R.rows or -1, #rows)
         if not same then say("SAME before: %s", (tostring(R.sig2):gsub("\n", " / "))) say("SAME now: %s", (sig(rows):gsub("\n", " / "))) end
-        check(shownW(footEl("quit")), "QUITUI changes pending after the match: QUIT GAME is shown")
+        check(shownW(footEl("restart")) and noQuitButton(), "NOQUIT changes pending after the match: RESTART NOW is shown, no QUIT GAME button")
         check(textOf(mainEl("msg")) == BANNER, "BANNER the message line reads %s", tostring(textOf(mainEl("msg"))))
     end)
     shot("mm-reopen")
@@ -2181,19 +2226,9 @@ local function buildScreen()
         end)
         shot("mm-report")
     end
-    -- 10. END, then QUIT GAME: the game closes itself (run.ps1 waits for that; check.ps1 wants [ModManager] QUIT after
-    -- END result=PASS and no crash). Nothing runs after this step.
-    step("end and quit", function()
-        local r = absR(footEl("quit"))
-        check(r ~= nil, "QUITPOINT QUIT GAME has a point to click")
-        local pass = S.failures == 0
-        finish()
-        if pass and r then
-            local x, y = center(r)
-            say("CLICK QUIT GAME at (%d,%d)", x, y)
-            request(string.format("click %d %d", x, y))
-        end
-    end)
+    -- 10. END, then the game menu's QUIT (check.ps1 wants CLICK QUIT after END result=PASS, the game closing itself and
+    -- no crash).
+    endAndQuit()
 end
 
 -- ---------------------------------------------------------------- restart (story 8): two sessions around RESTART NOW
@@ -2218,8 +2253,8 @@ local function buildRestart()
         clickOn(RSNAME .. "'s TURN OFF / ON", function() return dpAct("dp.tog") end)
     end
     local function txtHas(s) return function() local t = readFile("mods.txt") return t ~= nil and t:find(s, 1, true) ~= nil end end
-    local function pendingShown() return shownW(footEl("quit")) and shownW(footEl("restart")) end
-    local function noneShown() return textOf(mainEl("msg")) ~= BANNER and not shownW(footEl("quit")) and not shownW(footEl("restart")) end
+    local function pendingShown() return shownW(footEl("restart")) and textOf(mainEl("msg")) == BANNER end
+    local function noneShown() return textOf(mainEl("msg")) ~= BANNER and not shownW(footEl("restart")) end
     local facts
     do
         local f = io.open(FACTS, "r")
@@ -2252,7 +2287,7 @@ local function buildRestart()
             local r = rowNamed(RSNAME)
             check(r ~= nil and r.toggle == "on" and r.icons == "-", "RSROW1 %s: on, no icon (%s, %s, %s)",
                 RSNAME, tostring(r and r.toggle), tostring(r and r.state), tostring(r and r.icons))
-            check(noneShown(), "RSHIDDEN nothing pending: no banner, QUIT GAME or RESTART NOW")
+            check(noneShown(), "RSHIDDEN nothing pending: no banner or RESTART NOW")
             local t = readFile("mods.txt")
             check(t ~= nil and t:find(RSNAME .. " : 1", 1, true) ~= nil, "RSTXT0 mods.txt has '%s : 1'", RSNAME)
         end)
@@ -2262,11 +2297,8 @@ local function buildRestart()
         step("restart: pending", function()
             local r = rowNamed(RSNAME)
             check(r ~= nil and r.toggle == "off" and r.icons == "restart", "RSOFF %s: box off, the restart icon (%s, %s)", RSNAME, tostring(r and r.toggle), tostring(r and r.icons))
-            check(pendingShown(), "RSSHOWN changes pending: the banner, QUIT GAME and RESTART NOW are shown")
-            local q, rr = absR(footEl("quit")), absR(footEl("restart"))
-            local sc = scale()
-            check(q ~= nil and rr ~= nil and rr.b <= q.t + 1 and (q.t - rr.b) / sc <= 24 and rr.r > q.l and rr.l < q.r,
-                "RSPLACE RESTART NOW sits right above QUIT GAME in the bottom-right stack (%s over %s)", rs(rr), rs(q))
+            check(pendingShown(), "RSSHOWN changes pending: the banner and RESTART NOW are shown")
+            check(noQuitButton(), "RSNOQUIT the footer has no QUIT GAME button")
         end)
         step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
         shot("mm-restart-pending")
@@ -2326,7 +2358,7 @@ local function buildRestart()
         local r = rowNamed(RSNAME)
         check(r ~= nil and r.toggle == "off" and r.icons == "-", "RSROW2 %s: off, no icon (%s, %s, %s)",
             RSNAME, tostring(r and r.toggle), tostring(r and r.state), tostring(r and r.icons))
-        check(noneShown(), "RSNOPENDING nothing pending after the restart: no banner, QUIT GAME or RESTART NOW")
+        check(noneShown(), "RSNOPENDING nothing pending after the restart: no banner or RESTART NOW")
         local t = readFile("mods.txt")
         check(t ~= nil and t:find(RSNAME .. " : 0", 1, true) ~= nil, "RSTXT2 mods.txt has '%s : 0'", RSNAME)
     end)
@@ -2335,22 +2367,12 @@ local function buildRestart()
     waitFor(RSNAME .. " back on in mods.txt", txtHas(RSNAME .. " : 1"), 10)
     settle(1.5)
     step("restart: back on", function()
-        check(pendingShown(), "RSSHOWN2 turned back on: the banner, QUIT GAME and RESTART NOW are shown again")
+        check(pendingShown(), "RSSHOWN2 turned back on: the banner and RESTART NOW are shown again")
     end)
-    step("end and quit", function()
-        local r = absR(footEl("quit"))
-        check(r ~= nil, "QUITPOINT QUIT GAME has a point to click")
-        local pass = S.failures == 0
-        finish()
-        if pass and r then
-            local x, y = center(r)
-            say("CLICK QUIT GAME at (%d,%d)", x, y)
-            request(string.format("click %d %d", x, y))
-        end
-    end)
+    endAndQuit()
 end
 
--- ---------------------------------------------------------------- apply (Mod Manager v2 story 3): four sessions
+-- ---------------------------------------------------------------- apply (Mod Manager v2 story 3): five sessions
 local function buildApply()
     local A, B, C = MOD .. "ApplyA", MOD .. "ApplyB", MOD .. "ApplyC"
     local LOCK_REL = "NuclearNightmare\\Binaries\\Win64\\ue4ss\\Mods\\" .. A .. "\\Scripts\\main.lua" -- relative to the game folder
@@ -2384,7 +2406,6 @@ local function buildApply()
             tostring(s.reason), tostring(s.path), tostring(s.attempts), tostring(s.changes))
     end
     local function loaded(m) return ModRef:GetSharedVariable(m:lower() .. ".loaded") == true end
-    local function pendingShown() return shownW(footEl("quit")) and shownW(footEl("restart")) end
     local function startWaiting(id)
         step("apply: start the helper", function()
             local s, why = st()
@@ -2429,7 +2450,7 @@ local function buildApply()
         end)
         openMain("first")
         step("apply: pending", function()
-            check(pendingShown(), "APSHOWN1 the staged change is pending: the banner, QUIT GAME and RESTART NOW are shown")
+            check(shownW(footEl("restart")) and textOf(mainEl("msg")) == BANNER and noQuitButton(), "APSHOWN1 the staged change is pending: the banner and RESTART NOW are shown, no QUIT GAME button")
         end)
         step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
         shot("mm-apply-pending")
@@ -2479,7 +2500,7 @@ local function buildApply()
         end)
         startWaiting(3)
         endSession("close", "CLOSE")
-    else
+    elseif n == 4 then
         step("apply: session 4", function()
             local s, why = st()
             check(s ~= nil and s.result == "failed" and s.reason == "locked" and s.path == LOCK_REL and s.attempts == 1,
@@ -2499,11 +2520,45 @@ local function buildApply()
         end)
         openMain("session 4")
         step("apply: still pending", function()
-            check(pendingShown(), "APSHOWN4 plan C is still pending: the banner, QUIT GAME and RESTART NOW are shown")
+            -- the message line holds the failure, so only the button shows the pending change
+            check(shownW(footEl("restart")) and noQuitButton(), "APSHOWN4 plan C is still pending: RESTART NOW is shown, no QUIT GAME button")
         end)
         step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
         shot("mm-apply-failed")
-        -- END only: the runner ends at END, stops the helper waiting to try plan C again, then closes the game.
+        -- v2 story 26: the lock released, then the game's own QUIT with plan C staged: the helper applies it
+        step("apply: unlock", function() return request("unlock"), 30, "unlock" end)
+        step("apply: unlocked", function()
+            local f = io.open(MODS_DIR .. "\\" .. A .. "\\Scripts\\main.lua", "r+b")
+            if f then f:close() end
+            check(f ~= nil, "APUNLOCK4 %s's Scripts\\main.lua can be opened for writing again", A)
+            local s, why = st()
+            check(s ~= nil and s.staged == "waiting", "APWAIT4 a helper waits to apply plan C (%s)", show(s, why))
+        end)
+        closeForQuit()
+        step("apply: quit", function()
+            if S.failures > 0 then
+                say("QUIT not clicked: %d check(s) failed in session 4", S.failures)
+                finish()
+                return
+            end
+            local r = menuQuit()
+            if not check(r ~= nil, "APQUITPOINT4 the game menu's QUIT has a point to click") then finish() return end
+            clickQuit(r)
+            -- The game closes, the helper applies C, the runner launches the game again: no END line here.
+            return after(120), 130, "the game to close after QUIT"
+        end)
+        step("apply: still running", function() check(false, "APQUIT4 the game did not close within 120 s of the QUIT click") end)
+    else
+        step("apply: session 5", function()
+            local s, why = st()
+            check(s ~= nil and s.result == "applied" and s.staged == "none", "APRESULT5 the result is applied, nothing staged (%s)", show(s, why))
+            local missing = {}
+            for _, rel in ipairs(A_FILES) do if readFile(C .. "\\" .. rel) == nil then missing[#missing + 1] = rel end end
+            check(#missing == 0, "APC5 %s's files are in place (missing: %s)", C, #missing > 0 and table.concat(missing, ", ") or "none")
+            local t = readFile("mods.txt")
+            check(t ~= nil and t:find(C .. " : 1", 1, true) ~= nil, "APTXT5 %s is on in mods.txt", C)
+            check(loaded(C), "APLOADED5 %s loaded: plan C was applied after the game menu's QUIT", C)
+        end)
         step("apply: end", function() finish() end)
     end
 end
@@ -2850,7 +2905,7 @@ local function buildInstall()
         settle(1)
         shot("install-pending")
         step("install: RESTART NOW shown", function()
-            check(shownW(footEl("quit")) and shownW(footEl("restart")), "INRESTART QUIT GAME and RESTART NOW are shown")
+            check(shownW(footEl("restart")) and noQuitButton(), "INRESTART RESTART NOW is shown, no QUIT GAME button")
         end)
         step("install: click RESTART NOW", function()
             if S.failures > 0 then
@@ -3905,7 +3960,7 @@ local function buildPause()
                 "PZBANNER the notice %s with its RESUME MODS, %.0f wide (the card's inner %.0f), no scrollbar", tostring(pzText()), nw, innerW)
             check(not shownW(footEl("pause")), "PZBUTTON2 no PAUSE MODS in the footer while paused")
             local n0 = 0
-            for _, id in ipairs({ "refresh", "pause", "restart", "quit" }) do
+            for _, id in ipairs({ "refresh", "pause", "restart" }) do
                 local l = shownW(footEl(id)) and labelOf(footEl(id)) or ""
                 if l:find("RESUME", 1, true) or l:find("ENABLE", 1, true) then n0 = n0 + 1 end
             end
