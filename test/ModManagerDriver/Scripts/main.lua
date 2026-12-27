@@ -1485,7 +1485,10 @@ local function buildScreen()
                     -- ellipsis), only the settings in the body, MOD MANAGER's title hidden under it
                     local prefix = tostring(r.name):gsub("\u{2026}$", ""):upper()
                     if d and d.off then
-                        check(screenOf("configure") == nil and tostring(p.title):upper():sub(1, #prefix) == prefix,
+                        -- the row cuts a long name with an ellipsis, the panel with three dots, each at its own length
+                        local shown = tostring(p.title):gsub("%.%.%.$", ""):upper()
+                        local same = shown ~= "" and (shown:sub(1, #prefix) == prefix or prefix:sub(1, #shown) == shown)
+                        check(screenOf("configure") == nil and same,
                             "CFGOFF %d %s has no settings: the panel shows it (%s), CONFIGURE disabled, no Configure", r.n, tostring(r.name), tostring(p.title))
                     else
                         check(d ~= nil and type(d.title) == "string" and d.title:upper():sub(1, #prefix) == prefix and #d.title <= 64 and d.gone and d.mainTitle == false,
