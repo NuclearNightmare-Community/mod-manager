@@ -457,15 +457,20 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     e.onClick(); e.onClick(); e.onClick()
     eq(#lines("^%[ModManager%] WARN Broken/mod%.json is not valid JSON"), 1, "a broken mod.json: one WARN per session")
 
-    -- CONFIGURE opens Configure (dimmed or not) and logs it; the fixture's has problem lines and controls.
+    -- v2 story 27: CONFIGURE of a mod without settings is disabled (a click runs nothing); with settings it opens Configure
+    -- and logs it; the fixture's has problem lines and controls.
     local d0 = W.delayed
-    clickAct(U, "m1")
-    eq(#lines("^%[ModManager%] CONFIGURE 1 Nucleus$"), 1, "Nucleus's dimmed CONFIGURE opens Configure")
-    eq(#lines("^%[ModManager%] ACTION configure nuclearnightmare%-community%.nucleus$"), 1, "ACTION configure")
+    eq(clickAct(U, "m1"), false, "Nucleus (no settings): its CONFIGURE is disabled")
+    eq(#lines("^%[ModManager%] CONFIGURE "), 0, "no Configure")
+    eq(#lines("^%[ModManager%] ACTION configure "), 0, "no ACTION configure")
+    eq(W.delayed, d0, "nothing queued")
+    ok(not U.open.configure, "no Configure window")
+    pick(U, "ModManagerFixture")
+    d0 = W.delayed
+    U.click("dp.cfg")
+    eq(#lines("^%[ModManager%] CONFIGURE %d+ ModManagerFixture$"), 1, "the fixture's CONFIGURE opens Configure")
+    eq(#lines("^%[ModManager%] ACTION configure "), 1, "ACTION configure")
     eq(W.delayed, d0 + 1, "Configure is built on the next game-thread tick (outside the click hook)")
-    ok(U.titles.configure.title == "Nucleus" and U.byId["cfg.none"].visible, "Nucleus: its Configure panel, NO SETTINGS")
-    U.back("configure")
-    configure(U, "ModManagerFixture")
     ok(U.titles.configure.title == "ModManagerFixture" and U.titles.configure.eyebrow == "CONFIGURE", "the fixture's Configure panel: its name under CONFIGURE")
     ok(U.byId["cfg.need"] == nil and U.byId["cfg.build"] == nil and U.byId["cfg.p1"] == nil, "story 4: no need, build or problem lines in Configure (the details panel's)")
 
@@ -480,7 +485,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(U.count("screen.open"), opens + 1, "after a fault the next click opens again")
     local realOpenC = U.screen.open
     U.screen.open = function(o) if o.id == "configure" then error("boom configure") end return realOpenC(o) end
-    clickAct(U, "m1"); clickAct(U, "m1")
+    configure(U, "ModManagerFixture"); configure(U, "ModManagerFixture")
     eq(#lines("^%[ModManager%] WARN Configure failed: .*boom configure"), 1, "a CONFIGURE fault: one WARN")
     U.screen.open = realOpenC
 
@@ -2689,7 +2694,7 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     tick()
     eq(P.at(), "m" .. n .. ".nm", "pad: on WhistleMute's row (its name; the box is reached with Left)")
     eq(P.right(), "dp.tog", "RIGHT: the panel's first action (TURN OFF; story 16)")
-    eq(P.right(), "dp.cfg", "RIGHT: CONFIGURE")
+    eq(P.right(), "dp.tog", "RIGHT: the disabled CONFIGURE (no settings) is skipped (v2 story 27)")
     eq(P.down(), "dp.un", "DOWN: UNINSTALL, apart in its own row")
     P.accept() tick()
     ok(U.open.uninstall, "A on UNINSTALL: its confirm")

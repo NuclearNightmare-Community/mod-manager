@@ -9,7 +9,7 @@
 --
 -- Scenarios (Scripts/scenario.txt, written by deploy.ps1):
 --   screen:   the entry; the main window's rows (ROW lines with the toggle, its box, the status icons, story 12's scope
---             icon and its tooltip; the gear, need, build and the RUNS ON line (CFGSCOPE) from each row's Configure window: gear=dim when it shows NO SETTINGS, lit when it lists
+--             icon and its tooltip; the gear, need, build and the RUNS ON line (CFGSCOPE) from each row's Configure window: gear=dim when the panel's CONFIGURE is disabled (no window), lit when it lists
 --             settings; GEARLOOK: the gear drawn that way, judged only when it doesn't hold keyboard focus); one DOWN
 --             right after the first open and a focus shot; story 11: the first toggle before any Configure (cold
 --             T_Restart): DOWN to Dep's checkbox (TGFIRSTFOCUS), ENTER, Dep off with the restart icon within 10 s
@@ -21,7 +21,7 @@
 --             through the confirm (BACK, then TURN OFF), the restart and dependency icons, the banner and RESTART NOW
 --             (CARDFIT2), Nucleus's lock and a pak's disabled box changing nothing (FIXED); the fixture's Configure:
 --             its problem lines, its settings' controls, a checkbox click, a choice arrow, a typed slider value, the
---             restart setting, settings.json read back; Configure on top of the main window, a dimmed gear's Configure,
+--             restart setting, settings.json read back; Configure on top of the main window, a mod without settings' disabled CONFIGURE (CFGDIMINERT; CFGDIMDRAW per theme),
 --             the main window's Close blocked under it; closes; Tower Island and back three times (core story 35:
 --             every menu sampled each frame for pop-in, NOPOPIN menu1..4, HIDDENFIRST menu2..4; a menu<k>-return shot once
 --             its entry is in);
@@ -974,8 +974,14 @@ local function intoView(n, tries)
     end)
 end
 
--- A row's Configure window (nOf: a function giving the row's index when the steps run): open it with the gear and
--- read it into R.cfg[n] (gear: dim when it shows NO SETTINGS, lit when it lists settings, else ?); it stays open.
+-- Whether the panel's CONFIGURE is enabled (v2 story 27: disabled for a mod without settings), or nil when unreadable.
+local function cfgEnabled()
+    local b = prop(dpAct("dp.cfg"), "Btn")
+    return b and try(function() return b:GetIsEnabled() end)
+end
+-- A row's Configure window (nOf: a function giving the row's index when the steps run): open it with the panel's
+-- CONFIGURE and read it into R.cfg[n] (gear: lit when it lists settings, empty when it shows NO SETTINGS, else ?); it
+-- stays open. A disabled CONFIGURE opens nothing: R.cfg[n] = { gear = "dim", off = true }.
 local function configureOf(nOf, label)
     step("view " .. label, function()
         local n = nOf()
@@ -995,6 +1001,13 @@ local function configureOf(nOf, label)
         local n = nOf()
         if n then R.panel = R.panel or {}; R.panel[n] = panelOf() end
     end)
+    step("CONFIGURE? " .. label, function()
+        local n = nOf()
+        if shownW(dpAct("dp.cfg")) and cfgEnabled() == false then
+            if n then R.cfg[n] = { gear = "dim", off = true } end
+            return
+        end
+        nested(function()
     clickOn("CONFIGURE " .. label, function() return dpAct("dp.cfg") end)
     waitFor("Configure for " .. label, function() return screenOf("configure") ~= nil and cfgText("title") ~= nil end, 10)
     settle(0.5)
@@ -1005,8 +1018,10 @@ local function configureOf(nOf, label)
         if n then
             R.cfg[n] = screenOf("configure") and { title = cfgText("title"), mainTitle = titleShown("main"),
                 gone = cfgEl("ver") == nil and cfgEl("need") == nil and cfgEl("build") == nil and cfgEl("scope") == nil and cfgEl("p1") == nil,
-                gear = shownW(cfgEl("none")) and "dim" or (shownW(cfgEl("list")) and "lit" or "?") } or nil
+                gear = shownW(cfgEl("none")) and "empty" or (shownW(cfgEl("list")) and "lit" or "?") } or nil
         end
+    end)
+        end)
     end)
 end
 -- Configure's B BACK (its hint bar's; story 4: a panel has no BACK button of core's own).
@@ -1469,14 +1484,24 @@ local function buildScreen()
                     -- story 4: the title is the mod's name (it starts with the row's name, which the row cuts with an
                     -- ellipsis), only the settings in the body, MOD MANAGER's title hidden under it
                     local prefix = tostring(r.name):gsub("\u{2026}$", ""):upper()
-                    check(d ~= nil and type(d.title) == "string" and d.title:upper():sub(1, #prefix) == prefix and #d.title <= 64 and d.gone and d.mainTitle == false,
-                        "CFGDATA %d Configure titled %s (the row's %s), no detail lines %s, MOD MANAGER's title hidden %s", r.n, tostring(d and d.title), tostring(r.name),
-                        tostring(d and d.gone), tostring(d and d.mainTitle == false))
+                    if d and d.off then
+                        -- the row cuts a long name with an ellipsis, the panel with three dots, each at its own length
+                        local shown = tostring(p.title):gsub("%.%.%.$", ""):upper()
+                        local same = shown ~= "" and (shown:sub(1, #prefix) == prefix or prefix:sub(1, #shown) == shown)
+                        check(screenOf("configure") == nil and same,
+                            "CFGOFF %d %s has no settings: the panel shows it (%s), CONFIGURE disabled, no Configure", r.n, tostring(r.name), tostring(p.title))
+                    else
+                        check(d ~= nil and type(d.title) == "string" and d.title:upper():sub(1, #prefix) == prefix and #d.title <= 64 and d.gone and d.mainTitle == false,
+                            "CFGDATA %d Configure titled %s (the row's %s), no detail lines %s, MOD MANAGER's title hidden %s", r.n, tostring(d and d.title), tostring(r.name),
+                            tostring(d and d.gone), tostring(d and d.mainTitle == false))
+                    end
                     local gear = d and d.gear or "?"
                     say("ROW %s | %s | toggle=%s | box=%s | gear=%s | status=%d | icons=%s | scope=%s | stip=%s", r.name, r.ver,
                         tostring(p.toggle), tostring(p.box), gear, r.status, r.icons, tostring(p.scope), tostring(p.who))
                 end)
-                closeConfigure(r.name)
+                step("close " .. r.n, function()
+                    if screenOf("configure") then nested(function() closeConfigure(r.name) end) end
+                end)
             end
         end)
     end)
@@ -1538,7 +1563,7 @@ local function buildScreen()
         for _, r in ipairs(R.rows or {}) do
             if r.name == "ModManagerFixture" then R.fixture = r.n end
             if isCore(r.name) then R.nucleus = r.n end
-            if r.name == BASE then R.base = r.n end -- core 0.41.0: the dimmed-CONFIGURE checks' mod (it declares no settings)
+            if r.name == BASE then R.base = r.n end -- core 0.41.0: the disabled-CONFIGURE checks' mod (it declares no settings)
             if r.name == "ModManagerPak" then R.pak = r.n end
         end
         check(R.fixture ~= nil and R.nucleus ~= nil and R.pak ~= nil, "TGROWS the fixture's, Nucleus's and the pak's rows found")
@@ -1652,7 +1677,7 @@ local function buildScreen()
             "FIXEDINERT the lock and the pak's box changed nothing (rows the same: %s, mods.txt the same, main window on top)", tostring(now == R.before))
     end)
 
-    -- 4. Configure on top of the main window; Close; a dimmed gear opens Configure too.
+    -- 4. Configure on top of the main window; Close; the disabled CONFIGURE of a mod without settings.
     local function fixture() return R.fixture end
     local function nucleus() return R.nucleus end
     local function base() return R.base end
@@ -1797,16 +1822,109 @@ local function buildScreen()
         check(titleShown("main") and panelTitle("main") == "Mod Manager", "CFGTITLE2 MOD MANAGER's title block shown again")
         -- core 0.41.0 declares its Theme setting (its CONFIGURE is lit), so the mod with no settings is Mod Manager Base
         local row = R.base and readRow(R.base)
-        check(row ~= nil and row.act == "CONFIGURE", "CFGDIM Mod Manager Base's main action is CONFIGURE (the panel's, dimmed: no settings) (%s)", row and row.act or "?")
-        R.cfg[R.base or 0] = nil
+        check(row ~= nil and row.act == "CONFIGURE", "CFGDIM Mod Manager Base's main action is CONFIGURE (the panel's, disabled: no settings) (%s)", row and row.act or "?")
     end)
-    configureOf(base, "Mod Manager Base (dimmed CONFIGURE)")
-    step("configure: dimmed", function()
-        local d = R.cfg[R.base or 0]
-        check(d ~= nil and type(d.title) == "string" and d.title:upper() == BASE:upper() and d.gear == "dim" and shownW(cfgEl("none")),
-            "CFGDIMOPEN the dimmed gear opened Configure like a lit one: %s, NO SETTINGS (%s)", tostring(d and d.title), tostring(d and d.gear))
-    end)
-    closeConfigure("Mod Manager Base")
+    -- v2 story 27 (R10): CONFIGURE of Base (no settings) is a disabled button: per theme it keeps its border and its styling
+    -- is unchanged with the pointer on it (the shots show what is drawn) (CFGDIMDRAW, shots mm-cfg-off-rest-<theme> and -hover-<theme>); a click and the keys
+    -- open nothing (CFGDIMINERT).
+    do
+        -- everything of the button that a hover or a theme could change: its states' brushes, its label's colour, its
+        -- render opacity and scale
+        local function brush(b, state)
+            local s = try(function() return b.WidgetStyle[state] end)
+            if not s then return "?" end
+            local function col(c)
+                return string.format("%.3f,%.3f,%.3f,%.3f", try(function() return c.R end) or -1, try(function() return c.G end) or -1,
+                    try(function() return c.B end) or -1, try(function() return c.A end) or -1)
+            end
+            local mo = try(function() return s.ResourceObject end)
+            return string.format("draw %s tint %s res %s outline %s w %.2f", tostring(try(function() return s.DrawAs end)),
+                col(try(function() return s.TintColor.SpecifiedColor end)), v(mo) and cname(mo) or "-",
+                col(try(function() return s.OutlineSettings.Color.SpecifiedColor end)), try(function() return s.OutlineSettings.Width end) or -1)
+        end
+        local function drawn()
+            local w = dpAct("dp.cfg")
+            local b, l = prop(w, "Btn"), prop(w, "Label")
+            if not (b and l) then return "unreadable" end
+            local lc = try(function() return l.ColorAndOpacity.SpecifiedColor end)
+            return string.format("normal [%s] hovered [%s] disabled [%s] label %.3f,%.3f,%.3f,%.3f opacity %.2f scale %s", brush(b, "Normal"),
+                brush(b, "Hovered"), brush(b, "Disabled"), try(function() return lc.R end) or -1, try(function() return lc.G end) or -1,
+                try(function() return lc.B end) or -1, try(function() return lc.A end) or -1, try(function() return w:GetRenderOpacity() end) or -1,
+                tostring(try(function() return b.RenderTransform.Scale.X end)))
+        end
+        -- the border: the Disabled brush draws something (Polar Night: a rounded box with an outline; nightmare: its strip)
+        local function bordered(theme)
+            local b = prop(dpAct("dp.cfg"), "Btn")
+            local s = b and try(function() return b.WidgetStyle.Disabled end)
+            local draw = s and try(function() return s.DrawAs end)
+            local a = s and try(function() return s.TintColor.SpecifiedColor.A end)
+            if theme == "polar-night" then
+                local ow, oa = s and try(function() return s.OutlineSettings.Width end), s and try(function() return s.OutlineSettings.Color.SpecifiedColor.A end)
+                return draw == 4 and type(ow) == "number" and ow >= 0.99 and type(oa) == "number" and oa > 0
+            end
+            return type(draw) == "number" and draw ~= 0 and type(a) == "number" and a > 0 and v(try(function() return s.ResourceObject end))
+        end
+        step("cfg off: Base's row", function() local n = R.base if n then nested(function() intoView(n) end) end end)
+        clickOn("Base's name (disabled CONFIGURE)", function() local d = rowNamed(BASE) return d and cell(d.n, "nm") end)
+        for _, theme in ipairs({ "polar-night", "nightmare" }) do
+            local rest
+            step("cfg off " .. theme .. ": theme", function()
+                ModRef:SetSharedVariable(CORE:lower() .. ".ui.theme", theme)
+                return after(2.5), 10, "theme " .. theme
+            end)
+            step("cfg off " .. theme .. ": cursor away", function() return request("move 5 5"), 30, "cursor away" end)
+            settle(1)
+            step("cfg off " .. theme .. ": rest", function()
+                rest = drawn()
+                say("CFGOFF %s rest %s", theme, rest)
+            end)
+            shot("mm-cfg-off-rest-" .. theme)
+            step("cfg off " .. theme .. ": hover", function()
+                local r = absR(dpAct("dp.cfg"))
+                if not check(r ~= nil, "POINT the disabled CONFIGURE has a point to hover") then return end
+                local x, y = center(r)
+                return request(string.format("move %d %d", x, y)), 30, "hover CONFIGURE"
+            end)
+            settle(1)
+            step("cfg off " .. theme .. ": judged", function()
+                local now = drawn()
+                say("CFGOFF %s hover %s", theme, now)
+                local en, edge = cfgEnabled(), bordered(theme)
+                check(textOf(dpEl("dp.title")) == BASE and shownW(dpAct("dp.cfg")) and en == false and edge and rest ~= "unreadable" and now == rest,
+                    "CFGDIMDRAW %s Base's CONFIGURE: enabled %s, a border %s, the same styling at rest and hover %s", theme, tostring(en), tostring(edge), tostring(now == rest))
+            end)
+            shot("mm-cfg-off-hover-" .. theme)
+        end
+        step("cfg off: theme back", function()
+            ModRef:SetSharedVariable(CORE:lower() .. ".ui.theme", "auto")
+            return after(2.5), 10, "theme auto"
+        end)
+        local acted
+        local function configureActions() return logCount("[" .. MOD .. "] ACTION configure ") or 0 end
+        step("cfg off: before", function() acted = configureActions() end)
+        clickOn("Base's disabled CONFIGURE", function() return dpAct("dp.cfg") end)
+        -- the keys: into the panel from Base's row, then RIGHT: the focus never lands on CONFIGURE
+        clickOn("Base's name (for the keys)", function() local d = rowNamed(BASE) return d and cell(d.n, "nm") end)
+        local onCfg, inPanel = false, false
+        for _, key in ipairs({ "ENTER", "RIGHT", "RIGHT" }) do
+            step("cfg off: " .. key, function() say("KEY %s (Base, disabled CONFIGURE)", key) return request("key " .. key), 30, "key " .. key end)
+            settle(1)
+            step("cfg off: after " .. key, function()
+                if hasKeyFocus(dpAct("dp.cfg")) then onCfg = true end
+                if key == "ENTER" then inPanel = hasKeyFocus(dpAct("dp.tog")) end
+            end)
+        end
+        step("cfg off: judged", function()
+            local n = configureActions() - (acted or 0)
+            check(inPanel and not onCfg and screenOf("configure") == nil and n == 0,
+                "CFGDIMINERT a click and the keys on Base's CONFIGURE opened nothing (in the panel %s, focus on it %s, Configure %s, ACTION configure %d)",
+                tostring(inPanel), tostring(onCfg), tostring(screenOf("configure") ~= nil), n)
+        end)
+        step("cfg off: back", function()
+            if hasKeyFocus(dpAct("dp.tog")) then return request("key ESCAPE"), 30, "key ESCAPE" end
+        end)
+        settle(1)
+    end
     configureOf(fixture, "fixture again")
     -- 5. The main window under Configure takes no input. Its gears: a click on Nucleus's gear, under Configure's
     -- backdrop, changes nothing. Its Close (core 0.12.0: BACK in the bottom-left of the main window's card): a click

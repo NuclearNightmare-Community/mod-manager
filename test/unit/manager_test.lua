@@ -524,7 +524,13 @@ do -- The panel follows onFocus (keys, hover, core.ui.focus), once per row chang
     eq(P.at(), "m1.nm", "on row 1")
     eq(P.right(), "dp.inst", "RIGHT: the panel's first action (UPDATE)")
     eq(U.byId["dp.inst"].label, "UPDATE", "the panel's UPDATE")
-    eq(P.right(), "dp.cfg", "RIGHT within the actions: CONFIGURE")
+    eq(P.right(), "dp.inst", "RIGHT: the disabled CONFIGURE (Nucleus has no settings) is skipped (v2 story 27)")
+    local d = standard()
+    d.inv[1].settings = true
+    m.d = d
+    m:fill(); drain(m)
+    P = U.pad("main")
+    eq(P.right(), "dp.cfg", "RIGHT within the actions: CONFIGURE (with settings)")
     eq(P.left(), "dp.inst", "LEFT within the actions")
     eq(P.left(), "m1.nm", "LEFT on the first action: back to the row")
 end
@@ -601,7 +607,7 @@ do -- Story 16 (direction A): hover only lights a row (no selection, no panel ch
 end
 
 do -- Story 16: the entry (A / Right's target) skips a disabled or dimmed button: a pak-fixed or paused mod's TURN ON / OFF and a
-    -- CONFIGURE without settings; with none usable there is no entry and no A ACTIONS, and the hint bar follows the panel.
+    -- CONFIGURE without settings (disabled); with none usable there is no entry and no A ACTIONS, and the hint bar follows the panel.
     local U, m = new{ queue = true }
     m:open(standard(), "en", SIZE)
     drain(m)
@@ -609,7 +615,7 @@ do -- Story 16: the entry (A / Right's target) skips a disabled or dimmed button
     U.selectRow("m2"); drain(m)
     eq(U.byId.list.entry, U.byId["dp.tog"].handle, "HUD Clock: TURN ON is the entry")
     eq(hintA(), "ACTIONS", "HUD Clock: A ACTIONS")
-    U.selectRow("m3"); drain(m) -- the pak: TURN OFF disabled (switch fixed), CONFIGURE dimmed (no settings)
+    U.selectRow("m3"); drain(m) -- the pak: TURN OFF disabled (switch fixed), CONFIGURE disabled (no settings)
     eq(U.byId["dp.tog"].enabled, false, "the pak: TURN OFF is disabled")
     eq(U.byId.list.entry, nil, "the pak: no usable button, no entry")
     eq(m.entryId, nil, "the pak: entryId nil")
@@ -624,13 +630,13 @@ do -- Story 16: the entry (A / Right's target) skips a disabled or dimmed button
     eq(U.byId["dp.tog"].enabled, false, "paused: TURN ON disabled")
     eq(U.byId.list.entry, U.byId["dp.cfg"].handle, "paused: the entry skips the disabled TURN ON, to CONFIGURE")
     -- CONFIGURE without settings: Base-like mod, always-on lock with no settings has UPDATE first, so use the pak's row
-    -- of a mod that switches but has no settings: its TURN ON / OFF is the entry, CONFIGURE (dimmed) never is
+    -- of a mod that switches but has no settings: its TURN ON / OFF is the entry, its disabled CONFIGURE never is
     local d2 = standard()
     d2.inv[2].settings = nil
     m.d = d2
     m:fill(); drain(m)
-    eq(U.byId["dp.cfg"].dimmed, true, "CONFIGURE without settings is dimmed")
-    ok(U.byId.list.entry ~= U.byId["dp.cfg"].handle, "a dimmed CONFIGURE is never the entry")
+    eq(U.byId["dp.cfg"].enabled, false, "CONFIGURE without settings is disabled")
+    ok(U.byId.list.entry ~= U.byId["dp.cfg"].handle, "a disabled CONFIGURE is never the entry")
 end
 
 do -- Story 16 (ds 16): the row checkbox: for a mod that switches only; it is a focus stop; a click runs onToggle with the item's
@@ -735,7 +741,7 @@ do -- story 17: a map mod's ...more follows its own description lines, not its c
         "story 20: the full-description box is core's one-button confirm: cancel = false, labelled CLOSE, no cancel callback")
 end
 
-do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, locked, pak-fixed, UNINSTALL, NEEDS, SOURCE.
+do -- The panel's content and actions: CONFIGURE enabled or not, TURN OFF / ON, locked, pak-fixed, UNINSTALL, NEEDS, SOURCE.
     local U, m = new()
     local got = {}
     m.onToggle = function(k) got[#got + 1] = "toggle:" .. k end
@@ -757,7 +763,7 @@ do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, l
     m:focus(U.byId.m2.handle)
     eq(U.byId["dp.title"].text, "HUD Clock", "HudClock in the panel")
     ok(U.byId["dp.tog"].visible and U.byId["dp.tog"].label == "TURN ON" and U.byId["dp.tog"].enabled ~= false, "TURN ON for an off row")
-    ok(U.byId["dp.cfg"].visible and not U.byId["dp.cfg"].dimmed, "CONFIGURE lit")
+    ok(U.byId["dp.cfg"].visible and U.byId["dp.cfg"].enabled == true and not U.byId["dp.cfg"].dimmed, "CONFIGURE enabled")
     ok(U.byId["dp.un"].visible, "UNINSTALL")
     ok(not U.byId["dp.inst"].visible, "no INSTALL")
     ok(not U.byId["dp.lock"].visible, "HudClock: no always-on line")
@@ -768,10 +774,10 @@ do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, l
     eq(U.byId["dp.d1"].text, "About hud-clock.", "the description")
     U.click("dp.tog"); U.click("dp.cfg"); U.click("dp.un")
     eq(table.concat(got, ","), "in:nuclearnightmare-community.nucleus,toggle:hudclock,cfg:hudclock,un:x.hud-clock", "the panel's actions by key or id")
-    -- the pak: TURN OFF disabled with the pakFixed tooltip, CONFIGURE dimmed, no UNINSTALL
+    -- the pak: TURN OFF disabled with the pakFixed tooltip, CONFIGURE disabled, no UNINSTALL
     m:focus(U.byId.m3.handle)
     ok(U.byId["dp.tog"].visible and U.byId["dp.tog"].enabled == false and U.byId["dp.tog"].tooltip == "Blueprint mods can't be switched from the game yet", "pak: TURN OFF disabled, its tooltip")
-    ok(U.byId["dp.cfg"].dimmed == true, "pak: CONFIGURE dimmed")
+    ok(U.byId["dp.cfg"].visible and U.byId["dp.cfg"].enabled == false and not U.byId["dp.cfg"].dimmed and U.byId["dp.cfg"].tooltip == nil, "pak: CONFIGURE disabled, no dimmed, no tooltip")
     ok(not U.byId["dp.un"].visible, "pak: no UNINSTALL")
     -- game update V8.3.3 story 58: FORGET MY ANSWER only on a row with a remembered answer
     ok(not U.byId["dp.fg"].visible, "story 58: no FORGET MY ANSWER without an answer")
@@ -803,6 +809,58 @@ do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, l
     drain(m)
     eq(#got, n, "stale: nothing ran")
     eq(U.byId.msg.text, "Mod list changed", "stale: Mod list changed")
+end
+
+do -- v2 story 27 (R10): CONFIGURE of a mod without settings is a disabled button: a click runs nothing, the keys and the pad
+    -- skip it, and the state follows the shown mod through every switch and re-create (a new bound mod or a new label).
+    local U, m, L = new{ queue = true }
+    local got = {}
+    m.onConfigure = function(k) got[#got + 1] = k end
+    local d = standard()
+    d.inv[3].settings = false
+    m:open(d, "en", SIZE)
+    drain(m)
+    local function show(row) m:focus(U.byId[row].handle); drain(m) end
+    local function cfg() return U.byId["dp.cfg"] end
+    -- rows: m1 Nucleus (none), m2 HUD Clock (settings), m3 the pak (none)
+    for i, c in ipairs({ { "m1", false }, { "m2", true }, { "m3", false }, { "m1", false }, { "m3", false }, { "m2", true }, { "m1", false } }) do
+        show(c[1])
+        ok(cfg().visible and cfg().enabled == c[2], "switch " .. i .. " (" .. c[1] .. "): CONFIGURE enabled = " .. tostring(c[2]), tostring(cfg().enabled))
+        eq(cfg().target, m.panelKey, "switch " .. i .. ": bound to the shown mod")
+    end
+    -- click: a disabled button runs nothing
+    local n = count(L, "^ACTION configure ")
+    eq(U.click("dp.cfg"), false, "no settings: the click is refused")
+    drain(m)
+    eq(#got, 0, "no settings: onConfigure not called")
+    eq(count(L, "^ACTION configure "), n, "no settings: no ACTION configure")
+    -- keys and pad: never a stop, never the entry
+    ok(m:focus(U.byId["dp.cfg"].handle) ~= true, "no settings: core.ui.focus refuses it")
+    local P = U.pad("main")
+    for _, id in ipairs(P.items()) do ok(id ~= "dp.cfg", "no settings: the pad never stops on CONFIGURE") end
+    ok(U.byId.list.entry ~= cfg().handle, "no settings: not the list's entry")
+    -- a new label (CONFIGURE's own) re-creates the button, which core makes enabled: it is disabled again
+    local made = cfg().updates
+    m.p.cfgSpec.label = "stale"
+    m:fill(); drain(m)
+    ok(cfg().updates > made and cfg().label == "CONFIGURE", "the button was created again")
+    eq(cfg().enabled, false, "re-created on a no-settings mod: disabled again")
+    -- the same mod gains settings (a new scan), then loses them
+    d.inv[1].settings = true
+    m:fill(); drain(m)
+    eq(cfg().enabled, true, "settings appear: enabled")
+    U.click("dp.cfg"); drain(m)
+    eq(#got, 1, "with settings: the click opens Configure")
+    d.inv[1].settings = false
+    m:fill(); drain(m)
+    eq(cfg().enabled, false, "settings gone: disabled")
+    -- with settings the keys and the pad reach it and Enter / A opens Configure
+    show("m2")
+    ok(m:focus(cfg().handle) == true, "with settings: focusable")
+    P = U.pad("main")
+    eq(P.at(), "dp.cfg", "with settings: the pad stops on CONFIGURE")
+    P.accept(); drain(m)
+    eq(#got, 2, "with settings: Enter / A opens Configure")
 end
 
 do -- SOURCE: only a plain owner/name repo, display text only.
