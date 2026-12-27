@@ -563,7 +563,7 @@ function Manager:buildPanel()
         info(self, "ACTION uninstall %s", Catalog.token(it.logId))
         if self.onUninstall and it.id then self.onUninstall(it.id) end
     end, p.acts2)
-    p.enabled = { inst = true, un = true, tog = true }
+    p.enabled = { inst = true, un = true, tog = true, cfg = true }
     self.p = p
 end
 
@@ -1298,7 +1298,7 @@ function Manager:fillPanel()
     local tip = paused and self:str("pausedTip") or (kind == "fixed" and self:str("pakFixed")) or false
     btn("dp.tog", p.togSpec, p.tog, tog, label, { tooltip = tip })
     btn("dp.inst", p.instSpec, p.inst, act ~= nil, self:str(act == "update" and "update" or "install"))
-    btn("dp.cfg", p.cfgSpec, p.cfg, cfg, self:str("configure"), { dimmed = not (it and it.inv and it.inv.settings) })
+    btn("dp.cfg", p.cfgSpec, p.cfg, cfg, self:str("configure"))
     -- story 16: DETAILS, formerly the row's button on a mod with nothing to install or configure (a revoked version's
     -- window, or why it can't be installed: the panel's own line)
     local det = it ~= nil and Rows.action(it, pend) == "details"
@@ -1309,18 +1309,20 @@ function Manager:fillPanel()
     btn("dp.un", p.unSpec, p.un, un, self:str("uninstall"))
     btn("dp.more", p.moreSpec, p.moreBtn, descCut, self:str("moreText"))
     self:show("row", "dp.mr", p.mr, descCut)
-    -- disabled: INSTALL / UPDATE / UNINSTALL while a job runs; TURN OFF / ON on a pak-fixed row
+    -- disabled: INSTALL / UPDATE / UNINSTALL while a job runs; TURN OFF / ON on a pak-fixed row; CONFIGURE without settings
     local function enable(k, h, e) if p.enabled[k] ~= e then ui.button.setEnabled(h, e); p.enabled[k] = e end end
     if act ~= nil then enable("inst", p.inst, not self.installing) end
     if un then enable("un", p.un, not self.installing) end
     if tog then enable("tog", p.tog, kind == "box" and not paused) end
+    local settings = cfg and it.inv.settings and true or false
+    if cfg then enable("cfg", p.cfg, settings) end
     self:show("row", "dp.acts", p.acts, act ~= nil or cfg or tog or det or fg)
     self:show("row", "dp.acts2", p.acts2, un)
     -- the list's entry: the first visible button but UNINSTALL; the list is created again when it changes
-    -- a disabled TURN ON / OFF (pak-fixed or paused) and a dimmed CONFIGURE (no settings) are not entries: A goes to the next
+    -- a disabled TURN ON / OFF (pak-fixed or paused) or CONFIGURE (no settings) is not an entry: A goes to the next
     -- usable button, else nowhere
     local want = { ["dp.tog"] = tog and kind == "box" and not paused, ["dp.inst"] = act ~= nil and not self.installing,
-        ["dp.cfg"] = cfg and (it.inv.settings and true or false), ["dp.det"] = det, ["dp.fg"] = fg }
+        ["dp.cfg"] = settings, ["dp.det"] = det, ["dp.fg"] = fg }
     local eid = nil
     for _, id in ipairs(Manager.ENTRY_ORDER) do if want[id] then eid = id break end end
     if self.entryId ~= eid then

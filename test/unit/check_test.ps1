@@ -24,7 +24,7 @@ Set-Content $catalogIndex ('{ "packages": [ ' + ((@('nucleus|Nucleus (Mod Core)|
 # UI design system story 29: the VM screen run's two screenshots (check.ps1 -ShotDir)
 $script:screenShots = Join-Path $tmp 'sshots'
 New-Item -ItemType Directory -Force $script:screenShots | Out-Null
-foreach ($sh in 'mm-cb-tick-hover', 'mm-cb-tick-away', 'mm-row-empty', 'mm-row-gap', 'mm-cfg-theme', 'mm-more', 'mm-more-polar-night', 'mm-pending') { Set-Content (Join-Path $script:screenShots "sp-$sh.png") 'png' }
+foreach ($sh in 'mm-cb-tick-hover', 'mm-cb-tick-away', 'mm-row-empty', 'mm-row-gap', 'mm-cfg-theme', 'mm-more', 'mm-more-polar-night', 'mm-pending', 'mm-cfg-off-rest-polar-night', 'mm-cfg-off-hover-polar-night', 'mm-cfg-off-rest-nightmare', 'mm-cfg-off-hover-nightmare') { Set-Content (Join-Path $script:screenShots "sp-$sh.png") 'png' }
 
 $script:t = 0
 function L([string] $tag, [string] $msg) { $script:t++; "[2026-11-14 01:00:{0:D2}.{1:D7}] [Lua] [$tag] $msg" -f [int]($script:t / 1000 % 60), $script:t }
@@ -196,7 +196,7 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     foreach ($k in $popin) { $l += L $D "OK NOPOPIN menu$k no frame drew the column without the MANAGE MODS entry (0 of 40 visible frames did, 0 unreadable; entry in a drawn column: true)" }
     foreach ($k in $hiddenFirst) { $l += L $D "OK HIDDENFIRST menu$k the column was hidden (frame 2) on or before Overlay_0 was first drawn (frame 15)" }
     foreach ($ok in 'ENTRYUP3 x', 'ENTRYPOS menu3 x', 'ENTRYLOOK menu3 x', 'ENTRYUP4 x', 'ENTRYPOS menu4 x', 'ENTRYLOOK menu4 x') { $l += L $D "OK $ok" }
-    foreach ($ok in 'CFGCLOSE x', 'CFGDIM x', 'CFGDIMOPEN x', 'BLOCKEDGEAR x', 'BLOCKED x', 'CFGCLOSE2 x', 'CLOSEMAIN x', 'MENUBACK x', 'ENTRYUP2 x', 'ENTRYPOS menu2 x',
+    foreach ($ok in 'CFGCLOSE x', 'CFGDIM x', 'CFGDIMINERT x', 'CFGDIMDRAW polar-night x', 'CFGDIMDRAW nightmare x', 'BLOCKEDGEAR x', 'BLOCKED x', 'CFGCLOSE2 x', 'CLOSEMAIN x', 'MENUBACK x', 'ENTRYUP2 x', 'ENTRYPOS menu2 x',
             'ENTRYLOOK menu2 x', 'OPEN after the match x', 'SAME x', 'NOQUIT x', 'QUITPOINT x') {
         $l += L $D "OK $ok"
     }
@@ -346,7 +346,8 @@ Expect ($good + (U 'stack traceback:')) 'screen' 1 'screen: a traceback fails'
 Expect ($good + (L $D "FAIL SAME x")) 'screen' 1 'screen: a driver FAIL fails'
 Expect ($good | Where-Object { $_ -notmatch 'OK BLOCKED ' }) 'screen' 1 'screen: no BLOCKED fails'
 Expect ($good | Where-Object { $_ -notmatch 'OK BLOCKEDGEAR' }) 'screen' 1 'screen: no BLOCKEDGEAR fails'
-Expect ($good | Where-Object { $_ -notmatch 'OK CFGDIMOPEN' }) 'screen' 1 'screen: no dimmed-gear Configure fails'
+Expect ($good | Where-Object { $_ -notmatch 'OK CFGDIMINERT' }) 'screen' 1 'screen: no inert disabled CONFIGURE fails'
+foreach ($th in 'polar-night', 'nightmare') { Expect ($good | Where-Object { $_ -notmatch "OK CFGDIMDRAW $th" }) 'screen' 1 "screen: no disabled CONFIGURE drawing in $th fails" }
 Expect ($good | Where-Object { $_ -notmatch 'OK SAME' }) 'screen' 1 'screen: no SAME (DW-59) fails'
 # v2 story 18: SAVE PROBLEM REPORT
 foreach ($k in 'REPORTBTN', 'REPORTMSG', 'REPORTFILE', 'REPORTSECT', 'REPORTCRASH', 'REPORTCRASHPICK', 'REPORTPREV', 'REPORTPRIVACY', 'REPORTPROFILE', 'REPORTMASK', 'REPORTNAMES') {
