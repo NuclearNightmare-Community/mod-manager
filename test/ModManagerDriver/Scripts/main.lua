@@ -9,7 +9,7 @@
 --
 -- Scenarios (Scripts/scenario.txt, written by deploy.ps1):
 --   screen:   the entry; the main window's rows (ROW lines with the toggle, its box, the status icons, story 12's scope
---             icon and its tooltip; the gear, need, build and the RUNS ON line (CFGSCOPE) from each row's Configure window: gear=dim when it shows NO SETTINGS, lit when it lists
+--             icon and its tooltip; the gear, need, build and the RUNS ON line (CFGSCOPE) from each row's Configure window: gear=dim when the panel's CONFIGURE is disabled (no window), lit when it lists
 --             settings; GEARLOOK: the gear drawn that way, judged only when it doesn't hold keyboard focus); one DOWN
 --             right after the first open and a focus shot; story 11: the first toggle before any Configure (cold
 --             T_Restart): DOWN to Dep's checkbox (TGFIRSTFOCUS), ENTER, Dep off with the restart icon within 10 s
@@ -1485,7 +1485,8 @@ local function buildScreen()
                     -- ellipsis), only the settings in the body, MOD MANAGER's title hidden under it
                     local prefix = tostring(r.name):gsub("\u{2026}$", ""):upper()
                     if d and d.off then
-                        check(screenOf("configure") == nil, "CFGOFF %d %s has no settings: CONFIGURE disabled, no Configure", r.n, tostring(r.name))
+                        check(screenOf("configure") == nil and tostring(p.title):upper():sub(1, #prefix) == prefix,
+                            "CFGOFF %d %s has no settings: the panel shows it (%s), CONFIGURE disabled, no Configure", r.n, tostring(r.name), tostring(p.title))
                     else
                         check(d ~= nil and type(d.title) == "string" and d.title:upper():sub(1, #prefix) == prefix and #d.title <= 64 and d.gone and d.mainTitle == false,
                             "CFGDATA %d Configure titled %s (the row's %s), no detail lines %s, MOD MANAGER's title hidden %s", r.n, tostring(d and d.title), tostring(r.name),
@@ -1559,7 +1560,7 @@ local function buildScreen()
         for _, r in ipairs(R.rows or {}) do
             if r.name == "ModManagerFixture" then R.fixture = r.n end
             if isCore(r.name) then R.nucleus = r.n end
-            if r.name == BASE then R.base = r.n end -- core 0.41.0: the dimmed-CONFIGURE checks' mod (it declares no settings)
+            if r.name == BASE then R.base = r.n end -- core 0.41.0: the disabled-CONFIGURE checks' mod (it declares no settings)
             if r.name == "ModManagerPak" then R.pak = r.n end
         end
         check(R.fixture ~= nil and R.nucleus ~= nil and R.pak ~= nil, "TGROWS the fixture's, Nucleus's and the pak's rows found")
@@ -1820,8 +1821,8 @@ local function buildScreen()
         local row = R.base and readRow(R.base)
         check(row ~= nil and row.act == "CONFIGURE", "CFGDIM Mod Manager Base's main action is CONFIGURE (the panel's, disabled: no settings) (%s)", row and row.act or "?")
     end)
-    -- v2 story 27 (R10): CONFIGURE of Base (no settings) is a disabled button: per theme it keeps its border and draws the
-    -- same with the pointer on it (CFGDIMDRAW, shots mm-cfg-off-rest-<theme> and -hover-<theme>); a click and the keys
+    -- v2 story 27 (R10): CONFIGURE of Base (no settings) is a disabled button: per theme it keeps its border and its styling
+    -- is unchanged with the pointer on it (the shots show what is drawn) (CFGDIMDRAW, shots mm-cfg-off-rest-<theme> and -hover-<theme>); a click and the keys
     -- open nothing (CFGDIMINERT).
     do
         -- everything of the button that a hover or a theme could change: its states' brushes, its label's colour, its
@@ -1887,7 +1888,7 @@ local function buildScreen()
                 say("CFGOFF %s hover %s", theme, now)
                 local en, edge = cfgEnabled(), bordered(theme)
                 check(textOf(dpEl("dp.title")) == BASE and shownW(dpAct("dp.cfg")) and en == false and edge and rest ~= "unreadable" and now == rest,
-                    "CFGDIMDRAW %s Base's CONFIGURE: enabled %s, a border %s, the same at rest and hover %s", theme, tostring(en), tostring(edge), tostring(now == rest))
+                    "CFGDIMDRAW %s Base's CONFIGURE: enabled %s, a border %s, the same styling at rest and hover %s", theme, tostring(en), tostring(edge), tostring(now == rest))
             end)
             shot("mm-cfg-off-hover-" .. theme)
         end

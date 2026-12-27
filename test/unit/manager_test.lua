@@ -741,7 +741,7 @@ do -- story 17: a map mod's ...more follows its own description lines, not its c
         "story 20: the full-description box is core's one-button confirm: cancel = false, labelled CLOSE, no cancel callback")
 end
 
-do -- The panel's content and actions: CONFIGURE dimmed or not, TURN OFF / ON, locked, pak-fixed, UNINSTALL, NEEDS, SOURCE.
+do -- The panel's content and actions: CONFIGURE enabled or not, TURN OFF / ON, locked, pak-fixed, UNINSTALL, NEEDS, SOURCE.
     local U, m = new()
     local got = {}
     m.onToggle = function(k) got[#got + 1] = "toggle:" .. k end
