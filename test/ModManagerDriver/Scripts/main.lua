@@ -3194,13 +3194,23 @@ local function buildUpdate()
         -- the fixture's catalog says for it (another game, core >=0.1.0, never offered): 0.8.0 (PanelAhead), 0.9.0
         -- (PanelEven) show no "Not offered"; 1.0.0 (PanelHeld) is an update held back and the line says so
         local GAME = (readFile(ME .. "\\fixture\\index.json") or ""):match('"game_builds":%s*%[%s*{%s*"version":%s*"([^"]+)"') or "?"
-        local function panelCase(word, tag, heldVer)
-            local name = "Z Panel " .. word
+        -- a row below the fold has no geometry, so intoView would wheel up: these sit at the list's end, wheel down to them
+        local function downTo(name, tries)
             step("view " .. name, function()
                 local row = bwRowNamed(name)
                 if not check(row ~= nil, "POINT %s is listed", name) then return end
-                nested(function() intoView(row) end)
+                local rr, lr = absR(rowW(row)), absR(mainList())
+                if rr and lr and rr.t >= lr.t - 1 and rr.b <= lr.b + 1 then return end
+                if not lr or tries > 12 then check(false, "VIEW %s can't be scrolled into the list (%s in %s)", name, rs(rr), rs(lr)) return end
+                local x, y = center(lr)
+                local done = request(string.format("wheel %d %d %d", x, y, (rr and rr.t < lr.t) and 3 or -3))
+                nested(function() settle(1) downTo(name, tries + 1) end)
+                return done, 30, "wheel"
             end)
+        end
+        local function panelCase(word, tag, heldVer)
+            local name = "Z Panel " .. word
+            downTo(name, 1)
             hoverRow(name, function() return bwRowNamed(name) end)
             step("update: panel " .. word, function()
                 local need = (readFile("Panel" .. word .. "\\mod.json") or ""):match('">=([%d%.]+)"') or "?"
