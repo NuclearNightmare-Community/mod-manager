@@ -124,7 +124,7 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     whyBuild = "Not offered: made for %s (%s); this game is %s (%s). It doesn't allow running on another version.",
     whyUpdateBlock = "Update %s not offered: made for %s (%s); this game is %s (%s). The setting is Block.",
     whyUpdateDep = "Update %s not offered: a mod it needs can't be installed for this game.",
-    whyUpdateRevoked = "Update %s not offered: every version it could install here is revoked.",
+    whyUpdateRevoked = "Update %s not offered: it has been revoked.",
     whyUpdateBuild = "Update %s not offered: made for %s (%s); this game is %s (%s). It allows no other version." }
 for k, v in pairs(want) do eq(S.TABLES.en[k], v, "en." .. k) end
 for k, v in pairs(S.TABLES.en) do

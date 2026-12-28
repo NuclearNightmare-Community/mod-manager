@@ -2142,7 +2142,10 @@ do -- R10: an installed mod's panel reads the installed mod.json (version, game 
     held({ versions = { ver("1.0.0", "V8.3.8", RB, { deps = { { id = "x.gone", version = ">=1.0.0" } } }) } }, "dep",
         "Update 1.0.0 not offered: a mod it needs can't be installed for this game.", "held back (dep)")
     held({ versions = { ver("1.0.0", "V8.3.8", RB) }, revoked = { revoked = { { id = "x.mine", version = "1.0.0", sha256 = string.rep("f", 64), reason = "bad", action = "disable" } } } },
-        "revoked", "Update 1.0.0 not offered: every version it could install here is revoked.", "held back (revoked)")
+        "revoked", "Update 1.0.0 not offered: it has been revoked.", "held back (revoked)")
+    -- an older listed version with another reason: the line gives the named version's own
+    held({ versions = { ver("1.0.0", "V8.3.6", OB), ver("0.8.0", "V8.3.8", RB, { deps = { { id = "x.gone", version = ">=1.0.0" } } }) } }, "dep",
+        "Update 1.0.0 not offered: made for V8.3.6 (27253792); this game is V8.3.8 (27286658). It allows no other version.", "held back (older version's reason differs)")
     -- no game version and no needs in mod.json: never the catalog's
     l, U = panel{ deps = {}, versions = { ver("1.0.0", "V8.3.9", RB) } }
     ok(l.ver:find("For game", 1, true) == nil and l.ver:find("^0%.9%.0 ") ~= nil, "no game version in mod.json: no For game part", l.ver)

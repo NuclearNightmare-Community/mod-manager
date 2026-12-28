@@ -1155,6 +1155,7 @@ function Manager:panelLines(it)
     -- game update V8.3.6 story 4: why DETAILS on a row with nothing to install has nothing to install. An installed mod
     -- only gets the line for a newer catalog version being held back, worded about that update.
     local why = it.cat and not it.cat.offered and it.cat.why
+    if why and it.inv then why = it.cat.newestWhy end
     if why and not l.lock and (why == "block" or why == "dep" or why == "revoked" or why == "build") then
         local c = it.cat
         local function g(v) return Catalog.clean(v or "-", Catalog.MAX_FIELD) end
