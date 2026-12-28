@@ -368,14 +368,14 @@ try {
             $wmn = $wmv -replace '\d+$', ([string]([int]($wmv -replace '^.*\.', '') + 1))
             Eq ([IO.File]::ReadAllText((Join-Path $fx 'whistle-old.txt')).Trim()) $wmv 'deploy -Scenario update: whistle-old.txt names the installed WhistleMute'
             $wpv = (Get-Content (Join-Path $wsMods 'waypoints\mod.json') -Raw | ConvertFrom-Json).version
-            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.34.1.zip,unv-allow-0.1.0.zip,waypoints-$wpv.zip,whistle-mute-$wmv.zip,whistle-mute-$wmn.zip") 'deploy -Scenario update: the release zips (v2 story 9: Waypoints too; v2 story 13: WhistleMute one patch newer)'
+            Eq (Names (Join-Path $fx 'site')) ("hud-clock-0.3.0.zip,hud-clock-0.3.1.zip,nucleus-0.34.1.zip,panel-ahead-0.8.0.zip,panel-even-0.9.0.zip,panel-held-1.0.0.zip,unv-allow-0.1.0.zip,waypoints-$wpv.zip,whistle-mute-$wmv.zip,whistle-mute-$wmn.zip") 'deploy -Scenario update: the release zips (v2 story 9: Waypoints too; v2 story 13: WhistleMute one patch newer)'
             Ok (-not (Test-Path (Join-Path $mods 'Waypoints'))) 'deploy -Scenario update: Waypoints only in the catalog, not installed'
             $ua = @((Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json).packages | Where-Object { $_.id -eq 'nuclearnightmare-community.unv-allow' })
             Ok ($ua.Count -eq 1 -and $ua[0].versions[0].game.unverified -eq 'allow' -and $ua[0].versions[0].game.build -eq '27253792') 'deploy -Scenario update: Unverified Allow is in the index for another build with game.unverified allow'
             # the fixture follows the copy under test (-GameCopy), not HUD Clock's mod.json: game_builds, every package, the installed mod.json
             $ixg = Get-Content (Join-Path $fx 'index.json') -Raw | ConvertFrom-Json
             Ok (@($ixg.game_builds).Count -eq 1 -and $ixg.game_builds[0].version -eq 'V8.3.8' -and $ixg.game_builds[0].build -eq '27470737') 'deploy -Scenario update -GameCopy: game_builds names the copy under test'
-            $others = @($ixg.packages | Where-Object { $_.id -ne 'nuclearnightmare-community.unv-allow' } | ForEach-Object { $_.versions } | Where-Object { $_.game.build -ne '27470737' -or $_.game.version -ne 'V8.3.8' })
+            $others = @($ixg.packages | Where-Object { $_.id -ne 'nuclearnightmare-community.unv-allow' -and $_.id -notlike '*.panel-*' } | ForEach-Object { $_.versions } | Where-Object { $_.game.build -ne '27470737' -or $_.game.version -ne 'V8.3.8' })
             Ok ($others.Count -eq 0) 'deploy -Scenario update -GameCopy: every other package version is made for the copy''s game'
             $hcj = Get-Content (Join-Path $mods 'HudClock\mod.json') -Raw | ConvertFrom-Json
             Ok ($hcj.game.version -eq 'V8.3.8' -and $hcj.game.build -eq '27470737' -and $hcj.game.unverified -eq (Get-Content (Join-Path $wsMods 'hud-clock\mod.json') -Raw | ConvertFrom-Json).game.unverified) 'deploy -Scenario update -GameCopy: the installed HudClock mod.json names the copy''s game (the rest of game kept)'
@@ -396,9 +396,16 @@ try {
             $orphJson = Join-Path $mods 'ModManagerOrphan\mod.json'
             $itLines = if (Test-Path $it) { @(Get-Content $it) } else { @() }
             Ok ((Test-Path $orphJson) -and $itLines.Count -eq 2 -and $itLines[0] -eq "nucleus-installed`t1" -and $itLines[1] -eq ("ModManagerOrphan`t" + (Get-FileHash $orphJson -Algorithm SHA256).Hash.ToLowerInvariant() + "`tNuclearNightmare\Binaries\Win64\ue4ss\Mods\ModManagerOrphan\mod.json")) 'deploy -Scenario update: ModManagerOrphan recorded in installed.txt' ($itLines -join '|')
+            # v2 story 28: the panel cases: installed 0.9.0 for the copy's game; the catalog's one version for another build
+            $pn = foreach ($c in @(@('Ahead', '0.8.0'), @('Even', '0.9.0'), @('Held', '1.0.0'))) {
+                $j = Get-Content (Join-Path $mods "Panel$($c[0])\mod.json") -Raw | ConvertFrom-Json
+                $p = @($ixg.packages | Where-Object id -eq "nuclearnightmare-community.panel-$($c[0].ToLowerInvariant())")[0]
+                $j.version -eq '0.9.0' -and $j.game.build -eq '27470737' -and $j.dependsOn[0].version -eq '>=0.34.0' -and $p.versions[0].version -eq $c[1] -and $p.versions[0].game.build -ne '27470737' -and -not $p.versions[0].game.unverified -and $p.versions[0].dependsOn[0].version -eq '>=0.1.0' -and (Txt) -match "Panel$($c[0]) : 1`r`n"
+            }
+            Ok (@($pn).Count -eq 3 -and $pn -notcontains $false) 'deploy -Scenario update: the panel cases (installed values differ from the catalog''s)'
             # v2 story 9: -Scenario layout deploys the same (the update fixture), with its own scenario.txt
             Remove-Item (Join-Path $mods 'HudClock'), (Join-Path $mods 'WhistleMute') -Recurse -Force
-            [IO.File]::WriteAllText($modsTxt, ((Txt) -replace "(HudClock|WhistleMute) : [01]`r`n", ''))
+            [IO.File]::WriteAllText($modsTxt, ((Txt) -replace "(HudClock|WhistleMute|PanelAhead|PanelEven|PanelHeld) : [01]`r`n", ''))
             $d = Deploy @('-Test', '-Scenario', 'layout')
             Ok ($d.Code -eq 1 -and $d.Out -match 'the layout scenario runs only in the VM') 'deploy -Scenario layout without -Staged: refused' $d.Out
             $d = Deploy @('-Test', '-Scenario', 'layout', '-Staged')

@@ -1562,8 +1562,8 @@ do -- Online: the startup refresh, polled every 250 ms from the game thread, the
     eq(stateOf(U, 1), "Update 0.2.0 → 0.4.0", "state text: update")
     -- the details panel follows the focused row
     eq(U.byId["dp.title"].text, "Mod Manager", "the panel: the title")
-    eq(U.byId["dp.n1.v"].text, "Nucleus 0.21.0 or later · you have 0.12.1", "the panel: the need in words, against the installed Nucleus")
-    eq(U.byId["dp.n1.i"].image.icon, "warning", "the panel: not met")
+    eq(U.byId["dp.n1.v"].text, "Nucleus 0.12.0 or later · you have 0.12.1", "the panel: the installed mod.json's need (R10), not the update's")
+    eq(U.byId["dp.n1.i"].image.icon, "checkbox-on", "the panel: met")
     ok(U.byId["dp.ver"].text:find("^0%.2%.0 · "), "the panel: the installed version", U.byId["dp.ver"].text)
     -- REFRESH: a second job, a second done
     U.click("refresh") tick()

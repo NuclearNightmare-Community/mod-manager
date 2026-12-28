@@ -36,11 +36,15 @@
   -WhistleUpdate (Mod Manager v2 story 13's update scenario) also offers WhistleMute one patch above its own version
   (site/whistle-mute-<v + 1>.zip; the installed copy stays at its own version, and the deploy leaves it off), and
   writes whistle-old.txt (the installed version) for the driver.
+  -PanelCases (Mod Manager v2 story 28, the update scenario) adds three installed packages whose mod.json (0.9.0, the
+  fixture's game, core >=<core's major.minor>.0) differs from their one catalog version, made for another game build
+  without unverified use and needing core >=0.1.0: PanelAhead (catalog 0.8.0), PanelEven (0.9.0) and PanelHeld (1.0.0,
+  an update that is held back).
   The keys are made with minisign -G -W in a temporary folder and deleted with their secret halves once signed; nothing
   of this is ever committed or packaged (the deploy writes it into the VM run's stage only). Zips are built like
   tools/release/release.ps1's (sorted entries, Deflate, release layout). Returns @{ Core; Files } (the new core
   version, and the installer-layout files of the installed fixtures: HudClock 0.3.0 and WhistleMute 0.2.1, as
-  relative path -> bytes, for the deploy to put in the copy).
+  relative path -> bytes, for the deploy to put in the copy; with -PanelCases, the three panel mods' mod.json too).
 #>
 Add-Type -AssemblyName System.IO.Compression
 
@@ -132,7 +136,7 @@ function Get-UpdateFixtureLuaMod([string] $Repo, [string] $Version, $Game = $nul
 
 function New-UpdateFixture {
     param([Parameter(Mandatory)] [string] $Workspace, [Parameter(Mandatory)] [string] $Out, [Parameter(Mandatory)] [string] $CoreName, [string] $Minisign,
-        [switch] $Icons, [switch] $WhistleUpdate, [switch] $UnverifiedAllow, [string] $GameCopy)
+        [switch] $Icons, [switch] $WhistleUpdate, [switch] $UnverifiedAllow, [switch] $PanelCases, [string] $GameCopy)
     $ErrorActionPreference = 'Stop'
     if (-not $Minisign) {
         $cmd = Get-Command minisign -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -207,6 +211,27 @@ function New-UpdateFixture {
         $zips['unv-allow|0.1.0'] = @{ Mod = @{ Manifest = ($uaJson | ConvertFrom-Json); Name = 'UnvAllow'; IndexUnverified = 'allow' }; Bytes = (New-UpdateFixtureZip $uaFiles) }
     }
 
+    # v2 story 28: the details panel's installed values against a catalog version made for another build (never offered)
+    $panelFiles = [ordered]@{}
+    if ($PanelCases) {
+        $other = @(@('V8.3.5', '27253792'), @('V8.3.4', '27195472')) | Where-Object { $_[1] -ne [string]$game.build } | Select-Object -First 1
+        if (-not $other) { throw "-PanelCases needs a build that differs from the fixture's ($($game.build))" }
+        $coreMinor = ($cv -replace '\.\d+$', '') + '.0'
+        foreach ($c in @(@('Ahead', '0.8.0'), @('Even', '0.9.0'), @('Held', '1.0.0'))) {
+            $word, $catVersion = $c
+            $folder = "Panel$word"
+            $id = "nuclearnightmare-community.panel-$($word.ToLowerInvariant())"
+            $make = {
+                param([string] $Version, [string] $GameVersion, [string] $Build, [string] $Need)
+                '{ "id": "' + $id + '", "name": "' + $folder + '", "displayName": "Z Panel ' + $word + '", "description": "A fixture mod for the details panel (Mod Manager update scenario).", "categories": ["tools"], "version": "' + $Version + '", "scope": "client", "game": { "version": "' + $GameVersion + '", "build": "' + $Build + '" }, "ue4ss": "' + $hc1.Manifest.ue4ss + '", "dependsOn": [{ "id": "nuclearnightmare-community.' + $CoreName.ToLowerInvariant() + '", "version": ">=' + $Need + '" }], "license": "MIT" }'
+            }
+            $panelFiles["Mods/$folder/mod.json"] = $utf8.GetBytes((& $make '0.9.0' $game.version $game.build $coreMinor))
+            $catJson = & $make $catVersion $other[0] $other[1] '0.1.0'
+            $catFiles = [ordered]@{ "Mods/$folder/mod.json" = $utf8.GetBytes($catJson) }
+            $zips["panel-$($word.ToLowerInvariant())|$catVersion"] = @{ Mod = @{ Manifest = ($catJson | ConvertFrom-Json); Name = $folder; OtherGame = $true }; Bytes = (New-UpdateFixtureZip $catFiles) }
+        }
+    }
+
     # ---- the index, the map
     $map = [ordered]@{}
     $bases = 'https://nuclearnightmare-community.github.io/catalog/', 'https://github.com/NuclearNightmare-Community/catalog/releases/download/catalog/'
@@ -238,7 +263,7 @@ function New-UpdateFixture {
         $url = "https://github.com/$repo/releases/download/v$v/$file"
         $map[$url] = @{ status = 200; file = "site/$file" }
         $deps = @(@($m.dependsOn) | Where-Object { $_ } | ForEach-Object { [ordered]@{ id = "$($_.id)".ToLowerInvariant(); version = $_.version } })
-        $ver = [ordered]@{ version = $v; scope = $m.scope; game = [ordered]@{ version = $(if ($z.Mod.IndexUnverified) { $m.game.version } else { $game.version }); build = $(if ($z.Mod.IndexUnverified) { $m.game.build } else { $game.build }) }; ue4ss = $m.ue4ss
+        $ver = [ordered]@{ version = $v; scope = $m.scope; game = [ordered]@{ version = $(if ($z.Mod.IndexUnverified -or $z.Mod.OtherGame) { $m.game.version } else { $game.version }); build = $(if ($z.Mod.IndexUnverified -or $z.Mod.OtherGame) { $m.game.build } else { $game.build }) }; ue4ss = $m.ue4ss
             dependsOn = $deps; url = $url; sha256 = (Get-UpdateFixtureSha $z.Bytes); size = $z.Bytes.Length; published = $now; installable_after = $now
             changelog_url = "https://github.com/$repo/releases/tag/v$v"; attestation = $null }
         if ($z.Mod.IndexUnverified) { $ver.game.unverified = $z.Mod.IndexUnverified }
@@ -296,6 +321,6 @@ function New-UpdateFixture {
     [IO.File]::WriteAllText((Join-Path $Out 'whistle-old.txt'), "$($wm.Manifest.version)`r`n", $utf8)
     if ($unvGame) { [IO.File]::WriteAllText((Join-Path $Out 'unv-allow.txt'), "$($unvGame[0])`r`n", $utf8) }
     $installed = [ordered]@{}
-    foreach ($src in $hc0.Files, $wm.Files) { foreach ($k in $src.Keys) { $installed[$k] = $src[$k] } }
+    foreach ($src in $hc0.Files, $wm.Files, $panelFiles) { foreach ($k in $src.Keys) { $installed[$k] = $src[$k] } }
     @{ Core = $coreNew; Files = $installed; HudClockSha = $hcSha }
 }

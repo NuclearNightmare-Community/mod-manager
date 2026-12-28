@@ -79,7 +79,8 @@
   the whole log has no crash or driver FAIL, one RELAUNCH line (same command line, userdir), "RUN finished", the
   "[run.ps1] FIXTURE server" line, no ERROR line anywhere. Session 1: core's test main.dll read catalog-test.json,
   CATALOG done ok from the network (the fixture server), "REVOKED nuclearnightmare-community.hud-clock v=0.3.0
-  action=disable fix=0.3.1", "NOTICE shown n=1" then "NOTICE removed", "REVIEW open n=1", v2 story 13's UPDATE ALL:
+  action=disable fix=0.3.1", "NOTICE shown n=1" then "NOTICE removed", "REVIEW open n=1", v2 story 28's panel checks
+  (UPAHEAD, UPEVEN, UPHELD), v2 story 13's UPDATE ALL:
   "UPDATEALL n=2 skipped=nuclearnightmare-community.whistle-mute" (the off one), one "UPDATE ask all n=2" naming HUD
   Clock 0.3.1 and core (never WhistleMute), one "UPDATE stage job=<n>" and one "UPDATE done outcome=ok ... owners=2", no
   UNINSTALL, core's stage job
@@ -673,6 +674,7 @@ if ($Scenario -eq 'update') {
         "#2|\[$K\] native: catalog: stage job \d+ started " # story 4: UPDATE ALL stages one job, the unverified install a second
         "\[$K\] native: catalog: stage job \d+ done: ok: "
         "\[$D\] OK UPNOTICE ", "\[$D\] OK UPREVIEWBTN ", "\[$D\] OK UPRVNAME ", "\[$D\] OK UPRVBUTTONS ", "\[$D\] OK UPLINE "
+        "\[$D\] OK UPAHEAD ", "\[$D\] OK UPEVEN ", "\[$D\] OK UPHELD " # v2 story 28: the panel reads the installed mod.json
         "\[$D\] OK UPALLBTN ", "\[$D\] OK UPWMOFF ", "\[$D\] OK UPFLAGS ", "\[$D\] OK UPALLTITLE ", "\[$D\] OK UPALLALSO ", "\[$D\] OK UPOK "
         "\[$D\] OK UPDONEALL ", "\[$D\] OK UPREMOVED ", "\[$D\] OK UPNONOTICE ", "\[$D\] OK UPPENDING ", "\[$D\] OK UPWAIT ", "\[$D\] OK UPRESTART "
         # game update V8.3.6 story 4: BROWSE offers Unverified Allow (made for another build, game.unverified allow)

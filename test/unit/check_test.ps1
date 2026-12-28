@@ -631,7 +631,7 @@ function UpdateSession([int] $n) {
         $l += L $M "UPDATE done outcome=ok txn=$TX owners=2 ops=65"
         $l += L $M 'APPLY start ok'
         $l += L $M 'NOTICE removed'
-        foreach ($k in 'UPNOTICE', 'UPREVIEWBTN', 'UPRVNAME', 'UPRVBUTTONS', 'UPLINE', 'UPALLBTN', 'UPWMOFF', 'UPFLAGS', 'UPALLTITLE', 'UPALLALSO', 'UPOK', 'UPDONEALL', 'UPREMOVED', 'UPNONOTICE', 'UPPENDING', 'UPWAIT', 'UPRESTART', 'UNVROW', 'UNVSTATE', 'UNVBUTTON', 'UNVTITLE', 'UNVNOTE', 'UNVOK', 'UNVDONE', 'UNVNOBUTTON') { $l += L $D "OK $k x" }
+        foreach ($k in 'UPNOTICE', 'UPREVIEWBTN', 'UPRVNAME', 'UPRVBUTTONS', 'UPAHEAD', 'UPEVEN', 'UPHELD', 'UPLINE', 'UPALLBTN', 'UPWMOFF', 'UPFLAGS', 'UPALLTITLE', 'UPALLALSO', 'UPOK', 'UPDONEALL', 'UPREMOVED', 'UPNONOTICE', 'UPPENDING', 'UPWAIT', 'UPRESTART', 'UNVROW', 'UNVSTATE', 'UNVBUTTON', 'UNVTITLE', 'UNVNOTE', 'UNVOK', 'UNVDONE', 'UNVNOBUTTON') { $l += L $D "OK $k x" }
         # game update V8.3.6 story 4: Unverified Allow installed from BROWSE
         $l += L $M 'INSTALL ask nuclearnightmare-community.unv-allow set=nuclearnightmare-community.unv-allow@0.1.0'
         $l += L $M "INSTALL done outcome=ok txn=$TX owners=1 ops=4"
@@ -670,6 +670,7 @@ Expect (UpdateLog -p2 ($u2 | Where-Object { $_ -notmatch 'mod-manager-orphan' })
 Expect (UpdateLog -p2 ($u2 -replace 'UNINSTALL done outcome=ok txn=(\w+) files=1 ', 'UNINSTALL done outcome=not-in-catalog txn=$1 files=1 ')) 'update' 1 'update: the orphan refused as not-in-catalog fails' 'session 2: ' 'vm'
 Expect (UpdateLog -p2 ($u2 | Where-Object { $_ -notmatch 'APPLY start ok' })) 'update' 1 'update: no helper started in session 2 fails' 'session 2: ' 'vm'
 Expect (UpdateLog -tl $itail) 'update' 1 'update: no fixture server fails' 'FIXTURE server' 'vm'
+Expect (UpdateLog -p1 ($u1 | Where-Object { $_ -notmatch 'OK UPHELD' })) 'update' 1 'update: no held-back panel check fails' 'session 1: .*OK UPHELD ' 'vm'
 Expect (UpdateLog -p1 ($u1 | Where-Object { $_ -notmatch 'NOTICE shown' })) 'update' 1 'update: no title notice fails' 'session 1: ' 'vm'
 Expect (UpdateLog -p1 ($u1 -replace "skipped=$WMID", 'skipped=-')) 'update' 1 'update: UPDATE ALL not skipping the off mod fails' 'UPDATEALL' 'vm'
 Expect (UpdateLog -p1 ($u1 -replace "set=$NUID@0\.27\.1,", 'set=')) 'update' 1 'update: no Nucleus in UPDATE ALL fails' 'session 1: ' 'vm'

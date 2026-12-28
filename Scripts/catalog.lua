@@ -425,6 +425,12 @@ function Catalog.model(index, revoked, installedRows, coreVersion, build, opts)
             elseif live or allow then row.why = "dep"
             elseif anyRevoked then row.why = "revoked"
             else row.why = "build" end
+            -- the newest listed version's own reason (the panel of an installed mod names that version)
+            local n = row.versions[1]
+            if n.revoked then row.newestWhy = "revoked"
+            elseif build == nil or (n.build ~= build and not n.unverified) then row.newestWhy = "build"
+            elseif n.build ~= build and policy() == "block" then row.newestWhy = "block"
+            else row.newestWhy = "dep" end
         end
         row.shown = o or row.versions[1]
         local v = row.shown

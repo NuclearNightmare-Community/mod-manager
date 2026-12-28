@@ -133,6 +133,11 @@ S.TABLES = {
         whyDep = "Not offered: a mod it needs can't be installed for this game.",
         whyRevoked = "Not offered: every version it could install here is revoked.",
         whyBuild = "Not offered: made for %s (%s); this game is %s (%s). It doesn't allow running on another version.",
+        -- the same for an installed mod's newer version that is held back (the update's version first)
+        whyUpdateBlock = "Update %s not offered: made for %s (%s); this game is %s (%s). The setting is Block.",
+        whyUpdateDep = "Update %s not offered: a mod it needs can't be installed for this game.",
+        whyUpdateRevoked = "Update %s not offered: it has been revoked.",
+        whyUpdateBuild = "Update %s not offered: made for %s (%s); this game is %s (%s). It allows no other version.",
         alsoNew = "%s %s (new)",
         alsoUpdate = "%s %s (update from %s)",
         alsoMore = "And %d more",
