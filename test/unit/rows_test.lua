@@ -321,7 +321,7 @@ do -- A need in words, never the raw need string.
     eq(nt("x", ">=1.0.0", "1.0.0", { fmt = function(k) return k end }), "needHave", "a formatter")
 end
 
-do -- An item's needs: the catalog version's, else the installed mod.json's, against the installed rows (off, missing).
+do -- An installed item's needs: its mod.json's, against the installed rows (off, missing).
     local list = { inv("Nucleus", { id = "nuclearnightmare-community.nucleus", name = "Nucleus (Mod Core)", version = "0.34.0", state = "locked" }),
         inv("Off", { id = "x.off", version = "1.0.0", state = "off" }), inv("Mine", { id = "x.mine", version = "1.0.0" }) }
     list[1].floor = "0.1.0"
@@ -348,5 +348,22 @@ do -- An installed need without a version (on and off), and core's compat floor 
     eq(n[2].text, "NoVer 1.0.0 or later · you have -", "installed without a version: YOU HAVE -, not NOT INSTALLED")
     eq(n[3].text, "NoVerOff · turned off", "installed without a version and off: TURNED OFF"); eq(n[3].met, false, "off: not met")
 end
+do -- R10: an installed item never takes the catalog's needs; not installed takes them; a missing need borrows the name.
+    local list = { inv("Nucleus", { id = "nuclearnightmare-community.nucleus", name = "Nucleus (Mod Core)", version = "0.57.0", state = "locked" }),
+        inv("Mine", { id = "x.mine", version = "0.9.0" }), inv("Bare", { id = "x.bare", version = "0.9.0" }) }
+    list[2].deps = { { id = "nuclearnightmare-community.nucleus", need = ">=0.57.0" }, { id = "x.gone", need = ">=1.0.0" } }
+    local dd = { inv = list, cat = {}, rev = {} }
+    local cat = { deps = { { id = "nuclearnightmare-community.nucleus", need = ">=0.53.0" }, { id = "x.gone", need = ">=9.0.0", name = "Gone Mod" },
+        { id = "x.extra", need = ">=1.0.0", name = "Extra" } } }
+    local n = Rows.needs({ inv = list[2], cat = cat }, dd)
+    eq(#n, 2, "installed: only the mod.json's needs")
+    eq(n[1].text, "Nucleus (Mod Core) 0.57.0 or later \u{B7} you have 0.57.0", "installed: the mod.json's version need")
+    eq(n[2].text, "Gone Mod 1.0.0 or later \u{B7} not installed", "installed: the missing need's name from the catalog, its version from mod.json")
+    eq(#Rows.needs({ inv = list[3], cat = cat }, dd), 0, "installed with no needs: never the catalog's")
+    local m = Rows.needs({ cat = cat }, dd)
+    eq(#m, 3, "not installed: the catalog's needs")
+    eq(m[1].text, "Nucleus (Mod Core) 0.53.0 or later \u{B7} you have 0.57.0", "not installed: the catalog's version need")
+end
+
 io.stdout:write(("rows_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -72,6 +72,9 @@ local function standard(o)
         inv("HudClock", { id = "x.hud-clock", name = "HUD Clock", version = "0.2.0", state = "off", settings = true, scope = "client" }),
         inv("ModManagerPak", { pakOnly = true, paks = { "ModManagerPak_P.pak" } }),
     }
+    -- what inventory.lua reads from their mod.json
+    invRows[1].gameVersion, invRows[2].gameVersion = "V8.2.3", "V8.2.3"
+    invRows[2].deps = { { id = "nuclearnightmare-community.nucleus", need = ">=0.1.0" } }
     local pkgs = {
         pkg("nucleus", { fullId = "nuclearnightmare-community.nucleus", folder = "Nucleus", displayName = "Nucleus", version = "0.2.0", categories = { "library" }, repo = "NuclearNightmare-Community/nucleus" }),
         pkg("hud-clock", { folder = "HudClock", displayName = "HUD Clock", version = "0.2.0", categories = { "ui", "qol" }, scope = "client",
@@ -2074,6 +2077,90 @@ do -- v2 story 25 (R10): a search or filter that hides every row shows NO MODS M
         U4.typeText("q", "qzqzqz")
         ok(not U4.byId.nomatch.visible and U4.byId["dp.none"].visible, "R10 total 0 (" .. state .. "): the same with a search")
     end
+end
+
+do -- R10: an installed mod's panel reads the installed mod.json (version, game version, needs); "Not offered" only for a
+    -- newer catalog version held back, worded about that update; BROWSE's not-installed items as before.
+    local RB, OB = "27286658", "27253792" -- the running build, another one
+    local NUC = "nuclearnightmare-community.nucleus"
+    local function ver(v, gv, build, o)
+        o = o or {}
+        return { version = v, game = { version = gv, build = build, unverified = o.unverified }, scope = "client",
+            dependsOn = o.deps or { { id = NUC, version = ">=0.53.0" } }, sha256 = string.rep("f", 64) }
+    end
+    local function panel(o)
+        local rows = { inv("Nucleus", { id = NUC, name = "Nucleus (Mod Core)", version = "0.57.0", state = "locked" }),
+            inv("Mine", { id = "x.mine", name = "Mine", version = o.have or "0.9.0", deps = o.deps or { { id = NUC, need = ">=0.57.0" } } }) }
+        rows[2].gameVersion = o.gv
+        local pk = { pkg("mine", { folder = "Mine", displayName = "Mine", versions = o.versions }) }
+        local cat = Catalog.model({ packages = pk }, o.revoked, rows, "0.57.0", o.build or RB, { policy = o.policy })
+        for _, r in ipairs(cat) do r.runVersion, r.runBuild = "V8.3.8", o.build or RB end
+        local d = data(rows, pk)
+        d.cat, d.rev = cat, cat
+        local U, m = new()
+        m:open(d, "en", SIZE)
+        local it, n
+        for i, x in ipairs(m.shown) do if x.name == "Mine" then it, n = x, i end end
+        assert(it and it.cat, "no joined item Mine")
+        m:focus(U.byId["m" .. n].handle)
+        return m:panelLines(it), U, it
+    end
+    local function installed(l, U, what, have)
+        ok(l.ver:find("^" .. (have or "0%.9%.0") .. " \u{B7} For game V8%.3%.8 \u{B7} ") ~= nil, what .. ": the installed version and game version", l.ver)
+        eq(U.byId["dp.n1.v"].text, "Nucleus (Mod Core) 0.57.0 or later \u{B7} you have 0.57.0", what .. ": the installed need")
+        ok(not U.byId["dp.n2"].visible, what .. ": one need")
+    end
+    -- newer than the catalog, not offered
+    local l, U, it = panel{ gv = "V8.3.8", versions = { ver("0.8.0", "V8.3.6", OB) } }
+    ok(it.cat.offered == nil and it.cat.why == "build", "newer: the catalog's release is not offered", it.cat.why)
+    installed(l, U, "newer than the catalog")
+    ok(l.lock == nil and not U.byId["dp.lock"].visible, "newer than the catalog: no Not offered line", l.lock)
+    -- equal, not offered
+    l, U, it = panel{ gv = "V8.3.8", versions = { ver("0.9.0", "V8.3.6", OB) } }
+    ok(it.cat.offered == nil, "equal: not offered")
+    installed(l, U, "equal to the catalog")
+    ok(l.lock == nil and not U.byId["dp.lock"].visible, "equal to the catalog: no Not offered line", l.lock)
+    -- older, update offered
+    l, U, it = panel{ gv = "V8.3.8", versions = { ver("1.0.0", "V8.3.9", RB) } }
+    ok(it.cat.offered and it.cat.state == "update", "older: an update is offered")
+    installed(l, U, "update offered")
+    ok(l.lock == nil, "update offered: no line", l.lock)
+    eq(U.byId["dp.inst"].label, "UPDATE", "update offered: UPDATE as before")
+    -- older, held back: build, block, dep, revoked
+    local function held(o, why, want, what)
+        o.gv = "V8.3.8"
+        local hl, hu, hit = panel(o)
+        ok(hit.cat.offered == nil and hit.cat.why == why, what .. ": why " .. why, hit.cat.why)
+        installed(hl, hu, what)
+        eq(hl.lock, want, what .. ": the line is about the update")
+        ok(hu.byId["dp.lock"].visible, what .. ": the line is shown")
+    end
+    held({ versions = { ver("1.0.0", "V8.3.6", OB), ver("0.9.0", "V8.3.5", OB) } }, "build",
+        "Update 1.0.0 not offered: made for V8.3.6 (27253792); this game is V8.3.8 (27286658). It allows no other version.", "held back (build)")
+    held({ policy = "block", versions = { ver("1.0.0", "V8.3.6", OB, { unverified = "allow" }) } }, "block",
+        "Update 1.0.0 not offered: made for V8.3.6 (27253792); this game is V8.3.8 (27286658). The setting is Block.", "held back (block)")
+    held({ versions = { ver("1.0.0", "V8.3.8", RB, { deps = { { id = "x.gone", version = ">=1.0.0" } } }) } }, "dep",
+        "Update 1.0.0 not offered: a mod it needs can't be installed for this game.", "held back (dep)")
+    held({ versions = { ver("1.0.0", "V8.3.8", RB) }, revoked = { revoked = { { id = "x.mine", version = "1.0.0", sha256 = string.rep("f", 64), reason = "bad", action = "disable" } } } },
+        "revoked", "Update 1.0.0 not offered: every version it could install here is revoked.", "held back (revoked)")
+    -- no game version and no needs in mod.json: never the catalog's
+    l, U = panel{ deps = {}, versions = { ver("1.0.0", "V8.3.9", RB) } }
+    ok(l.ver:find("For game", 1, true) == nil and l.ver:find("^0%.9%.0 ") ~= nil, "no game version in mod.json: no For game part", l.ver)
+    ok(U.byId["dp.nh"].visible and U.byId["dp.nh.v"].text == "Nothing else" and not U.byId["dp.n1"].visible, "no needs in mod.json: Nothing else")
+    -- not installed: the catalog's values and the line as before
+    local pk = { pkg("mine", { folder = "Mine", displayName = "Mine", versions = { ver("0.8.0", "V8.3.6", OB) } }) }
+    local cat = Catalog.model({ packages = pk }, nil, {}, "0.57.0", RB)
+    for _, r in ipairs(cat) do r.runVersion, r.runBuild = "V8.3.8", RB end
+    local d = data({}, pk)
+    d.cat, d.rev = cat, cat
+    local U2, m2 = new()
+    m2:open(d, "en", SIZE)
+    m2:switchTab("browse")
+    U2.pick("f.for", 3)
+    local lb = m2:panelLines(assert(m2:itemOf("c:x.mine"), "no item c:x.mine"))
+    ok(lb.ver:find("^0%.8%.0 \u{B7} For game V8%.3%.6 \u{B7} ") ~= nil, "not installed: the catalog's version and game version", lb.ver)
+    ok(lb.needs[1] and lb.needs[1].text:find("0.53.0 or later", 1, true) ~= nil, "not installed: the catalog's needs", lb.needs[1] and lb.needs[1].text)
+    eq(lb.lock, "Not offered: made for V8.3.6 (27253792); this game is V8.3.8 (27286658). It doesn't allow running on another version.", "not installed: the Not offered line as before")
 end
 
 io.stdout:write(("manager_test: %d passed, %d failed\n"):format(passed, failed))

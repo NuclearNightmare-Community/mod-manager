@@ -91,6 +91,7 @@ $paksDir  = Join-Path $inst 'NuclearNightmare\Content\Paks'
 $coreData = Join-Path $ue4ss "${CoreName}Data"   # core's data folder (staged changes: staged\)
 $installTarget = 'HudClock' # Mod Manager v2 story 5: the install scenario's mod (the live catalog's HUD Clock)
 $updateMods = @('HudClock', 'WhistleMute') # Mod Manager v2 story 6: the update scenario's installed fixtures
+$panelMods = @('PanelAhead', 'PanelEven', 'PanelHeld') # Mod Manager v2 story 28: the update scenario's details panel cases
 $orphanMod = "${name}Orphan" # Mod Manager v2 story 19: the update scenario's mod that no catalog lists, recorded in installed.txt
 $layoutTarget = 'Waypoints' # Mod Manager v2 story 9: the layout scenario installs it from the fixture catalog
 $pauseMods = @('HudClock', 'WhistleMute', 'Waypoints') # Mod Manager v2 story 11: the pause scenario's mods (all on)
@@ -117,7 +118,7 @@ $usesUpdateFixture = $Test -and $Scenario -in 'update', 'layout', 'icons'
 if ($usesUpdateFixture) {
     if (-not $Staged) { Stop-Deploy "the $Scenario scenario runs only in the VM (run.ps1 -Scenario $Scenario), which deploys into its stage with -Staged." }
     $mine += $updateMods
-    if ($Scenario -eq 'update') { $mine += $orphanMod }
+    if ($Scenario -eq 'update') { $mine += @($orphanMod) + $panelMods }
     if ($Scenario -in 'layout', 'icons') { $mine += $layoutTarget }
 }
 # v2 story 11: the pause scenario installs its own HudClock (with a pak), WhistleMute and Waypoints (VM stage only).
@@ -194,7 +195,7 @@ if ($usesUpdateFixture) {
     if (-not [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($testDll)).Contains($testMarker)) { Stop-Deploy "$testDll is not core's test flavour (no $testMarker)." }
     . (Join-Path $here 'test\update-fixture.ps1')
     $fixtureTmp = Join-Path ([IO.Path]::GetTempPath()) ("mm-update-fixture-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
-    $updateFixture = New-UpdateFixture -Workspace $ws -Out $fixtureTmp -CoreName $CoreName -Icons:($Scenario -eq 'icons') -WhistleUpdate:($Scenario -eq 'update') -UnverifiedAllow:($Scenario -eq 'update') -GameCopy $GameCopy
+    $updateFixture = New-UpdateFixture -Workspace $ws -Out $fixtureTmp -CoreName $CoreName -Icons:($Scenario -eq 'icons') -WhistleUpdate:($Scenario -eq 'update') -UnverifiedAllow:($Scenario -eq 'update') -PanelCases:($Scenario -eq 'update') -GameCopy $GameCopy
 }
 # v2 story 11: the pause scenario's three mods, each at its own version, from the workspace's mod repos (the update
 # fixture's packaging: mod.json and Scripts/; no catalog). Built before anything is written.
@@ -254,7 +255,7 @@ if ($Test) {
     $add = @($driver, $name, "${name}Base", "${name}Dep")
     $off = @("${name}Fixture")
     # v2 story 19: the orphan fixture is only in the update scenario's stage (a stale one is removed in every other deploy)
-    Remove-Item (Join-Path $modsDir $orphanMod) -Recurse -Force -ErrorAction SilentlyContinue
+    foreach ($m in @($orphanMod) + $panelMods) { Remove-Item (Join-Path $modsDir $m) -Recurse -Force -ErrorAction SilentlyContinue }
     if ($Scenario -eq 'restart') {
         # Story 8: the mod the scenario turns off before RESTART NOW (the relaunched game must not load it).
         Copy-Item (Join-Path $here "test\${name}Restart") (Join-Path $modsDir "${name}Restart") -Recurse -Force
@@ -282,6 +283,7 @@ if ($Test) {
         }
         $add += $updateMods
         if ($Scenario -eq 'update') {
+            $add += $panelMods # v2 story 28: written with the fixture's files above
             # v2 story 19: ModManagerOrphan, as core's installer lays a mod out and records it (installed.txt: owner, SHA-256, target);
             # no catalog lists it, and not in mods.txt, so nothing loads it. ModManagerBase is the hand-installed one (no record).
             $od = Join-Path $modsDir $orphanMod

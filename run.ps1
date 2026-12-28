@@ -55,7 +55,8 @@
   game); session 2 checks it runs and ends at the driver's END line.
   The update scenario (Mod Manager v2 story 6; VM only, a fixture catalog, two game sessions in one run): deploy.ps1
   -Test -Scenario update installs core's test main.dll, HUD Clock 0.3.0 and WhistleMute, and the fixture catalog in the
-  driver's folder (HUD Clock 0.3.0 revoked, 0.3.1 and core one patch newer offered). The VM runner is called with
+  driver's folder (HUD Clock 0.3.0 revoked, 0.3.1 and core one patch newer offered; v2 story 28: PanelAhead, PanelEven and
+  PanelHeld, installed with values the catalog's versions differ from, their panels read in session 1). The VM runner is called with
   -RepeatUntilEnd, -DataDirs NucleusData and -FixtureServer (tools/release/tests/https-fixture-server.ps1 serves the
   fixture map inside the VM; the run writes NucleusData/catalog-test.json with its port and certificate, for the test
   main.dll; v2 story 13: WhistleMute off, the catalog offering it one patch newer). Session 1: the title-screen notice
@@ -319,7 +320,7 @@ if ($Target -eq 'vm') {
         $runBasePaks += 'HudClock_P.pak', 'WhistleMute_P.pak'
         # V8.3.6 story 4: the update scenario installs UnvAllow (the unverified-allow fixture) through core; listing it makes
         # the restore remove it, so a rerun starts without it (a leftover turned the BROWSE row into CONFIGURE).
-        if ($Scenario -eq 'update') { $runMods += 'UnvAllow', "${name}Orphan" } # v2 story 19: the Orphan fixture
+        if ($Scenario -eq 'update') { $runMods += 'UnvAllow', "${name}Orphan", 'PanelAhead', 'PanelEven', 'PanelHeld' } # v2 story 19: the Orphan fixture; story 28: the panel's
         if ($Scenario -in 'layout', 'icons') { $runMods += 'Waypoints'; $runPaks += 'Waypoints.pak'; $runBasePaks += 'Waypoints_P.pak' }
         $ueRel = 'NuclearNightmare\Binaries\Win64\ue4ss'
         $relaunch = @{ RepeatUntilEnd = $true; DataDirs = "${CoreName}Data"; FixtureServer = @{

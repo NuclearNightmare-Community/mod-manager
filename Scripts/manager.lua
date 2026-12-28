@@ -75,6 +75,7 @@
 local Screen = require("screen")
 local Catalog = require("catalog")
 local Rows = require("rows")
+local SV = require(Rows.CORE:lower() .. ".semver")
 
 local Manager = {}
 Manager.__index = Manager
@@ -1114,7 +1115,9 @@ function Manager:panelLines(it)
     -- WHO NEEDS IT are values beside their captions (fillPanel)
     local v = it.inv and self:versionOf(it) or Catalog.clean(it.cat and it.cat.version or "", Catalog.MAX_FIELD)
     local parts = { cut(v, 64) }
-    local gv = (it.cat and it.cat.gameVersion) or (it.inv and it.inv.gameVersion)
+    -- an installed mod's version, game version and needs are its mod.json's; the catalog's only when not installed
+    local gv
+    if it.inv then gv = it.inv.gameVersion else gv = it.cat and it.cat.gameVersion end
     if gv then parts[#parts + 1] = self:fmt("dpFor", Catalog.clean(gv, Catalog.MAX_FIELD)) end
     parts[#parts + 1] = self:stateWord(it)
     l.ver = table.concat(parts, " · ")
@@ -1133,7 +1136,7 @@ function Manager:panelLines(it)
     end
     local name, means = Screen.scopeWords(self, { scope = it.scope })
     l.who = name .. " - " .. means
-    -- NEEDS: the catalog version's dependencies, else the installed mod.json's, in words (rows.lua needText)
+    -- NEEDS: the installed mod.json's dependencies, or a not installed mod's catalog ones, in words (rows.lua needText)
     local all = Rows.needs(it, self.d, function(k, ...) return self:fmt(k, ...) end)
     for i, x in ipairs(all) do
         if i > Manager.DEP_LINES then l.more = true l.hidden = #all - Manager.DEP_LINES break end
@@ -1149,12 +1152,19 @@ function Manager:panelLines(it)
     end
     l.lock = self:alwaysLine(it)
     if not l.lock then l.lock = self:handLine(it); l.lockHand = l.lock ~= nil end
-    -- game update V8.3.6 story 4: why DETAILS on a row with nothing to install has nothing to install
+    -- game update V8.3.6 story 4: why DETAILS on a row with nothing to install has nothing to install. An installed mod
+    -- only gets the line for a newer catalog version being held back, worded about that update.
     local why = it.cat and not it.cat.offered and it.cat.why
     if why and not l.lock and (why == "block" or why == "dep" or why == "revoked" or why == "build") then
         local c = it.cat
         local function g(v) return Catalog.clean(v or "-", Catalog.MAX_FIELD) end
-        l.lock = self:fmt("why" .. why:sub(1, 1):upper() .. why:sub(2), g(c.gameVersion), g(c.gameBuild), g(c.runVersion), g(c.runBuild))
+        local key = why:sub(1, 1):upper() .. why:sub(2)
+        local a = { g(c.gameVersion), g(c.gameBuild), g(c.runVersion), g(c.runBuild) }
+        if not it.inv then
+            l.lock = self:fmt("why" .. key, table.unpack(a))
+        elseif type(it.inv.version) == "string" and (SV.compare(c.version, it.inv.version) or 0) > 0 then
+            l.lock = self:fmt("whyUpdate" .. key, g(c.version), table.unpack(a))
+        end
     end
     -- story 17: a description the wrap's own line limit cut (the map case: only its first 2 lines are the description)
     -- shows …more; panelBudget sets it too when it removes a description line

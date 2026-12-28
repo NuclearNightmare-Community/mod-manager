@@ -49,8 +49,8 @@
 --   Rows.needText(name, need, have, st) -> text, met   a need in words (never the raw need string): name of the needed
 --       mod (as written, cut to Status.MAX_TIP), need its version need (">=X.Y.Z"), have the installed version (nil: not
 --       installed), st = { off = <the needed mod is off>, floor = <core's compat floor, for a need on core>, fmt }.
---   Rows.needs(item, d[, fmt]) -> { { text, met }, ... }   the item's needs (its catalog version's, else its mod.json's)
---       against the installed rows
+--   Rows.needs(item, d[, fmt]) -> { { text, met }, ... }   the item's needs against the installed rows: an installed
+--       item's mod.json's only (never the catalog's), else its catalog version's
 --   Rows.letter(name) -> one character: the name's first A-Z or 0-9 (ASCII, upper-cased), else "?"
 --   Rows.colour(key) -> 1..#Rows.PALETTE   a stable pick by a hash of the id or folder
 --   Rows.repo(v) -> v | nil   a catalog repo shown as text: "<owner>/<name>" of [%w._-], at most 100 characters
@@ -273,10 +273,18 @@ function Rows.needs(it, d, fmt)
         if r.state == "locked" and type(r.folder) == "string" and r.folder:lower() == CORE:lower() then core = r end
     end
     local list = {}
-    if it.cat and it.cat.deps then
-        for _, x in ipairs(it.cat.deps) do list[#list + 1] = { id = x.id, need = x.need, name = x.name } end
-    elseif it.inv then
-        for _, x in ipairs(it.inv.deps or {}) do list[#list + 1] = { id = x.id, need = x.need } end
+    if it.inv then
+        -- the installed version's needs; the catalog only names a needed mod that isn't installed
+        local names = {}
+        for _, x in ipairs(it.cat and it.cat.deps or {}) do
+            if type(x.id) == "string" then names[MID.normalize(x.id) or x.id] = x.name end
+        end
+        for _, x in ipairs(it.inv.deps or {}) do
+            local name = type(x.id) == "string" and names[MID.normalize(x.id) or x.id] or nil
+            list[#list + 1] = { id = x.id, need = x.need, name = name }
+        end
+    elseif it.cat then
+        for _, x in ipairs(it.cat.deps or {}) do list[#list + 1] = { id = x.id, need = x.need, name = x.name } end
     end
     local out = {}
     for _, x in ipairs(list) do
