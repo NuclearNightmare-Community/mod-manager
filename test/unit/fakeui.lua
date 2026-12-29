@@ -933,4 +933,36 @@ function F.settings(decls)
     return Z
 end
 
+-- Catalogs by URL (story 5): the three newer widgets (core.ui.badge, spinner, confirm), added to a fake only by the
+-- tests that need them (other tests stand for a core without them). U.confirmed is the open confirm's options.
+function F.extras(U)
+    local function add(kind, o) assert(type(o.id) == "string" and o.id:match("^[%w_%.%-]+$"), kind .. ".create: bad id") end
+    local function simple(kind)
+        local api = {}
+        function api.create(o)
+            add(kind, o)
+            local el = U.byId[o.id]
+            if not el then
+                el = { id = o.id, kind = kind, visible = true }
+                el.handle = setmetatable({}, { __index = { id = o.id }, __metatable = kind .. " handle" })
+                U.byId[o.id] = el
+                U.els[el.handle] = el
+            end
+            el.text, el.level, el.place = o.text, o.level, o.place
+            return el.handle
+        end
+        function api.set(h, text, level) local el = U.els[h]; el.text, el.level = text, level or el.level end
+        function api.setVisible(h, on) U.els[h].visible = on == true end
+        return api
+    end
+    U.badge, U.spinner = simple("badge"), simple("spinner")
+    U.confirm = { open = function(o)
+        assert(type(o.title) == "string" and #o.title >= 1 and #o.title <= 64, "confirm: title")
+        assert(type(o.text) == "string" and #o.text >= 1 and #o.text <= 400, "confirm: text")
+        U.confirmed = o
+        return true
+    end }
+    return U
+end
+
 return F
