@@ -759,6 +759,7 @@ function LayoutSession([int] $n) {
             'LYUNTITLE', 'LYUNDONE', 'LYWAIT', 'LYCFG', 'LYRESTART', 'LYTABS', 'LYSTATECOL', 'LYNODESC', 'LYALWAYS', 'LYFLAGS', 'LYREVFIRST', 'LYCOUNT', 'LYHINTS',
             'LYBACKRIGHT', 'LYNOBACK', 'LYNEEDS', 'LYVERLINE', 'LYLOCKLINE', 'LYFXON', 'LYONAFTER', 'LYUNDOFOCUS', 'LYUNDO', 'LYOFFAFTER',
             'LYNOMATCH_I', 'LYCLEARED_I', 'LYNOMATCH_B', 'LYCLEARED_B') { $l += L $D "OK $k x" }
+        foreach ($t in 'installed', 'browse') { foreach ($dv in 'keys', 'pad') { foreach ($r in 'normal', 'revoked') { $l += L $D "OK NAMEMARK $t $r $dv x" } } }
         $l += L $D 'CLICK RESTART NOW at (10,10)'
         $l += L $M 'RESTART mode=direct pending=4'
     } else {
@@ -776,7 +777,8 @@ $l1 = LayoutSession 1; $l2 = LayoutSession 2
 $shotDir = Join-Path $tmp 'shots'
 New-Item -ItemType Directory -Force $shotDir | Out-Null
 foreach ($sh in 'p13-installed', 'p13-panel', 'p13-browse', 'p13-updates', 'p13-session2', 'pz-staged', 'pz-notice', 'p13-paused', 'pz-session3',
-    'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared', 's16-browse-install', 'nomatch-installed', 'nomatch-browse') { [IO.File]::WriteAllBytes((Join-Path $shotDir "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
+    'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared', 's16-browse-install', 'nomatch-installed', 'nomatch-browse',
+    'c53-installed-revoked-keys', 'c53-installed-revoked-pad', 'c53-installed-normal-keys', 'c53-installed-normal-pad', 'c53-browse-revoked-keys', 'c53-browse-revoked-pad', 'c53-browse-normal-keys', 'c53-browse-normal-pad') { [IO.File]::WriteAllBytes((Join-Path $shotDir "sp-$sh.png"), [byte[]](137, 80, 78, 71)) }
 function LayoutLog($p1 = $l1, $p2 = $l2, $tl = $utail) { @($p1) + $iS2 + @($p2) + @($tl) }
 function RunLayout([string[]] $log, [string] $shots = $shotDir) {
     $p = Join-Path $tmp "layout-$([guid]::NewGuid().ToString('N').Substring(0, 6)).log"
@@ -818,6 +820,7 @@ ExpectLayout (LayoutLog -p1 ($l1 -replace "UNINSTALL done outcome=ok", 'UNINSTAL
 ExpectLayout (LayoutLog -p1 ($l1 + (L $M 'ACTION stale m3'))) 1 'layout: a stale click fails' 'ACTION stale'
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'OK LYNOMATCH_B' })) 1 'layout: a missing no-match check fails (story 25)' 'LYNOMATCH_B'
 ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'OK LYPANELHOVER' })) 1 'layout: no hover PANEL check fails' 'LYPANELHOVER'
+ExpectLayout (LayoutLog -p1 ($l1 | Where-Object { $_ -notmatch 'OK NAMEMARK browse \w+ pad' })) 1 'layout: a mark on a focused row name fails (core story 53)' 'NAMEMARK browse'
 ExpectLayout (LayoutLog -p2 ($l2 | Where-Object { $_ -notmatch '\[Waypoints\]' })) 1 'layout: Waypoints not running in session 2 fails' 'Waypoints'
 ExpectLayout (LayoutLog -p2 ($l2 | Where-Object { $_ -notmatch 'OK LYWMGONE' })) 1 'layout: WhistleMute not gone fails' 'LYWMGONE'
 ExpectLayout (LayoutLog -p2 ($l2 + (L 'Nucleus' 'ERROR boom'))) 1 'layout: an ERROR line fails' ''

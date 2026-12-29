@@ -428,6 +428,21 @@ function CHIP.of(w)
     return on, string.format("the selection look: %s %s scale %s (chip: %s; %s)", cls, name, tostring(sb), what, rwhat)
 end
 function CHIP.hasFocus(w) local b = prop(w, "Btn") return b ~= nil and try(function() return b:HasKeyboardFocus() end) == true end
+-- Core story 53: mark(n) -> ok, what: row n's name (a faceless button) holds the keyboard focus and draws no chip and no
+-- frame; the row shows Polar Night's band (rowFocus, #22262a) and its accent bar (SelBar shown).
+CHIP.BAND = { r = lin(0x22), g = lin(0x26), b = lin(0x2a) }
+function CHIP.mark(n)
+    local name, row = n and cell(n, "nm"), n and rowW(n)
+    local on, what = CHIP.of(name)
+    local c = try(function() return row.Background.BrushColor end)
+    local cr, cg, cb = try(function() return c.R end), try(function() return c.G end), try(function() return c.B end)
+    local near = function(x, y) return type(x) == "number" and math.abs(x - y) < 0.002 end
+    local band = near(cr, CHIP.BAND.r) and near(cg, CHIP.BAND.g) and near(cb, CHIP.BAND.b)
+    local bar = try(function() return prop(row, "SelBar"):GetVisibility() end)
+    local focus = CHIP.hasFocus(name)
+    return focus and not on and band and bar == 3, string.format("focus %s, mark on the name %s (%s), band %s,%s,%s, bar visibility %s",
+        tostring(focus), tostring(on), what, tostring(cr), tostring(cg), tostring(cb), tostring(bar))
+end
 -- UI design system story 29: CBFACE(w, state) -> ratio, what: the WCAG contrast of a core checkbox's Icon colour
 -- (Image ColorAndOpacity, linear) on Btn's brush tint for the state ("Normal" | "Hovered"; core's SetColors puts the
 -- face there), each composited over the nucleus panel (#17191b, linear) the card draws under it. nil when unreadable.
@@ -1161,7 +1176,15 @@ local function buildScreen()
             end
         end)
         settle(1)
-        chipCheck("tg", rowAct, panelCfg, "row name")
+        -- core story 53: the name has no face, so it shows no chip and no frame: the row's band and bar mark it
+        step("chip: tg", function()
+            local r = rowNamed(BASE)
+            local n = r and r.n
+            local good, what = CHIP.mark(n)
+            local chipB, whatB = CHIP.of(panelCfg())
+            check(good and not chipB, "CHIP tg Base's row %s: the focused row name shows no chip and no frame, the row its band and bar (%s), the panel's button nothing (%s)",
+                tostring(n), what, whatB)
+        end)
         shot("mm-chip-tg")
         chipKey("RIGHT", "into the details panel")
         chipCheck("cfg", panelCfg, rowAct, "panel TURN OFF")
@@ -3560,6 +3583,34 @@ local function buildLayout()
         return M.status()
     end
 
+    -- Core story 53: a focused row name with keys and with a gamepad current (the driver's device request), a revoked
+    -- row's and a normal one's: CHIP.mark (NAMEMARK), shots c53-<tab>-<revoked|normal>-<keys|pad>. The normal row first, so both are reached by keys; ends on the revoked one.
+    local devSeq = 0
+    local function device(dev)
+        step("device " .. dev, function()
+            devSeq = devSeq + 1
+            local val = string.format("%d %s %s", devSeq, dev, MOD)
+            say("DEVICEREQ %s", val)
+            ModRef:SetSharedVariable(CORE:lower() .. ".ui.devicetest", val)
+            return after(1.5), 6, "device " .. dev
+        end)
+    end
+    local function nameMarks(tab, normal)
+        away()
+        for _, row in ipairs({ { "normal", normal }, { "revoked", HC } }) do
+            toRow(row[2])
+            for _, dev in ipairs({ "keys", "pad" }) do
+                if dev == "pad" then device("gamepad") end
+                step("layout: name mark " .. tab .. " " .. row[1] .. " " .. dev, function()
+                    local good, what = CHIP.mark(bwRowNamed(row[2]))
+                    check(good, "NAMEMARK %s %s %s %s: no chip and no frame on the name, the row its band and bar (%s)", tab, row[1], dev, row[2], what)
+                end)
+                shot("c53-" .. tab .. "-" .. row[1] .. "-" .. dev)
+            end
+            device("none")
+        end
+    end
+
     waitWorld("menu" .. n, "NewMainMenu", 120)
     pastStartup()
     waitFor("the entry", function() return menu() ~= nil and entryOf(menu()) ~= nil end, 60)
@@ -3766,6 +3817,7 @@ local function buildLayout()
         end)
         away()
         shot("f14-cleared")
+        nameMarks("installed", FX)
         noMatch("I", "nomatch-installed")
         -- 6. E (RB): BROWSE
         key("E")
@@ -3780,6 +3832,7 @@ local function buildLayout()
         fixsize("browse")
         away()
         shot("p13-browse")
+        nameMarks("browse", WP) -- before the no-match step, whose clear leaves focus as the steps below expect it
         noMatch("B", "nomatch-browse")
         -- 7. Y (the search box), "way", ENTER: the first row; ENTER on Waypoints' INSTALL; the confirm by a click
         searchKey()
