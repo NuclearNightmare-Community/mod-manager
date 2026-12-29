@@ -693,9 +693,11 @@ function Manager:fillMark(c, it)
     cellShow(self, c, "df", c.df.kind, c.df.h, diff)
 end
 
--- The state column's word for a mod whose catalog is gone or unreachable, or nil.
+-- The state column's word for a mod whose catalog is gone or unreachable, in place of the ordinary On only (PAUSED,
+-- OFF, the after-restart words and a staged row keep theirs), or nil.
 function Manager:sourceWord(it)
     if self.d.catalogsTab ~= true or not (it.inv and it.srcState) then return nil end
+    if it.staged or (it.stateKey or Rows.stateColumn(it)) ~= "on" then return nil end
     return self:str(it.srcState == "removed" and "catRemovedState" or "catUnreachableState")
 end
 
@@ -1293,7 +1295,7 @@ function Manager:sourceLines(l, it)
     if self.d.catalogsTab ~= true then return end
     local m = it.mark
     if m then
-        local name = m.kind == "official" and self:str("markOfficial") or (m.kind == "none" and self:str("markNone")) or Cats.markName(m.name)
+        local name = m.kind == "official" and self:str("markOfficial") or (m.kind == "none" and self:str("markNone")) or Catalog.clean(m.name, Catalog.MAX_NAME)
         l.from, l.fromCaption = name, self:str(it.inv and "catFrom" or "catCatalog")
         l.fromPlain = m.kind == "official" or m.kind == "none"
     end
@@ -1307,13 +1309,13 @@ function Manager:sourceLines(l, it)
         local a, b = it.diff[1], it.diff[2]
         for _, x in ipairs(it.diff) do if x.catalog == it.catalog then a = x end end
         for _, x in ipairs(it.diff) do if x.catalog ~= a.catalog then b = x break end end
-        local function nm(x) return x.catalog == Cats.OFFICIAL and self:str("markOfficial") or Cats.markName(x.name) end
+        local function nm(x) return x.catalog == Cats.OFFICIAL and self:str("markOfficial") or Catalog.clean(x.name, Catalog.MAX_NAME) end
         local v = Catalog.clean(it.diff.version or "", 64)
         -- "This one installs" only when the row's own shown version is the one that differs
         if it.cat and it.cat.version == it.diff.version and not it.cat.blocked then l.ban = self:fmt("catDiff", mine, v, nm(a), a.sha, nm(b), b.sha, nm(a))
         else l.ban = self:fmt("catDiffOther", mine, v, nm(a), a.sha, nm(b), b.sha) end
     elseif it.cat and it.cat.blocked and not it.inv and m then
-        l.ban = self:fmt("catBlocked", Cats.markName(m.name))
+        l.ban = self:fmt("catBlocked", Catalog.clean(m.name, Catalog.MAX_NAME))
     end
 end
 

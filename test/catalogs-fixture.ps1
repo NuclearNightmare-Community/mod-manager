@@ -9,8 +9,8 @@
     site/a/   "Fixture Mods" by "Fixture Owner" (schema 3, with an icon): Fixture Alpha and Shared Gauge
     site/a-rekey/   the same catalog signed by another key, its catalog block naming that key (the driver copies these
                     over site/a/ and refreshes: the key changed)
-    site/b/   a look-alike: "Nuclear Nightmare Community" by "Somebody", no icon: Shared Gauge with the same id and
-              version as A's and another zip (DIFFERENT FILE)
+    site/b/   a look-alike: the official catalog's name and tick icon, by "Somebody": Shared Gauge with the same id
+              and version as A's and another zip (DIFFERENT FILE)
     site/files/*.zip   installable Lua mods (mod.json and Scripts/main.lua)
     map.json  https-fixture-server.ps1's transport map (the built-in bases, https://catalogs.example/fixture/,
               https://other.example/catalog/ and every zip url)
@@ -93,6 +93,11 @@ function New-CatalogsFixture {
     $icon = New-UpdateFixturePng 64 1
     [IO.File]::WriteAllBytes((Join-Path $site 'a\icon.png'), $icon)
 
+    # the look-alike's icon is the official tile's own picture (img/tick.png, ours)
+    $tick = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot '..\img\tick.png'))
+    [IO.File]::WriteAllBytes((Join-Path $site 'b\icon.png'), $tick)
+    $map['https://other.example/catalog/icon.png'] = @{ status = 200; file = 'site/b/icon.png' }
+
     $builds = @([ordered]@{ version = $game.version; build = $game.build })
     $revokedNone = [ordered]@{ schema = 1; serial = 1; issued = $now; revoked = @() }
     $write = { param([string] $File, $Value) [IO.File]::WriteAllText($File, ($Value | ConvertTo-Json -Depth 16), $utf8) }
@@ -117,10 +122,11 @@ function New-CatalogsFixture {
         & $sign (Join-Path $Out 'index.json') 'release' 1
         & $sign (Join-Path $Out 'revoked.json') 'revoke' 1
         $iconBlock = [ordered]@{ url = 'icon.png'; sha256 = (Get-UpdateFixtureSha $icon); size = $icon.Length; width = 64; height = 64 }
+        $tickBlock = [ordered]@{ url = 'icon.png'; sha256 = (Get-UpdateFixtureSha $tick); size = $tick.Length; width = 64; height = 64 }
         foreach ($c in @(
                 @{ Dir = 'a'; Key = 'a'; Serial = 1; Name = 'Fixture Mods'; Owner = 'Fixture Owner'; Icon = $iconBlock; Packages = @($alpha, $gaugeA) },
                 @{ Dir = 'a-rekey'; Key = 'a2'; Serial = 2; Name = 'Fixture Mods'; Owner = 'Fixture Owner'; Icon = $iconBlock; Packages = @($alpha, $gaugeA) },
-                @{ Dir = 'b'; Key = 'b'; Serial = 1; Name = 'Nuclear Nightmare Community'; Owner = 'Somebody'; Icon = $null; Packages = @($gaugeB) })) {
+                @{ Dir = 'b'; Key = 'b'; Serial = 1; Name = 'Official catalog'; Owner = 'Somebody'; Icon = $tickBlock; Packages = @($gaugeB) })) {
             $block = [ordered]@{ name = $c.Name; owner = $c.Owner; key = $keys[$c.Key].Pub }
             if ($c.Icon) { $block.icon = $c.Icon }
             $dir = Join-Path $site $c.Dir

@@ -14,6 +14,7 @@
 local Catalog = require("catalog")
 local Cats = require("catalogs")
 local Screen = require("screen")
+local CatView = require("catview")
 
 local CatDialog = {}
 CatDialog.__index = CatDialog
@@ -25,6 +26,12 @@ CatDialog.WRAP = 600
 CatDialog.CAPTION_W = 160
 CatDialog.VALUE_WRAP = 420
 CatDialog.TITLE_NAME = 40 -- a confirm's title is at most 64 characters
+
+-- The refusal's slot: the error plate while it says something (core's text has no ink colour to set). The same padding
+-- either way, so nothing moves.
+local function errorStyle(on)
+    return { font = "body", padding = "tight", background = on and CatView.ERROR_BG or "none" }
+end
 
 function CatDialog.new(ui, strings, cb)
     return setmetatable({ ui = ui, S = strings, lang = "en", cb = cb or {}, shown = nil, silent = false }, CatDialog)
@@ -85,7 +92,7 @@ function CatDialog:openAdd(lang)
         a.fieldSpec = { id = "ca.url", text = "", hint = self:str("catAddHint"), width = CatDialog.FIELD_W, maxChars = Cats.MAX_URL,
             place = at(), onChange = function(_, t) a.url = t end, onCommit = function(_, t) a.url = t end }
         a.field = ui.textbox.create(a.fieldSpec)
-        a.error = ui.text.create{ id = "ca.err", text = " ", place = at(), style = { font = "body", background = "none" }, wrap = CatDialog.FIELD_W }
+        a.error = ui.text.create{ id = "ca.err", text = " ", place = at(), style = errorStyle(false), wrap = CatDialog.FIELD_W }
         a.acts = ui.row.create{ id = "ca.acts", place = at() }
         a.cancel = ui.button.create{ id = "ca.cancel", label = self:str("catCancel"), place = { row = a.acts },
             onClick = function() self:later("CANCEL", function() leave(self, "add") end) end }
@@ -118,6 +125,7 @@ function CatDialog:setError(text)
     local a = self.add
     if not a then return end
     self.ui.text.set(a.error, text and Screen.cut(text, Screen.MAX_TEXT) or " ")
+    self.ui.text.setStyle(a.error, errorStyle(text ~= nil))
     self.errorText = text
 end
 
@@ -131,7 +139,7 @@ function CatDialog:openAccept(info)
     local t = self.accept
     local owner = Catalog.clean(info.owner or "", 64)
     local values = { name = info.name, owner = info.owner, key = info.key, url = info.url,
-        count = self:fmt("catOffersValue", info.count or 0) }
+        count = info.count == 1 and self:str("catOffersOne") or self:fmt("catOffersValue", info.count or 0) }
     if not t then
         local win = self.acceptWin
         local function at(gap) return { screen = win, corner = "top-left", gap = gap or "tight" } end

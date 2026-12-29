@@ -557,7 +557,8 @@ local function start(core)
         local specs = adds.list
         for _, r in ipairs(result.rows) do
             local src = r.folder and Cats.sourceOf(sources, r) or nil
-            if adds.supported and r.folder then
+            -- a pak-only row (no folder) is no catalog's: Cats.mark says so
+            if adds.supported then
                 local mark, catalog, srcState, srcName = Cats.mark(r, { cats = specs, sources = sources }, cat and cat.officialIds)
                 r.mark, r.catalog, r.srcState, r.srcName = mark, catalog, srcState, srcName
                 r.source = src or "?"
@@ -1185,6 +1186,18 @@ local function start(core)
     local unAsk
     local addsChanged -- (below, with buildModel)
     local function named(s) return (Catalog.clean(s or "", 64)) end -- story 18: a name keeps its own case (the strings are no longer upper case)
+    -- catalogs by URL (story 5): core's refusal codes in words ("wrong-source: ...", "catalog <status>", ...), by the
+    -- part before the colon
+    local WHY = { ["wrong-source"] = "whyWrongSource", ["catalog-unavailable"] = "whyUnavailable",
+        ["catalog not refreshed"] = "whyUnavailable", ["no verified index"] = "whyUnavailable",
+        ["not-official"] = "whyNotOfficial", ["not added"] = "whyNotAdded", applying = "whyApplying",
+        interrupted = "whyApplying", error = "whyError", official = "whyError", ["bad arguments"] = "whyError",
+        ["data folder unknown"] = "whyError", ["native part missing"] = "whyError" }
+    local function whyText(why)
+        local head = tostring(why):match("^[^:]*")
+        local k = WHY[head] or (head:find("^catalog ") and "whyUnavailable")
+        return k and fmt(k) or named(why)
+    end
     local function schedule(ms, fn)
         return type(ExecuteInGameThreadWithDelay) == "function" and pcall(ExecuteInGameThreadWithDelay, ms, fn) == true
     end
@@ -1607,7 +1620,7 @@ local function start(core)
                             if ok and id then
                                 local okR, whyR = adds:remove(id)
                                 log.info("CATALOG accept undone %s %s", id, okR and "ok" or Catalog.token(whyR))
-                                if not okR then mgr:setMessage(fmt("catRemoveFailed", Catalog.clean(whyR, 64))) end
+                                if not okR then mgr:setMessage(fmt("catRemoveFailed", whyText(whyR))) end
                                 addsChanged()
                             end
                             return
@@ -1648,7 +1661,7 @@ local function start(core)
             local name = named(c.name)
             local ok, why = adds:remove(id)
             if not ok then
-                mgr:setMessage(why == "busy" and fmt("busy") or fmt("catRemoveFailed", Catalog.clean(why, 64)))
+                mgr:setMessage(why == "busy" and fmt("busy") or fmt("catRemoveFailed", whyText(why)))
                 return
             end
             addsChanged()
@@ -1943,13 +1956,6 @@ local function start(core)
             sources = sourcesNow(), build = cat.build, targets = targets }
     end
     local TAG = { install = "INSTALL", update = "UPDATE", uninstall = "UNINSTALL" }
-    -- catalogs by URL (story 5): core's refusal codes in words ("wrong-source: ...", "catalog <status>", ...)
-    local WHY = { ["wrong-source"] = "whyWrongSource", ["catalog-unavailable"] = "whyUnavailable", catalog = "whyUnavailable",
-        ["not-official"] = "whyNotOfficial", error = "whyError" }
-    local function whyText(why)
-        local k = WHY[tostring(why):match("^[%w%-]*")]
-        return k and fmt(k) or named(why)
-    end
 
     -- ---------------------------------------------------------------- v2 story 6: the notices and the revoked window
     -- The revoked window (id "revoked", on top: over the main window, or straight over the title-screen menu).
@@ -2409,7 +2415,7 @@ local function start(core)
         log.info("UNINSTALL stage job=%s", reason ~= "" and reason or "-")
         if okS and why == "busy" then say(fmt("busy"))
         elseif not okS or reason:find("^error") then say(fmt("uninstallFailed"))
-        else say(fmt("uninstallRefused", reason)) end
+        else say(fmt("uninstallRefused", whyText(reason))) end
         iconPump()
         end)
     end
