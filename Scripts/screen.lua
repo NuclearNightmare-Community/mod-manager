@@ -212,7 +212,7 @@ function Screen:closeForget()
     if self.forgetWin and self.ui.screen.isOpen(self.forgetWin) then self.ui.screen.close(self.forgetWin) end
 end
 
--- v2 story 29: the alert. A wrapped heading, the table (a row of three columns: the row labels, YOU HAVE, YOU NEED, so
+-- v2 story 29: the alert. A wrapped heading, the table (a row of three columns: the row labels, INSTALLED, NEEDED, so
 -- the columns size to their longest text), a wrapped message, OKAY, and core's key hints: back = true there, so core
 -- draws no BACK button and ESC / B still close the window.
 Screen.ALERT_WRAP = 540 -- the heading's and message's width, layout units (the window hugs its content)

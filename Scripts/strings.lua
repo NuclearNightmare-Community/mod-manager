@@ -72,10 +72,10 @@ S.TABLES = {
         -- v2 story 29: the one-time alert about Nucleus made for another game version (a heading, a table, a message)
         alertOutdated = "Nucleus is out of date",
         alertNotReady = "Nucleus isn't ready for this game version",
-        alertHave = "You have",
-        alertNeed = "You need",
+        alertHave = "Installed",
+        alertNeed = "Needed",
         alertNucleus = "Nucleus",
-        alertGame = "Game version",
+        alertGame = "Made for game",
         alertNotOut = "Not out yet",
         alertUnknown = "Unknown",
         alertUpdate = "Some mods may not work until you update Nucleus.",

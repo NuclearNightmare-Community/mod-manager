@@ -4779,7 +4779,7 @@ end
 
 -- ---------------------------------------------------------------- alert (story 26, F12-3; v2 story 29; VM only)
 -- Core's mod.json names another game (the driver sets it when it loads), so an OPEN shows the nucleus-build alert: a
--- heading, a table (row labels, YOU HAVE, YOU NEED), a message and OKAY, no BACK button. The first OPEN (the catalog not
+-- heading, a table (row labels, INSTALLED, NEEDED), a message and OKAY, no BACK button. The first OPEN (the catalog not
 -- loaded) also runs the flow behind the alert: OKAY closes it, the ask window follows, the keys reach a mod's TURN OFF.
 -- Each later OPEN has a new installed Nucleus version (a new alert key): the catalog not loaded, a newer Nucleus offered,
 -- none out yet; each at the launch size and at 1920x1080, shot in Polar Night and Nightmare; closed with OKAY, ESC or a
@@ -4824,10 +4824,10 @@ local function buildAlert()
                 table.concat(got.have, "/"), table.concat(got.need, "/"), message, tostring(labelOf(alertEl("alert.ok"))))
             check(heading == HEAD[kind] and message == MSG[kind] and labelOf(alertEl("alert.ok")) == "OKAY",
                 "ALERTTEXT %s: the heading, message and OKAY", label)
-            check(got.what[2] == "Nucleus" and got.what[3] == "Game version" and got.have[1] == "You have" and got.need[1] == "You need"
+            check(got.what[2] == "Nucleus" and got.what[3] == "Made for game" and got.have[1] == "Installed" and got.need[1] == "Needed"
                 and got.have[2] == installed and got.have[3] == "V8.2.3" and got.need[2] == needNucleus
                 and got.need[3]:match("^V%d+%.%d+[%.%d]*$") ~= nil and got.need[3] ~= "V8.2.3",
-                "ALERTTABLE %s: You have %s / V8.2.3, You need %s / this game", label, installed, needNucleus)
+                "ALERTTABLE %s: Installed %s / V8.2.3, Needed %s / this game", label, installed, needNucleus)
             local card, sc = absR(prop(s, "Card")), scale()
             local parts = { alertEl("alert.heading"), alertEl("alert.message"), alertEl("alert.ok") }
             for _, col in ipairs({ "what", "have", "need" }) do

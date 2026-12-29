@@ -950,8 +950,8 @@ do -- Nucleus made for another game: the alert once; not again once seen holds t
     local function t(id) return core.ui.byId[id] and core.ui.byId[id].text end
     eq(t("alert.heading"), "Nucleus isn't ready for this game version", "v2 story 29: heading (no catalog answer yet)")
     eq(t("alert.message"), "Some mods may not work until Nucleus is updated.", "v2 story 29: message")
-    eq(t("alert.have2") .. "|" .. t("alert.have3"), "0.12.1|V8.1.0", "v2 story 29: what you have")
-    eq(t("alert.need2") .. "|" .. t("alert.need3"), "Unknown|V8.2.3", "v2 story 29: what you need")
+    eq(t("alert.have2") .. "|" .. t("alert.have3"), "0.12.1|V8.1.0", "v2 story 29: Installed")
+    eq(t("alert.need2") .. "|" .. t("alert.need3"), "Unknown|V8.2.3", "v2 story 29: Needed")
     eq(W.files[STATE], '{"version":1,"off":[],"seen":["nucleus-build 0.12.1 V8.2.3"]}', "the key in seen")
     core.ui.back("alert"); core.ui.open.main = nil
     core.ui.entries[1].onClick()
