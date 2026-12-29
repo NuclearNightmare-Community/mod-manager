@@ -35,7 +35,10 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     confirm = "Turn off %s? %s need it.", andMore = "%s and %d more", turnOff = "TURN OFF",
     couldNotSave = "Could not save the change", banner = "Changes apply after a restart.",
     bannerQuit = "Changes apply after a restart. Quit from the game's menu, then start the game again.",
-    alert = "Nucleus %s was made for game %s. This game is %s. Mods may not work until Nucleus is updated.",
+    alertOutdated = "Nucleus is out of date", alertNotReady = "Nucleus isn't ready for this game version",
+    alertHave = "You have", alertNeed = "You need", alertNucleus = "Nucleus", alertGame = "Game version",
+    alertNotOut = "Not out yet", alertUnknown = "Unknown", alertUpdate = "Some mods may not work until you update Nucleus.",
+    alertWait = "Some mods may not work until Nucleus is updated.", alertOkay = "OKAY",
     gameAt = "%s (build %s)", appliesAfterRestart = "Applies after a restart", lobbyOnly = "Can only be changed in a lobby",
     setBy = "Set by %s", notSaved = "Not saved (%s)", noSettings = "No settings",
     -- story 8
@@ -140,7 +143,7 @@ local CAPS = { manage = true, eyebrow = true, configureEyebrow = true, change = 
     configure = true, turnOff = true, restart = true, details = true, refresh = true, install = true, saveReport = true, reportHint = true,
     update = true, review = true, updateTo = true, uninstall = true, tabInstalled = true, tabBrowse = true, turnOn = true,
     actions = true, search = true, tabs = true, fullText = true, closeBox = true, pauseMods = true, resumeMods = true,
-    modsPaused = true, updateAll = true, undo = true, runAnyway = true, runIt = true, keepOff = true, forgetAnswer = true, forget = true }
+    modsPaused = true, updateAll = true, undo = true, runAnyway = true, runIt = true, keepOff = true, forgetAnswer = true, forget = true, alertOkay = true }
 local TITLE = { title = true, revokedTitle = true, installTitle = true, updateTitle = true, uninstallTitle = true,
     updateAllTitle = true, version = true, category = true, scopeFilter = true, forFilter = true, showFilter = true,
     scopeLabel = true, whoNeedsCaption = true, needsHeading = true, nucleus = true, gameBuild = true, all = true,

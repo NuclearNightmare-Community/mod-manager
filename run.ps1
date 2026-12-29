@@ -107,7 +107,7 @@ param(
     [string] $CoreRepo # -Target vm: a core checkout (a worktree) whose deploy.ps1 and build/package are staged instead of the workspace's mods\Nucleus (as the Custom Game Settings runner)
 )
 $ErrorActionPreference = 'Stop'
-$hostTimeout = switch ($Scenario) { 'screen' { 1200 } 'restart' { 600 } 'apply' { 1200 } 'browse' { 600 } 'keys' { 900 } 'hints' { 900 } 'install' { 900 } 'update' { 900 } 'layout' { 1200 } 'icons' { 900 } 'pause' { 900 } default { 420 } }
+$hostTimeout = switch ($Scenario) { 'screen' { 1200 } 'restart' { 600 } 'apply' { 1200 } 'browse' { 600 } 'keys' { 900 } 'hints' { 900 } 'install' { 900 } 'update' { 900 } 'layout' { 1200 } 'icons' { 900 } 'pause' { 900 } 'alert' { 900 } default { 420 } }
 if ($Scenario -in 'restart', 'apply', 'install', 'update', 'layout', 'icons', 'pause' -and $Target -ne 'vm') { throw "The $Scenario scenario runs only in the VM (-Target vm): the host runner does not follow a game that starts itself again." }
 if ($Scenario -eq 'keys' -and $Target -ne 'vm') { throw "The keys scenario runs only in the VM (-Target vm): its driver asks for 'key CTRLF' and 'key SHIFTDELETE' (real Ctrl and Shift state), which only the VM runner serves." }
 if ($Scenario -eq 'alert' -and $Target -ne 'vm') { throw "The alert scenario runs only in the VM (-Target vm): it clicks and presses keys on the real window." }
@@ -324,6 +324,13 @@ if ($Target -eq 'vm') {
         if ($Scenario -in 'layout', 'icons') { $runMods += 'Waypoints'; $runPaks += 'Waypoints.pak'; $runBasePaks += 'Waypoints_P.pak' }
         $ueRel = 'NuclearNightmare\Binaries\Win64\ue4ss'
         $relaunch = @{ RepeatUntilEnd = $true; DataDirs = "${CoreName}Data"; FixtureServer = @{
+                Map = "$ueRel\Mods\$driver\fixture\map.json"; Template = "$ueRel\Mods\$driver\fixture\catalog-test.template.json"
+                Config = "$ueRel\${CoreName}Data\catalog-test.json" } }
+    }
+    if ($Scenario -eq 'alert') {
+        # v2 story 29: core's data folder saved and put back; the fixture catalog (a newer Nucleus) served inside the VM
+        $ueRel = 'NuclearNightmare\Binaries\Win64\ue4ss'
+        $relaunch = @{ DataDirs = "${CoreName}Data"; FixtureServer = @{
                 Map = "$ueRel\Mods\$driver\fixture\map.json"; Template = "$ueRel\Mods\$driver\fixture\catalog-test.template.json"
                 Config = "$ueRel\${CoreName}Data\catalog-test.json" } }
     }

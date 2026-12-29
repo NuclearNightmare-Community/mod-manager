@@ -6,7 +6,9 @@
 --   view.data = <inventory rows>; view.size = { w, h } (the layout size; the dialogs' list sizes)
 --   view:openConfirm(text)            the confirm window (TURN OFF), on top; view:closeConfirm()
 --   view:openAsk(text, ask)           story 57: the RUN IT / KEEP IT OFF window; view:closeAsk(); callbacks onAsk(answer, ask), checkAsk(ask)
---   view:openAlert(text)              the alert window (BACK only), on top
+--   view:openAlert(content)           the alert window (v2 story 29: heading, table, message, OKAY), on top; content =
+--                                     Status.alertContent's; view:fillAlert(content) new content into it (open or not),
+--                                     view:isAlertOpen(), view:closeAlert()
 --   view:openConfigure(n, settings)   the Configure window for row n of view.data, on top; settings = describe's list
 --                                     ({} for none)
 --   view:fillSettings(settings)       new values into the open Configure window's controls
@@ -17,7 +19,7 @@
 --   view:openRevoked(list) / fillRevoked(list) / closeRevoked() / isRevokedOpen() / setRevokedMessage(text): the
 --                                     revoked window, id "revoked" (v2 story 6)
 -- Callbacks the caller sets (main.lua wraps each in pcall): onConfirm(), onSetting(i, value), onRevokedUpdate(id),
--- onRevokedUninstall(id).
+-- onRevokedUninstall(id), onAlertOk() (OKAY; without it the alert is closed at once).
 --
 -- Elements are created once per session and reused on every open: a window's elements stay created across closes and
 -- attach again on the next open of the same id (core's screen host). Rows are made as they are first needed; rows above
@@ -210,17 +212,76 @@ function Screen:closeForget()
     if self.forgetWin and self.ui.screen.isOpen(self.forgetWin) then self.ui.screen.close(self.forgetWin) end
 end
 
-function Screen:openAlert(text)
-    local ui = self.ui
-    text = cut(text, Screen.MAX_TEXT)
-    self.alertWin = ui.screen.open{ id = "alert", theme = "polar-night" }
-    if not self.alertText then
-        self.alertText = ui.text.create{ id = "alert.text", text = text,
-            place = { screen = self.alertWin, corner = "top-left", gap = "normal" }, style = { font = "body" } }
-    else
-        ui.text.set(self.alertText, text)
+-- v2 story 29: the alert. A wrapped heading, the table (a row of three columns: the row labels, YOU HAVE, YOU NEED, so
+-- the columns size to their longest text), a wrapped message, OKAY, and core's key hints: back = true there, so core
+-- draws no BACK button and ESC / B still close the window.
+Screen.ALERT_WRAP = 540 -- the heading's and message's width, layout units (the window hugs its content)
+
+local ALERT_COLUMNS = { "what", "have", "need" }
+
+-- content -> heading, message, { what = { header, Nucleus cell, game cell }, have = ..., need = ... }
+function Screen:alertTexts(content)
+    local have, need = content.have, content.need
+    local function value(v) return v or self:str("alertUnknown") end
+    local function game(side)
+        if side.build then return self:fmt("gameAt", value(side.game), side.build) end
+        return value(side.game)
     end
+    local needed = need.nucleus or self:str(need.state == "none" and "alertNotOut" or "alertUnknown")
+    return self:str(content.outdated and "alertOutdated" or "alertNotReady"),
+        self:str(content.outdated and "alertUpdate" or "alertWait"),
+        { what = { " ", self:str("alertNucleus"), self:str("alertGame") },
+            have = { self:str("alertHave"), value(have.nucleus), game(have) },
+            need = { self:str("alertNeed"), needed, game(need) } }
+end
+
+function Screen:fillAlert(content)
+    local al, ui = self.al, self.ui
+    if not al then return end
+    local heading, message, cells = self:alertTexts(content)
+    ui.text.set(al.heading, heading)
+    ui.text.set(al.message, message)
+    for _, col in ipairs(ALERT_COLUMNS) do
+        for i, h in ipairs(al.cells[col]) do ui.text.set(h, cells[col][i]) end
+    end
+end
+
+function Screen:openAlert(content)
+    local ui = self.ui
+    self.alertWin = ui.screen.open{ id = "alert", theme = "polar-night" }
+    if not self.al then
+        local win = self.alertWin
+        local function at(gap) return { screen = win, corner = "top-left", gap = gap or "normal" } end
+        local heading, message, cells = self:alertTexts(content)
+        local al = { cells = {} }
+        al.heading = ui.text.create{ id = "alert.heading", text = heading, place = at(), style = { font = "title" }, wrap = Screen.ALERT_WRAP }
+        al.table = ui.row.create{ id = "alert.table", place = at(), gap = "loose" }
+        for _, col in ipairs(ALERT_COLUMNS) do
+            local p = ui.panel.create{ id = "alert." .. col, place = { row = al.table }, layout = "vertical",
+                style = { background = "none", padding = "none" } }
+            al.cells[col] = {}
+            for i, text in ipairs(cells[col]) do
+                al.cells[col][i] = ui.text.create{ id = "alert." .. col .. i, text = text, place = { panel = p },
+                    style = { font = i == 1 and "small" or "body" } }
+            end
+        end
+        al.message = ui.text.create{ id = "alert.message", text = message, place = at(), style = { font = "body" }, wrap = Screen.ALERT_WRAP }
+        al.ok = ui.button.create{ id = "alert.ok", label = self:str("alertOkay"), place = at("loose"), onClick = function()
+            if self.onAlertOk then self.onAlertOk() else self:closeAlert() end
+        end }
+        al.hints = ui.hints.create{ id = "alert.hints", place = { screen = win }, items = {}, back = true }
+        self.al = al
+    else
+        self:fillAlert(content)
+    end
+    -- OKAY holds the keys and the pad from the start
+    if type(ui.focus) == "function" then pcall(ui.focus, self.al.ok) end
     return self.alertWin
+end
+
+function Screen:isAlertOpen() return self.alertWin ~= nil and self.ui.screen.isOpen(self.alertWin) == true end
+function Screen:closeAlert()
+    if self:isAlertOpen() then self.ui.screen.close(self.alertWin) end
 end
 
 -- ---------------------------------------------------------------- v2 story 6: the revoked window

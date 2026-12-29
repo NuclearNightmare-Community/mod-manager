@@ -21,6 +21,10 @@
 --   ctx.mmPolicy = { [key] = "wait" | "block" | "ask" }   story 57: Mod Manager's own handling of a row (waiting for the
 --                                                   answer; turned off for setting Block; turned off by the answer KEEP IT OFF)
 --   Status.alertKey(nucleusRow, running) -> key
+--   Status.alertContent(nucleusRow, running, catalogState) -> { outdated, have, need }   v2 story 29: what the alert's
+--        table says. catalogState = { loaded (a verified catalog is in use), build (this game's build in it), rows
+--        (Catalog.model's) }. have = { nucleus, game, build }, need = { nucleus, state = "offered" | "none" (none out
+--        for this build) | "unknown", game, build }; a nil value is unknown. Builds only when both game texts are equal.
 --   Status.cut(s, max) -> s                          at most max bytes, on a UTF-8 boundary
 --
 -- Pak-only rows never get an icon. Nothing here turns anything off: the slot flags, it never acts.
@@ -233,6 +237,41 @@ function Status.confirmNames(names, fmt)
     local text = table.concat(shownNames, ", ")
     if #names > Status.MAX_CONFIRM_NAMES then text = fmt("andMore", text, #names - Status.MAX_CONFIRM_NAMES) end
     return text
+end
+
+-- v2 story 29: a version text from mod.json or the catalog (untrusted) as the alert's table shows it: control
+-- characters out, bytes that aren't UTF-8 as "?", at most max bytes (and "..."); nil when there's nothing to show.
+Status.ALERT_VERSION = 12
+Status.ALERT_BUILD = 10
+local function alertValue(v, max)
+    if type(v) ~= "string" then return nil end
+    v = v:sub(1, 256):gsub("[%z\1-\31\127]", ""):gsub("\194[\128-\159]", "")
+    if not utf8.len(v) then v = v:gsub("[\128-\255]", "?") end
+    if v == "" then return nil end
+    if #v > max then v = Status.cut(v, max) .. "..." end
+    return v
+end
+
+function Status.alertContent(nucleusRow, running, catalogState)
+    local row, run, cat = nucleusRow or {}, running or {}, catalogState or {}
+    local have = { nucleus = alertValue(row.version, Status.ALERT_VERSION), game = alertValue(row.gameVersion, Status.ALERT_VERSION) }
+    local need = { state = "unknown", game = alertValue(run.version, Status.ALERT_VERSION) }
+    if have.game and have.game == need.game then
+        have.build = alertValue(row.gameBuild, Status.ALERT_BUILD)
+        need.build = alertValue(run.build, Status.ALERT_BUILD)
+    end
+    -- the catalog's answer: only a Nucleus of this game build (not an unverified one of another) newer than installed
+    if cat.loaded and cat.build and SV.parse(row.version) then
+        need.state = "none"
+        for _, p in ipairs(cat.rows or {}) do
+            local o = p.id == Inv.CORE_ID and not p.unverified and p.offered
+            if o and SV.compare(o.version, row.version) == 1 then
+                need.state, need.nucleus = "offered", alertValue(o.version, Status.ALERT_VERSION)
+                break
+            end
+        end
+    end
+    return { outdated = need.state == "offered", have = have, need = need }
 end
 
 function Status.alertKey(nucleusRow, running)

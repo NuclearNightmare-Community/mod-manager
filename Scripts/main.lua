@@ -485,6 +485,20 @@ local function start(core)
         end
     end
 
+    -- v2 story 29: what the alert's table says, from the Nucleus row and the game it was shown with and the catalog as
+    -- it is now (a verified one only: not while a refresh runs, or after one that failed).
+    local alerted
+    local function alertContent()
+        local loaded = (cat.state == "ok" or cat.state == "copy") and cat.decoded ~= nil
+        return Status.alertContent(alerted.row, alerted.running, { loaded = loaded, build = cat.build, rows = cat.rows })
+    end
+    -- The open alert again (a refresh finished): the same alert, so no second log line and nothing written.
+    local function refillAlert()
+        if not alerted or not view:isAlertOpen() then return end
+        local ok, err = pcall(function() view:fillAlert(alertContent()) end)
+        if not ok then warnOnce("alert-fill", "the alert couldn't be updated (%s)", Catalog.clean(tostring(err), 200)) end
+    end
+
     -- Nucleus made for another game build: one alert, once per key ever (state "seen").
     local function maybeAlert(rows, fs, paths)
         for _, r in ipairs(rows) do
@@ -494,9 +508,8 @@ local function start(core)
                 if not isBuild then return end
                 local key = Status.alertKey(r, session.running)
                 if State.hasSeen(session.state, key) then return end
-                local function at(v, b) return fmt("gameAt", Screen.clean(v or "-", 64), Screen.clean(b or "-", 64)) end
-                local text = fmt("alert", Screen.clean(r.version or "-", 64), at(r.gameVersion, r.gameBuild), at(session.running.version, session.running.build))
-                view:openAlert(text) -- first: a key is recorded only for an alert that was shown
+                alerted = { row = r, running = session.running }
+                view:openAlert(alertContent()) -- first: a key is recorded only for an alert that was shown
                 log.info("ALERT nucleus-build")
                 State.addSeen(session.state, key)
                 if fs then saveState(fs, paths) end
@@ -863,6 +876,7 @@ local function start(core)
         if not guard("the toggle", onToggle, key) then pcall(mgr.setMessage, mgr, fmt("couldNotSave")) end
     end
     view.checkConfirm = function(n) return confirm ~= nil and confirm.n == n end -- story 27: core's gate on the bound button
+    view.onAlertOk = function() soon("ALERT", function() view:closeAlert() end) end
     view.onConfirm = function(n)
         local c0 = confirm
         if n ~= nil and (c0 == nil or c0.n ~= n) then return end -- the ask this click belongs to is gone
@@ -1324,6 +1338,7 @@ local function start(core)
         end
         if outcome ~= "ok" then log.info("CATALOG message %s: %s", outcome, message ~= "" and message or "-") end
         buildModel()
+        refillAlert() -- v2 story 29
         local d = cat.decoded
         log.info("CATALOG done outcome=%s source=%s packages=%d index_issued=%s", outcome, d and d.source or "-", #cat.rows,
             d and Catalog.token(d.indexIssued) or "-")
