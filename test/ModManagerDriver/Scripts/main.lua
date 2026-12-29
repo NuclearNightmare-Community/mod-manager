@@ -98,6 +98,13 @@
 --             MODS and no PAUSE MODS, PAUSED rows, the off fixtures OFF, Nucleus and the Mod Manager ALWAYS ON) and
 --             RESUME MODS and RESTART NOW, then the first session's set again (mods.txt byte-identical, the pak back, no
 --             record, no notice); the settings files and state.json as in session 1 throughout (buildPause).
+--   catalogs: catalogs-by-url story 5, two sessions (VM; the fixture catalogs served in the VM; -RepeatUntilEnd),
+--             counted in catalogs-session.txt: deploy.ps1 installed core's test main.dll. Session 1: the CATALOGS tab
+--             with only the official catalog; ADD with an http address (refused), DECLINE (nothing kept), ACCEPT for two
+--             catalogs (the second a look-alike of the official one); BROWSE: one id from both as two DIFFERENT FILE rows
+--             with their marks, the CATALOG filter; INSTALL Fixture Alpha; RESTART NOW. Session 2: it runs; the first
+--             catalog signed by another key and refreshed (KEY CHANGED, CATALOG UNREACHABLE), then removed (CATALOG
+--             REMOVED) and the mod uninstalled; END. Screenshots cat-*.
 --   no-core:  (run.ps1 moves core aside) the menu has no MANAGE MODS entry.
 --   old-core: (run.ps1 sets core's installed mod.json to 0.1.0) publishes that version as <core>.version before the
 --             Mod Manager connects, as an old core would; the menu has no MANAGE MODS entry.
@@ -3614,7 +3621,7 @@ local function buildLayout()
             R.all = rows
             for _, r in ipairs(rows) do say("ROW %s | %s | %s | %s | %s | %s", r.name, r.ver, r.state, r.flag or "-", r.act, r.icons) end
             check(#rows >= 4, "LYINSTALLED INSTALLED lists %d rows (at least 4)", #rows)
-            check(labelOf(tabEl("installed")) == "INSTALLED" and labelOf(tabEl("browse")) == "BROWSE" and tabEl("updates") == nil, "LYTABS two tabs of core's: %s, %s",
+            check(labelOf(tabEl("installed")) == "INSTALLED" and labelOf(tabEl("browse")) == "BROWSE" and labelOf(tabEl("catalogs")) == "CATALOGS" and tabEl("updates") == nil, "LYTABS three tabs of core's: %s, %s",
                 tostring(labelOf(tabEl("installed"))), tostring(labelOf(tabEl("browse"))))
             check(tabBadge("installed") == "(2)", "LYUPDCOUNT the INSTALLED tab's badge reads %s (want (2))", tostring(tabBadge("installed")))
             local bad, desc = {}, 0
@@ -5039,8 +5046,376 @@ local function buildAlert()
     step("alert: end", function() finish() end)
 end
 
+-- ---------------------------------------------------------------- catalogs (catalogs-by-url story 5; VM, fixture catalogs)
+-- Two sessions, counted in catalogs-session.txt next to this file. Session 1: the CATALOGS tab with only the official
+-- catalog, ADD (an http address refused; DECLINE; ACCEPT) for two catalogs, the list and a detail, BROWSE (two rows of one
+-- id, DIFFERENT FILE, the marks, the CATALOG filter), INSTALL Fixture Alpha, RESTART NOW. Session 2: it runs, its mark;
+-- the first catalog re-signed with another key and refreshed; then removed; UNINSTALL.
+local function buildCatalogs()
+    local SESSION = scriptDir .. "\\catalogs-session.txt"
+    local FIX = (scriptDir:match("^(.*)[/\\][Ss]cripts$") or ".") .. "\\fixture\\site\\"
+    local ALPHA, GAUGE = "Fixture Alpha", "Shared Gauge"
+    local A_NAME, B_NAME = "Fixture Mods", "Nuclear Nightmare Community"
+    local A_URL, B_URL = "https://catalogs.example/fixture/", "https://other.example/catalog/"
+    local DONE = "[" .. MOD .. "] "
+    local n = 1
+    do
+        local f = io.open(SESSION, "r")
+        if f then n = (tonumber((f:read("a") or ""):match("%d+")) or 0) + 1; f:close() end
+        local g = io.open(SESSION, "w")
+        if g then g:write(tostring(n)); g:close() end
+    end
+    say("CATALOGS session %d", n)
+
+    -- A tagged element of one of the Mod Manager's windows, however deep (rows, lists and panels included).
+    local function deep(win, id)
+        local _, c = screenOf(win)
+        local want = TAG .. id
+        local function walk(w, depth)
+            if not v(w) or depth > 12 then return nil end
+            if ctag(w) == want then return w end
+            local k = try(function() return w:GetChildrenCount() end) or 0
+            for i = 0, k - 1 do
+                local f = walk(try(function() return w:GetChildAt(i) end), depth + 1)
+                if f then return f end
+            end
+            for _, p in ipairs({ "VBox", "HBox" }) do
+                local box = prop(w, p)
+                if box then
+                    local f = walk(box, depth + 1)
+                    if f then return f end
+                end
+            end
+            return nil
+        end
+        return walk(c, 0)
+    end
+    local function el(id) return deep("main", id) end
+    local function words(w) return w and (textOf(w) or labelOf(w)) or nil end
+    local function seen(id) local w = el(id) return w ~= nil and shownW(w) end
+    local function has(id, part) local t = words(el(id)) return t ~= nil and t:find(part, 1, true) ~= nil end
+    local function away()
+        step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
+        settle(1)
+    end
+    local function picture(label) away(); shot(label) end
+    local function waitLog(plain, label, sec)
+        step("wait " .. label, function()
+            return function() local k = logCount(plain) return k ~= nil and k >= 1 end, sec, label
+        end)
+    end
+    local function waitLogN(plain, want, label, sec)
+        step("wait " .. label, function()
+            return function() local k = logCount(plain) return k ~= nil and k >= want end, sec, label
+        end)
+    end
+    local function pressKey(name)
+        step("key " .. name, function() return request("key " .. name), 30, "key " .. name end)
+        settle(1.5)
+    end
+
+    local function confirmBtn(which)
+        local _, c = screenOf("#confirm")
+        local row = c and childTagged(c, "#confirm:btns")
+        local box = row and (prop(row, "HBox") or row)
+        return box and childTagged(box, "#confirm:" .. which)
+    end
+
+    -- The add dialog's field: its EditableText's text set (the runner types only digits and lower-case letters), then
+    -- ENTER in it, so the Mod Manager reads it as typed.
+    local function address(url)
+        clickOn("the address field", function() return deep("catadd", "ca.url") end)
+        step("address " .. url, function()
+            local box = prop(deep("catadd", "ca.url"), "Box")
+            check(box ~= nil and pcall(function() box:SetText(FText(url)) end), "CATFIELD the address field takes %s", url)
+        end)
+        settle(1)
+        pressKey("ENTER")
+    end
+    local function openAdd(label)
+        clickOn("ADD CATALOG " .. label, function() return el("cat.add") end)
+        waitFor("the add dialog " .. label, function() return screenOf("catadd") ~= nil end, 15)
+        settle(1.5)
+    end
+    local function checkUrl(url)
+        address(url)
+        clickOn("CHECK", function() return deep("catadd", "ca.check") end)
+    end
+    local function addCatalog(url, label, nth, shots)
+        openAdd(label)
+        if shots then picture("cat-add") end
+        checkUrl(url)
+        waitFor("the accept prompt " .. label, function() return screenOf("cataccept") ~= nil end, 90)
+        settle(2)
+        if shots then
+            step("catalogs: the prompt", function()
+                local function t(id) return words(deep("cataccept", id)) or "?" end
+                check(t("cc.name.v") == A_NAME and t("cc.owner.v") == "Fixture Owner", "CATPROMPT the prompt names %s by %s", t("cc.name.v"), t("cc.owner.v"))
+                local key = t("cc.key.v")
+                check(key:match("^%x%x%x%x %x%x%x%x %x%x%x%x %x%x%x%x$") ~= nil, "CATKEY the key reads %s (four groups of four)", key)
+                check(t("cc.url.v") == A_URL, "CATURL the address reads %s", t("cc.url.v"))
+                check(t("cc.count.v"):find("2", 1, true) ~= nil, "CATCOUNT offers %s", t("cc.count.v"))
+                check(t("cc.warn"):find("Mods are programs", 1, true) ~= nil and t("cc.warn"):find("Fixture Owner", 1, true) ~= nil, "CATWARN the warning names the owner")
+                check(deep("cataccept", "cc.mark") ~= nil and words(deep("cataccept", "cc.mark")) == "Not the official catalog", "CATNOTOFFICIAL the mark reads %s", tostring(words(deep("cataccept", "cc.mark"))))
+                local d = deep("cataccept", "cc.decline")
+                check(d ~= nil and hasKeyFocus(d), "CATDECLINEFOCUS DECLINE has the focus")
+            end)
+            picture("cat-accept")
+            clickOn("DECLINE", function() return deep("cataccept", "cc.decline") end)
+            waitFor("the prompt closed", function() return screenOf("cataccept") == nil end, 15)
+            settle(2)
+            step("catalogs: declined", function()
+                check(seen("cr.empty.t") and not seen("cr.a1.nm"), "CATDECLINED DECLINE kept nothing")
+                check((logCount(DONE .. "CATALOG accept ok") or 0) == 0, "CATDECLINEDLOG no catalog was accepted")
+            end)
+            openAdd(label .. " again")
+            checkUrl(url)
+            waitFor("the accept prompt " .. label .. " again", function() return screenOf("cataccept") ~= nil end, 90)
+            settle(2)
+        end
+        clickOn("ACCEPT AND ADD " .. label, function() return deep("cataccept", "cc.accept") end)
+        waitLogN(DONE .. "CATALOG accept ok", nth, "CATALOG accept ok " .. nth, 90)
+        waitFor("the dialogs closed", function() return screenOf("cataccept") == nil and screenOf("catadd") == nil end, 15)
+        settle(3)
+    end
+
+    local function browseRows(name)
+        local t = {}
+        for _, r in ipairs(readRows()) do
+            if r.name == name then
+                local mk, df = cell(r.n, "mk"), cell(r.n, "df")
+                t[#t + 1] = { n = r.n, mark = shownW(mk) and words(mk) or "-", diff = shownW(df) and words(df) or "-", state = r.state }
+            end
+        end
+        return t
+    end
+    local function marks(t)
+        local out = {}
+        for _, x in ipairs(t) do out[#out + 1] = x.mark .. "/" .. x.diff end
+        return table.concat(out, ", ")
+    end
+    local function selectRow(id)
+        clickOn("the catalog row " .. id, function() return el(id .. ".nm") end)
+    end
+    local function officialDetail()
+        check(seen("cr.official.nm") and seen("cp.ref") and not seen("cp.rm"), "CATOFFICIAL the official catalog's panel has REFRESH and no REMOVE")
+        check(has("cr.official.of", "Official"), "CATOFFICIALBADGE the official row has its badge (%s)", tostring(words(el("cr.official.of"))))
+    end
+
+    waitWorld("menu" .. n, "NewMainMenu", 120)
+    pastStartup()
+    waitFor("the entry", function() return menu() ~= nil and entryOf(menu()) ~= nil end, 60)
+    settle(2)
+    waitLog(DONE .. "CATALOG done outcome=ok", "CATALOG done", 150)
+    openMain("session " .. n)
+
+    if n == 1 then
+        openTab("catalogs", "first")
+        step("catalogs: only official", function()
+            check(labelOf(tabEl("catalogs")) == "CATALOGS", "CATTAB the third tab reads %s", tostring(labelOf(tabEl("catalogs"))))
+            check(seen("cr.empty.t") and not seen("cr.a1.nm"), "CATEMPTY no catalog added yet")
+            officialDetail()
+        end)
+        picture("cat-only-official")
+        openAdd("http")
+        checkUrl("http://catalogs.example/fixture/")
+        waitFor("the refusal", function() local t = words(deep("catadd", "ca.err")) return t ~= nil and t:find("https", 1, true) ~= nil end, 20)
+        step("catalogs: http refused", function()
+            check(screenOf("cataccept") == nil and (logCount(DONE .. "CATALOG prompt") or 0) == 0, "CATHTTP %s", tostring(words(deep("catadd", "ca.err"))))
+        end)
+        picture("cat-add-error")
+        clickOn("CANCEL", function() return deep("catadd", "ca.cancel") end)
+        waitFor("the add dialog closed", function() return screenOf("catadd") == nil end, 15)
+        settle(1)
+        addCatalog(A_URL, "first", 1, true)
+        addCatalog(B_URL, "second", 2, false)
+        step("catalogs: the list", function()
+            check(words(el("cr.a1.nm")) == A_NAME and words(el("cr.a2.nm")) == B_NAME, "CATLIST the added catalogs: %s, %s", tostring(words(el("cr.a1.nm"))), tostring(words(el("cr.a2.nm"))))
+            check(not seen("cr.empty.t"), "CATLISTNOEMPTY the empty text is gone")
+            check(has("cr.a1.st", "OK") and has("cr.a2.st", "OK"), "CATSTATES both OK (%s, %s)", tostring(words(el("cr.a1.st"))), tostring(words(el("cr.a2.st"))))
+            check(not seen("cr.a1.of") and el("cr.a2.of") == nil, "CATLOOKALIKE the look-alike %s has no official badge", B_NAME)
+        end)
+        picture("cat-list")
+        selectRow("cr.a1")
+        step("catalogs: a detail", function()
+            check(words(el("cp.title")) == A_NAME and seen("cp.rm") and seen("cp.ref"), "CATDETAIL %s with REFRESH and REMOVE", tostring(words(el("cp.title"))))
+            check(not seen("cp.of"), "CATDETAILNOBADGE no official badge on it")
+            check(words(el("cp.url.v")) == A_URL, "CATDETAILURL %s", tostring(words(el("cp.url.v"))))
+            check(has("cp.mods.v", "2") and seen("cp.im"), "CATDETAILMODS %s, its icon shown %s", tostring(words(el("cp.mods.v"))), tostring(seen("cp.im")))
+        end)
+        picture("cat-detail")
+
+        openTab("browse", "first")
+        step("catalogs: browse", function()
+            local g, a = browseRows(GAUGE), browseRows(ALPHA)
+            check(#g == 2 and g[1].diff == "Different file" and g[2].diff == "Different file", "CATTWOROWS %s: %d rows (%s)", GAUGE, #g, marks(g))
+            check(#g == 2 and (g[1].mark == A_NAME) ~= (g[2].mark == A_NAME), "CATTWOMARKS each row has its catalog's mark (%s)", marks(g))
+            check(#a == 1 and a[1].mark == A_NAME and a[1].diff == "-", "CATALPHA %s once, from %s (%s)", ALPHA, A_NAME, marks(a))
+            local hc = browseRows("HUD Clock")
+            check(#hc == 1 and hc[1].mark:find("Official", 1, true) ~= nil, "CATOFFICIALMARK HUD Clock has the official badge (%s)", marks(hc))
+            for _, x in ipairs(g) do
+                if x.mark ~= A_NAME then
+                    check(x.mark:find("Official", 1, true) == nil and x.mark:find("Nuclear", 1, true) == 1, "CATLOOKMARK the look-alike's mark is its cut name (%s)", x.mark)
+                end
+            end
+        end)
+        local function gaugeFromA()
+            for _, x in ipairs(browseRows(GAUGE)) do if x.mark == A_NAME then return x.n end end
+        end
+        hoverRow(GAUGE .. " from " .. A_NAME, gaugeFromA)
+        step("catalogs: different file", function()
+            local ban = words(dpEl("dp.ban")) or ""
+            check(ban:find(A_NAME, 1, true) ~= nil and ban:find(B_NAME, 1, true) ~= nil, "CATBANNER the banner names both (%s)", ban)
+            local b = labelOf(dpAct("dp.inst"))
+            check(b == "INSTALL FROM " .. A_NAME:upper(), "CATFROMBUTTON the button reads %s", tostring(b))
+        end)
+        picture("cat-browse")
+        clickOn("the CATALOG filter", function() local w = mainEl("f.src") return w and (prop(w, "Btn") or w) end)
+        waitFor("the CATALOG list", DD.isOpen, 10)
+        settle(1)
+        step("catalogs: the filter", function()
+            local names = {}
+            for _, o in ipairs(DD.options()) do names[#names + 1] = o.text end
+            check(#names == 4 and names[1] == "All" and names[2]:find("Official", 1, true) ~= nil and names[3] == A_NAME and names[4] == B_NAME,
+                "CATFILTER All, Official and each added catalog (%s)", table.concat(names, ", "))
+        end)
+        picture("cat-filter")
+        clickOn("the filter's " .. B_NAME, function() return DD.opt(4) end)
+        settle(2)
+        step("catalogs: filtered", function()
+            local rows = readRows()
+            check(#rows == 1 and rows[1].name == GAUGE, "CATFILTERED %s leaves its one mod (%d rows, %s)", B_NAME, #rows, tostring(rows[1] and rows[1].name))
+        end)
+        clickOn("the CATALOG filter again", function() local w = mainEl("f.src") return w and (prop(w, "Btn") or w) end)
+        waitFor("the CATALOG list again", DD.isOpen, 10)
+        settle(1)
+        clickOn("the filter's All", function() return DD.opt(1) end)
+        settle(2)
+
+        hoverRow(ALPHA, function() return bwRowNamed(ALPHA) end)
+        clickOn("INSTALL " .. ALPHA, function() return dpAct("dp.inst") end)
+        waitFor("the install confirm", function() return screenOf("install") ~= nil end, 15)
+        settle(2)
+        picture("cat-install-confirm")
+        clickOn("the confirm's INSTALL", function() local _, c = screenOf("install") return childTagged(c, "in.ok") end)
+        waitLog(DONE .. "INSTALL done ", "INSTALL done", 300)
+        settle(2)
+        step("catalogs: staged", function()
+            check((logCount(DONE .. "INSTALL done outcome=ok ") or 0) == 1, "CATSTAGED %s staged from %s", ALPHA, A_NAME)
+            local r = bwRowNamed(ALPHA)
+            check(r ~= nil and readRow(r).state == "Pending restart", "CATPENDING %s reads PENDING RESTART (%s)", ALPHA, tostring(r and readRow(r).state))
+        end)
+        step("catalogs: click RESTART NOW", function()
+            if S.failures > 0 then
+                say("RESTART not clicked: %d check(s) failed in session 1", S.failures)
+                finish()
+                return
+            end
+            local r = absR(footEl("restart"))
+            if not check(r ~= nil, "CATRESTART RESTART NOW has a point to click") then finish() return end
+            local x, y = center(r)
+            say("CLICK RESTART NOW at (%d,%d)", x, y)
+            request(string.format("click %d %d", x, y))
+            return after(120), 130, "the game to close after RESTART NOW"
+        end)
+        step("catalogs: still running", function() check(false, "CATQUIT the game did not close within 120 s of the RESTART NOW click") end)
+        return
+    end
+
+    waitLog("[FixtureAlpha] loaded", "Fixture Alpha's log line", 60)
+    waitLogN(DONE .. "CATALOG added ", 2, "both added catalogs refreshed", 90)
+    settle(3)
+    local function installedRow()
+        local r = bwRowNamed(ALPHA)
+        if not r then return nil end
+        local mk = cell(r, "mk")
+        return { n = r, state = readRow(r).state, mark = shownW(mk) and words(mk) or "-" }
+    end
+    step("catalogs: installed", function()
+        local r = installedRow()
+        check(r ~= nil and r.mark == A_NAME and r.state:find("Catalog", 1, true) == nil, "CATINSTALLED %s runs, marked %s (%s, %s)", ALPHA, A_NAME, tostring(r and r.mark), tostring(r and r.state))
+    end)
+    hoverRow(ALPHA, function() return bwRowNamed(ALPHA) end)
+    picture("cat-installed")
+
+    step("catalogs: re-key", function()
+        local ok = true
+        for _, f in ipairs({ "index.json", "index.json.minisig", "revoked.json", "revoked.json.minisig" }) do
+            local from, to = io.open(FIX .. "a-rekey\\" .. f, "rb"), nil
+            local s = from and from:read("a")
+            if from then from:close() end
+            to = s and io.open(FIX .. "a\\" .. f, "wb")
+            if to then to:write(s); to:close() else ok = false end
+        end
+        check(ok, "CATREKEYFILES the fixture catalog is now signed by another key")
+    end)
+    openTab("catalogs", "for the refresh")
+    selectRow("cr.a1")
+    clickOn("REFRESH", function() return el("cp.ref") end)
+    waitLog(" outcome=re-keyed state=re-keyed", "the re-keyed refresh", 90)
+    settle(3)
+    step("catalogs: re-keyed", function()
+        check(has("cr.a1.st", "KEY CHANGED"), "CATREKEYED the row reads %s", tostring(words(el("cr.a1.st"))))
+        check(seen("cp.ban") and seen("cp.ref"), "CATREKEYBANNER the panel shows its banner")
+        local b = prop(el("cp.ref"), "Btn")
+        check(b ~= nil and try(function() return b:GetIsEnabled() end) == false, "CATREFRESHOFF REFRESH is disabled")
+        check(tabBadge("catalogs") ~= nil and tabBadge("catalogs"):find("1", 1, true) ~= nil, "CATBADGE the CATALOGS tab counts %s", tostring(tabBadge("catalogs")))
+    end)
+    picture("cat-detail-bad")
+    openTab("browse", "re-keyed")
+    step("catalogs: re-keyed not offered", function()
+        local g, a = browseRows(GAUGE), browseRows(ALPHA)
+        check(#g == 1 and g[1].diff == "-" and g[1].mark ~= A_NAME, "CATNOTOFFERED the re-keyed catalog's %s is not offered (%s)", GAUGE, marks(g))
+        check(#a <= 1 and (not a[1] or a[1].state ~= "Not installed"), "CATNOTOFFERED2 nothing of it can be installed")
+    end)
+    openTab("installed", "re-keyed")
+    step("catalogs: unreachable mark", function()
+        local r = installedRow()
+        check(r ~= nil and r.state == "Catalog unreachable", "CATUNREACHABLE %s reads %s", ALPHA, tostring(r and r.state))
+    end)
+    hoverRow(ALPHA, function() return bwRowNamed(ALPHA) end)
+    picture("cat-installed-unreachable")
+
+    openTab("catalogs", "to remove")
+    selectRow("cr.a1")
+    clickOn("REMOVE", function() return el("cp.rm") end)
+    waitFor("the remove confirm", function() return screenOf("#confirm") ~= nil end, 15)
+    settle(2)
+    step("catalogs: the remove confirm", function()
+        local _, c = screenOf("#confirm")
+        local body = c and textOf(childTagged(c, "#confirm:body")) or ""
+        check(body:find("1 mod", 1, true) ~= nil, "CATREMOVETEXT it counts the mod from it (%s)", body)
+        local keep = confirmBtn("cancel")
+        check(keep ~= nil and hasKeyFocus(keep) and labelOf(keep) == "KEEP IT", "CATKEEPFOCUS KEEP IT has the focus (%s)", tostring(keep and labelOf(keep)))
+    end)
+    picture("cat-remove")
+    clickOn("the confirm's REMOVE", function() return confirmBtn("ok") end)
+    waitLog(DONE .. "CATALOG remove ok", "the catalog removed", 30)
+    settle(3)
+    step("catalogs: removed", function()
+        check(words(el("cr.a1.nm")) == B_NAME and not seen("cr.a2.nm"), "CATGONE only %s is left (%s)", B_NAME, tostring(words(el("cr.a1.nm"))))
+    end)
+    openTab("installed", "removed")
+    hoverRow(ALPHA, function() return bwRowNamed(ALPHA) end)
+    step("catalogs: removed mark", function()
+        local r = installedRow()
+        check(r ~= nil and r.state == "Catalog removed" and r.mark == "No catalog", "CATREMOVED %s reads %s, marked %s", ALPHA, tostring(r and r.state), tostring(r and r.mark))
+        check(seen("dp.from") and shownW(dpAct("dp.un")), "CATUNINSTALL the panel says where it came from and has UNINSTALL")
+    end)
+    picture("cat-removed")
+    clickOn("UNINSTALL", function() return dpAct("dp.un") end)
+    waitFor("the uninstall confirm", function() return screenOf("uninstall") ~= nil end, 15)
+    settle(2)
+    clickOn("the confirm's UNINSTALL", function() local _, c = screenOf("uninstall") return childTagged(c, "un.ok") end)
+    waitLog(DONE .. "UNINSTALL done ", "UNINSTALL done", 300)
+    step("catalogs: uninstall staged", function()
+        check((logCount(DONE .. "UNINSTALL done outcome=ok ") or 0) == 1, "CATUNDONE %s's uninstall staged", ALPHA)
+    end)
+    step("catalogs: end", function() finish() end)
+end
+
 local build = ({ screen = buildScreen, restart = buildRestart, apply = buildApply, browse = buildBrowse, keys = buildKeys, hints = buildHints, install = buildInstall, update = buildUpdate,
-    layout = buildLayout, icons = buildIcons, pause = buildPause, ["no-core"] = buildNoEntry, ["old-core"] = buildNoEntry, alert = buildAlert })[SCENARIO]
+    layout = buildLayout, icons = buildIcons, pause = buildPause, catalogs = buildCatalogs, ["no-core"] = buildNoEntry, ["old-core"] = buildNoEntry, alert = buildAlert })[SCENARIO]
 if not build then
     say("END result=FAIL checks=0 failures=1 reason=unknown-scenario %s", SCENARIO)
     return

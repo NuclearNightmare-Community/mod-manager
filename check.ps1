@@ -139,7 +139,7 @@
 param(
     [string] $Instance,
     [string] $Log,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause', 'alert', 'unit')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause', 'alert', 'catalogs', 'unit')]
     [string] $Scenario = 'screen',
     [ValidateSet('host', 'vm')] [string] $Target = 'host',
     [string] $CoreManifest, # Nucleus's deployed mod.json; default: -Instance's, else the workspace's mods/Nucleus/build/package
@@ -363,6 +363,16 @@ $expect = @{
     )
     # Mod Manager v2 story 6: the patterns of the whole log (each session below is checked on its own part).
     'update' = @(
+        '^\[run\.ps1\] SESSION 2 \(relaunched by the game\)\s*$'
+        '#1|^\[run\.ps1\] SESSION '
+        '#1|^\[run\.ps1\] RELAUNCH old=\d+ new=\d+ cmdline=same userdir=yes\s*$'
+        '^\[run\.ps1\] RUN finished\s*$'
+        '^\[run\.ps1\] FIXTURE server pid=\d+ port=\d+ cert=[0-9a-f]{64} config=\S+/catalog-test\.json\s*$'
+        '!\[[A-Za-z]+\] ERROR '
+        "#1|\[$D\] END result="
+    )
+    # Catalogs by URL (story 5): the patterns of the whole log (each session below is checked on its own part).
+    'catalogs' = @(
         '^\[run\.ps1\] SESSION 2 \(relaunched by the game\)\s*$'
         '#1|^\[run\.ps1\] SESSION '
         '#1|^\[run\.ps1\] RELAUNCH old=\d+ new=\d+ cmdline=same userdir=yes\s*$'
@@ -859,6 +869,50 @@ if ($Scenario -eq 'layout') {
             else { Pass "screenshot sp-$sh.png" }
         }
     } else { Fail "no screenshot folder at $ShotDir ($(($shots | ForEach-Object { "sp-$_" }) -join ', '))" }
+}
+
+if ($Scenario -eq 'catalogs') {
+    # Catalogs by URL (story 5): session 1 adds two catalogs, checks BROWSE and installs Fixture Alpha, then RESTART NOW;
+    # session 2 runs it, re-keys and removes its catalog. Then the screenshots (VM).
+    $cut = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\[run\.ps1\] SESSION 2 ') { $cut = $i; break } }
+    $s1 = if ($cut -gt 0) { @($lines[0..($cut - 1)]) } elseif ($cut -lt 0) { $lines } else { @() }
+    $s2 = if ($cut -ge 0 -and $cut + 1 -lt $lines.Count) { @($lines[($cut + 1)..($lines.Count - 1)]) } else { @() }
+    $each = $running + @("\[$D\] SCENARIO catalogs\s*$", "\[$M\] CATALOG done outcome=ok source=network ")
+    function OkLines([string[]] $names) { @($names | ForEach-Object { "\[$D\] OK $_ " }) }
+    Test-Patterns ($each + @(
+        "#1|\[$D\] CATALOGS session 1\s*$"
+        "#2|\[$M\] CATALOG accept ok "
+        "#1|\[$M\] CATALOG accept cancelled\s*$"
+        "#1|\[$M\] INSTALL done outcome=ok "
+        "\[$D\] CLICK RESTART NOW at "
+        "!\[FixtureAlpha\] "
+        "!\[$D\] END result="
+    ) + (OkLines @('CATTAB', 'CATEMPTY', 'CATOFFICIAL', 'CATOFFICIALBADGE', 'CATHTTP', 'CATPROMPT', 'CATKEY', 'CATURL', 'CATCOUNT', 'CATWARN',
+                'CATNOTOFFICIAL', 'CATDECLINEFOCUS', 'CATDECLINED', 'CATDECLINEDLOG', 'CATLIST', 'CATLISTNOEMPTY', 'CATSTATES', 'CATLOOKALIKE',
+                'CATDETAIL', 'CATDETAILNOBADGE', 'CATDETAILURL', 'CATDETAILMODS', 'CATTWOROWS', 'CATTWOMARKS', 'CATALPHA', 'CATOFFICIALMARK',
+                'CATLOOKMARK', 'CATBANNER', 'CATFROMBUTTON', 'CATFILTER', 'CATFILTERED', 'CATSTAGED', 'CATPENDING'))) $s1 'session 1: '
+    Test-Patterns ($each + @(
+        "#1|\[$D\] CATALOGS session 2\s*$"
+        "\[FixtureAlpha\] loaded"
+        "\[$M\] CATALOG added [0-9A-F]{16} outcome=re-keyed state=re-keyed "
+        "#1|\[$M\] CATALOG remove ok "
+        "#1|\[$M\] UNINSTALL done outcome=ok "
+        "\[$D\] END result=PASS"
+    ) + (OkLines @('CATINSTALLED', 'CATREKEYFILES', 'CATREKEYED', 'CATREKEYBANNER', 'CATREFRESHOFF', 'CATBADGE', 'CATNOTOFFERED', 'CATNOTOFFERED2',
+                'CATUNREACHABLE', 'CATREMOVETEXT', 'CATKEEPFOCUS', 'CATGONE', 'CATREMOVED', 'CATUNINSTALL', 'CATUNDONE'))) $s2 'session 2: '
+    if ($Target -eq 'vm') {
+        if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
+        $logStart = (Get-Item -LiteralPath $Log).LastWriteTime.AddHours(-2)
+        foreach ($sh in 'cat-only-official', 'cat-add', 'cat-add-error', 'cat-accept', 'cat-list', 'cat-detail', 'cat-browse', 'cat-filter', 'cat-install-confirm',
+            'cat-installed', 'cat-detail-bad', 'cat-installed-unreachable', 'cat-remove', 'cat-removed') {
+            $f = Join-Path $ShotDir "sp-$sh.png"
+            $it = if (Test-Path -LiteralPath $f) { Get-Item -LiteralPath $f } else { $null }
+            if (-not $it -or $it.Length -le 0) { Fail "screenshot sp-$sh.png in $ShotDir" }
+            elseif ($it.LastWriteTime -lt $logStart) { Fail "screenshot sp-$sh.png is older than the log (more than 2 hours before it was written): an earlier run's" }
+            else { Pass "screenshot sp-$sh.png" }
+        }
+    }
 }
 
 function IndexOf([string] $p) { for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match $p) { return $i } } return -1 }

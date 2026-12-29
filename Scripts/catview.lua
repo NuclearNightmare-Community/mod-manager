@@ -154,9 +154,8 @@ function CatView:build(win, listSize, panelY)
     p.refSpec, p.ref = act("cp.ref", "refresh", function(id) if self.cb.onRefresh then self.cb.onRefresh(id) end end)
     p.rmSpec, p.rm = act("cp.rm", "catRemove", function(id) if self.cb.onRemove then self.cb.onRemove(id) end end)
     self.p = p
-    self.list = ui.list.create{ id = "cat.list", size = listSize, place = { screen = win, corner = "top-left", gap = "tight" },
-        onFocus = function(_, row) self:onRowFocus(row) end, side = self.panel, style = { background = "dark" }, rowHeight = CatView.ROW_H }
     self.listSize = listSize
+    self:makeList()
     -- the rows in their order: the headings are rows of text only (nothing to focus)
     local function heading(id, value)
         local r = { row = ui.row.create{ id = id, place = { list = self.list } }, id = id, visible = true }
@@ -178,8 +177,14 @@ end
 function CatView:resize(listSize)
     if not self.built or (self.listSize.w == listSize.w and self.listSize.h == listSize.h) then return end
     self.listSize = listSize
-    self.list = self.ui.list.create{ id = "cat.list", size = listSize, place = { screen = self.win, corner = "top-left", gap = "tight" },
-        onFocus = function(_, row) self:onRowFocus(row) end, side = self.panel, style = { background = "dark" }, rowHeight = CatView.ROW_H }
+    self:makeList()
+end
+
+-- The list (the same id again updates it). A, Enter or Right on a row moves into the panel's first usable button.
+function CatView:makeList()
+    self.list = self.ui.list.create{ id = "cat.list", size = self.listSize, place = { screen = self.win, corner = "top-left", gap = "tight" },
+        onFocus = function(_, row) self:onRowFocus(row) end, side = self.panel, style = { background = "dark" }, rowHeight = CatView.ROW_H,
+        entry = self.entryKey and self.p[self.entryKey] or nil }
 end
 
 function CatView:show(on)
@@ -318,6 +323,9 @@ function CatView:fillPanel()
     bind(p.refSpec, p.ref, true, c.state ~= "re-keyed")
     bind(p.rmSpec, p.rm, not official, true)
     vis(self, "button", p.rm, "cp.rm", not official)
+    -- REFRESH is off while the key changed: REMOVE is what the row leads to then
+    local entry = c.state == "re-keyed" and "rm" or "ref"
+    if self.entryKey ~= entry then self.entryKey = entry; self:makeList() end
 end
 
 function CatView:onRowFocus(row)

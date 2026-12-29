@@ -98,7 +98,7 @@
 #>
 param(
     [Parameter(Mandatory)] [string] $Instance,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause', 'alert')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause', 'alert', 'catalogs')]
     [string] $Scenario = 'screen',
     [int] $TimeoutSec = 0, # 0: screen 1200 s (about 90 requests and two map loads), restart 600 s (two launches), apply 1200 s (five launches and four helper runs), browse 600 s (two live refreshes), install 900 s (two launches, a download and an apply), update 900 s (two launches, three stages and an apply), layout 1200 s (two launches, four stages, a toggle and an apply), icons 900 s (one launch, the icons and one stage), pause 900 s (three launches and two applies), others 420 s; x1.5 in the VM
     [ValidateSet('host', 'vm')] [string] $Target = 'vm',
@@ -107,8 +107,8 @@ param(
     [string] $CoreRepo # -Target vm: a core checkout (a worktree) whose deploy.ps1 and build/package are staged instead of the workspace's mods\Nucleus (as the Custom Game Settings runner)
 )
 $ErrorActionPreference = 'Stop'
-$hostTimeout = switch ($Scenario) { 'screen' { 1200 } 'restart' { 600 } 'apply' { 1200 } 'browse' { 600 } 'keys' { 900 } 'hints' { 900 } 'install' { 900 } 'update' { 900 } 'layout' { 1200 } 'icons' { 900 } 'pause' { 900 } 'alert' { 900 } default { 420 } }
-if ($Scenario -in 'restart', 'apply', 'install', 'update', 'layout', 'icons', 'pause' -and $Target -ne 'vm') { throw "The $Scenario scenario runs only in the VM (-Target vm): the host runner does not follow a game that starts itself again." }
+$hostTimeout = switch ($Scenario) { 'screen' { 1200 } 'restart' { 600 } 'apply' { 1200 } 'browse' { 600 } 'keys' { 900 } 'hints' { 900 } 'install' { 900 } 'update' { 900 } 'layout' { 1200 } 'icons' { 900 } 'pause' { 900 } 'alert' { 900 } 'catalogs' { 1200 } default { 420 } }
+if ($Scenario -in 'restart', 'apply', 'install', 'update', 'layout', 'icons', 'pause', 'catalogs' -and $Target -ne 'vm') { throw "The $Scenario scenario runs only in the VM (-Target vm): the host runner does not follow a game that starts itself again." }
 if ($Scenario -eq 'keys' -and $Target -ne 'vm') { throw "The keys scenario runs only in the VM (-Target vm): its driver asks for 'key CTRLF' and 'key SHIFTDELETE' (real Ctrl and Shift state), which only the VM runner serves." }
 if ($Scenario -eq 'alert' -and $Target -ne 'vm') { throw "The alert scenario runs only in the VM (-Target vm): it clicks and presses keys on the real window." }
 if ($Scenario -eq 'hints' -and $Target -ne 'vm') { throw "The hints scenario runs only in the VM (-Target vm): its driver asks for real clicks, 'key CTRLF', typing and screenshots, and sets the device through core's device request, which only the VM run is meant for." }
@@ -322,6 +322,16 @@ if ($Target -eq 'vm') {
         # the restore remove it, so a rerun starts without it (a leftover turned the BROWSE row into CONFIGURE).
         if ($Scenario -eq 'update') { $runMods += 'UnvAllow', "${name}Orphan", 'PanelAhead', 'PanelEven', 'PanelHeld' } # v2 story 19: the Orphan fixture; story 28: the panel's
         if ($Scenario -in 'layout', 'icons') { $runMods += 'Waypoints'; $runPaks += 'Waypoints.pak'; $runBasePaks += 'Waypoints_P.pak' }
+        $ueRel = 'NuclearNightmare\Binaries\Win64\ue4ss'
+        $relaunch = @{ RepeatUntilEnd = $true; DataDirs = "${CoreName}Data"; FixtureServer = @{
+                Map = "$ueRel\Mods\$driver\fixture\map.json"; Template = "$ueRel\Mods\$driver\fixture\catalog-test.template.json"
+                Config = "$ueRel\${CoreName}Data\catalog-test.json" } }
+    }
+    if ($Scenario -eq 'catalogs') {
+        # Catalogs by URL (story 5): FixtureAlpha is installed by core's helper during the run; listing it makes the
+        # restore remove it. Two sessions; core's data folder (the added catalogs) saved and put back; the fixture
+        # catalogs served inside the VM.
+        $runMods += 'FixtureAlpha'
         $ueRel = 'NuclearNightmare\Binaries\Win64\ue4ss'
         $relaunch = @{ RepeatUntilEnd = $true; DataDirs = "${CoreName}Data"; FixtureServer = @{
                 Map = "$ueRel\Mods\$driver\fixture\map.json"; Template = "$ueRel\Mods\$driver\fixture\catalog-test.template.json"
