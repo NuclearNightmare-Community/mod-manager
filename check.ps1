@@ -291,7 +291,7 @@ $expect = @{
     # Story 26 (F12-3) and v2 story 29: core made for another game build (the driver sets the installed mod.json's game): the alert
     # (heading, table of old and new versions, message, OKAY; no BACK) on the first OPEN and on five later ones, each with a
     # new installed version: the catalog not loaded, a newer Nucleus offered, none out yet; at 1280x720 and 1920x1080;
-    # closed with OKAY, ESC and the B BACK hint, the ask window following; the same version again shows none. ALERTHOLDS:
+    # closed with OKAY, ESC and a mouse click on the B BACK hint (no gamepad input in the VM), the ask window following; the same version again shows none. ALERTHOLDS:
     # OKAY holds the keyboard focus while open (user decision 2026-12-06, game update story 45).
     'alert' = @($running | Where-Object { $_ -notmatch '] ALERT$' }) + @(
         "\[$D\] SCENARIO alert\s*$"
@@ -303,8 +303,8 @@ $expect = @{
         foreach ($c in 'unknown-720', 'unknown-1080', 'offered-1080', 'none-1080', 'offered-720', 'none-720') {
             foreach ($id in 'ALERTTEXT', 'ALERTTABLE', 'ALERTINSIDE', 'ALERTNARROW', 'ALERTCOLUMNS', 'ALERTNOBACK', 'ALERTHOLDS') { "\[$D\] OK $id $($c): " }
         }
-        "\[$D\] OK ALERTCLOSE unknown-1080: ESC ", "\[$D\] OK ALERTCLOSE offered-1080: B ", "\[$D\] OK ALERTCLOSE none-1080: OKAY "
-        "\[$D\] OK ALERTCLOSE offered-720: ESC ", "\[$D\] OK ALERTCLOSE none-720: B "
+        "\[$D\] OK ALERTCLOSE unknown-1080: ESC ", "\[$D\] OK ALERTCLOSE offered-1080: a click on the B BACK hint ", "\[$D\] OK ALERTCLOSE none-1080: OKAY "
+        "\[$D\] OK ALERTCLOSE offered-720: ESC ", "\[$D\] OK ALERTCLOSE none-720: a click on the B BACK hint "
         "\[$D\] OK ALERTASK unknown-1080: ", "\[$D\] OK ALERTASK offered-1080: ", "\[$D\] OK ALERTASK offered-720: ", "\[$D\] OK ALERTASK none-720: "
         "\[$D\] OK ALERTONCE ", "\[$D\] OK ALERTINDEX ", "\[$D\] RES requested=1920x1080 .* ok=true ", "\[$D\] RES requested=1280x720 .* ok=true "
         "\[$M\] CATALOG done outcome=(?!ok)", "\[$M\] CATALOG done outcome=ok "

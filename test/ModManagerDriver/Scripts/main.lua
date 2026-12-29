@@ -4722,8 +4722,8 @@ end
 -- heading, a table (row labels, YOU HAVE, YOU NEED), a message and OKAY, no BACK button. The first OPEN (the catalog not
 -- loaded) also runs the flow behind the alert: OKAY closes it, the ask window follows, the keys reach a mod's TURN OFF.
 -- Each later OPEN has a new installed Nucleus version (a new alert key): the catalog not loaded, a newer Nucleus offered,
--- none out yet; each at the launch size and at 1920x1080, shot in Polar Night and Nightmare; closed with OKAY, ESC or the
--- B BACK hint. The same version a second time shows no alert.
+-- none out yet; each at the launch size and at 1920x1080, shot in Polar Night and Nightmare; closed with OKAY, ESC or a
+-- mouse click on the B BACK hint (the VM sends no gamepad input). The same version a second time shows no alert.
 local function buildAlert()
     local DEP = "Mod Manager Dep"
     local okRes, Res = pcall(require, "nn_res")
@@ -4838,7 +4838,8 @@ local function buildAlert()
             return after(1.5), 6, "device " .. dev
         end)
     end
-    -- One later OPEN: a new version, the alert checked and shot, closed by `how` ("OKAY" | "ESC" | "B"), the ask after it.
+    -- One later OPEN: a new version, the alert checked and shot, closed by `how` ("OKAY" | "ESC" | "B": a click on the
+    -- B BACK hint), the ask after it.
     local function round(case, kind, version, needNucleus, size, how)
         local label = case .. "-" .. size
         setVersion(version)
@@ -4857,7 +4858,7 @@ local function buildAlert()
             clickOn("the B BACK hint", function() return hintBackOf("alert", "alert.hints") end)
         end
         waitFor("the alert closed (" .. label .. ")", function() return screenOf("alert") == nil end, 10)
-        step("alert: closed " .. label, function() check(screenOf("alert") == nil, "ALERTCLOSE %s: %s closed the alert", label, how) end)
+        step("alert: closed " .. label, function() check(screenOf("alert") == nil, "ALERTCLOSE %s: %s closed the alert", label, how == "B" and "a click on the B BACK hint" or how) end)
         if how == "B" then device("none") end
         dismissAsk(label)
         closeMain(label)
