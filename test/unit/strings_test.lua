@@ -36,7 +36,7 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     couldNotSave = "Could not save the change", banner = "Changes apply after a restart.",
     bannerQuit = "Changes apply after a restart. Quit from the game's menu, then start the game again.",
     alertOutdated = "Nucleus is out of date", alertNotReady = "Nucleus isn't ready for this game version",
-    alertHave = "You have", alertNeed = "You need", alertNucleus = "Nucleus", alertGame = "Game version",
+    alertHave = "Installed", alertNeed = "Needed", alertNucleus = "Nucleus", alertGame = "Made for game",
     alertNotOut = "Not out yet", alertUnknown = "Unknown", alertUpdate = "Some mods may not work until you update Nucleus.",
     alertWait = "Some mods may not work until Nucleus is updated.", alertOkay = "OKAY",
     gameAt = "%s (build %s)", appliesAfterRestart = "Applies after a restart", lobbyOnly = "Can only be changed in a lobby",
