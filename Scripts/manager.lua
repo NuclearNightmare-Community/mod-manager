@@ -1309,7 +1309,7 @@ function Manager:sourceLines(l, it)
         local function nm(x) return x.catalog == Cats.OFFICIAL and self:str("markOfficial") or Cats.markName(x.name) end
         local v = Catalog.clean(it.diff.version or "", 64)
         -- "This one installs" only when the row's own shown version is the one that differs
-        if it.cat and it.cat.version == it.diff.version then l.ban = self:fmt("catDiff", mine, v, nm(a), a.sha, nm(b), b.sha, nm(a))
+        if it.cat and it.cat.version == it.diff.version and not it.cat.blocked then l.ban = self:fmt("catDiff", mine, v, nm(a), a.sha, nm(b), b.sha, nm(a))
         else l.ban = self:fmt("catDiffOther", mine, v, nm(a), a.sha, nm(b), b.sha) end
     elseif it.cat and it.cat.blocked and not it.inv and m then
         l.ban = self:fmt("catBlocked", Cats.markName(m.name))
