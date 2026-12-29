@@ -114,10 +114,11 @@ if ($Test -and $Scenario -eq 'install') {
 # Story 6 (v2): the update scenario installs its own HudClock and WhistleMute (VM stage only); v2 story 9's layout
 # scenario uses the same fixture.
 if ($Test -and $Scenario -eq 'alert' -and -not $Staged) { Stop-Deploy "the alert scenario runs only in the VM (run.ps1 -Scenario alert), which deploys into its stage with -Staged: the driver rewrites core's mod.json." }
-$usesUpdateFixture = $Test -and $Scenario -in 'update', 'layout', 'icons'
+# Mod Manager v2 story 29: the alert scenario takes the fixture catalog too (it offers a newer Nucleus), no fixture mods.
+$usesUpdateFixture = $Test -and $Scenario -in 'update', 'layout', 'icons', 'alert'
 if ($usesUpdateFixture) {
     if (-not $Staged) { Stop-Deploy "the $Scenario scenario runs only in the VM (run.ps1 -Scenario $Scenario), which deploys into its stage with -Staged." }
-    $mine += $updateMods
+    if ($Scenario -ne 'alert') { $mine += $updateMods }
     if ($Scenario -eq 'update') { $mine += @($orphanMod) + $panelMods }
     if ($Scenario -in 'layout', 'icons') { $mine += $layoutTarget }
 }
@@ -193,9 +194,14 @@ if ($usesUpdateFixture) {
     $testDll = Join-Path $ws "mods\$CoreName\native\build-test\main.dll"
     if (-not (Test-Path -LiteralPath $testDll)) { Stop-Deploy "the $Scenario scenario needs core's test main.dll at $testDll ($CoreName's build.ps1 -TestCatalog)." }
     if (-not [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($testDll)).Contains($testMarker)) { Stop-Deploy "$testDll is not core's test flavour (no $testMarker)." }
+    if ($Scenario -eq 'alert') {
+        # Mod Manager v2 story 29: the driver switches resolutions with the workspace's test-only helper
+        $nnRes = Join-Path $ws 'tools\driver-lua\nn_res.lua'
+        if (-not (Test-Path -LiteralPath $nnRes)) { Stop-Deploy "the alert scenario needs the workspace's tools\driver-lua\nn_res.lua (not found at $nnRes)." }
+    }
     . (Join-Path $here 'test\update-fixture.ps1')
     $fixtureTmp = Join-Path ([IO.Path]::GetTempPath()) ("mm-update-fixture-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
-    $updateFixture = New-UpdateFixture -Workspace $ws -Out $fixtureTmp -CoreName $CoreName -Icons:($Scenario -eq 'icons') -WhistleUpdate:($Scenario -eq 'update') -UnverifiedAllow:($Scenario -eq 'update') -PanelCases:($Scenario -eq 'update') -GameCopy $GameCopy
+    $updateFixture = New-UpdateFixture -Workspace $ws -Out $fixtureTmp -CoreName $CoreName -Icons:($Scenario -eq 'icons') -WhistleUpdate:($Scenario -eq 'update') -UnverifiedAllow:($Scenario -eq 'update') -PanelCases:($Scenario -eq 'update') -GameCopy $GameCopy -CoreStep $(if ($Scenario -eq 'alert') { 10 } else { 1 })
 }
 # v2 story 11: the pause scenario's three mods, each at its own version, from the workspace's mod repos (the update
 # fixture's packaging: mod.json and Scripts/; no catalog). Built before anything is written.
@@ -236,6 +242,7 @@ $add = @($name)
 $off = @()
 if ($Test) {
     Copy-Item (Join-Path $here "test\$driver") (Join-Path $modsDir $driver) -Recurse -Force
+    if ($Scenario -eq 'alert') { Copy-Item -LiteralPath $nnRes (Join-Path $modsDir "$driver\Scripts\nn_res.lua") -Force }
     foreach ($f in 'scenario.txt', 'request.txt', 'done.txt', 'restart-facts.txt', 'apply-session.txt', 'install-session.txt', 'update-session.txt', 'layout-session.txt', 'icons-session.txt', 'pause-session.txt') { Remove-Item (Join-Path $modsDir "$driver\Scripts\$f") -ErrorAction SilentlyContinue }
     Get-ChildItem (Join-Path $modsDir "$driver\Scripts") -Filter 'pause-s1-*.txt' -File -ErrorAction SilentlyContinue | Remove-Item -Force
     [IO.File]::WriteAllText((Join-Path $modsDir "$driver\Scripts\scenario.txt"), $Scenario)
@@ -266,6 +273,14 @@ if ($Test) {
         Remove-Item (Join-Path $modsDir $installTarget) -Recurse -Force -ErrorAction SilentlyContinue
         foreach ($p in (Join-Path $paksDir "LogicMods\$installTarget.pak"), (Join-Path $paksDir "${installTarget}_P.pak")) { Remove-Item $p -Force -ErrorAction SilentlyContinue }
         Write-Host "No $installTarget in the stage: the install scenario installs it through core."
+    }
+    if ($Scenario -eq 'alert') {
+        # v2 story 29: core's test main.dll and the fixture catalog (it offers a newer Nucleus); no fixture mods installed
+        Copy-Item -LiteralPath $testDll (Join-Path $modsDir "$CoreName\dlls\main.dll") -Force
+        $fx = Join-Path $modsDir "$driver\fixture"
+        Remove-Item $fx -Recurse -Force -ErrorAction SilentlyContinue
+        Move-Item -LiteralPath $fixtureTmp -Destination $fx
+        Write-Host "alert scenario: core's test main.dll and the fixture catalog (core $($updateFixture.Core) offered) in Mods/$driver/fixture."
     }
     if ($Scenario -in 'update', 'layout', 'icons') {
         # Story 6 (v2): core's test main.dll, the fixture catalog in the driver's folder, HudClock 0.3.0 and WhistleMute as

@@ -288,16 +288,26 @@ $expect = @{
         "\[$D\] OK HINTCLICKROW ","\[$D\] OK HINTCLICKALL ", "\[$D\] OK HINTCFGGREY2 ", "\[$D\] OK HINTCFGGREYCLICK ", "\[$D\] OK HINTCFGPAD "
         "\[$M\] FULLTEXT "
     )
-    # Story 26 (F12-3): core made for another game build (the driver sets the installed mod.json's game.build): the alert on the first OPEN, BACK
-    # closes it, the main window and the keys work after it. ALERTFOCUS records where the keyboard focus is and ALERTHOLDS asserts it is the alert's BACK (user decision 2026-12-06,
-    # game update story 45); the window is also judged usable by keys.
+    # Story 26 (F12-3) and v2 story 29: core made for another game build (the driver sets the installed mod.json's game): the alert
+    # (heading, table of old and new versions, message, OKAY; no BACK) on the first OPEN and on five later ones, each with a
+    # new installed version: the catalog not loaded, a newer Nucleus offered, none out yet; at 1280x720 and 1920x1080;
+    # closed with OKAY, ESC and a mouse click on the B BACK hint (no gamepad input in the VM), the ask window following; the same version again shows none. ALERTHOLDS:
+    # OKAY holds the keyboard focus while open (user decision 2026-12-06, game update story 45).
     'alert' = @($running | Where-Object { $_ -notmatch '] ALERT$' }) + @(
         "\[$D\] SCENARIO alert\s*$"
         "\[$D\] ALERTSETUP set "
         "\[$D\] END result=PASS"
-        "#1|\[$M\] ALERT nucleus-build\s*$"
-        "\[$D\] OK ALERTSHOWN ", "\[$D\] OK ALERTTEXT ", "\[$D\] OK ALERTCLOSED ", "\[$D\] OK ALERTMAIN ", "\[$D\] OK ALERTBACKFOCUS ", "\[$D\] OK ALERTKEYS ", "\[$D\] OK ALERTCHIP "
-        "\[$D\] ALERTFOCUS ", "\[$D\] OK ALERTHOLDS "
+        "#6|\[$M\] ALERT nucleus-build\s*$"
+        "\[$D\] OK ALERTSHOWN ", "\[$D\] OK ALERTCLOSED ", "\[$D\] OK ALERTMAIN ", "\[$D\] OK ALERTBACKFOCUS ", "\[$D\] OK ALERTKEYS ", "\[$D\] OK ALERTCHIP "
+        "\[$D\] ALERTFOCUS "
+        foreach ($c in 'unknown-720', 'unknown-1080', 'offered-1080', 'none-1080', 'offered-720', 'none-720') {
+            foreach ($id in 'ALERTTEXT', 'ALERTTABLE', 'ALERTINSIDE', 'ALERTNARROW', 'ALERTCOLUMNS', 'ALERTNOBACK', 'ALERTHOLDS') { "\[$D\] OK $id $($c): " }
+        }
+        "\[$D\] OK ALERTCLOSE unknown-1080: ESC ", "\[$D\] OK ALERTCLOSE offered-1080: a click on the B BACK hint ", "\[$D\] OK ALERTCLOSE none-1080: OKAY "
+        "\[$D\] OK ALERTCLOSE offered-720: ESC ", "\[$D\] OK ALERTCLOSE none-720: a click on the B BACK hint "
+        "\[$D\] OK ALERTASK unknown-1080: ", "\[$D\] OK ALERTASK offered-1080: ", "\[$D\] OK ALERTASK offered-720: ", "\[$D\] OK ALERTASK none-720: "
+        "\[$D\] OK ALERTONCE ", "\[$D\] OK ALERTINDEX ", "\[$D\] RES requested=1920x1080 .* ok=true ", "\[$D\] RES requested=1280x720 .* ok=true "
+        "\[$M\] CATALOG done outcome=(?!ok)", "\[$M\] CATALOG done outcome=ok "
         # game update story 45: ModManagerBase (on, made for V8.2.3 / 1000001) is asked of core once; its STATUS adds the policy line
         "#1|\[$M\] POLICY ModManagerBase unverified ask ask\s*$"
         "\[$M\] STATUS ModManagerBase build \| Made for game V8\.2\.3 \(build 1000001\)\. This game: .* / Waiting for your answer: Nucleus asks on the title menu\.\s*$"
@@ -305,7 +315,7 @@ $expect = @{
         # game update story 57: Mod Manager applies the setting (Ask, the default) to it itself: waits for the answer, asks after the alert, RUN IT
         "\[$M\] STATUS ModManagerDep build \| Made for game V8\.2\.3 \(build 1000001\)\. This game: .* / Waiting for your answer: Mod Manager asks when it opens\.\s*$"
         "!\[$M\] POLICY ModManagerDep "
-        "#1|\[$M\] ASK ModManagerDep\s*$"
+        "\[$M\] ASK ModManagerDep\s*$"
         "#1|\[$M\] ASK ModManagerDep answered run\s*$"
         "!\[$M\] UNVERIFIED ModManagerDep turned off"
         "\[$D\] OK ASKSHOWN ", "\[$D\] OK ASKBUTTONS ", "\[$D\] OK ASKANSWER ", "\[$D\] OK FORGETSHOWN ", "\[$D\] OK FORGETDONE ", "\[$D\] OK FORGETGONE ", "#1|\[$M\] FORGET ModManagerDep core forgot \d+\s*$", "\[$D\] ALERTANSWERS unverified.txt put back "

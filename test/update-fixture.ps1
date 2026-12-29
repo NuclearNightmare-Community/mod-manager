@@ -33,6 +33,8 @@
   game (V<maj>.<min>[.<patch>], N): every package's game in the index, game_builds (the VM copy has no appmanifest, so this is
   the only place Mod Manager learns the running build) and the installed fixtures' mod.json game; without it, or when the
   name doesn't parse, the game in HUD Clock's mod.json. BROWSE offers it as "Not verified here"; its install confirm adds the unverified line.
+  -CoreStep <n> (default 1; Mod Manager v2 story 29's alert scenario passes 10) offers core's version patch + n, so the
+  alert scenario has versions between the installed one and the offered one.
   -WhistleUpdate (Mod Manager v2 story 13's update scenario) also offers WhistleMute one patch above its own version
   (site/whistle-mute-<v + 1>.zip; the installed copy stays at its own version, and the deploy leaves it off), and
   writes whistle-old.txt (the installed version) for the driver.
@@ -136,7 +138,7 @@ function Get-UpdateFixtureLuaMod([string] $Repo, [string] $Version, $Game = $nul
 
 function New-UpdateFixture {
     param([Parameter(Mandatory)] [string] $Workspace, [Parameter(Mandatory)] [string] $Out, [Parameter(Mandatory)] [string] $CoreName, [string] $Minisign,
-        [switch] $Icons, [switch] $WhistleUpdate, [switch] $UnverifiedAllow, [switch] $PanelCases, [string] $GameCopy)
+        [switch] $Icons, [switch] $WhistleUpdate, [switch] $UnverifiedAllow, [switch] $PanelCases, [string] $GameCopy, [ValidateRange(1, 99)] [int] $CoreStep = 1)
     $ErrorActionPreference = 'Stop'
     if (-not $Minisign) {
         $cmd = Get-Command minisign -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -167,7 +169,7 @@ function New-UpdateFixture {
     $coreManifest = Get-Content $coreJsonFile -Raw | ConvertFrom-Json
     $cv = [string]$coreManifest.version
     if ($cv -notmatch '^(\d+)\.(\d+)\.(\d+)$') { throw "core's build/package version '$cv' is not plain semver" }
-    $coreNew = "$($Matches[1]).$($Matches[2]).$([int]$Matches[3] + 1)"
+    $coreNew = "$($Matches[1]).$($Matches[2]).$([int]$Matches[3] + $CoreStep)"
     $coreFiles = [ordered]@{}
     foreach ($f in Get-ChildItem -LiteralPath $corePkg -Recurse -File) {
         $rel = $f.FullName.Substring($corePkg.Length + 1) -replace '\\', '/'

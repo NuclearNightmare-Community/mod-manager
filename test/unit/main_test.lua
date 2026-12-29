@@ -944,7 +944,12 @@ do -- Nucleus made for another game: the alert once; not again once seen holds t
     W.footer = "NUCLEAR NIGHTMARE EA V8.2.3"
     core.ui.entries[1].onClick()
     eq(#lines("^%[ModManager%] ALERT nucleus%-build$"), 1, "ALERT nucleus-build")
-    ok(core.ui.open.alert and core.ui.byId["alert.text"].text == "Nucleus 0.12.1 was made for game V8.1.0 (build 26000000). This game is V8.2.3 (build -). Mods may not work until Nucleus is updated.", "the alert's text", core.ui.byId["alert.text"] and core.ui.byId["alert.text"].text)
+    ok(core.ui.open.alert, "the alert is open")
+    local function t(id) return core.ui.byId[id] and core.ui.byId[id].text end
+    eq(t("alert.heading"), "Nucleus isn't ready for this game version", "v2 story 29: heading (no catalog answer yet)")
+    eq(t("alert.message"), "Some mods may not work until Nucleus is updated.", "v2 story 29: message")
+    eq(t("alert.have2") .. "|" .. t("alert.have3"), "0.12.1|V8.1.0", "v2 story 29: what you have")
+    eq(t("alert.need2") .. "|" .. t("alert.need3"), "Unknown|V8.2.3", "v2 story 29: what you need")
     eq(W.files[STATE], '{"version":1,"off":[],"seen":["nucleus-build 0.12.1 V8.2.3"]}', "the key in seen")
     core.ui.back("alert"); core.ui.open.main = nil
     core.ui.entries[1].onClick()
@@ -1502,6 +1507,56 @@ end
 local function stateOf(U, n) return (U.byId["m" .. n .. ".sub"].text:gsub(" · .*$", "")) end
 -- v2 story 13: an INSTALLED row's flag word ("" for none) and its state column's word.
 local function flagOf(U, n) local el = U.byId["m" .. n .. ".ft"] return (el and el.visible) and el.text or "" end
+
+do -- v2 story 29: the catalog arrives while the alert is open: it is filled again in place; OKAY closes it.
+    local OLD = MJ.Nucleus:gsub("V8%.2%.3", "V8.1.0"):gsub("26601774", "26000000")
+    local ready = false
+    local core, U = browseSession{ poll = function()
+        if not ready then return "running" end
+        return done("ok", fixture("catalog-ok.json"), "index serial 2 verified")()
+    end }
+    W.files[MODS .. "\\Nucleus\\mod.json"] = OLD
+    local function t(id) return U.byId[id] and U.byId[id].text end
+    U.entries[1].onClick()
+    tick()
+    ok(U.open.alert, "the alert while the refresh runs")
+    eq(t("alert.need2"), "Unknown", "refresh running: Unknown")
+    local state = W.files[STATE]
+    ready = true
+    tick()
+    tick()
+    eq(#lines("CATALOG done outcome=ok"), 1, "the catalog arrived")
+    eq(t("alert.heading"), "Nucleus is out of date", "the open alert's heading changes")
+    eq(t("alert.need2"), "0.22.0", "and its cell")
+    eq(t("alert.message"), "Some mods may not work until you update Nucleus.", "and its message")
+    eq(#lines("ALERT nucleus%-build"), 1, "no second ALERT line")
+    eq(W.files[STATE], state, "no second state write")
+    local hooks = #U.hookCalls
+    U.click("alert.ok")
+    eq(#U.hookCalls, hooks, "OKAY: no ui call inside the hook")
+    tick()
+    ok(not U.open.alert, "OKAY closes it")
+    eq(#lines("WARN"), 0, "no WARN")
+    endSession()
+    -- a fault while filling: logged once, the alert stays
+    ready = false
+    core, U = browseSession{ poll = function()
+        if not ready then return "running" end
+        return done("ok", fixture("catalog-ok.json"), "index serial 2 verified")()
+    end }
+    W.files[MODS .. "\\Nucleus\\mod.json"] = OLD
+    U.entries[1].onClick()
+    tick()
+    local real = U.text.set
+    U.text.set = function(h, v) if tostring(v) == "Nucleus is out of date" then error("boom fill") end return real(h, v) end
+    ready = true
+    tick()
+    tick()
+    eq(#lines("WARN.*the alert couldn't be updated"), 1, "a fault is logged once")
+    eq(#lines("CATALOG done outcome=ok"), 1, "and the refresh finishes")
+    ok(U.open.alert, "the alert stays")
+    endSession()
+end
 
 do -- Online: the startup refresh, polled every 250 ms from the game thread, then BROWSE.
     local core, U, F = browseSession{ poll = function(n) if n == 1 then return "running" end return done("ok", fixture("catalog-ok.json"), "index serial 2 verified")() end }
@@ -3427,6 +3482,18 @@ do
     U.open.main = nil; U.entries[1].onClick()
     ok(U.open.ask, "BACK: asked again at the next open")
     restore()
+    -- v2 story 29: the ask follows the alert's OKAY as it follows Back
+    for _, how in ipairs({ "OKAY", "Back" }) do
+        boot{}
+        W.files[MODS .. "\\ModManagerDep\\mod.json"] = DEP57
+        W.files[MODS .. "\\Nucleus\\mod.json"] = MJ.Nucleus:gsub("V8%.2%.3", "V8.1.0"):gsub("26601774", "26000000")
+        core = newCore(); core.call = function() return true, "unverified ask ask x" end
+        connect(core); core.ui.entries[1].onClick(); U = core.ui
+        ok(U.open.alert and not U.open.ask, how .. ": the alert first, no ask yet")
+        if how == "OKAY" then U.click("alert.ok") else U.back("alert") end
+        ok(not U.open.alert and U.open.ask, how .. ": closed, the ask follows")
+        restore()
+    end
     -- the answers file cannot be written: WARN once, nothing else changes
     boot{}
     W.files[MODS .. "\\ModManagerDep\\mod.json"] = DEP57

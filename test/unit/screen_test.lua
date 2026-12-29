@@ -49,12 +49,67 @@ do -- Story 6: the confirm and alert windows.
     v:openConfirm(string.rep("x", 300))
     eq(U.count("text.create"), creates, "a second confirm creates nothing")
     eq(#U.byId["confirm.text"].text, 256, "a long text is cut at 256 (core never warns)")
-    local aw = v:openAlert("Nucleus 1 was made for game V1. This game is V2. Mods may not work until Nucleus is updated.")
-    ok(aw.id == "alert" and U.byId["alert.text"].text:find("^Nucleus 1 was made") ~= nil, "the alert window and its text")
+    local aw = v:openAlert{ outdated = false, have = { nucleus = "1.0.0", game = "V1" }, need = { state = "unknown", game = "V2" } }
+    ok(aw.id == "alert" and U.byId["alert.heading"].text == "Nucleus isn't ready for this game version", "the alert window and its heading")
     -- UI design system story 4: the dialogs open in the polar-night theme and stay plain windows (no title)
     for _, id in ipairs({ "confirm", "alert" }) do
         ok(U.themes[id] == "polar-night" and not U.titled[id], id .. ": nucleus, a plain window")
     end
+end
+
+do -- v2 story 29: the alert: heading, a table of old and new versions, message, OKAY, key hints (no BACK button).
+    local U = FakeUi.new()
+    local v = Screen.new(U, S)
+    v.data, v.size = ROWS, SIZE
+    local function text(id) return U.byId[id].text end
+    local function cells(col) return text("alert." .. col .. 1) .. "|" .. text("alert." .. col .. 2) .. "|" .. text("alert." .. col .. 3) end
+    local outdated = { outdated = true, have = { nucleus = "0.57.0", game = "V8.1.0" }, need = { state = "offered", nucleus = "0.58.0", game = "V8.3.8" } }
+    local w = v:openAlert(outdated)
+    eq(text("alert.heading"), "Nucleus is out of date", "offered: heading")
+    eq(text("alert.message"), "Some mods may not work until you update Nucleus.", "offered: message")
+    eq(cells("what"), " |Nucleus|Game version", "the row labels")
+    eq(cells("have"), "You have|0.57.0|V8.1.0", "You have")
+    eq(cells("need"), "You need|0.58.0|V8.3.8", "You need")
+    eq(U.byId["alert.ok"].label, "OKAY", "OKAY")
+    eq(U.byId["alert.heading"].wrap, Screen.ALERT_WRAP, "the heading wraps at a fixed width")
+    eq(U.byId["alert.message"].wrap, Screen.ALERT_WRAP, "the message wraps at a fixed width")
+    ok(Screen.ALERT_WRAP < 960, "narrower than half the 1920-unit screen")
+    ok(U.byId["alert.table"].place.screen == w and U.byId["alert.ok"].place.screen == w, "table and OKAY on the window")
+    for _, col in ipairs({ "what", "have", "need" }) do
+        local p = U.byId["alert." .. col]
+        ok(p.kind == "panel" and p.layout == "vertical" and p.place.row == U.byId["alert.table"].handle, col .. ": a column in the row")
+    end
+    local hb = U.byId["alert.hints"]
+    ok(hb.back == true and #hb.items == 0, "the hint bar with back = true: core draws no BACK button")
+    eq(U.focused, "alert.ok", "OKAY holds focus")
+    ok(U.themes.alert == "polar-night" and not U.titled.alert, "polar night, no title")
+    -- not ready: none out, unknown, builds, missing values
+    local creates = U.count("text.create")
+    v:fillAlert{ outdated = false, have = { nucleus = "0.58.0", game = "V8.3.8", build = "1" }, need = { state = "none", game = "V8.3.8", build = "2" } }
+    eq(text("alert.heading"), "Nucleus isn't ready for this game version", "none: heading")
+    eq(text("alert.message"), "Some mods may not work until Nucleus is updated.", "none: message")
+    eq(cells("have"), "You have|0.58.0|V8.3.8 (build 1)", "a build with the version")
+    eq(cells("need"), "You need|Not out yet|V8.3.8 (build 2)", "Not out yet")
+    v:fillAlert{ outdated = false, have = {}, need = { state = "unknown" } }
+    eq(cells("have"), "You have|Unknown|Unknown", "missing values")
+    eq(cells("need"), "You need|Unknown|Unknown", "Unknown")
+    eq(U.count("text.create"), creates, "filling creates nothing")
+    v:closeAlert()
+    ok(not v:isAlertOpen(), "closeAlert")
+    U.focused = nil
+    v:openAlert(outdated)
+    eq(U.count("text.create"), creates, "a second alert creates nothing")
+    eq(cells("need"), "You need|0.58.0|V8.3.8", "and shows the new content")
+    eq(U.focused, "alert.ok", "OKAY holds focus again")
+    U.click("alert.ok")
+    ok(not U.open.alert, "OKAY without a callback closes it")
+    v:openAlert(outdated)
+    local n = 0
+    v.onAlertOk = function() n = n + 1 end
+    U.click("alert.ok")
+    ok(n == 1 and U.open.alert, "OKAY calls onAlertOk")
+    U.back("alert")
+    ok(not U.open.alert, "Back closes it")
 end
 
 do -- UI design system story 4 (MM 7): the Configure panel: titled with the mod's name under CONFIGURE, 900 x 660, the

@@ -133,6 +133,7 @@ if SCENARIO == "old-core" then
 end
 
 local ANSWERS_BEFORE -- alert scenario (story 57): { path, text | false } of Mods/Nucleus/unverified.txt as found
+local ALERT_INDEX -- alert scenario (v2 story 29): the fixture catalog's index.json, moved aside until the "not loaded" shots are taken
 
 -- alert (story 26): core made for another game build. The driver loads before the Mod Manager scans, so it sets the installed
 -- core's mod.json game.build itself (the VM copy's restore puts the file back; the VM pre-flight compares the stage's mod.json
@@ -172,6 +173,13 @@ if SCENARIO == "alert" then
     local dw = d1 == 1 and d2 == 1 and io.open(dpath, "wb")
     if dw then dw:write(dnew); dw:close(); say("ALERTSETUP set ModManagerDep's mod.json game to V8.2.3 / 1000001")
     else say("FAIL ALERTSETUP could not set the game fields in %s", dpath) end
+    -- v2 story 29: the startup refresh finds no index (the fixture server drops the request), so the catalog is not
+    -- loaded; the file is put back before the driver clicks REFRESH
+    local fixtureDir = (scriptDir:match("^(.*)[/\\][Ss]cripts$") or "") .. "\\fixture\\"
+    ALERT_INDEX = { path = fixtureDir .. "index.json", held = fixtureDir .. "index.json.held" }
+    os.remove(ALERT_INDEX.held)
+    if os.rename(ALERT_INDEX.path, ALERT_INDEX.held) then say("ALERTSETUP moved the fixture index aside")
+    else say("FAIL ALERTSETUP could not move %s aside", ALERT_INDEX.path) end
     -- game update V8.3.3 story 57: Dep is also what Mod Manager itself asks about (setting Ask, the default). The answers file
     -- (Mods/Nucleus/unverified.txt) is put back at the end of the scenario; its first content is kept here.
     local apath = (modsDir or "") .. "\\" .. CORE .. "\\unverified.txt"
@@ -4709,13 +4717,23 @@ local function buildHints()
     step("hints: end", function() finish() end)
 end
 
--- ---------------------------------------------------------------- alert (story 26, F12-3; VM only)
--- Core's mod.json names another game (the driver sets it when it loads), so the first OPEN shows the nucleus-build alert.
--- It records today's behaviour (ALERTFOCUS lines: where the keyboard focus is with the alert up and after BACK) and
--- judges that BACK closes the alert, the main window is then usable (title, rows) and the keys reach a mod's TURN OFF.
--- Whether the alert should hold keyboard focus over the main window is the user's call; nothing here changes it.
+-- ---------------------------------------------------------------- alert (story 26, F12-3; v2 story 29; VM only)
+-- Core's mod.json names another game (the driver sets it when it loads), so an OPEN shows the nucleus-build alert: a
+-- heading, a table (row labels, YOU HAVE, YOU NEED), a message and OKAY, no BACK button. The first OPEN (the catalog not
+-- loaded) also runs the flow behind the alert: OKAY closes it, the ask window follows, the keys reach a mod's TURN OFF.
+-- Each later OPEN has a new installed Nucleus version (a new alert key): the catalog not loaded, a newer Nucleus offered,
+-- none out yet; each at the launch size and at 1920x1080, shot in Polar Night and Nightmare; closed with OKAY, ESC or a
+-- mouse click on the B BACK hint (the VM sends no gamepad input). The same version a second time shows no alert.
 local function buildAlert()
     local DEP = "Mod Manager Dep"
+    local okRes, Res = pcall(require, "nn_res")
+    local HEAD = { wait = "Nucleus isn't ready for this game version", update = "Nucleus is out of date" }
+    local MSG = { wait = "Some mods may not work until Nucleus is updated.", update = "Some mods may not work until you update Nucleus." }
+    local function alertEl(id) local _, c = screenOf("alert") return childTagged(c, id) end
+    local function cell(col, i)
+        local panel = childTagged(prop(alertEl("alert.table"), "HBox"), "alert." .. col)
+        return childTagged(prop(panel, "VBox"), "alert." .. col .. i)
+    end
     local function focusWhere()
         if screenOf("main") then
             for n = 1, 256 do
@@ -4727,31 +4745,171 @@ local function buildAlert()
             end
             if hasKeyFocus(hintBack()) then return "main BACK" end
         end
-        local cl = screenOf("alert") and closeOf("alert")
-        if cl and hasKeyFocus(cl) then return "alert BACK" end
+        if screenOf("alert") and hasKeyFocus(alertEl("alert.ok")) then return "alert OKAY" end
         return "none"
+    end
+    -- The alert as drawn. kind "wait" | "update"; have / need = the installed Nucleus and what it was made for.
+    local function drawn(label, kind, installed, needNucleus)
+        step("alert: drawn " .. label, function()
+            local s, c = screenOf("alert")
+            check(c ~= nil, "ALERTSHOWN %s: the alert is open", label)
+            if not c then return end
+            local got = {}
+            for _, col in ipairs({ "what", "have", "need" }) do
+                got[col] = {}
+                for i = 1, 3 do got[col][i] = tostring(textOf(cell(col, i))) end
+            end
+            local heading, message = tostring(textOf(alertEl("alert.heading"))), tostring(textOf(alertEl("alert.message")))
+            say("ALERTDRAWN %s: %s | %s | %s | %s | %s | ok=%s", label, heading, table.concat(got.what, "/"),
+                table.concat(got.have, "/"), table.concat(got.need, "/"), message, tostring(labelOf(alertEl("alert.ok"))))
+            check(heading == HEAD[kind] and message == MSG[kind] and labelOf(alertEl("alert.ok")) == "OKAY",
+                "ALERTTEXT %s: the heading, message and OKAY", label)
+            check(got.what[2] == "Nucleus" and got.what[3] == "Game version" and got.have[1] == "You have" and got.need[1] == "You need"
+                and got.have[2] == installed and got.have[3] == "V8.2.3" and got.need[2] == needNucleus
+                and got.need[3]:match("^V%d+%.%d+[%.%d]*$") ~= nil and got.need[3] ~= "V8.2.3",
+                "ALERTTABLE %s: You have %s / V8.2.3, You need %s / this game", label, installed, needNucleus)
+            local card, sc = absR(prop(s, "Card")), scale()
+            local parts = { alertEl("alert.heading"), alertEl("alert.message"), alertEl("alert.ok") }
+            for _, col in ipairs({ "what", "have", "need" }) do
+                for i = (col == "what" and 2 or 1), 3 do parts[#parts + 1] = cell(col, i) end
+            end
+            local inside, out = card ~= nil, {}
+            for k = 1, 11 do
+                local w = parts[k]
+                local r = w and shownW(w) and absR(w)
+                if not (card and r and r.l >= card.l - 1 and r.t >= card.t - 1 and r.r <= card.r + 1 and r.b <= card.b + 1) then
+                    inside = false
+                    out[#out + 1] = k .. " " .. rs(r)
+                end
+            end
+            check(inside, "ALERTINSIDE %s: the heading, table, message and OKAY are drawn inside the card %s (%s)", label, rs(card), table.concat(out, "; "))
+            check(card ~= nil and (card.r - card.l) / sc <= 900, "ALERTNARROW %s: the card is %.0f units wide (the screen is 1920)",
+                label, card and (card.r - card.l) / sc or -1)
+            local h2, n2, n3 = absR(cell("have", 2)), absR(cell("need", 2)), absR(cell("need", 3))
+            local w2 = absR(cell("what", 2))
+            check(h2 and n2 and n3 and w2 and math.abs(h2.t - n2.t) <= 2 and math.abs(w2.t - n2.t) <= 2 and math.abs(n2.l - n3.l) <= 2
+                and h2.l >= w2.r and n2.l >= h2.r, "ALERTCOLUMNS %s: the rows line up and the columns don't overlap", label)
+            local close = closeOf("alert")
+            check(not (close and shownW(close)), "ALERTNOBACK %s: no BACK button on the alert", label)
+            check(hasKeyFocus(alertEl("alert.ok")), "ALERTHOLDS %s: OKAY holds the keyboard focus", label)
+        end)
+    end
+    local function theme(value)
+        step("alert: theme " .. value, function()
+            ModRef:SetSharedVariable(CORE:lower() .. ".ui.theme", value)
+            return after(2.5), 8, "theme " .. value
+        end)
+    end
+    local function shots(case, size)
+        shot("mm-alert-" .. case .. "-pn-" .. size)
+        theme("nightmare")
+        shot("mm-alert-" .. case .. "-nm-" .. size)
+        theme("auto")
+    end
+    local function setVersion(version)
+        step("alert: installed Nucleus " .. version, function()
+            local path = MODS_DIR .. "\\" .. CORE .. "\\mod.json"
+            local new, n = (readFile(CORE .. "\\mod.json") or ""):gsub('("version"%s*:%s*")[^"]*(")', "%1" .. version .. "%2", 1)
+            local f = n == 1 and io.open(path, "wb")
+            if f then f:write(new); f:close() end
+            check(f and true or false, "ALERTVERSION the installed Nucleus is %s now", version)
+        end)
+    end
+    local function openMain_(label)
+        clickOn("the entry (" .. label .. ")", function() return (entryOf(menu())) end)
+    end
+    -- a click on BACK, not Escape: with the focus in the details panel, Escape only returns to the row
+    local function closeMain(label)
+        clickOn("the main window's BACK (" .. label .. ")", hintBack)
+        waitFor("the main window closed (" .. label .. ")", function() return screenOf("main") == nil end, 10)
+        settle(1)
+    end
+    local function dismissAsk(label)
+        waitFor("the ask window (" .. label .. ")", function() return screenOf("ask") ~= nil end, 20)
+        step("alert: ask follows " .. label, function() check(screenOf("ask") ~= nil, "ALERTASK %s: the ask window follows the alert", label) end)
+        step("alert: ask away " .. label, function() return request("key ESCAPE"), 30, "key ESCAPE" end)
+        waitFor("the ask closed (" .. label .. ")", function() return screenOf("ask") == nil end, 10)
+        settle(1)
+    end
+    local DEVSEQ = 0
+    local function device(dev)
+        step("device " .. dev, function()
+            DEVSEQ = DEVSEQ + 1
+            ModRef:SetSharedVariable(CORE:lower() .. ".ui.devicetest", string.format("%d %s %s", DEVSEQ, dev, MOD))
+            return after(1.5), 6, "device " .. dev
+        end)
+    end
+    -- One later OPEN: a new version, the alert checked and shot, closed by `how` ("OKAY" | "ESC" | "B": a click on the
+    -- B BACK hint), the ask after it.
+    local function round(case, kind, version, needNucleus, size, how)
+        local label = case .. "-" .. size
+        setVersion(version)
+        openMain_(label)
+        waitFor("the alert (" .. label .. ")", function() return screenOf("alert") ~= nil end, 20)
+        settle(2)
+        drawn(label, kind, version, needNucleus)
+        shots(case, size)
+        if how == "OKAY" then
+            clickOn("OKAY", function() return alertEl("alert.ok") end)
+        elseif how == "ESC" then
+            step("alert: ESCAPE " .. label, function() return request("key ESCAPE"), 30, "key ESCAPE" end)
+        else
+            device("gamepad")
+            shot("mm-alert-padhint-" .. size)
+            clickOn("the B BACK hint", function() return hintBackOf("alert", "alert.hints") end)
+        end
+        waitFor("the alert closed (" .. label .. ")", function() return screenOf("alert") == nil end, 10)
+        step("alert: closed " .. label, function() check(screenOf("alert") == nil, "ALERTCLOSE %s: %s closed the alert", label, how == "B" and "a click on the B BACK hint" or how) end)
+        if how == "B" then device("none") end
+        dismissAsk(label)
+        closeMain(label)
+    end
+    local function resolution(w, h)
+        step("alert: resolution " .. w .. "x" .. h, function()
+            if not okRes then check(false, "RES nn_res is missing: %s", tostring(Res)) return end
+            local job = Res.switch(w, h, { log = say, check = check, request = request })
+            return function() return job:poll() end, 60, "res " .. w .. "x" .. h
+        end)
+        settle(3)
+    end
+    -- The versions, from what this run has (never fixed numbers): the installed package's, and the one the fixture catalog
+    -- offers (its index.json, moved aside as index.json.held at load; deploy.ps1 made it some patches above core's build).
+    -- Each OPEN gets its own version, so a new alert key: a few patches above the installed one (still below the offered
+    -- one), or above the offered one for "none out yet".
+    local INSTALLED = (readFile(CORE .. "\\mod.json") or ""):match('"version"%s*:%s*"(%d+%.%d+%.%d+)"')
+    local OFFERED = (readFile(ME .. "\\fixture\\index.json.held") or readFile(ME .. "\\fixture\\index.json") or "")
+        :match('"id":%s*"nuclearnightmare%-community%.' .. CORE:lower() .. '",%s*"name".-"versions":%s*%[%s*{%s*"version":%s*"(%d+%.%d+%.%d+)"')
+    local function above(version, n)
+        local head, patch = (version or "0.0.0"):match("^(%d+%.%d+%.)(%d+)$")
+        return head .. (tonumber(patch) + n)
     end
     waitWorld("menu1", "NewMainMenu", 120)
     pastStartup()
     waitFor("the entry", function() return menu() ~= nil and entryOf(menu()) ~= nil end, 60)
     settle(3)
     entryChecks("menu1")
+    step("alert: versions", function()
+        say("ALERTVERSIONS installed %s offered %s", tostring(INSTALLED), tostring(OFFERED))
+        local head, patch = (INSTALLED or ""):match("^(%d+%.%d+%.)(%d+)$")
+        local ohead, opatch = (OFFERED or ""):match("^(%d+%.%d+%.)(%d+)$")
+        check(head ~= nil and head == ohead and tonumber(opatch) > tonumber(patch) + 3,
+            "ALERTOFFER the fixture offers %s, more than 3 patches above the installed %s", tostring(OFFERED), tostring(INSTALLED))
+    end)
     clickOn("the entry", function() return (entryOf(menu())) end)
     waitFor("the alert", function() return screenOf("alert") ~= nil end, 20)
     settle(2)
-    step("alert: shown", function()
-        local _, c = screenOf("alert")
-        local text = c and textOf(childTagged(c, "alert.text"))
-        check(c ~= nil, "ALERTSHOWN the nucleus-build alert opened on the first OPEN")
-        check(type(text) == "string" and text:find("was made for game", 1, true) ~= nil and text:find("V8.2.3", 1, true) ~= nil and text:find("1000001", 1, true) ~= nil and text:find("This game is", 1, true) ~= nil,
-            "ALERTTEXT the alert names the game core was made for (V8.2.3, 1000001) and this one (%s)", tostring(text))
-        local up = focusWhere()
-        say("ALERTFOCUS with the alert up: %s (main window open %s, rows %s)", up, tostring(screenOf("main") ~= nil), tostring(screenOf("main") ~= nil and rowW(1) ~= nil))
-        -- user decision 2026-12-06 (game update story 45): the alert keeps the keyboard focus while it is open
-        check(up == "alert BACK", "ALERTHOLDS the alert holds the keyboard focus on its BACK while open (%s)", up)
+    step("alert: first", function()
+        -- the installed version isn't known when the steps are built
+        nested(function()
+            drawn("unknown-720", "wait", INSTALLED, "Unknown")
+            shots("unknown", "720")
+        end)
     end)
-    shot("mm-alert")
-    clickOn("the alert's BACK", function() return closeOf("alert") end)
+    step("alert: shown", function()
+        say("ALERTFOCUS with the alert up: %s (main window open %s, rows %s)", focusWhere(), tostring(screenOf("main") ~= nil),
+            tostring(screenOf("main") ~= nil and rowW(1) ~= nil))
+    end)
+    clickOn("OKAY", function() return alertEl("alert.ok") end)
     waitFor("the alert closed", function() return screenOf("alert") == nil end, 10)
     settle(1)
     -- game update V8.3.3 story 57: setting Ask, no answer: Mod Manager asks about Dep (made for another game, no Nucleus) after the alert
@@ -4775,13 +4933,13 @@ local function buildAlert()
         check(screenOf("ask") == nil and text:find("ModManagerDep [bv][%w%.%-_]+=run\n") ~= nil,
             "ASKANSWER RUN IT closed the window and recorded the answer run in unverified.txt (%s)", text:gsub("\n", " | "))
     end)
-    step("alert: after BACK", function()
-        check(screenOf("alert") == nil, "ALERTCLOSED BACK closed the alert")
+    step("alert: after OKAY", function()
+        check(screenOf("alert") == nil, "ALERTCLOSED OKAY closed the alert")
         check(screenOf("main") ~= nil and rowW(1) ~= nil and panelTitle("main") == "Mod Manager" and titleShown("main"),
             "ALERTMAIN the main window is up behind it: title %s, row 1 %s", tostring(panelTitle("main")), tostring(rowW(1) ~= nil))
         local at = focusWhere()
-        say("ALERTFOCUS after BACK (a click): %s", at)
-        check(at ~= "none" and at ~= "alert BACK", "ALERTBACKFOCUS after BACK the main window holds the keyboard focus (%s)", at)
+        say("ALERTFOCUS after OKAY (a click): %s", at)
+        check(at ~= "none" and at ~= "alert OKAY", "ALERTBACKFOCUS after OKAY the main window holds the keyboard focus (%s)", at)
     end)
     shot("mm-alert-after")
     step("alert: cursor away", function() return request("move 5 5"), 30, "cursor away" end)
@@ -4848,6 +5006,36 @@ local function buildAlert()
         end
         say("ALERTANSWERS unverified.txt put back (%s)", b.text and "as it was" or "removed")
     end)
+    closeMain("first")
+    -- the same version and game again: no alert (the ask window comes at once), then the catalog is loaded with REFRESH
+    -- after the second "not loaded" round
+    local alerts
+    step("alert: once", function() alerts = logCount("ALERT nucleus-build") end)
+    openMain_("again")
+    waitFor("the main window", function() return screenOf("main") ~= nil end, 20)
+    dismissAsk("again")
+    step("alert: once only", function()
+        check(screenOf("alert") == nil and logCount("ALERT nucleus-build") == alerts,
+            "ALERTONCE the same Nucleus version and game showed no second alert (%s ALERT line(s))", tostring(alerts))
+    end)
+    closeMain("again")
+    resolution(1920, 1080)
+    round("unknown", "wait", above(INSTALLED, 1), "Unknown", "1080", "ESC")
+    openMain_("refresh")
+    waitFor("the main window", function() return screenOf("main") ~= nil end, 20)
+    dismissAsk("refresh")
+    step("alert: index back", function()
+        check(ALERT_INDEX and os.rename(ALERT_INDEX.held, ALERT_INDEX.path) and true or false, "ALERTINDEX the fixture index is back")
+    end)
+    clickOn("REFRESH", function() return footEl("refresh") end)
+    waitFor("the catalog", function() return (logCount("CATALOG done outcome=ok") or 0) >= 1 end, 60)
+    settle(2)
+    closeMain("refresh")
+    round("offered", "update", above(INSTALLED, 2), OFFERED, "1080", "B")
+    round("none", "wait", above(OFFERED, 1), "Not out yet", "1080", "OKAY")
+    resolution(1280, 720)
+    round("offered", "update", above(INSTALLED, 3), OFFERED, "720", "ESC")
+    round("none", "wait", above(OFFERED, 2), "Not out yet", "720", "B")
     step("alert: end", function() finish() end)
 end
 

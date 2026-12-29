@@ -134,6 +134,40 @@ do -- the alert key
     n.version = "0.1\1"
     eq(Status.alertKey(n, {}), "nucleus-build 0.1? -", "printable ASCII only")
 end
+do -- v2 story 29: what the alert's table says
+    local function nuc(t) return { version = t.v, gameVersion = t.gv, gameBuild = t.gb } end
+    local function cat(offered, unverified) return { loaded = true, build = "27470737", rows = {
+        { id = "nuclearnightmare-community.other", offered = { version = "9.0.0" } },
+        { id = CORE, offered = offered and { version = offered } or nil, unverified = unverified } } } end
+    local run = { version = "V8.3.8", build = "27470737" }
+    local function line(c)
+        return table.concat({ tostring(c.outdated), c.have.nucleus or "-", c.have.game or "-", c.have.build or "-",
+            c.need.state, c.need.nucleus or "-", c.need.game or "-", c.need.build or "-" }, " ")
+    end
+    local old = nuc{ v = "0.57.0", gv = "V8.1.0", gb = "26000000" }
+    eq(line(Status.alertContent(old, run, cat("0.58.0"))), "true 0.57.0 V8.1.0 - offered 0.58.0 V8.3.8 -", "a newer one offered")
+    eq(line(Status.alertContent(old, run, cat(nil))), "false 0.57.0 V8.1.0 - none - V8.3.8 -", "nothing offered")
+    eq(line(Status.alertContent(old, run, cat("0.57.0"))), "false 0.57.0 V8.1.0 - none - V8.3.8 -", "the same version")
+    eq(line(Status.alertContent(old, run, cat("0.56.9"))), "false 0.57.0 V8.1.0 - none - V8.3.8 -", "an older one")
+    eq(line(Status.alertContent(old, run, cat("0.58.0", true))), "false 0.57.0 V8.1.0 - none - V8.3.8 -", "only an unverified other-build release")
+    eq(line(Status.alertContent(old, run, { loaded = true, build = "27470737", rows = {} })), "false 0.57.0 V8.1.0 - none - V8.3.8 -", "no Nucleus in the catalog")
+    local unknown = "false 0.57.0 V8.1.0 - unknown - V8.3.8 -"
+    local c = cat("0.58.0"); c.loaded = false
+    eq(line(Status.alertContent(old, run, c)), unknown, "catalog not loaded")
+    c = cat("0.58.0"); c.build = nil
+    eq(line(Status.alertContent(old, run, c)), unknown, "this game's build unknown")
+    eq(line(Status.alertContent(old, run, nil)), unknown, "no catalog at all")
+    local same = nuc{ v = "0.57.0", gv = "V8.3.8", gb = "26000000" }
+    eq(line(Status.alertContent(same, run, cat("0.58.0"))), "true 0.57.0 V8.3.8 26000000 offered 0.58.0 V8.3.8 27470737", "same version strings: builds")
+    same.gameBuild = nil
+    eq(line(Status.alertContent(same, run, cat("0.58.0"))), "true 0.57.0 V8.3.8 - offered 0.58.0 V8.3.8 27470737", "a missing build left out")
+    eq(line(Status.alertContent(nuc{}, run, cat("0.58.0"))), "false - - - unknown - V8.3.8 -", "no version and no game in mod.json")
+    eq(line(Status.alertContent(nuc{ v = "0.57.0" }, {}, cat(nil))), "false 0.57.0 - - none - - -", "unknown running game")
+    local bad = Status.alertContent(nuc{ v = string.rep("9", 200), gv = "V8\1.\n1\194\133.0\255", gb = "1" }, run, cat("0.58.0"))
+    eq(bad.have.nucleus, string.rep("9", 12) .. "...", "a long version is cut")
+    eq(bad.have.game, "V8.1.0?", "control characters out, a bad byte as ?")
+    eq(Status.alertContent(nuc{ v = "\1\2", gv = 7 }, run, cat(nil)).have.nucleus, nil, "nothing but control characters: unknown")
+end
 eq(Status.cut("ab\226\130\172cd", 4), "ab", "cut never splits a character")
 eq(Status.cut("abc", 5), "abc", "short: unchanged")
 
