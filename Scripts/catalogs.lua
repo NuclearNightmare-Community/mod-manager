@@ -52,9 +52,19 @@ function Cats.keyText(v)
     return s
 end
 
+-- The words the official mark and "no catalog" are drawn with.
+local RESERVED = { ["official"] = true, ["no catalog"] = true }
+-- An added catalog's name where it stands alone (a mark, the filter, INSTALL FROM, the banners): quoted when it is one
+-- of those words, so it can't be read as them.
+function Cats.plainName(name)
+    local s = Catalog.clean(name, Catalog.MAX_NAME)
+    if RESERVED[(s:match("^%s*(.-)%s*$") or ""):lower()] then return "\"" .. s .. "\"" end
+    return s
+end
+
 -- A catalog's name in a mark: at most MARK_NAME characters, "..." when cut.
 function Cats.markName(name)
-    local s = Catalog.clean(name, Catalog.MAX_NAME)
+    local s = Cats.plainName(name)
     local cut = Catalog.cutChars(s, Cats.MARK_NAME)
     if cut ~= s then cut = Catalog.cutChars(s, Cats.MARK_NAME - 1) .. "\226\128\166" end
     return cut
@@ -142,7 +152,7 @@ local function markDiffs(rows, cats)
     if not any then return end
     local byCat, names = {}, {}
     for _, c in ipairs(cats) do
-        names[c.id] = c.name
+        names[c.id] = c.official and c.name or Cats.plainName(c.name)
         if listed(c) then byCat[c.id] = shas(c.index, want) end
     end
     for id in pairs(want) do

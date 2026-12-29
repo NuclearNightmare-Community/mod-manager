@@ -1202,7 +1202,12 @@ local function start(core)
         return type(ExecuteInGameThreadWithDelay) == "function" and pcall(ExecuteInGameThreadWithDelay, ms, fn) == true
     end
     adds = Added.new{ api = catalogApi, log = log, warnOnce = warnOnce, schedule = schedule, fs = gameFs,
-        onChange = function() guard("an added catalog", function() addsChanged() end) end }
+        onChange = function() guard("an added catalog", function() addsChanged() end) end,
+        onRefused = function(c, why)
+            guard("a refused catalog refresh", function()
+                mgr:setMessage(why == "busy" and fmt("busy") or fmt("catRefreshFailed", named(c.name), whyText(why)))
+            end)
+        end }
     -- Story 27 (bound actions): every confirm ask gets a number; the confirm's button is bound to it (browse.lua), so an
     -- OK that belongs to a replaced or cancelled ask is refused by core, and the handler re-checks it.
     local askSeq = 0
@@ -1595,6 +1600,7 @@ local function start(core)
                 log.info("CATALOG check")
                 adds:preview(url, function(info, why)
                     guard("the catalog check", function()
+                        iconPump() -- the icons the check held back
                         if seq ~= addSeq or dialogs:isOpen() ~= "add" then adds:dropPreview() return end
                         dialogs:setBusy(false)
                         if not info then dialogs:setError(addError(why, url)) return end
@@ -1627,6 +1633,7 @@ local function start(core)
                         end
                         dialogs:close()
                         if not ok then
+                            iconPump()
                             mgr:setMessage(acceptError(id))
                             return
                         end
@@ -2194,7 +2201,7 @@ local function start(core)
         for _, id in ipairs(ids) do
             local src
             for _, r in ipairs(view.data or {}) do if r.id == id then src = r.source break end end
-            ins.staged[id] = src or true
+            ins.staged[id] = src ~= "?" and src or true
             ins.info[id] = { name = ins.name or id, deps = {}, removal = true }
         end
         afterStaged()

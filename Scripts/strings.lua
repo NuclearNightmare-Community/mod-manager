@@ -294,6 +294,7 @@ S.TABLES = {
         catRemoveStays = "The %d mods you installed from it stay installed and keep working, marked catalog removed, with no updates.",
         catRemoveStaysOne = "The 1 mod you installed from it stays installed and keeps working, marked catalog removed, with no updates.",
         catRemoveNone = "No mods are installed from it.",
+        catRefreshFailed = "Couldn't refresh %s (%s)",
         catRemoveFailed = "Couldn't remove it (%s)", catRemoved = "%s was removed", catAddedMessage = "%s was added",
         catFilterAll = "Catalog: All", catFilterOne = "Catalog: %s",
         markOfficial = "Official", markNone = "No catalog", markDiff = "Different file",

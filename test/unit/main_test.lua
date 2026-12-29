@@ -4038,7 +4038,12 @@ do
         local S = { added = o.added or {}, removed = {}, staged = {}, hold = o.hold }
         local api = {
             refresh = function(id)
-                if id == nil then return job({ outcome = "ok", payload = fixture("catalog-ok.json") }) end
+                if id == nil then
+                    S.official = (S.official or 0) + 1
+                    return job(o.official and o.official(S.official) or { outcome = "ok", payload = fixture("catalog-ok.json") })
+                end
+                if o.refreshBusy and o.refreshBusy > 0 then o.refreshBusy = o.refreshBusy - 1 return nil, "busy" end
+                if S.refuse then return nil, S.refuse end
                 for _, c in ipairs(S.added) do
                     if c.id == id then
                         local outcome = c.outcome or "ok"
@@ -4078,8 +4083,19 @@ do
             stage = function(list) if o.stageWhy then return nil, o.stageWhy end S.staged = list return job({ outcome = "ok", payload = { txn = string.rep("a", 32), owners = {}, ops = 1 } }) end,
             unstage = function() return job({ outcome = "ok", payload = { owners = {} } }) end,
         }
+        if o.icons then
+            api.icon = function(id, version, catalog)
+                S.icons = S.icons or {}
+                S.icons[#S.icons + 1] = id .. "=" .. tostring(catalog)
+                return job({ outcome = "error", message = "m" })
+            end
+        end
         local core = newCore{ catalog = api }
         FU.extras(core.ui)
+        if o.icons then
+            local has = core.has
+            core.has = function(n) return n == "ui.image.file" or n == "ui.image.status" or (has ~= nil and has(n)) end
+        end
         connect(core)
         for _ = 1, 12 do tick() end
         return core, core.ui, S
@@ -4416,6 +4432,98 @@ do
     U.key("x") settle()
     eq(#lines("CATALOG refresh " .. A), before, "re-keyed: X refreshes nothing")
     ok(t(U, "msg"):find("different key", 1, true), "re-keyed: X says why", t(U, "msg"))
+
+    -- ---- the follow-up review
+    for _, added in ipairs({ {}, tinker }) do
+        local pl = revPayload{ revoked = { { id = NNC .. "hud-clock", version = "0.3.0", sha256 = A64, reason = "crash", action = "disable" } } }
+        core, U, S = catSession{ added = added, mods = { HudClock = modJson(NNC .. "hud-clock", "0.3.0", { NNC .. "nucleus" }) },
+            official = function(n) if n == 1 then return { outcome = "ok", payload = pl } end return { outcome = "bad-signature", message = "m" } end }
+        openWin(core)
+        local notice = U.byId["tn.text"] and U.byId["tn.text"].text
+        ok(notice ~= nil, "revoked: noticed")
+        go(U, "catalogs")
+        U.click("cat.all") settle()
+        ok(S.official == 2 and U.byId["tn.text"].visible ~= false and U.byId["tn.text"].text == notice,
+            "a failed official refresh keeps the revocation, " .. #added .. " added", tostring(U.byId["tn.text"].text))
+    end
+    local tinker = { { id = A, name = "Tinker Labs" } }
+    local function visibleRows(U2)
+        local n = 0
+        for i = 1, 64 do if U2.byId["m" .. i] and U2.byId["m" .. i].visible then n = n + 1 end end
+        return n
+    end
+
+    -- an added catalog's refresh: core busy is tried again; a refusal is shown in words
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs" } }, refreshBusy = 2 }
+    openWin(core)
+    go(U, "catalogs")
+    eq(t(U, "cr.a1.st"), "OK", "busy refresh: tried again")
+    core, U, S = catSession{ added = { { id = A, name = "Tinker Labs" } } }
+    openWin(core)
+    go(U, "catalogs")
+    U.setFocus("main", "cr.a1.nm") settle()
+    before = #lines("CATALOG refresh " .. A .. " job=")
+    U.click("cp.ref") settle()
+    eq(#lines("CATALOG refresh " .. A .. " job="), before + 1, "REFRESH: that catalog")
+    U.key("x") settle()
+    eq(#lines("CATALOG refresh " .. A .. " job="), before + 2, "X: that catalog")
+    local officials = S.official
+    U.click("cat.all") settle()
+    ok(S.official == officials + 1 and #lines("CATALOG refresh " .. A .. " job=") == before + 3, "REFRESH ALL: the official one and every added one")
+    S.refuse = "data folder unknown"
+    U.setFocus("main", "cr.a1.nm") settle()
+    U.click("cp.ref") settle()
+    ok(t(U, "msg") and t(U, "msg"):find("Couldn't refresh Tinker Labs", 1, true), "a refused refresh is shown", t(U, "msg"))
+
+    -- a refused (bad signature) catalog lists nothing
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs", outcome = "bad-signature", payload = addedPayload(A, "Tinker Labs") } } }
+    openWin(core)
+    go(U, "catalogs")
+    eq(t(U, "cr.a1.st"), "REFUSED", "bad signature: REFUSED")
+    go(U, "browse")
+    ok(thirdRow(U) == nil, "bad signature: none of its mods")
+
+    -- icons of an added catalog's mods are asked of that catalog
+    local withIcon = addedPayload(A, "Tinker Labs")
+    for _, pk in ipairs(withIcon.index.packages) do
+        if pk.id == "tinker.quick-stash" then pk.versions[1].icon = { url = "https://example.test/i.png", sha256 = string.rep("7", 64), size = 1, width = 64, height = 64 } end
+    end
+    core, U, S = catSession{ icons = true, added = { { id = A, name = "Tinker Labs", payload = withIcon } } }
+    openWin(core)
+    local asked = table.concat(S.icons or {}, ",")
+    ok(asked:find("tinker.quick-stash=" .. A, 1, true), "icons: from the added catalog", asked)
+
+    -- the catalog icon's copy: a PNG within the limit only, deleted on REMOVE
+    for what, bytes in pairs({ ["not a PNG"] = "GIF89a" .. string.rep("x", 40), ["too big"] = PNG .. string.rep("x", 65536) }) do
+        local good = PNG
+        PNG = bytes
+        core, U = catSession{ added = { { id = A, name = "Tinker Labs", icon = ICON } } }
+        PNG = good
+        openWin(core)
+        eq(W.files[COPY], nil, "icon " .. what .. ": not copied")
+    end
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs", icon = ICON } } }
+    openWin(core)
+    go(U, "catalogs")
+    eq(W.files[COPY], PNG, "icon: copied")
+    U.setFocus("main", "cr.a1.nm") settle()
+    U.click("cp.rm") settle()
+    U.confirmed.onConfirm() settle()
+    eq(W.files[COPY], nil, "REMOVE: the copy is deleted")
+
+    -- the CATALOG filter on INSTALLED, back to All when its catalog goes
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs" } }, installed = installedRows("ok") }
+    openWin(core)
+    go(U, "installed")
+    local all2 = visibleRows(U)
+    U.pick("f.src", 3) settle()
+    ok(visibleRows(U) == 1 and all2 > 1, "INSTALLED: the filter narrows to the catalog's mod", visibleRows(U) .. "/" .. all2)
+    go(U, "catalogs")
+    U.setFocus("main", "cr.a1.nm") settle()
+    U.click("cp.rm") settle()
+    U.confirmed.onConfirm() settle()
+    go(U, "installed")
+    eq(visibleRows(U), all2, "INSTALLED: its catalog removed, the filter is All again")
     endSession()
 end
 

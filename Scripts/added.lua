@@ -4,7 +4,7 @@
 -- here; the only file name it decides is <key id>.png, after the id is checked to be 16 hex digits.
 --
 --   Added.new{ api = core.catalog, log, warnOnce, schedule = fn(ms, fn) -> bool, decode = Catalog.decode,
---              fs = fn() -> fs, paths, onChange = fn() } -> added
+--              fs = fn() -> fs, paths, onChange = fn(), onRefused = fn(catalog, why) } -> added
 --   added.supported          core has list, installed, preview, accept and remove
 --   added.list               the added catalogs, in core's order: { id, name, owner, key, url, accepted, state, outcome,
 --                            decoded, icon }  (state "unknown" | "checking" | "ok" | "unreachable" | "re-keyed" |
@@ -43,7 +43,7 @@ function Added.new(o)
         has = has and type(api[k]) == "function"
     end
     return setmetatable({ api = api, supported = has and true or false, log = o.log, warnOnce = o.warnOnce,
-        schedule = o.schedule, decode = o.decode or Catalog.decode, fs = o.fs, onChange = o.onChange or function() end,
+        schedule = o.schedule, decode = o.decode or Catalog.decode, fs = o.fs, onChange = o.onChange or function() end, onRefused = o.onRefused or function() end,
         list = {}, lastSources = false, chain = nil, job = nil, previewJob = nil }, Added)
 end
 
@@ -226,6 +226,7 @@ function Added:refreshAll(after, only)
         end
         self.log.info("CATALOG refresh %s refused %s", c.id, word(ok and why or job))
         if c.state == "checking" then c.state = "unknown" end
+        self.onRefused(c, word(ok and why or job))
         nextOne()
     end
     nextOne()

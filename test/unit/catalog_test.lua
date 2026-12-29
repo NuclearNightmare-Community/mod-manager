@@ -718,5 +718,53 @@ do -- catalogs by URL (story 5), the review's findings: unfit own dependency, an
     ok(Rows.isStaged({ id = "x.m", catalog = "official", inv = row }, { ["x.m"] = A }), "staged: the installed row")
 end
 
+do -- catalogs by URL (story 5), the follow-up review: core and the Mod Manager never from an added catalog; updates and
+   -- revocations only from the source catalog; an install set across two catalogs; a name that reads as a mark
+    local A = "AAAAAAAAAAAAAAAA"
+    local function v(version, sha, deps) return { version = version, sha256 = string.rep(sha, 64), size = 1, game = { build = B }, dependsOn = deps or {} } end
+    local function p(id, versions) return { id = id, name = id:gsub("%p", ""), kind = "mod", versions = versions } end
+    local function dead(id, version, sha) return { schema = 1, revoked = { { id = id, version = version, sha256 = string.rep(sha, 64), reason = "bad", action = "disable" } } } end
+    local function specs(official, added, offRev, addRev, name)
+        return { { id = "official", official = true, state = "ok", name = "Official", index = { packages = official }, revoked = offRev },
+            { id = A, state = "ok", name = name or "Tinker", index = { packages = added }, revoked = addRev } }
+    end
+    local function build(cats, inv, sources) return Cats.build{ cats = cats, inv = inv or {}, sources = sources or {}, build = B } end
+
+    local rows = build(specs({}, { p(Catalog.CORE_ID, { v("9.0.0", "a") }), p(Catalog.MM_ID, { v("9.0.0", "b") }), p("t.mod", { v("1.0.0", "c") }) }))
+    ok(Cats.rowOf(rows, "t.mod", A) and not Cats.rowOf(rows, Catalog.CORE_ID, A) and not Cats.rowOf(rows, Catalog.MM_ID, A),
+        "added: Nucleus and the Mod Manager are never listed from it")
+
+    local inv = { { folder = "xm", id = "x.m", version = "1.0.0" } }
+    local from = { xm = { catalog = A, recorded = true } }
+    local cats = specs({ p("x.m", { v("3.0.0", "a"), v("1.0.0", "a") }) }, { p("x.m", { v("2.0.0", "b"), v("1.0.0", "b") }) })
+    rows = build(cats, inv, from)
+    local r = Cats.rowOf(rows, "x.m", A)
+    eq(r.state, "update", "source catalog: its newer version is the update")
+    eq(Cats.rowOf(rows, "x.m", "official").state, "elsewhere", "source catalog: the other catalog's is not")
+    local set = Cats.installSet({ resolve = resolve, cats = cats, rows = rows, inv = inv, sources = from, build = B,
+        targets = { { id = "x.m", catalog = A } } })
+    ok(set and #set == 1 and set[1].catalog == A and set[1].version == "2.0.0", "source catalog: the update stages from it")
+    cats = specs({ p("x.m", { v("1.0.0", "a") }) }, { p("x.m", { v("2.0.0", "b"), v("1.0.0", "b") }) }, nil, dead("x.m", "1.0.0", "b"))
+    ok(Cats.rowOf(build(cats, inv, from), "x.m", A).revoked, "source catalog: its revocation flags the mod")
+    cats = specs({ p("x.m", { v("1.0.0", "a") }) }, { p("x.m", { v("1.0.0", "a") }) }, dead("x.m", "1.0.0", "a"))
+    ok(not Cats.rowOf(build(cats, inv, from), "x.m", A).revoked, "source catalog: the official revocation is not its")
+    local _, _, _, orphans = build(specs({}, {}, nil, dead("x.m", "1.0.0", "b")), inv, from)
+    ok(#orphans == 1 and orphans[1].catalog == A and orphans[1].revoked, "source catalog: a revoked package its index dropped is still flagged")
+
+    cats = specs({ p("x.lib", { v("2.0.0", "a") }) }, { p("t.mod", { v("1.0.0", "c", { { id = "x.lib", version = ">=2.0.0" } }) }) })
+    rows = build(cats)
+    set = Cats.installSet({ resolve = resolve, cats = cats, rows = rows, inv = {}, sources = {}, build = B, targets = { { id = "t.mod", catalog = A } } })
+    ok(set and #set == 2, "two catalogs: one set")
+    eq(set and (set[1].id .. "=" .. set[1].catalog .. "," .. set[2].id .. "=" .. set[2].catalog), "x.lib=official,t.mod=" .. A,
+        "two catalogs: the dependency from the official one, first")
+
+    eq(Cats.markName("Official"), "\"Official\"", "a catalog named like the official mark is quoted")
+    eq(Cats.plainName(" no catalog "), "\" no catalog \"", "and one named like No catalog")
+    eq(Cats.plainName("Official catalog"), "Official catalog", "another name stays as it is")
+    rows = build(specs({ p("x.m", { v("1.0.0", "a") }) }, { p("x.m", { v("1.0.0", "b") }) }, nil, nil, "Official"))
+    local d = Cats.rowOf(rows, "x.m", "official").diff
+    ok(d and d[1].name == "Official" and d[2].name == "\"Official\"", "different file: the two names can be told apart")
+end
+
 io.stdout:write(("catalog_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
