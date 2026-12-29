@@ -95,7 +95,7 @@ Manager.PLATE_CHARS = 64
 Manager.FILTER_LABEL = { show = "showFilter", cat = "category", scope = "scopeFilter", ["for"] = "forFilter", src = "catCatalog" }
 -- catalogs by URL (story 5): the CATALOG filter's width (it has no label: its choices say "Catalog: ..."), and the state
 -- column's width while a row says CATALOG UNREACHABLE or CATALOG REMOVED
-Manager.SRC_W, Manager.STATE_WIDE = 360, 210
+Manager.SRC_W, Manager.STATE_WIDE = 360, 140
 -- UI design system story 4: the standard panel's body and the boxes in it (canvas units), worked out from core's panel
 -- in the polar-night theme: CARD the card's outer size (core's default theme.panel w x h: screen.open names no size),
 -- CARD_PAD its padding (theme.window.padding), TOP_H the top bar and its rule (theme.panel.tabBar 78 + rule 1), HINT_H
@@ -1212,15 +1212,16 @@ function Manager:fill()
     while #shown > Manager.MAX_ROWS do table.remove(shown) end
     self.shown, self.matched, self.total = shown, matched, total
     for n = self.made + 1, #shown do self:makeRow(n) end
+    -- before the rows are filled: each takes the state column's width from it
+    self.wideState = false
+    if self.tab == "installed" then
+        for _, it in ipairs(shown) do if self:sourceWord(it) then self.wideState = true break end end
+    end
     local acts, states, flags = {}, {}, {}
     for n = 1, self.made do
         local c, it = self.cells[n], shown[n]
         if it then acts[n], states[n], flags[n] = self:fillRow(c, it)
         elseif c.visible then ui.row.setVisible(c.row, false); c.visible = false end
-    end
-    self.wideState = false
-    if self.tab == "installed" then
-        for _, it in ipairs(shown) do if self:sourceWord(it) then self.wideState = true break end end
     end
     self:fillTabs()
     -- the filter row: SHOW and UPDATE ALL on INSTALLED; SCOPE and FOR on BROWSE; CATEGORY on both (v2 story 14: the

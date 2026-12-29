@@ -4266,6 +4266,12 @@ do
         local row
         for k = 1, 64 do if U.byId["m" .. k] and U.byId["m" .. k].visible and U.byId["m" .. k .. ".nm"].label == "Mod Manager Base" then row = k end end
         eq(t(U, "m" .. row .. ".sw"), "Catalog unreachable", case[1] .. ": the installed mod is marked")
+        -- the state column is wide on the tab's first fill, not one fill late, in every row alike
+        go(U, "browse")
+        go(U, "installed")
+        local widths = {}
+        for k = 1, 64 do if U.byId["m" .. k] and U.byId["m" .. k].visible then widths[U.byId["m" .. k .. ".sw"].style.minWidth] = true end end
+        ok(widths[140] and next(widths, next(widths)) == nil, case[1] .. ": the state column is wide in every row")
         go(U, "catalogs")
         eq(t(U, "cr.a1.st"), case[2], case[1] .. ": the state word")
         U.setFocus("main", "cr.a1.nm") settle()
