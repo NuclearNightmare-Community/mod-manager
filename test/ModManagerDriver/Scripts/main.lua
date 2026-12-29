@@ -4818,8 +4818,9 @@ local function buildAlert()
     local function openMain_(label)
         clickOn("the entry (" .. label .. ")", function() return (entryOf(menu())) end)
     end
+    -- a click on BACK, not Escape: with the focus in the details panel, Escape only returns to the row
     local function closeMain(label)
-        step("alert: close main " .. label, function() return request("key ESCAPE"), 30, "key ESCAPE" end)
+        clickOn("the main window's BACK (" .. label .. ")", hintBack)
         waitFor("the main window closed (" .. label .. ")", function() return screenOf("main") == nil end, 10)
         settle(1)
     end
