@@ -196,7 +196,7 @@ try {
     Ok ($LASTEXITCODE -eq 0) 'build: exit 0' $out
     $pkg = Join-Path $repo 'build\package'
     $files = @(Get-ChildItem $pkg -Recurse -File | ForEach-Object { $_.FullName.Substring($pkg.Length + 1).Replace('\', '/') } | Sort-Object)
-    $wantFiles = @('Mods/ModManager/mod.json') + @($ModScripts | ForEach-Object { "Mods/ModManager/Scripts/$_" }) + @($ModImages | ForEach-Object { "Mods/ModManager/img/$_" }) | Sort-Object
+    $wantFiles = @('Mods/ModManager/mod.json') + @($ModScripts | ForEach-Object { "Mods/ModManager/Scripts/$_" }) + @($ModImages | ForEach-Object { "Mods/ModManager/img/$_" }) + @("Mods/ModManager/$ModIconsDir/$ModIconsFile") | Sort-Object
     Eq ($files -join ',') ($wantFiles -join ',') 'build: Mods/ModManager/{mod.json, Scripts/*.lua, img/*.png} only'
 
     # ------------------------------------------------------------ deploy.ps1 end to end, fake instance
@@ -238,29 +238,29 @@ try {
     [IO.File]::WriteAllText($modsTxt, $coreTxt)
     Set-Core '0.52.0'
     $d = Deploy @()
-    Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus 0.52.0 is installed, but ModManager needs >=0.57.0; update Nucleus\.') 'deploy: core 0.52.0 -> refused, naming both versions' $d.Out
-    Set-Core '0.58.0' '0.58.0'
+    Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus 0.52.0 is installed, but ModManager needs >=0.58.0; update Nucleus\.') 'deploy: core 0.52.0 -> refused, naming both versions' $d.Out
+    Set-Core '0.59.0' '0.59.0'
     $d = Deploy @()
-    Ok ($d.Code -eq 1 -and $d.Out -match 'ModManager was made for Nucleus >=0.57.0, which this Nucleus 0.58.0 no longer supports') 'deploy: floor above the need -> refused' $d.Out
-    Set-Core '0.57.0' $null 'other.nucleus'
+    Ok ($d.Code -eq 1 -and $d.Out -match 'ModManager was made for Nucleus >=0.58.0, which this Nucleus 0.59.0 no longer supports') 'deploy: floor above the need -> refused' $d.Out
+    Set-Core '0.58.0' $null 'other.nucleus'
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match "is not Nucleus's manifest") 'deploy: a manifest with another id -> refused' $d.Out
-    Set-Core '0.57.0' $null 'nucleus'
+    Set-Core '0.58.0' $null 'nucleus'
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match "is not Nucleus's manifest") 'deploy: the old bare id nucleus -> refused (no legacy alias)' $d.Out
-    Set-Core '0.57.0' $null 'nuclearnightmare-community.nucleus'
+    Set-Core '0.58.0' $null 'nuclearnightmare-community.nucleus'
     [IO.File]::WriteAllText($modsTxt, "Nucleus : 0`r`n" + $stockTxt)
     $d = Deploy @()
     Ok ($d.Code -eq 1 -and $d.Out -match 'Nucleus is installed but disabled in mods\.txt') 'deploy: core disabled -> refused' $d.Out
 
     # Good core: installed below Nucleus, above Keybinds.
-    Set-Core '0.57.0'
+    Set-Core '0.58.0'
     [IO.File]::WriteAllText($modsTxt, "ModManager : 1`r`n" + $coreTxt)
     $d = Deploy @()
-    Ok ($d.Code -eq 0) 'deploy: core 0.57.0 -> installed' $d.Out
+    Ok ($d.Code -eq 0) 'deploy: core 0.58.0 -> installed' $d.Out
     Eq (Txt) ("Nucleus : 1`r`nModManager : 1`r`n" + $stockTxt) 'deploy: ModManager below Nucleus, above Keybinds'
     $files = @(Get-ChildItem (Join-Path $mods 'ModManager') -Recurse -File | ForEach-Object { $_.FullName.Substring((Join-Path $mods 'ModManager').Length + 1) } | Sort-Object)
-    Eq ($files -join ',') ((@('mod.json') + @($ModScripts | ForEach-Object { "Scripts\$_" }) + @($ModImages | ForEach-Object { "img\$_" }) | Sort-Object) -join ',') 'deploy: exactly the Mod Manager files (v2 story 13: and img/)'
+    Eq ($files -join ',') ((@('mod.json') + @($ModScripts | ForEach-Object { "Scripts\$_" }) + @($ModImages | ForEach-Object { "img\$_" }) + @("$ModIconsDir\$ModIconsFile") | Sort-Object) -join ',') 'deploy: exactly the Mod Manager files (v2 story 13: and img/)'
     Ok (-not (Test-Path (Join-Path $mods 'ModManagerDriver')) -and -not (Test-Path (Join-Path $mods 'ModManagerFixture'))) 'deploy: no driver or fixture without -Test'
     Eq (Names $paks) 'NuclearNightmare-Windows.pak' 'deploy: no fixture pak without -Test'
     Ok (-not (Test-Path (Join-Path $mods 'ModManager\state.json'))) 'deploy: no state.json shipped'

@@ -8,6 +8,6 @@
   "scope": "client",
   "game": { "version": "V8.3.8", "build": "27470737", "unverified": "allow" },
   "ue4ss": "v3.0.1-1181-g83330635",
-  "dependsOn": [ { "id": "nuclearnightmare-community.nucleus", "version": ">=0.57.0" } ],
+  "dependsOn": [ { "id": "nuclearnightmare-community.nucleus", "version": ">=0.58.0" } ],
   "license": "MIT"
 }

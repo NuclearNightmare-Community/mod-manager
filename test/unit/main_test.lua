@@ -186,8 +186,9 @@ local function boot(opts)
     for f, j in pairs(MJ) do W.files[MODS .. "\\" .. f .. "\\mod.json"] = j end
     for f, j in pairs(opts.mods or {}) do W.folders[f] = { "mod.json" }; W.files[MODS .. "\\" .. f .. "\\mod.json"] = j end -- v2 story 6
     for k, v in pairs(opts.files or {}) do W.files[k] = v or nil end
-    for _, m in ipairs({ "nucleus.client", "json", "nucleus.modid", "nucleus.semver", "nucleus.json", "inventory", "strings", "screen", "status", "modstxt", "files", "state", "catalog", "browse" }) do package.loaded[m] = nil end
-    package.preload["nucleus.client"] = nil
+    for _, m in ipairs({ "nucleus.client", "json", "nucleus.modid", "nucleus.semver", "nucleus.json", "inventory", "strings", "screen", "status", "modstxt", "files", "state", "catalog", "browse", "catalogs", "added", "catview", "catdialog", "manager", "rows" }) do package.loaded[m] = nil end
+    -- client = false: not installed (LUA_PATH would otherwise find core's own lua/pkg/client.lua)
+    package.preload["nucleus.client"] = function() error("module 'nucleus.client' not found") end
     if opts.client ~= false then
         package.preload["nucleus.client"] = function() return { connect = function(o) W.connects[#W.connects + 1] = o end } end
     end
@@ -412,7 +413,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(#U.entries, 1, "one menu entry")
     local e = U.entries[1]
     ok(e.id == "manage" and e.style == "options" and e.label.en == "MANAGE MODS" and type(e.onClick) == "function", "entry{ id = 'manage', label = { en = 'MANAGE MODS' }, style = 'options' }")
-    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.57%.0$"), 1, "one READY line after onReady")
+    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.58%.0$"), 1, "one READY line after onReady")
     eq(W.iterations, 1, "onReady scans once (the session baseline)")
     eq(U.count("screen.open"), 0, "no window before a click")
     eq(#W.writes, 0, "onReady writes nothing")
@@ -1456,6 +1457,8 @@ local function fakeCatalog(o)
             return F.refreshes
         end,
         poll = function(job) F.polls = F.polls + 1 return o.poll(F.polls, job) end,
+        -- catalogs by URL (story 5): core's pure resolve, the real one
+        resolve = function(...) return require("nucleus.catalog").resolve(...) end,
         -- v2 story 5: stage(list) answers o.stage(n, list) (a job 101, 102, ... by default)
         stage = function(list) F.stages = (F.stages or 0) + 1 F.staged = list if o.stage then return o.stage(F.stages, list) end return 100 + F.stages end,
         -- v2 story 6: unstage(id, version) answers o.unstage(n, id, version) (a job 201, 202, ... by default)
@@ -2033,7 +2036,7 @@ do -- Refused by the resolver: no confirm, the message, INSTALL refuse.
     eq(U.byId.msg.text, "Can't install Huge (too-many)", "too-many: the message")
     eq(#lines("^%[ModManager%] INSTALL refuse x%.huge reason=too%-many$"), 1, "too-many: INSTALL refuse")
     -- unsatisfiable (the resolver's answer; the model offers only satisfiable versions, so it is stubbed here)
-    local Cat = package.loaded["catalog"]
+    local Cat = package.loaded["catalogs"]
     local real = Cat.installSet
     Cat.installSet = function() return nil, "unsatisfiable", { name = "HUD Clock", dep = "Nucleus (Mod Core)", need = ">=9.0.0" } end
     U.typeText("q", "clock") tick()
@@ -2454,7 +2457,7 @@ do -- UPDATE refusals: the resolver's and the stage's, with UPDATE texts.
     endSession()
     core, U = revSession{ stagePoll = stageOk({}) }
     U = openBrowse(core)
-    local Cat = package.loaded["catalog"]
+    local Cat = package.loaded["catalogs"]
     local real = Cat.installSet
     Cat.installSet = function() return nil, "conflict", { name = "HUD Clock" } end
     clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
@@ -2671,14 +2674,14 @@ do -- UPDATE ALL: the on mods' updates (the off one skipped) and their missing o
     endSession()
 end
 
-do -- UPDATE ALL whose set can't be met (installSetMany refuses): one log line, CAN'T UPDATE ... NEEDS, nothing staged.
+do -- UPDATE ALL whose set can't be met (the install set refuses): one log line, CAN'T UPDATE ... NEEDS, nothing staged.
     local core, U, F = revSession{ stagePoll = stageOk({}) }
     U = openMainWin(core)
-    local Cat = package.loaded.catalog -- main.lua's instance (boot loads it afresh)
-    local real = Cat.installSetMany
-    Cat.installSetMany = function() return nil, "unsatisfiable", { name = "HUD Clock", dep = "Nucleus (Mod Core)", need = ">=9.0.0" } end
+    local Cat = package.loaded.catalogs -- main.lua's instance (boot loads it afresh)
+    local real = Cat.installSet
+    Cat.installSet = function() return nil, "unsatisfiable", { name = "HUD Clock", dep = "Nucleus (Mod Core)", need = ">=9.0.0" } end
     U.click("upall") tick()
-    Cat.installSetMany = real
+    Cat.installSet = real
     eq(#lines("^%[ModManager%] UPDATEALL refuse reason=unsatisfiable$"), 1, "UPDATEALL refuse reason=unsatisfiable")
     eq(U.byId.msg.text, "Can't update: HUD Clock needs Nucleus (Mod Core) >=9.0.0", "the cantUpdateNeeds message")
     ok(not U.open.install and F.stages == nil, "no confirm, nothing staged")

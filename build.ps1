@@ -77,6 +77,9 @@ foreach ($f in $ModScripts) { Copy-Item -LiteralPath (Join-Path $here "Scripts\$
 $imgDir = Join-Path $modDir 'img'
 New-Item -ItemType Directory -Force $imgDir | Out-Null
 foreach ($f in $ModImages) { Copy-Item -LiteralPath (Join-Path $here "img\$f") -Destination $imgDir }
+$iconsDir = Join-Path $modDir $ModIconsDir
+New-Item -ItemType Directory -Force $iconsDir | Out-Null
+Copy-Item -LiteralPath (Join-Path $here "$ModIconsDir\$ModIconsFile") -Destination $iconsDir
 
 Write-Host "$name $($manifest.version) staged in build/package/:"
 Get-ChildItem -LiteralPath $pkgRoot -Recurse -File | Sort-Object FullName | ForEach-Object {

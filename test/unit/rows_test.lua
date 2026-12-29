@@ -81,8 +81,8 @@ do -- BROWSE: the offered rows (Catalog.filter), FOR, joined to the installed ro
 end
 
 do -- v2 story 14: faceted counts (each value with every other filter and the search unchanged) and the base.
-    eq(table.concat(Rows.FILTERS.installed, ","), "show,cat", "INSTALLED's filters")
-    eq(table.concat(Rows.FILTERS.browse, ","), "cat,scope,for", "BROWSE's filters")
+    eq(table.concat(Rows.FILTERS.installed, ","), "show,cat,src", "INSTALLED's filters")
+    eq(table.concat(Rows.FILTERS.browse, ","), "cat,scope,for,src", "BROWSE's filters")
     local cats = { false, "audio", "qol", "ui", "maps" }
     eq(table.concat(Rows.counts("installed", d, {}, "cat", cats), ","), "5,1,1,1,0", "INSTALLED CATEGORY: ALL 5, audio 1, qol 1, ui 1, maps 0")
     eq(table.concat(Rows.counts("installed", d, { q = "sound" }, "cat", cats), ","), "1,1,0,0,0", "with the search: within it")

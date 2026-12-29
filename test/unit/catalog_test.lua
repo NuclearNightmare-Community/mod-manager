@@ -10,6 +10,49 @@ dofile(ROOT .. "/test/unit/nucleus_pkg.lua")(ROOT)
 local Catalog = require("catalog")
 local J = require("nucleus.json")
 
+-- Catalogs by URL (story 5): the install set is core.catalog.resolve's (the real one from Nucleus), through
+-- catalogs.lua. These cases hand it rows; each becomes its package in an official index, and its installed version an
+-- inventory row.
+local Cats = require("catalogs")
+local resolve = require("nucleus.catalog").resolve
+local function fromRows(rows, targets)
+    local pkgs, inv, have = {}, {}, {}
+    for _, r in ipairs(rows or {}) do
+        local o = r.offered
+        local versions = {}
+        if o then
+            local deps = {}
+            for i, d in ipairs(o.deps or {}) do deps[i] = { id = d.id, version = d.need } end
+            versions[1] = { version = o.version, game = { build = o.build or "26601774", version = o.gameVersion }, size = o.size, dependsOn = deps }
+        end
+        pkgs[#pkgs + 1] = { id = r.id, name = r.folder or r.name, kind = "mod", versions = versions }
+        r.folder = r.folder or r.name
+        if type(r.installedVersion) == "string" then
+            inv[#inv + 1] = { folder = r.folder, id = r.id, version = r.installedVersion }
+            have[r.id] = true
+        end
+    end
+    -- a need met by a copy the catalog doesn't list (the row's deps say so)
+    for _, r in ipairs(rows or {}) do
+        for _, d in ipairs(r.deps or {}) do
+            local listed = false
+            for _, x in ipairs(rows) do if x.id == d.id then listed = true end end
+            if not listed and d.met and not have[d.id] then
+                have[d.id] = true
+                inv[#inv + 1] = { folder = d.id, id = d.id, version = (d.need:match("%d+%.%d+%.%d+")) or "1.0.0" }
+            end
+        end
+    end
+    local list = {}
+    for i, id in ipairs(targets) do list[i] = { id = id, catalog = "official" } end
+    return Cats.installSet({ resolve = resolve, cats = { { id = "official", official = true, state = "ok", index = { packages = pkgs } } },
+        rows = rows, inv = inv, sources = {}, build = "26601774", targets = list })
+end
+local function installSet(rows, id) return fromRows(rows, { id }) end
+local function installSetMany(rows, ids)
+    if type(ids) ~= "table" or #ids == 0 then return nil, "unsatisfiable", { name = "-" } end
+    return fromRows(rows, ids)
+end
 local passed, failed = 0, 0
 local function ok(cond, name, detail)
     if cond then passed = passed + 1 else failed = failed + 1; io.stdout:write("FAIL " .. name .. (detail ~= nil and (" -- " .. tostring(detail)) or "") .. "\n") end
@@ -272,53 +315,53 @@ do
     local rows = Catalog.model(index, nil, inst, "0.25.0", B)
     local function setStr(set) local t = {} for i, e in ipairs(set) do t[i] = e.id .. "@" .. e.version .. ":" .. e.flag .. (e.from and ("<" .. e.from) or "") end return table.concat(t, ",") end
 
-    local set, why = Catalog.installSet(rows, NN .. "hud-clock")
+    local set, why = installSet(rows, NN .. "hud-clock")
     eq(set and setStr(set), NN .. "hud-clock@0.3.0:new", "installSet: plain: the installed Nucleus meets >=0.9.0, only the target")
     eq(set and set[1].size, 8620, "installSet: the index size is kept")
-    set, why = Catalog.installSet(rows, "x.target")
+    set, why = installSet(rows, "x.target")
     eq(set and setStr(set), "x.alpha@1.0.0:new," .. CORE .. "@0.30.0:update<0.25.0,x.target@2.0.0:new", "installSet: a missing and a too-old dependency, dependencies first", why)
     eq(set and set[2].name, "Nucleus", "installSet: the dependency's name")
-    set = Catalog.installSet(rows, "x.deep")
+    set = installSet(rows, "x.deep")
     eq(set and setStr(set), "x.alpha@1.0.0:new," .. CORE .. "@0.30.0:update<0.25.0,x.target@2.0.0:new,x.deep@1.0.0:new", "installSet: recursive")
-    local s2, why2, info = Catalog.installSet(rows, "x.usestaken")
+    local s2, why2, info = installSet(rows, "x.usestaken")
     ok(s2 == nil and why2 == "conflict" and info.name == "Taken", "installSet: a dependency's folder in use: conflict", why2)
-    s2, why2, info = Catalog.installSet(rows, "x.taken")
+    s2, why2, info = installSet(rows, "x.taken")
     ok(s2 == nil and why2 == "conflict", "installSet: the target's own folder in use: conflict", why2)
-    s2, why2, info = Catalog.installSet(rows, "x.newer")
+    s2, why2, info = installSet(rows, "x.newer")
     ok(s2 == nil and why2 == "downgrade" and info.name == "Newer", "installSet: the target installed newer than offered: downgrade", why2)
     local dg = { { id = "x.w", name = "W", state = "available", offered = { version = "1.0.0", deps = { { id = "x.n", need = ">=3.0.0" } } } },
         { id = "x.n", name = "N", state = "installed", installedVersion = "2.0.0", offered = { version = "1.0.0", deps = {} } } }
-    s2, why2, info = Catalog.installSet(dg, "x.w")
-    ok(s2 == nil and why2 == "downgrade" and info.name == "W" and info.dep == "N" and info.need == ">=3.0.0", "installSet: a dependency offered only below its installed version: downgrade", why2)
-    s2, why2 = Catalog.installSet(rows, "x.c1")
+    s2, why2, info = installSet(dg, "x.w")
+    ok(s2 == nil and why2 == "unsatisfiable" and info.name == "W" and info.dep == "N" and info.need == ">=3.0.0", "installSet: a dependency offered only below what is needed: unsatisfiable, naming both", why2)
+    s2, why2 = installSet(rows, "x.c1")
     ok(s2 == nil and (why2 == "too-many" or why2 == "unsatisfiable"), "installSet: a 17-mod chain is refused", why2)
-    s2, why2 = Catalog.installSet(rows, "x.offsite")
+    s2, why2 = installSet(rows, "x.offsite")
     eq(s2 and setStr(s2), "x.offsite@1.0.0:new", "installSet: a dependency outside the catalog, installed and met, is skipped", why2)
-    s2, why2, info = Catalog.installSet(rows, "nobody.nothing")
+    s2, why2, info = installSet(rows, "nobody.nothing")
     ok(s2 == nil and why2 == "unsatisfiable", "installSet: an unknown id: unsatisfiable", why2)
     -- the model only offers satisfiable versions; installSet still checks, on rows it is handed
     local fake = { { id = "x.t", name = "T", state = "available", offered = { version = "1.0.0", deps = { { id = "x.d", need = ">=3.0.0" } } }, deps = { { id = "x.d", need = ">=3.0.0", met = false } } },
         { id = "x.d", name = "D", state = "available", offered = { version = "2.0.0", deps = {} } } }
-    s2, why2, info = Catalog.installSet(fake, "x.t")
+    s2, why2, info = installSet(fake, "x.t")
     ok(s2 == nil and why2 == "unsatisfiable" and info.name == "T" and info.dep == "D" and info.need == ">=3.0.0", "installSet: no offered version meets the need: unsatisfiable, naming both", why2)
     fake[2].offered = nil
-    s2, why2 = Catalog.installSet(fake, "x.t")
+    s2, why2 = installSet(fake, "x.t")
     eq(why2, "unsatisfiable", "installSet: a dependency with no offered version: unsatisfiable")
     -- a cycle in rows handed in: ends, and the version being chosen must meet the need
     local cyc = { { id = "x.a", name = "A", state = "available", offered = { version = "1.0.0", deps = { { id = "x.b", need = ">=1.0.0" } } } },
         { id = "x.b", name = "B", state = "available", offered = { version = "1.0.0", deps = { { id = "x.a", need = ">=1.0.0" } } } } }
-    s2 = Catalog.installSet(cyc, "x.a")
-    eq(s2 and setStr(s2), "x.b@1.0.0:new,x.a@1.0.0:new", "installSet: a cycle ends (visited set), each once")
+    s2, why2 = installSet(cyc, "x.a")
+    ok(s2 == nil and why2 == "unsatisfiable", "installSet: a dependency cycle ends and is refused (core's resolve)", why2)
     -- more than 16: a target with 16 dependencies
     local many = { { id = "x.top", name = "Top", state = "available", offered = { version = "1.0.0", deps = {} } } }
     for i = 1, 16 do
         many[#many + 1] = { id = "x.d" .. i, name = "D" .. i, state = "available", offered = { version = "1.0.0", deps = {} } }
         many[1].offered.deps[i] = { id = "x.d" .. i, need = ">=1.0.0" }
     end
-    s2, why2 = Catalog.installSet(many, "x.top")
+    s2, why2 = installSet(many, "x.top")
     eq(why2, "too-many", "installSet: 17 in one set: too-many")
     table.remove(many[1].offered.deps)
-    s2 = Catalog.installSet(many, "x.top")
+    s2 = installSet(many, "x.top")
     eq(s2 and #s2, 16, "installSet: 16 in one set is fine")
     -- a need met by the installed version, broken by an update another dependency asks for: unsatisfiable
     do
@@ -336,16 +379,16 @@ do
                 { id = "x.lib", need = "^0.2.0" }, { id = "x.b", need = ">=1.0.0" } } } },
             { id = "x.lib", name = "Lib", state = "installed", installedVersion = "0.2.5", offered = { version = "0.3.0", deps = {} } },
             { id = "x.b", name = "B", state = "available", offered = { version = "1.0.0", deps = { { id = "x.lib", need = ">=0.3.0" } } } } }
-        local s3, why3, info3 = Catalog.installSet(rows2, "x.t")
+        local s3, why3, info3 = installSet(rows2, "x.t")
         SVm.satisfies = real
         ok(s3 == nil and why3 == "unsatisfiable" and info3.name == "T" and info3.dep == "Lib" and info3.need == "^0.2.0",
             "installSet: a need the installed version met, broken by an update another dependency needs: unsatisfiable, naming it", why3)
     end
     -- depth: a chain of 10
     local chain = {}
-    for i = 1, 10 do chain[i] = { id = "x.k" .. i, name = "K" .. i, state = "available", offered = { version = "1.0.0", deps = i < 10 and { { id = "x.k" .. (i + 1), need = ">=1.0.0" } } or {} } } end
-    s2, why2 = Catalog.installSet(chain, "x.k1")
-    eq(why2, "unsatisfiable", "installSet: deeper than 8: unsatisfiable")
+    for i = 1, 20 do chain[i] = { id = "x.k" .. i, name = "K" .. i, state = "available", offered = { version = "1.0.0", deps = i < 20 and { { id = "x.k" .. (i + 1), need = ">=1.0.0" } } or {} } } end
+    s2, why2 = installSet(chain, "x.k1")
+    eq(why2, "unsatisfiable", "installSet: deeper than core's 16: unsatisfiable")
     -- sizes
     local z = Catalog.sizeText(8620)
     ok(z.key == "sizeKB" and z.n == 9, "sizeText: 8620 bytes is 9 KB (rounded up)")
@@ -395,7 +438,7 @@ do
     r = byId(rows, "x.older")
     ok(r.revoked and r.revoked.fix == "0.3.1" and r.revoked.action == "block", "revoked, older fix: the fix is the offered (older) version")
     eq(Catalog.action(r), "update", "revoked, older fix: UPDATE (UPDATE TO 0.3.1)")
-    local set, why = Catalog.installSet(rows, "x.older")
+    local set, why = installSet(rows, "x.older")
     ok(set and #set == 1 and set[1].version == "0.3.1" and set[1].flag == "update" and set[1].from == "0.4.0", "installSet: a downgrade away from a revoked version is allowed", why)
     r = byId(rows, "x.nofix")
     ok(r.revoked and r.revoked.fix == nil, "revoked, no fix: no fix")
@@ -406,11 +449,11 @@ do
     ok(r.revoked and r.revoked.reason == "pulled" and r.revoked.fix == "2.0.0", "the index no longer lists the installed version: revoked (any sha)")
     -- a non-revoked downgrade stays refused
     local dg = Catalog.model({ packages = { pkg("x.d", "D", { ver("1.0.0", SHA_A) }) } }, nil, { { folder = "D", id = "x.d", version = "2.0.0" } }, "0.26.0", B)
-    local s2, w2 = Catalog.installSet(dg, "x.d")
+    local s2, w2 = installSet(dg, "x.d")
     ok(s2 == nil and w2 == "downgrade", "installSet: a non-revoked downgrade is refused", w2)
     eq(Catalog.action(byId(dg, "x.d")), nil, "a newer installed (not revoked) version offers nothing")
     -- an update target with a too-old dependency: one set, the dependency first
-    set = Catalog.installSet(rows, "x.upd")
+    set = installSet(rows, "x.upd")
     ok(set and #set == 2 and set[1].id == NN .. "nucleus" and set[1].flag == "update" and set[1].from == "0.26.0" and set[2].id == "x.upd" and set[2].from == "1.0.0",
         "installSet: an update whose new version needs a newer Nucleus: ALSO INSTALLS NUCLEUS (UPDATE FROM 0.26.0)")
     -- action, pending, uninstall
@@ -539,31 +582,31 @@ do -- v2 story 13: installSetMany, UPDATE ALL's set: the union, each package onc
         row("x.d", { inst = "1.0.0", deps = { { id = "x.core", need = ">=1.0.0" } } }),
     }
     local function str(set) local t = {} for i, e in ipairs(set or {}) do t[i] = e.id .. "@" .. e.version .. ":" .. e.flag end return table.concat(t, ",") end
-    local set = Catalog.installSetMany(list, { "x.a", "x.b" })
+    local set = installSetMany(list, { "x.a", "x.b" })
     eq(str(set), "x.core@1.5.0:update,x.lib@1.0.0:new,x.a@2.0.0:update,x.b@2.0.0:update", "installSetMany: the union, each dependency once, dependencies first")
-    set = Catalog.installSetMany(list, { "x.d", "x.a" })
+    set = installSetMany(list, { "x.d", "x.a" })
     eq(str(set), "x.d@2.0.0:update,x.core@1.5.0:update,x.lib@1.0.0:new,x.a@2.0.0:update", "installSetMany: a dependency another set updates is placed once")
-    local s2, why, info = Catalog.installSetMany(list, { "x.a", "x.c" })
+    local s2, why, info = installSetMany(list, { "x.a", "x.c" })
     ok(s2 == nil and why == "unsatisfiable" and info.name == "x.c", "installSetMany: one refused refuses the whole set", why)
-    s2, why = Catalog.installSetMany(list, {})
+    s2, why = installSetMany(list, {})
     ok(s2 == nil and why == "unsatisfiable", "installSetMany: no ids: refused")
-    s2, why = Catalog.installSetMany(list, nil)
+    s2, why = installSetMany(list, nil)
     ok(s2 == nil and why == "unsatisfiable", "installSetMany: nil: refused")
     local big = {}
     local want = {}
     for i = 1, 17 do big[i] = row("x.m" .. i, { inst = "1.0.0" }); want[i] = "x.m" .. i end
-    s2, why = Catalog.installSetMany(big, want)
+    s2, why = installSetMany(big, want)
     ok(s2 == nil and why == "too-many", "installSetMany: more than MAX_SET: too-many", why)
     -- the union's needs checked again: a version one set keeps must meet a need from another set
     local clash = { row("x.p", { inst = "1.0.0", v = "1.0.0", state = "installed" }),
         row("x.q", { inst = "1.0.0", deps = { { id = "x.p", need = ">=1.0.0" } } }), row("x.p2", { inst = "1.0.0" }) }
     clash[1].offered = { version = "0.5.0", size = 1, deps = {} }
-    eq(str(Catalog.installSetMany(clash, { "x.q", "x.p2" })), "x.q@2.0.0:update,x.p2@2.0.0:update", "installSetMany: an installed version that meets the need stays")
+    eq(str(installSetMany(clash, { "x.q", "x.p2" })), "x.q@2.0.0:update,x.p2@2.0.0:update", "installSetMany: an installed version that meets the need stays")
     -- the union's re-check refuses: d's revoked 2.0.0 goes down to its fix 1.5.0, while e (met by the installed 2.0.0
     -- in its own set) needs d >=2.0.0
     local down = { row("x.d", { name = "Dee", inst = "2.0.0", v = "1.5.0", revoked = { fix = "1.5.0" } }),
         row("x.e", { name = "Eee", inst = "1.0.0", deps = { { id = "x.d", need = ">=2.0.0" } } }) }
-    local s3, why3, info3 = Catalog.installSetMany(down, { "x.d", "x.e" })
+    local s3, why3, info3 = installSetMany(down, { "x.d", "x.e" })
     ok(s3 == nil and why3 == "unsatisfiable" and info3.name == "Eee" and info3.dep == "Dee" and info3.need == ">=2.0.0",
         "installSetMany: a version another set chose that misses a need refuses the whole set", tostring(why3))
 end
@@ -606,7 +649,7 @@ do
     local pk = { pkg("x.a", { ver("1.0.0", OB, "allow", { { id = "x.d", version = ">=1.0.0" } }) }), pkg("x.d", { ver("1.0.0", OB, "allow") }) }
     local rows = model(pk, "ask")
     ok(byId(rows, "x.a").offered and byId(rows, "x.d").offered, "unverified: a dependency reachable through an allow version is offered")
-    local set = Catalog.installSet(rows, "x.a")
+    local set = installSet(rows, "x.a")
     ok(set and #set == 2 and set[1].id == "x.d" and set[1].unverified and set[2].unverified and set[2].gameVersion == "V8.3.5", "unverified: the install set carries unverified and gameVersion")
     rows = model(pk, "block")
     ok(byId(rows, "x.a").offered == nil and byId(rows, "x.d").offered == nil, "unverified: Block removes both")

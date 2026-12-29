@@ -16,6 +16,11 @@
 --       browse:    Catalog.filter's offered rows (at most Catalog.MAX_SHOWN), each joined to its installed row;
 --       shown: the items after the filters (browse: capped); matched: how many matched; total: the tab's items before
 --       the filters; browse also gives a 4th result, every matching catalog row (Catalog.filter's all).
+--   Catalogs by URL (story 5): d.cat holds one row per (catalog, mod id) (catalogs.lua), so a catalog row's item key is
+--       "c:<row.uid>" and an installed row joins only the row of the catalog it was installed from (inv.source, default
+--       "official"). f.src is the CATALOG filter (both tabs): a catalog id. An item also carries catalog (nil: no catalog),
+--       mark (catalogs.lua), diff (the same version with another SHA-256 in two catalogs) and, for an installed row,
+--       srcState ("unreachable" | "re-keyed" | "rejected" | "removed") and srcName.
 --   v2 story 14, the filter drop-downs' counts and the active-filter line:
 --   Rows.counts(tab, d, f, k, values) -> { n, ... }   per value of filter k (false: ALL), how many items the tab lists
 --       with that value and every other filter of f unchanged (a faceted count, before BROWSE's 120-row cap)
@@ -65,7 +70,7 @@ Rows.CORE = CORE
 Rows.TABS = { "installed", "browse" }
 Rows.SHOW = { "all", "on", "off", "updates", "problems" }
 -- v2 story 14: the filters each tab applies (the search applies on both)
-Rows.FILTERS = { installed = { "show", "cat" }, browse = { "cat", "scope", "for" } }
+Rows.FILTERS = { installed = { "show", "cat", "src" }, browse = { "cat", "scope", "for", "src" } }
 -- core's tooltip cap (bytes): a need's name is cut to it. A copy of Status.MAX_TIP: status.lua requires rows.lua, so
 -- rows.lua can't read it (status_test checks the two are equal)
 Rows.MAX_TIP = 512
@@ -95,18 +100,26 @@ end
 
 Rows.repo = Catalog.repoText
 
--- The catalog row of an inventory row: by id (normalized), else by folder = the package's name without case when the
--- inventory row has no id. rev rows (orphans: packages the index dropped) only by id.
+-- The catalog row of an inventory row: the row of the catalog it was installed from, by id (normalized), else by folder =
+-- the package's name without case when the inventory row has no id (the official catalog only). rev rows (orphans:
+-- packages the index dropped) only by id.
 local function joiner(d)
     local byId, byFolder = {}, {}
+    local function key(catalog, id) return (catalog or "official") .. "/" .. id end
     for _, c in ipairs(d.cat or {}) do
-        byId[c.id] = c
-        if type(c.folder) == "string" then byFolder[c.folder:lower()] = byFolder[c.folder:lower()] or c end
+        byId[key(c.catalog, c.id)] = c
+        if (c.catalog or "official") == "official" and type(c.folder) == "string" then
+            byFolder[c.folder:lower()] = byFolder[c.folder:lower()] or c
+        end
     end
-    for _, c in ipairs(d.rev or {}) do if c.orphan and not byId[c.id] then byId[c.id] = c end end
+    for _, c in ipairs(d.rev or {}) do
+        if c.orphan and not byId[key(c.catalog, c.id)] then byId[key(c.catalog, c.id)] = c end
+    end
     return function(inv)
         if not inv.folder then return nil end
-        if type(inv.id) == "string" then return byId[MID.normalize(inv.id) or inv.id] end
+        local src = type(inv.source) == "string" and inv.source or "official"
+        if type(inv.id) == "string" then return byId[key(src, MID.normalize(inv.id) or inv.id)] end
+        if src ~= "official" then return nil end
         return byFolder[inv.folder:lower()]
     end
 end
@@ -121,6 +134,7 @@ local function invJoiner(d)
         end
     end
     return function(c)
+        if c.state == "elsewhere" then return nil end -- the installed copy is another catalog's
         return byId[c.id] or (type(c.folder) == "string" and byFolder[c.folder:lower()]) or nil
     end
 end
@@ -135,13 +149,23 @@ local function item(inv, cat)
         it.scope = (type(inv.scope) == "string" and inv.scope ~= "unknown") and inv.scope or (cat and cat.scope) or inv.scope or "unknown"
         it.revoked = inv.revoked or (cat and cat.revoked) or nil
     else
-        it.key = "c:" .. cat.id
+        it.key = "c:" .. (cat.uid or cat.id)
         it.id = cat.id
         it.logId = cat.id
         it.name = cat.name ~= "" and cat.name or cat.id
         it.scope = cat.scope or "unknown"
         it.revoked = cat.revoked
     end
+    if inv then
+        it.catalog = inv.catalog or nil
+        if inv.mark == nil then it.catalog = cat and (cat.catalog or "official") or it.catalog end
+        it.mark = inv.mark or (cat and cat.mark) or nil
+        it.srcState, it.srcName = inv.srcState, inv.srcName
+    else
+        it.catalog = cat.catalog or "official"
+        it.mark = cat.mark
+    end
+    it.diff = cat and cat.diff or nil
     it.desc = cat and str(cat.description) or ""
     -- v2 story 12: the catalog package's icon ({ sha256, size } of its shown version); an installed row through its join
     it.icon = cat and type(cat.icon) == "table" and cat.icon or nil
@@ -154,6 +178,7 @@ Rows.item = item
 -- INSTALLED's search and category (v2 story 14: never SCOPE or FOR: those are BROWSE's, where Catalog.filter applies
 -- them).
 local function matches(it, f, terms)
+    if f.src and it.catalog ~= f.src then return false end
     if f.cat then
         local any = false
         for _, c in ipairs(it.categories or {}) do if c == f.cat then any = true end end
@@ -300,7 +325,7 @@ end
 
 -- BROWSE's filter for Catalog.filter: the search, CATEGORY, SCOPE and FOR (default THIS GAME); never SHOW.
 local function browseFilter(f)
-    return { q = f.q, cat = f.cat, scope = f.scope, ["for"] = f["for"] or "game", show = "all" }
+    return { q = f.q, cat = f.cat, scope = f.scope, ["for"] = f["for"] or "game", show = "all", src = f.src }
 end
 
 -- INSTALLED's items with their state column, flag and staged mark (once per fill or count).
@@ -424,6 +449,7 @@ function Rows.state(it, pending)
         if inv.state == "off" then return "off" end
         return "installed"
     end
+    if c.state == "elsewhere" then return "elsewhere" end
     if c.state == "installed" then return "installed" end
     if c.state == "conflict" then return "conflict" end
     if c.state == "other-build" then return "other-build" end

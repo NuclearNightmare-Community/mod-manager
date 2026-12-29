@@ -235,6 +235,9 @@ foreach ($f in $ModScripts) { Copy-Item (Join-Path $here "Scripts\$f") $dest -Fo
 $imgDest = Join-Path $modsDir "$name\img"
 New-Item -ItemType Directory -Force $imgDest | Out-Null
 foreach ($f in $ModImages) { Copy-Item (Join-Path $here "img\$f") $imgDest -Force }
+$iconsDest = Join-Path $modsDir "$name\$ModIconsDir"
+New-Item -ItemType Directory -Force $iconsDest | Out-Null
+Copy-Item (Join-Path $here "$ModIconsDir\$ModIconsFile") $iconsDest -Force
 
 # mods.txt: below core, above Keybinds. The driver goes between core and the Mod Manager (its old-core mode must run
 # before the Mod Manager's main.lua); the fixture's line is off.

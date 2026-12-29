@@ -129,6 +129,24 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     whyUpdateDep = "Update %s not offered: a mod it needs can't be installed for this game.",
     whyUpdateRevoked = "Update %s not offered: it has been revoked.",
     whyUpdateBuild = "Update %s not offered: made for %s (%s); this game is %s (%s). It allows no other version." }
+-- catalogs by URL (story 5): the DESIGN-catalogs.md wording, checked word for word
+for k, v in pairs({
+    tabCatalogs = "CATALOGS", catAdd = "ADD CATALOG", catCheck = "CHECK", catDecline = "DECLINE", catAccept = "ACCEPT AND ADD",
+    catKeepIt = "KEEP IT", installFrom = "INSTALL FROM %s", catBuiltIn = "Built in", catTrustTitle = "Trust This Catalog?",
+    catBuiltInLine = "Built in. It can't be removed or changed.",
+    catWarning = "Mods are programs. They run on your computer, and the game can't check what they do. Adding this catalog means you trust %s and everything they publish here, now and later.",
+    catNotOfficial = "Not the official catalog", catSelfSays = "Name and owner are what the catalog says about itself.",
+    catErrHttp = "That address starts with http. Catalogs must use https, so nothing was fetched.",
+    catErrUnreachable = "Couldn't reach that address. Check it and try again.",
+    catErrInvalid = "That address isn't a mod catalog the game can trust, so nothing was added.",
+    catErrAlready = "You already added this catalog.", catErrOfficial = "That is the official catalog, which is already built in.",
+    catErrFull = "You can add up to 16 catalogs. Remove one first.", catRemovedState = "Catalog removed",
+    catUnreachableState = "Catalog unreachable", markNone = "No catalog", markDiff = "Different file", markOfficial = "Official",
+}) do want[k] = v end
+-- the rest of the tab's strings (captions, state words, help and banners)
+for k, v in pairs(S.TABLES.en) do
+    if want[k] == nil and (k:match("^cat%u") or k:match("^installFrom") or k == "addHint" or k == "refreshHint" or k == "stElsewhere") then want[k] = v end
+end
 for k, v in pairs(want) do eq(S.TABLES.en[k], v, "en." .. k) end
 for k, v in pairs(S.TABLES.en) do
     ok(want[k] ~= nil, "en." .. k .. " is a string the spec names")
@@ -143,15 +161,19 @@ local CAPS = { manage = true, eyebrow = true, configureEyebrow = true, change = 
     configure = true, turnOff = true, restart = true, details = true, refresh = true, install = true, saveReport = true, reportHint = true,
     update = true, review = true, updateTo = true, uninstall = true, tabInstalled = true, tabBrowse = true, turnOn = true,
     actions = true, search = true, tabs = true, fullText = true, closeBox = true, pauseMods = true, resumeMods = true,
-    modsPaused = true, updateAll = true, undo = true, runAnyway = true, runIt = true, keepOff = true, forgetAnswer = true, forget = true, alertOkay = true }
+    modsPaused = true, updateAll = true, undo = true, runAnyway = true, runIt = true, keepOff = true, forgetAnswer = true, forget = true, alertOkay = true,
+    tabCatalogs = true, catAdd = true, catRefreshAll = true, catRemove = true, catKeepIt = true, catCheck = true, catCancel = true,
+    catDecline = true, catAccept = true, catOpen = true, installFrom = true, addHint = true, refreshHint = true,
+    catStateOk = true, catStateUnreachable = true, catStateRekeyed = true, catStateRejected = true, catStateChecking = true,
+    catStateUnknown = true, catChoose = true }
 local TITLE = { title = true, revokedTitle = true, installTitle = true, updateTitle = true, uninstallTitle = true,
     updateAllTitle = true, version = true, category = true, scopeFilter = true, forFilter = true, showFilter = true,
     scopeLabel = true, whoNeedsCaption = true, needsHeading = true, nucleus = true, gameBuild = true, all = true,
     forGame = true, forReady = true, forAll = true, showAll = true, showOn = true, showOff = true, showUpdates = true,
     showProblems = true, scopeHost = true, scopeClient = true, scopeHostPlus = true, scopeBoth = true, scopeUnknown = true,
-    searchLabel = true }
+    searchLabel = true, catAddTitle = true, catTrustTitle = true, catRemoveTitle = true }
 local SMALL = { a = true, an = true, the = true, ["and"] = true, ["or"] = true, of = true, to = true, ["for"] = true, ["in"] = true, on = true }
-local EXEMPT = { moreText = true, unknown = true, justNow = true, hoursAgo = true, daysAgo = true, sizeKB = true, sizeMB = true, plate = true, gameAt = true } -- no letters to case, or units
+local EXEMPT = { moreText = true, unknown = true, justNow = true, hoursAgo = true, daysAgo = true, sizeKB = true, sizeMB = true, plate = true, gameAt = true, catAddHint = true, catOfficialUrl = true } -- no letters to case, or units
 local function isTitle(s)
     local i = 0
     for w in s:gsub("%%[sd]", "X"):gmatch("%S+") do
