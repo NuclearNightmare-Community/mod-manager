@@ -801,6 +801,9 @@ if ($Scenario -eq 'layout') {
         "\[$D\] OK LYFIXSIZE open ", "\[$D\] OK LYFIXSIZE focus ", "\[$D\] OK LYFIXSIZE f2 ", "\[$D\] OK LYFIXSIZE show all "
         "\[$D\] OK LYLOCKLINE ", "\[$D\] OK LYFXON ", "\[$D\] OK LYONAFTER ", "\[$D\] OK LYUNDOFOCUS ", "\[$D\] OK LYUNDO ", "\[$D\] OK LYOFFAFTER "
         "\[$D\] OK LYNOMATCH_I ", "\[$D\] OK LYCLEARED_I ", "\[$D\] OK LYNOMATCH_B ", "\[$D\] OK LYCLEARED_B "
+        # core story 53: a focused row name (keys and pad, a revoked row and a normal one, both tabs) draws no chip and no frame
+        "#2|\[$D\] OK NAMEMARK installed \w+ keys ", "#2|\[$D\] OK NAMEMARK installed \w+ pad "
+        "#2|\[$D\] OK NAMEMARK browse \w+ keys ", "#2|\[$D\] OK NAMEMARK browse \w+ pad "
         "\[$D\] OK LYNOF2 ", "\[$D\] OK LYBROWSE ", "\[$D\] OK ROWHEIGHTBROWSE ", "\[$D\] OK LYSEARCH ", "\[$D\] OK LYWPINSTALL ", "\[$D\] OK LYENTRY ", "\[$D\] OK LYINTITLE "
         "\[$D\] OK LYINDONE ", "\[$D\] OK LYUPDROWS ", "\[$D\] OK LYHCUPDATE ", "\[$D\] OK LYUPD1 ", "\[$D\] OK LYCOREFOCUS ", "\[$D\] OK LYCORETITLE "
         "\[$D\] OK LYUPD2 ", "\[$D\] OK LYQQ ", "\[$D\] OK LYRIGHT ", "\[$D\] OK LYTOGFOCUS ", "\[$D\] OK LYTOGGLE ", "\[$D\] OK LYUNFOCUS "
@@ -856,6 +859,7 @@ if ($Scenario -eq 'layout') {
     # sp-f14-show-open, -cat-open, -line-installed, -cleared; story 25's sp-nomatch-installed, -browse
     if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
     $shots = 'p13-installed', 'p13-panel', 'p13-browse', 'p13-updates', 'p13-session2', 'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared', 's16-browse-install', 'nomatch-installed', 'nomatch-browse'
+    $shots += foreach ($t in 'installed', 'browse') { foreach ($r in 'revoked', 'normal') { foreach ($dv in 'keys', 'pad') { "c53-$t-$r-$dv" } } }
     # A screenshot from an earlier run fails like a missing one: older than two hours before the kept log was written
     # (the end of the run; a layout run takes about 15 minutes). The log's own timestamps are the VM's wall clock in
     # its time zone (VM layout run 2: Europe/Bucharest), so they can't be compared with the host's file times.
