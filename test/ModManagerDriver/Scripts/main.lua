@@ -1139,7 +1139,7 @@ local function buildScreen()
     end)
     shot("mm-focus")
     -- 2a. Core story 39: the focus chip. Focus is on row 2's button (after the DOWN above): DOWN moves it to Base's row
-    -- (row 3): its button shows the chip (CHIP tg: the row's own control), the panel's doesn't; RIGHT moves it into the
+    -- (row 3): its name button shows no chip and no frame, only the row's band and bar (CHIP tg), the panel's no chip; RIGHT moves it into the
     -- details panel (v2 story 9: the list's side panel; its first action, CONFIGURE): the panel's CONFIGURE shows the
     -- chip, the row's button doesn't (CHIP cfg); LEFT back to Base's row. A shot after each.
     do
