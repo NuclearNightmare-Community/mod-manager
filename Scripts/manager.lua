@@ -283,6 +283,9 @@ function Manager.panelBudget(l, n)
     end
     -- v2 story 18: the hand-installed line (story 19) goes before WHO NEEDS IT: a mod with three needs lost WHO NEEDS IT to it
     if count() > n and l.lockHand then l.lock = nil end
+    -- catalogs by URL: "Installed from" goes before WHO NEEDS IT when it says official or no catalog (the row's mark
+    -- says the same); an added catalog's stays
+    if count() > n and l.fromPlain then l.from = nil end
     if count() > n then l.who = nil end
     while count() > n and #l.desc > 0 do table.remove(l.desc); if #l.desc < own then l.descCut = true end end -- the rest of the description last
     return l
@@ -1291,6 +1294,7 @@ function Manager:sourceLines(l, it)
     if m then
         local name = m.kind == "official" and self:str("markOfficial") or (m.kind == "none" and self:str("markNone")) or Cats.markName(m.name)
         l.from, l.fromCaption = name, self:str(it.inv and "catFrom" or "catCatalog")
+        l.fromPlain = m.kind == "official" or m.kind == "none"
     end
     local mine = Catalog.clean(it.name, 64)
     local src = Catalog.clean(it.srcName or self:str("catCatalog"), 64)
