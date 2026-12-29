@@ -10,6 +10,7 @@
 --                            decoded, icon }  (state "unknown" | "checking" | "ok" | "unreachable" | "re-keyed" |
 --                            "rejected")
 --   added:reload() -> ok     list() again (states and data of the ids still there are kept)
+--   added:ensureList() -> ok  list() once, when no reload has worked yet
 --   added:sources() -> <Catalogs.sources map> | false   installed(); the last good one when it fails, false before one
 --   added:refreshAll(after[, only])  each accepted catalog (or the one id) refreshed in turn (one job at a time); after()
 --                            once done
@@ -74,9 +75,11 @@ function Added:reload()
             out[#out + 1] = c
         end
     end
-    self.list = out
+    self.list, self.loaded = out, true
     return true
 end
+
+function Added:ensureList() return self.loaded == true or self:reload() end
 
 function Added:sources()
     if not self.supported then return {} end

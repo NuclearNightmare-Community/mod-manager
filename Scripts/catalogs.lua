@@ -109,6 +109,80 @@ local function invIndex(inv)
     end
 end
 
+-- { [id] = { [version] = sha256 } } of one catalog's index, for the ids in want.
+local function shas(index, want)
+    local out = {}
+    for i, p in ipairs(type(index.packages) == "table" and index.packages or {}) do
+        if i > Catalog.MAX_PACKAGES then break end
+        local id = type(p) == "table" and MID.normalize(p.id) or nil
+        if id and want[id] and type(p.versions) == "table" then
+            out[id] = out[id] or {}
+            for k, v in ipairs(p.versions) do
+                if k > Catalog.MAX_VERSIONS then break end
+                if type(v) == "table" and type(v.version) == "string" and type(v.sha256) == "string" then
+                    out[id][v.version] = v.sha256:lower()
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- The same id and version with another SHA-256 in two catalogs: the rows of every catalog that lists that version say
+-- so (neither is preferred). row.diff = { version = <string>, { catalog, name, sha }, ... }; a row's shown version when
+-- it disagrees, else the newest one that does.
+local function markDiffs(rows, cats)
+    local groups = {}
+    for _, row in ipairs(rows) do
+        groups[row.id] = groups[row.id] or {}
+        table.insert(groups[row.id], row)
+    end
+    local want, any = {}, false
+    for id, g in pairs(groups) do if #g > 1 then want[id], any = true, true end end
+    if not any then return end
+    local byCat, names = {}, {}
+    for _, c in ipairs(cats) do
+        names[c.id] = c.name
+        if listed(c) then byCat[c.id] = shas(c.index, want) end
+    end
+    for id in pairs(want) do
+        local g = groups[id]
+        local versions = {}
+        for _, row in ipairs(g) do
+            for v, sha in pairs(byCat[row.catalog] and byCat[row.catalog][id] or {}) do
+                versions[v] = versions[v] or {}
+                table.insert(versions[v], { catalog = row.catalog, name = names[row.catalog], sha = sha })
+            end
+        end
+        local differing = {}
+        for v, list in pairs(versions) do
+            for _, x in ipairs(list) do
+                if x.sha ~= list[1].sha then differing[#differing + 1] = v break end
+            end
+        end
+        table.sort(differing, function(x, y)
+            local c = SV.compare(x, y)
+            if c and c ~= 0 then return c > 0 end
+            return x > y
+        end)
+        for _, row in ipairs(g) do
+            local pick
+            for _, v in ipairs(differing) do
+                for _, x in ipairs(versions[v]) do
+                    if x.catalog == row.catalog and (v == row.version or not pick) then pick = v end
+                end
+            end
+            if pick then
+                local diff = { version = pick }
+                for i, x in ipairs(versions[pick]) do
+                    diff[i] = { catalog = x.catalog, name = x.name, sha = Catalog.clean(x.sha, 8) }
+                end
+                row.diff = diff
+            end
+        end
+    end
+end
+
 function Cats.build(a)
     local rows, warns, total, orphans = {}, {}, 0, {}
     local invOf = invIndex(a.inv)
@@ -136,13 +210,15 @@ function Cats.build(a)
                 if row.installedVersion ~= nil then
                     local src = sourceOf(a.sources, invOf(row))
                     if src ~= nil and src ~= c.id then
-                        row.installedVersion, row.revoked = nil, nil
+                        row.installedVersion, row.revoked, row.elsewhere = nil, nil, true
                         if row.offered then row.state = "elsewhere" end
                     elseif src == nil or not may then
                         row.revoked = nil
                         if row.state == "update" then row.state = "installed" end
                     end
                 end
+                -- core installs from an added catalog only while it is ok (Catalog.action offers nothing)
+                if not may then row.blocked = true end
                 rows[#rows + 1] = row
             end
             if may then
@@ -157,28 +233,7 @@ function Cats.build(a)
             end
         end
     end
-    -- the same id and version with another SHA-256 in two catalogs: every such row says so (neither is preferred)
-    local groups = {}
-    for _, row in ipairs(rows) do
-        if row.sha256 and row.offered then
-            local k = row.id .. "\0" .. row.version
-            groups[k] = groups[k] or {}
-            table.insert(groups[k], row)
-        end
-    end
-    local names = {}
-    for _, c in ipairs(a.cats or {}) do names[c.id] = c.name end
-    for _, g in pairs(groups) do
-        local differ = false
-        for _, row in ipairs(g) do if row.sha256 ~= g[1].sha256 then differ = true end end
-        if differ then
-            local list = {}
-            for i, row in ipairs(g) do
-                list[i] = { catalog = row.catalog, name = names[row.catalog], sha = Catalog.clean(row.sha256, 8) }
-            end
-            for _, row in ipairs(g) do row.diff = list end
-        end
-    end
+    markDiffs(rows, a.cats or {})
     return rows, warns, total, orphans
 end
 
@@ -247,7 +302,7 @@ end
 function Cats.installSet(a)
     local indexes, versions, official = {}, {}, {}
     for _, c in ipairs(a.cats or {}) do
-        if listed(c) then
+        if listed(c) and updatesAllowed(c) then
             indexes[c.id], versions[c.id] = forResolve(c, a.rows, a.build)
         end
     end

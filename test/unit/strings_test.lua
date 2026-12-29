@@ -142,6 +142,8 @@ for k, v in pairs({
     catErrAlready = "You already added this catalog.", catErrOfficial = "That is the official catalog, which is already built in.",
     catErrFull = "You can add up to 16 catalogs. Remove one first.", catRemovedState = "Catalog removed",
     catUnreachableState = "Catalog unreachable", markNone = "No catalog", markDiff = "Different file", markOfficial = "Official",
+    whyWrongSource = "it was installed from another catalog", whyUnavailable = "its catalog can't be used right now",
+    whyNotOfficial = "it must come from the official catalog", whyError = "something went wrong, see the log",
 }) do want[k] = v end
 -- the rest of the tab's strings (captions, state words, help and banners)
 for k, v in pairs(S.TABLES.en) do
@@ -173,7 +175,8 @@ local TITLE = { title = true, revokedTitle = true, installTitle = true, updateTi
     showProblems = true, scopeHost = true, scopeClient = true, scopeHostPlus = true, scopeBoth = true, scopeUnknown = true,
     searchLabel = true, catAddTitle = true, catTrustTitle = true, catRemoveTitle = true }
 local SMALL = { a = true, an = true, the = true, ["and"] = true, ["or"] = true, of = true, to = true, ["for"] = true, ["in"] = true, on = true }
-local EXEMPT = { moreText = true, unknown = true, justNow = true, hoursAgo = true, daysAgo = true, sizeKB = true, sizeMB = true, plate = true, gameAt = true, catAddHint = true, catOfficialUrl = true } -- no letters to case, or units
+local EXEMPT = { moreText = true, unknown = true, justNow = true, hoursAgo = true, daysAgo = true, sizeKB = true, sizeMB = true, plate = true, gameAt = true, catAddHint = true, catOfficialUrl = true,
+    whyWrongSource = true, whyUnavailable = true, whyNotOfficial = true, whyError = true } -- (these four are put inside a sentence's brackets) -- no letters to case, or units
 local function isTitle(s)
     local i = 0
     for w in s:gsub("%%[sd]", "X"):gmatch("%S+") do

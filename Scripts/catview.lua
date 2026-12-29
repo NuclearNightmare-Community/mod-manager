@@ -185,7 +185,8 @@ end
 function CatView:makeList()
     self.list = self.ui.list.create{ id = "cat.list", size = self.listSize, place = { screen = self.win, corner = "top-left", gap = "tight" },
         onFocus = function(_, row) self:onRowFocus(row) end, side = self.panel, style = { background = "dark" }, rowHeight = CatView.ROW_H,
-        entry = self.entryKey and self.p[self.entryKey] or nil }
+        -- REFRESH, also while it is disabled: it takes no focus then, so A never lands on REMOVE (DESIGN item 3)
+        entry = self.p.ref }
 end
 
 function CatView:show(on)
@@ -324,9 +325,12 @@ function CatView:fillPanel()
     bind(p.refSpec, p.ref, true, c.state ~= "re-keyed")
     bind(p.rmSpec, p.rm, not official, true)
     vis(self, "button", p.rm, "cp.rm", not official)
-    -- REFRESH is off while the key changed: REMOVE is what the row leads to then
-    local entry = c.state == "re-keyed" and "rm" or "ref"
-    if self.entryKey ~= entry then self.entryKey = entry; self:makeList() end
+end
+
+-- Whether the catalog shown can be refreshed (never one whose key changed).
+function CatView:canRefresh()
+    local c = self:find(self.selected)
+    return c ~= nil and c.state ~= "re-keyed"
 end
 
 function CatView:onRowFocus(row)
@@ -349,10 +353,7 @@ function CatView:onRowFocus(row)
     end)
 end
 
-function CatView:entry()
-    local c = self:find(self.selected)
-    return c ~= nil and (c.state ~= "re-keyed" or c.id ~= CatView.OFFICIAL)
-end
+function CatView:entry() return self:canRefresh() end
 
 function CatView:help()
     local c = self:find(self.selected)

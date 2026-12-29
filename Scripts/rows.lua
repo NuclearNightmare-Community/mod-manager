@@ -134,7 +134,7 @@ local function invJoiner(d)
         end
     end
     return function(c)
-        if c.state == "elsewhere" then return nil end -- the installed copy is another catalog's
+        if c.elsewhere then return nil end -- the installed copy is another catalog's
         return byId[c.id] or (type(c.folder) == "string" and byFolder[c.folder:lower()]) or nil
     end
 end
@@ -214,7 +214,14 @@ local function isUpdate(it)
     if it.revoked then return true end
     return it.cat ~= nil and it.cat.state == "update"
 end
-local function isStaged(it, pending) return it.id ~= nil and type(pending) == "table" and pending[it.id] == true end
+-- A staged id's value is true or the catalog it was staged from: another catalog's row (no installed copy joined to it)
+-- isn't pending.
+local function isStaged(it, pending)
+    local v = it.id ~= nil and type(pending) == "table" and pending[it.id]
+    if not v then return false end
+    return not (type(v) == "string" and not it.inv and it.catalog ~= nil and it.catalog ~= v)
+end
+Rows.isStaged = isStaged
 
 -- ---------------------------------------------------------------- v2 story 13: the INSTALLED tab's state column and flag
 function Rows.stateColumn(it, _)
@@ -432,14 +439,14 @@ function Rows.action(it, pending)
     local a = Catalog.action(it.cat, pending)
     if a == "install" or a == "update" then return a end
     -- a revoked installed version without a fix (not staged): DETAILS, which opens the revoked window (UNINSTALL there)
-    if it.revoked and not (it.id and pending and pending[it.id]) then return "details" end
+    if it.revoked and not isStaged(it, pending) then return "details" end
     if it.inv then return "configure" end
     return "details"
 end
 
 function Rows.state(it, pending)
     local c, inv = it.cat, it.inv
-    if it.id and pending and pending[it.id] then return "pending" end
+    if isStaged(it, pending) then return "pending" end
     if it.paused then return "paused" end -- v2 story 11
     if it.revoked then return "revoked" end
     if c and c.state == "update" then

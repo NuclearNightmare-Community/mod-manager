@@ -1307,8 +1307,12 @@ function Manager:sourceLines(l, it)
         for _, x in ipairs(it.diff) do if x.catalog == it.catalog then a = x end end
         for _, x in ipairs(it.diff) do if x.catalog ~= a.catalog then b = x break end end
         local function nm(x) return x.catalog == Cats.OFFICIAL and self:str("markOfficial") or Cats.markName(x.name) end
-        local v = Catalog.clean(it.cat and it.cat.version or (it.inv and it.inv.version) or "", 64)
-        l.ban = self:fmt("catDiff", mine, v, nm(a), a.sha, nm(b), b.sha, nm(a))
+        local v = Catalog.clean(it.diff.version or "", 64)
+        -- "This one installs" only when the row's own shown version is the one that differs
+        if it.cat and it.cat.version == it.diff.version then l.ban = self:fmt("catDiff", mine, v, nm(a), a.sha, nm(b), b.sha, nm(a))
+        else l.ban = self:fmt("catDiffOther", mine, v, nm(a), a.sha, nm(b), b.sha) end
+    elseif it.cat and it.cat.blocked and not it.inv and m then
+        l.ban = self:fmt("catBlocked", Cats.markName(m.name))
     end
 end
 
@@ -1591,8 +1595,10 @@ function Manager:hintItems()
         if self.view:entry() then items[#items + 1] = { key = "a", label = self:str("catOpen") } end
         items[#items + 1] = { key = "y", label = self:str("addHint"),
             onClick = function() later(self, "Y", function() if self:isOpen() and self.onCatalogAdd then self.onCatalogAdd() end end) end }
-        items[#items + 1] = { key = "x", label = self:str("refreshHint"),
-            onClick = function() later(self, "X", function() if self:isOpen() and self.onCatalogRefresh then self.onCatalogRefresh(self.view.selected) end end) end }
+        if self.view:canRefresh() then
+            items[#items + 1] = { key = "x", label = self:str("refreshHint"),
+                onClick = function() later(self, "X", function() if self:isOpen() and self.onCatalogRefresh then self.onCatalogRefresh(self.view.selected) end end) end }
+        end
         items[#items + 1] = { key = "lbrb", label = self:str("tabs") }
         return items
     end

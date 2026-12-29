@@ -670,5 +670,53 @@ do
     model({ pkg("x.a", { ver("1.0.0", B) }) }, function() calls = calls + 1 return "ask" end)
     eq(calls, 0, "unverified: no policy read when no allow version is in play")
 end
+do -- catalogs by URL (story 5), the review's findings: unfit own dependency, another catalog's copy, unreachable,
+   -- disagreement on a version that isn't shown, a staged id of one catalog
+    local A = "AAAAAAAAAAAAAAAA"
+    local Rows = require("rows")
+    local function v(version, sha, deps) return { version = version, sha256 = string.rep(sha, 64), size = 1, game = { build = B }, dependsOn = deps or {} } end
+    local function p(id, versions) return { id = id, name = id:gsub("%p", ""), kind = "mod", versions = versions } end
+    local function build(official, added, inv, sources, state)
+        return (Cats.build{ cats = { { id = "official", official = true, state = "ok", name = "Official", index = { packages = official } },
+            { id = A, state = state or "ok", name = "Tinker", index = { packages = added } } }, inv = inv or {}, sources = sources or {}, build = B })
+    end
+    local function get(rows, catalog, id) return Cats.rowOf(rows, id, catalog) end
+
+    -- R9: the added catalog lists the dependency only at an unfit version: the official one's
+    local rows = build({ p("x.lib", { v("2.0.0", "a") }) },
+        { p("x.lib", { v("1.0.0", "b") }), p("t.mod", { v("1.0.0", "c", { { id = "x.lib", version = ">=2.0.0" } }) }) })
+    ok(get(rows, A, "t.mod").offered ~= nil, "added: a dependency unfit in its own catalog is met by the official one")
+
+    -- another catalog's row with nothing for this build never shows the installed copy
+    local inv = { { folder = "xm", id = "x.m", version = "1.0.0" } }
+    local other = v("2.0.0", "d")
+    other.game.build = "1"
+    rows = build({ p("x.m", { v("1.0.0", "a") }) }, { p("x.m", { other }) }, inv)
+    ok(get(rows, A, "x.m").elsewhere and get(rows, A, "x.m").installedVersion == nil, "elsewhere: marked though nothing is offered")
+    local items = Rows.tab("browse", { cat = rows, inv = inv, rev = {} }, { q = "", ["for"] = "all", show = "all" })
+    for _, it in ipairs(items) do ok((it.catalog == A) == (it.inv == nil), "elsewhere: only the source catalog's row has the installed copy", it.key) end
+    eq(#items, 2, "elsewhere: two rows")
+
+    -- an added catalog that isn't ok offers nothing and lends resolve nothing
+    rows = build({}, { p("t.mod", { v("1.0.0", "c") }) }, nil, nil, "unreachable")
+    local r = get(rows, A, "t.mod")
+    ok(r.blocked and Catalog.action(r) == nil, "unreachable: its rows offer no INSTALL")
+
+    -- R6: the shown versions agree with nothing in common, an older common version differs
+    rows = build({ p("x.m", { v("1.0.0", "a") }) }, { p("x.m", { v("2.0.0", "b"), v("1.0.0", "c") }) })
+    for _, c in ipairs({ "official", A }) do
+        local d = get(rows, c, "x.m").diff
+        ok(d and d.version == "1.0.0" and #d == 2, "different file: found on a version that isn't the shown one", c)
+    end
+    rows = build({ p("x.m", { v("1.0.0", "a") }) }, { p("x.m", { v("2.0.0", "b"), v("1.0.0", "a") }) })
+    ok(get(rows, A, "x.m").diff == nil, "different file: none when the common versions agree")
+
+    -- a staged id belongs to its catalog
+    local row = { id = "x.m", catalog = A }
+    ok(Rows.isStaged({ id = "x.m", catalog = A }, { ["x.m"] = A }), "staged: that catalog's row")
+    ok(not Rows.isStaged({ id = "x.m", catalog = "official" }, { ["x.m"] = A }), "staged: not another catalog's row")
+    ok(Rows.isStaged({ id = "x.m", catalog = "official", inv = row }, { ["x.m"] = A }), "staged: the installed row")
+end
+
 io.stdout:write(("catalog_test: %d passed, %d failed\n"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

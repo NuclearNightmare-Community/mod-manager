@@ -377,7 +377,10 @@ function Catalog.model(index, revoked, installedRows, coreVersion, build, opts)
             return ext ~= nil and SV.satisfies(ext.version, d.need), false
         end
         local o, cut = offered(dep, depth + 1, visiting)
-        return o ~= nil and SV.satisfies(o.version, d.need), cut
+        if o ~= nil and SV.satisfies(o.version, d.need) then return true, cut end
+        -- catalogs by URL (R9): then the official catalog's (core.catalog.resolve's own order)
+        local ext = type(opts) == "table" and opts.external and opts.external[d.id] or nil
+        return ext ~= nil and SV.satisfies(ext.version, d.need), cut
     end
     offered = function(row, depth, visiting)
         if memo[row.id] ~= nil then return memo[row.id] or nil, false end
@@ -493,7 +496,7 @@ end
 -- What a package's button does now: "install" (available), "update" (an update, or a revoked installed version with a
 -- fix), or nil (anything else, or pending: staged this session).
 function Catalog.action(r, pending)
-    if type(r) ~= "table" or not r.offered or (pending and pending[r.id]) then return nil end
+    if type(r) ~= "table" or not r.offered or r.blocked or (pending and pending[r.id]) then return nil end
     if r.state == "available" then return "install" end
     if r.state == "update" then return "update" end
     if r.revoked and r.revoked.fix and r.installedVersion and r.installedVersion ~= "" then return "update" end

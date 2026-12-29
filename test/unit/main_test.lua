@@ -4030,12 +4030,12 @@ do
     -- A session with a fake catalog of added catalogs. o: added = { { id, name, icon, payload, outcome } },
     -- installed = rows of installed(), preview = fn(url) -> result table | nil, why; accept = fn() -> result.
     local function catSession(o)
-        boot{ files = { [ICON] = PNG } }
+        boot{ files = { [ICON] = PNG }, mods = o.mods }
         W.queue = {}
         os.time = function() return NOW end
         local jobs, n = {}, 0
         local function job(res) n = n + 1 jobs[n] = res return n end
-        local S = { added = o.added or {}, removed = {}, staged = {} }
+        local S = { added = o.added or {}, removed = {}, staged = {}, hold = o.hold }
         local api = {
             refresh = function(id)
                 if id == nil then return job({ outcome = "ok", payload = fixture("catalog-ok.json") }) end
@@ -4048,7 +4048,7 @@ do
                 end
                 return nil, "not added"
             end,
-            poll = function(j) return "done", jobs[j] end,
+            poll = function(j) if S.hold and jobs[j] and S.hold(jobs[j]) then return "running" end return "done", jobs[j] end,
             resolve = function(...) return require("nucleus.catalog").resolve(...) end,
             list = function()
                 local out = { { id = "official", official = true, url = "https://github.com/x", name = "Official", owner = "o", key = "k", accepted = "" } }
@@ -4058,7 +4058,7 @@ do
                 end
                 return out
             end,
-            installed = function() return o.installed or {} end,
+            installed = function() if o.installedFails then return nil, "boom" end return o.installed or {} end,
             preview = function(url)
                 S.previewed = url
                 local res, why = o.preview(url)
@@ -4075,7 +4075,7 @@ do
                 for i, c in ipairs(S.added) do if c.id == id then table.remove(S.added, i) S.removed[#S.removed + 1] = id return true end end
                 return nil, "not added"
             end,
-            stage = function(list) S.staged = list return job({ outcome = "ok", payload = { txn = string.rep("a", 32), owners = {}, ops = 1 } }) end,
+            stage = function(list) if o.stageWhy then return nil, o.stageWhy end S.staged = list return job({ outcome = "ok", payload = { txn = string.rep("a", 32), owners = {}, ops = 1 } }) end,
             unstage = function() return job({ outcome = "ok", payload = { owners = {} } }) end,
         }
         local core = newCore{ catalog = api }
@@ -4312,6 +4312,104 @@ do
     U.confirmed.onConfirm() settle()
     eq(t(U, "msg"), "Catalog busy", "remove busy: a message")
     ok(shown(U, "cr.a1"), "remove busy: unchanged")
+
+    -- ---- the review's findings
+    local function rowNo(U2, name)
+        for k = 1, 64 do if U2.byId["m" .. k] and U2.byId["m" .. k].visible and U2.byId["m" .. k .. ".nm"].label == name then return k end end
+    end
+    local function thirdRow(U2) -- an added catalog's row that isn't HUD Clock (its other package)
+        for k = 1, 64 do
+            if U2.byId["m" .. k] and U2.byId["m" .. k].visible and t(U2, "m" .. k .. ".mk") == "Tinker Labs" and U2.byId["m" .. k .. ".nm"].label ~= "HUD Clock" then return k end
+        end
+    end
+    local function badgeOf(U2, id)
+        for _, x in ipairs(U2.byId.tabs.tabs) do if x.id == id then return x.badge end end
+    end
+    local RECORD = MODS:gsub("[\\/][^\\/]*$", "") .. "\\NucleusData\\installed.txt"
+    local oldHud = { HudClock = modJson(NNC .. "hud-clock", "0.0.1", { NNC .. "nucleus" }) }
+
+    -- installed() failing: nobody's update, not even the official catalog's
+    core, U = catSession{ mods = oldHud }
+    openWin(core)
+    ok(badgeOf(U, "installed") ~= nil, "sources known: updates count")
+    core, U = catSession{ mods = oldHud, installedFails = true }
+    openWin(core)
+    eq(badgeOf(U, "installed"), nil, "sources unknown: no update")
+
+    -- the added catalogs are listed before the official refresh ends
+    local fromA = { { folder = "ModManagerBase", id = NNC .. "mod-manager-base", version = "1.0.0", catalog = A, recorded = true,
+        state = "unknown", catalog_name = "Tinker Labs" } }
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs" } }, installed = fromA,
+        hold = function(res) return res.payload ~= nil and res.payload.catalog_id == nil end }
+    openWin(core)
+    local k = rowNo(U, "Mod Manager Base")
+    eq(t(U, "m" .. k .. ".mk"), "Tinker Labs", "official refresh running: the added catalog's mark")
+    ok(t(U, "m" .. k .. ".sw") ~= "Catalog removed", "official refresh running: not Catalog removed", t(U, "m" .. k .. ".sw"))
+
+    -- a removed catalog's mod whose id the official catalog lists too: UNINSTALL asks
+    core, U = catSession{ mods = oldHud, installed = { { folder = "HudClock", id = NNC .. "hud-clock", version = "0.0.1", catalog = A,
+        recorded = true, state = "removed", catalog_name = "Tinker Labs" } } }
+    W.files[RECORD] = "HudClock\t" .. string.rep("a", 64) .. "\tx\r\n"
+    openWin(core)
+    k = rowNo(U, "HudClock") or rowNo(U, "HUD Clock")
+    U.selectRow("m" .. k) settle()
+    ok(shown(U, "dp.un"), "removed catalog, id listed officially: UNINSTALL shows")
+    U.click("dp.un") settle()
+    ok(U.open.uninstall, "removed catalog, id listed officially: UNINSTALL asks")
+
+    -- DECLINE and B after ACCEPT AND ADD, while core is still adding: taken out again
+    for _, way in ipairs({ "DECLINE", "B" }) do
+        core, U, S = catSession{ preview = function() return preview end,
+            accept = function(F) F.added[#F.added + 1] = { id = A, name = "Tinker Labs" }
+                return { outcome = "ok", accepting = true, payload = addedPayload(A, "Tinker Labs") } end }
+        openWin(core)
+        go(U, "catalogs")
+        U.click("cat.add") settle()
+        U.typeText("ca.url", "https://example.test/a")
+        U.click("ca.check") settle()
+        S.hold = function(res) return res.accepting == true end
+        U.click("cc.accept") settle()
+        if way == "B" then U.back("cataccept") else U.click("cc.decline") end
+        settle()
+        S.hold = nil
+        settle()
+        eq(S.removed[1], A, way .. " while adding: removed again")
+        ok(shown(U, "cr.empty"), way .. " while adding: nothing kept")
+    end
+
+    -- a stage refusal in words
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs" } }, stageWhy = "catalog-unavailable: gone" }
+    openWin(core)
+    go(U, "browse")
+    k = thirdRow(U)
+    U.selectRow("m" .. k) settle()
+    U.click("dp.inst") settle()
+    U.click("in.ok") settle()
+    eq(t(U, "msg"), "Install refused (its catalog can't be used right now)", "a catalog refusal in words")
+
+    -- an unreachable catalog's cached rows offer no INSTALL
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs", outcome = "unreachable",
+        payload = addedPayload(A, "Tinker Labs", { source = "copy" }) } } }
+    openWin(core)
+    go(U, "browse")
+    k = thirdRow(U)
+    U.selectRow("m" .. k) settle()
+    ok(not shown(U, "dp.inst"), "unreachable: no INSTALL")
+    ok(t(U, "dp.ban") and t(U, "dp.ban"):find("can't be used right now", 1, true), "unreachable: the panel says why", t(U, "dp.ban"))
+
+    -- a re-keyed catalog: A never lands on REMOVE, no REFRESH hint, X refreshes nothing
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs", outcome = "re-keyed" } } }
+    openWin(core)
+    go(U, "catalogs")
+    U.setFocus("main", "cr.a1.nm") settle()
+    eq(U.els[U.byId["cat.list"].entry].id, "cp.ref", "re-keyed: the list's entry stays REFRESH (disabled), never REMOVE")
+    for _, x in ipairs(U.byId.hints and U.byId.hints.items or {}) do
+        ok(x.key ~= "x" and x.key ~= "a", "re-keyed: no REFRESH or OPEN hint", x.key)
+    end
+    local before = #lines("CATALOG refresh " .. A)
+    U.key("x") settle()
+    eq(#lines("CATALOG refresh " .. A), before, "re-keyed: X refreshes nothing")
+    ok(t(U, "msg"):find("different key", 1, true), "re-keyed: X says why", t(U, "msg"))
     endSession()
 end
 

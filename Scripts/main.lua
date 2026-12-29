@@ -269,6 +269,12 @@ local function start(core)
 
     -- catalogs by URL (story 5): the added catalogs (made below, once gameFs exists)
     local adds
+    -- installed()'s sources; false while they are unknown (never read as "everything is the official catalog's")
+    local function sourcesNow()
+        if not adds.supported then return {} end
+        if not adds:ensureList() then return false end
+        return adds:sources()
+    end
     local function statePath(paths) return paths.mods .. "\\" .. Inv.SELF_FOLDER .. "\\state.json" end
     local function modsTxtPath(paths) return paths.mods .. "\\mods.txt" end
 
@@ -547,8 +553,8 @@ local function start(core)
         for _, c in ipairs(cat and cat.revRows or {}) do if c.revoked then revById[key(c.catalog, c.id)] = c end end
         -- catalogs by URL (story 5): each installed mod's own catalog (core's installed()), its mark and why it gets
         -- no updates; its update and revocation come from that catalog only
-        local sources = adds.supported and adds:sources() or {}
-        local specs = cat and cat.specs or {}
+        local sources = sourcesNow()
+        local specs = adds.list
         for _, r in ipairs(result.rows) do
             local src = r.folder and Cats.sourceOf(sources, r) or nil
             if adds.supported and r.folder then
@@ -556,8 +562,9 @@ local function start(core)
                 r.mark, r.catalog, r.srcState, r.srcName = mark, catalog, srcState, srcName
                 r.source = src or "?"
             end
-            local c = r.folder and r.id and byId[key(src, r.id)] or nil
-            local rc = r.folder and r.id and revById[key(src, r.id)] or nil
+            -- src nil (installed() failed): no catalog's update or revocation is this mod's
+            local c = src and r.folder and r.id and byId[key(src, r.id)] or nil
+            local rc = src and r.folder and r.id and revById[key(src, r.id)] or nil
             local staged = ins and ((c and ins.staged[c.id]) or (rc and ins.staged[rc.id]))
             r.updateTo = (c and not staged and c.state == "update" and c.offered) and c.offered.version or nil
             r.revoked = (rc and not staged and rc.installedVersion == r.version) and { reason = rc.revoked.reason } or nil
@@ -1171,7 +1178,8 @@ local function start(core)
         build = nil, loggedBuild = nil, specs = {}, officialIds = nil, checkedAt = nil }
     -- v2 story 5-6: ins.ask: { kind, id, name, set } while the install or update confirm asks; un.ask: { id, version,
     -- name } while the uninstall confirm asks; ins.job: the stage or unstage job while it runs (ins.kind: "install" |
-    -- "update" | "uninstall"); ins.staged: the ids this session staged ({ [id] = true }), shown PENDING RESTART;
+    -- "update" | "uninstall"); ins.staged: the ids this session staged ({ [id] = <its catalog id> | true }), shown
+    -- PENDING RESTART on the installed row and that catalog's row;
     -- ins.info: { [id] = { name, deps, removal } } for Catalog.dependents.
     ins = { ask = nil, job = nil, polls = 0, name = nil, kind = nil, staged = {}, info = {} }
     local unAsk
@@ -1358,7 +1366,7 @@ local function start(core)
             local p = okP and okC == true and Status.parsePolicy(reply) or nil
             return p and p.setting or "ask"
         end
-        local rows, warns, _, orphans = Cats.build{ cats = specs, inv = installed, sources = adds.supported and adds:sources() or {},
+        local rows, warns, _, orphans = Cats.build{ cats = specs, inv = installed, sources = sourcesNow(),
             coreVersion = type(core.version) == "string" and core.version or nil, build = build, policy = setting }
         for _, w in ipairs(warns) do warnOnce(w.key, "%s", w.msg) end
         for _, r in ipairs(rows) do -- story 4: DETAILS names both games when it says why a row has nothing to install
@@ -1594,6 +1602,16 @@ local function start(core)
                 if seq ~= addSeq then return end
                 adds:accept(function(ok, id)
                     guard("the catalog accept", function()
+                        if seq ~= addSeq then
+                            -- the player left the prompt while core was adding it: taken out again
+                            if ok and id then
+                                local okR, whyR = adds:remove(id)
+                                log.info("CATALOG accept undone %s %s", id, okR and "ok" or Catalog.token(whyR))
+                                if not okR then mgr:setMessage(fmt("catRemoveFailed", Catalog.clean(whyR, 64))) end
+                                addsChanged()
+                            end
+                            return
+                        end
                         dialogs:close()
                         if not ok then
                             mgr:setMessage(acceptError(id))
@@ -1613,6 +1631,9 @@ local function start(core)
     end
     mgr.onCatalogRefresh = function(id)
         if id == nil or id == Cats.OFFICIAL then startRefresh() return end
+        local c = adds:find(id)
+        if not c then return end
+        if c.state == "re-keyed" then mgr:setMessage(fmt("catHelpRekeyed", c.name)) return end
         if cat.job or adds:busy() then mgr:setMessage(fmt("busy")) return end
         afterIcon("refresh", function() adds:refreshAll(iconQueue, id) end)
     end
@@ -1876,15 +1897,20 @@ local function start(core)
         end
         return table.concat(parts, ",")
     end
-    -- the catalog row of id: catalog's (nil: the installed or revoked one, else the official one, else any)
+    -- the catalog row of id: catalog's, else the one of the catalog the installed mod came from (never another one's),
+    -- else the installed or revoked one, else the official one, else any
     local function rowOfCat(id, catalog)
+        local inv
+        for _, r in ipairs(view.data or {}) do if r.id == id and r.folder then inv = r break end end
+        local own = catalog
+        if not own and inv and inv.source ~= "?" then own = inv.source end
         local function pick(rows)
             local official, any
             for _, r in ipairs(rows or {}) do
                 local c = r.catalog or Cats.OFFICIAL
                 if r.id == id then
-                    if catalog then
-                        if c == catalog then return r end
+                    if own then
+                        if c == own then return r end
                     else
                         if r.revoked or (r.installedVersion ~= nil and r.installedVersion ~= "") then return r end
                         if c == Cats.OFFICIAL then official = official or r end
@@ -1901,11 +1927,9 @@ local function start(core)
         if found then return found end
         -- v2 story 19: an installed mod folder the verified catalog does not list (UNINSTALL from core's installed.txt);
         -- catalogs by URL: or one whose catalog is gone or unreachable
-        for _, inv in ipairs(view.data or {}) do
-            if inv.id == id and session.recorded and type(inv.folder) == "string" and session.recorded[inv.folder:lower()]
-                and (cat.state == "ok" or cat.state == "copy" or inv.srcState) then
-                return Catalog.orphanRow(inv)
-            end
+        if inv and session.recorded and type(inv.folder) == "string" and session.recorded[inv.folder:lower()]
+            and (cat.state == "ok" or cat.state == "copy" or inv.srcState) then
+            return Catalog.orphanRow(inv)
         end
         return nil
     end
@@ -1916,9 +1940,16 @@ local function start(core)
         local resolve = catalogApi and catalogApi.resolve
         if type(resolve) ~= "function" then return nil, "error", {} end
         return Cats.installSet{ resolve = resolve, cats = cat.specs, rows = cat.rows, inv = inv,
-            sources = adds.supported and adds:sources() or {}, build = cat.build, targets = targets }
+            sources = sourcesNow(), build = cat.build, targets = targets }
     end
     local TAG = { install = "INSTALL", update = "UPDATE", uninstall = "UNINSTALL" }
+    -- catalogs by URL (story 5): core's refusal codes in words ("wrong-source: ...", "catalog <status>", ...)
+    local WHY = { ["wrong-source"] = "whyWrongSource", ["catalog-unavailable"] = "whyUnavailable", catalog = "whyUnavailable",
+        ["not-official"] = "whyNotOfficial", error = "whyError" }
+    local function whyText(why)
+        local k = WHY[tostring(why):match("^[%w%-]*")]
+        return k and fmt(k) or named(why)
+    end
 
     -- ---------------------------------------------------------------- v2 story 6: the notices and the revoked window
     -- The revoked window (id "revoked", on top: over the main window, or straight over the title-screen menu).
@@ -2113,14 +2144,14 @@ local function start(core)
         log.info("%s done outcome=%s txn=%s owners=%d ops=%s", TAG[kind], outcome, Catalog.token(p.txn), #owners, math.type(p.ops) == "integer" and tostring(p.ops) or "-")
         if outcome ~= "ok" then
             if type(res.message) == "string" and res.message ~= "" then log.info("%s message %s: %s", TAG[kind], outcome, Catalog.clean(res.message, 200)) end
-            if kind == "update" then say(outcome == "error" and fmt("updateFailed") or fmt("updateRefused", outcome))
-            else say(outcome == "error" and fmt("installFailed") or fmt("installRefused", outcome)) end
+            if kind == "update" then say(outcome == "error" and fmt("updateFailed") or fmt("updateRefused", whyText(outcome)))
+            else say(outcome == "error" and fmt("installFailed") or fmt("installRefused", whyText(outcome))) end
             return
         end
         for _, o in ipairs(owners) do
             local id = type(o) == "table" and type(o.id) == "string" and o.id or nil
             if id then
-                ins.staged[id] = true
+                ins.staged[id] = ins.from and ins.from[id] or true
                 local r = rowOfCat(id, ins.from and ins.from[id])
                 ins.info[id] = { name = r and r.name or id, deps = r and r.offered and r.offered.deps or {} }
             end
@@ -2149,13 +2180,15 @@ local function start(core)
         log.info("UNINSTALL done outcome=%s txn=%s files=%d kept=%d", outcome, Catalog.token(p.txn), files, kept)
         if outcome ~= "ok" then
             if type(res.message) == "string" and res.message ~= "" then log.info("UNINSTALL message %s: %s", outcome, Catalog.clean(res.message, 200)) end
-            say(outcome == "error" and fmt("uninstallFailed") or fmt("uninstallRefused", outcome))
+            say(outcome == "error" and fmt("uninstallFailed") or fmt("uninstallRefused", whyText(outcome)))
             return
         end
         local ids = { ins.target }
         for _, o in ipairs(owners) do if type(o) == "table" and type(o.id) == "string" then ids[#ids + 1] = o.id end end
         for _, id in ipairs(ids) do
-            ins.staged[id] = true
+            local src
+            for _, r in ipairs(view.data or {}) do if r.id == id then src = r.source break end end
+            ins.staged[id] = src or true
             ins.info[id] = { name = ins.name or id, deps = {}, removal = true }
         end
         afterStaged()
@@ -2209,7 +2242,7 @@ local function start(core)
             if why == "unsatisfiable" and info.dep then
                 say(fmt(kind == "update" and "cantUpdateNeeds" or "cantInstallNeeds", named(info.name), named(info.dep), Catalog.clean(info.need or "", 64)))
             else
-                say(fmt(kind == "update" and "cantUpdate" or "cantInstall", named(info.name or id), named(why)))
+                say(fmt(kind == "update" and "cantUpdate" or "cantInstall", named(info.name or id), whyText(why)))
             end
             return
         end
@@ -2259,7 +2292,7 @@ local function start(core)
             log.info("UPDATEALL refuse reason=%s", Catalog.token(why))
             info = info or {}
             if why == "unsatisfiable" and info.dep then say(fmt("cantUpdateNeeds", named(info.name), named(info.dep), Catalog.clean(info.need or "", 64)))
-            else say(fmt("cantUpdate", named(info.name or "-"), named(why))) end
+            else say(fmt("cantUpdate", named(info.name or "-"), whyText(why))) end
             return
         end
         local also, bytes = {}, 0
@@ -2312,7 +2345,7 @@ local function start(core)
         local upd = a.kind == "update"
         if okS and why == "busy" then say(fmt("busy"))
         elseif not okS or reason:find("^error") then say(fmt(upd and "updateFailed" or "installFailed"))
-        else say(fmt(upd and "updateRefused" or "installRefused", reason)) end
+        else say(fmt(upd and "updateRefused" or "installRefused", whyText(reason))) end
         iconPump()
         end)
     end
