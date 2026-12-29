@@ -4779,7 +4779,7 @@ end
 
 -- ---------------------------------------------------------------- alert (story 26, F12-3; v2 story 29; VM only)
 -- Core's mod.json names another game (the driver sets it when it loads), so an OPEN shows the nucleus-build alert: a
--- heading, a table (row labels, YOU HAVE, YOU NEED), a message and OKAY, no BACK button. The first OPEN (the catalog not
+-- heading, a table (row labels, INSTALLED, NEEDED), a message and OKAY, no BACK button. The first OPEN (the catalog not
 -- loaded) also runs the flow behind the alert: OKAY closes it, the ask window follows, the keys reach a mod's TURN OFF.
 -- Each later OPEN has a new installed Nucleus version (a new alert key): the catalog not loaded, a newer Nucleus offered,
 -- none out yet; each at the launch size and at 1920x1080, shot in Polar Night and Nightmare; closed with OKAY, ESC or a
