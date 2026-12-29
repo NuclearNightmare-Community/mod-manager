@@ -705,7 +705,7 @@ end
 function Manager:makeRow(n)
     local ui = self.ui
     local p = "m" .. n
-    local c = { visible = true, ic = "", colour = nil, nm = "", vr = "", ds = "", sub = "", red = false, warn = nil, vis = {} }
+    local c = { visible = true, ic = "", colour = nil, nm = "", vr = "", ds = "", sub = "", warn = nil, vis = {} }
     c.row = ui.row.create{ id = p, place = { list = self.list } }
     -- v2 story 13: the state column (INSTALLED): a mark and a word of a fixed width (UI design system story 4: a
     -- caption, centred on its mark by core; the row's tight gap, 12 units, before the tile)
@@ -1035,11 +1035,6 @@ function Manager:fillBrowseRow(c, it)
     local st, stKey = self:stateText(it)
     local sub = it.primary and (st .. " · " .. self:str("cat." .. it.primary)) or st
     if c.sub ~= sub then ui.text.set(c.subH, cut(sub, Screen.MAX_TEXT)); c.sub = sub end
-    local red = stKey == "revoked"
-    if c.red ~= red then
-        ui.text.setStyle(c.subH, red and { font = "meta", overflow = "ellipsis", background = Screen.RED, padding = "none" } or { font = "meta", overflow = "ellipsis" })
-        c.red = red
-    end
     cellShow(self, c, "tx", "panel", c.tx, true)
     local icon, tint, tip = self:warnOf(it, stKey)
     local wsig = tostring(icon) .. "|" .. tostring(tint ~= nil) .. "|" .. tostring(tip)

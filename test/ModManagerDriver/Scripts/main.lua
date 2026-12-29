@@ -3618,6 +3618,38 @@ local function buildLayout()
         end
     end
 
+    -- v2 story 31 (R10): a revoked BROWSE row, its name focused by keys and then not, in Polar Night and nightmare: the
+    -- state line reads Revoked, its Border draws nothing (BrushColor alpha 0: what is drawn) and the warning image shows.
+    -- Shots c31-browse-revoked-<focused|unfocused>-<theme>; ends with the theme back and the revoked row focused.
+    local function revokedLook(normal)
+        for _, theme in ipairs({ "polar-night", "nightmare" }) do
+            step("layout: revoked look " .. theme, function()
+                ModRef:SetSharedVariable(CORE:lower() .. ".ui.theme", theme)
+                return after(2.5), 10, "theme " .. theme
+            end)
+            for _, case in ipairs({ { "focused", HC }, { "unfocused", normal } }) do
+                toRow(case[2])
+                step("layout: revoked look " .. theme .. " " .. case[1], function()
+                    local row = bwRowNamed(HC)
+                    local line = row and rowText(row, "sub")
+                    local text = line and textOf(line)
+                    local alpha = try(function() return line.Background.BrushColor.A end)
+                    local warn = row and shownW(cell(row, "w"))
+                    local focus = row and CHIP.hasFocus(cell(row, "nm"))
+                    check(type(text) == "string" and text:sub(1, 7) == "Revoked" and alpha == 0 and warn == true and focus == (case[1] == "focused"),
+                        "REVLOOK %s %s the revoked row reads '%s', background alpha %s (want 0), warning %s, focused %s", theme, case[1],
+                        tostring(text), tostring(alpha), tostring(warn), tostring(focus))
+                end)
+                shot("c31-browse-revoked-" .. case[1] .. "-" .. theme)
+            end
+        end
+        step("layout: revoked look theme back", function()
+            ModRef:SetSharedVariable(CORE:lower() .. ".ui.theme", "auto")
+            return after(2.5), 10, "theme auto"
+        end)
+        toRow(HC)
+    end
+
     waitWorld("menu" .. n, "NewMainMenu", 120)
     pastStartup()
     waitFor("the entry", function() return menu() ~= nil and entryOf(menu()) ~= nil end, 60)
@@ -3840,6 +3872,7 @@ local function buildLayout()
         away()
         shot("p13-browse")
         nameMarks("browse", WP) -- before the no-match step, whose clear leaves focus as the steps below expect it
+        revokedLook(WP)
         noMatch("B", "nomatch-browse")
         -- 7. Y (the search box), "way", ENTER: the first row; ENTER on Waypoints' INSTALL; the confirm by a click
         searchKey()

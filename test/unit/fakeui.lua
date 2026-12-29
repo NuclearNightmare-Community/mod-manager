@@ -129,7 +129,6 @@ function F.new()
         set = function(h, t) rec("text.set", h, t) assert(#tostring(t) <= 256, "text.set: over 256 characters") elOf(h).text = t end,
         setVisible = vis("text"),
         setTooltip = function(h, t) rec("text.setTooltip", h, t) elOf(h).tooltip = tip(t) end,
-        -- v2 story 6: Browse's REVOKED state text gets a red background (and loses it again)
         setStyle = function(h, st) rec("text.setStyle", h, st) assert(type(st) == "table", "text.setStyle: a style table") elOf(h).style = st end,
         remove = function(h) rec("text.remove", h) local el = elOf(h) el.removed, el.visible = true, false end,
     }
