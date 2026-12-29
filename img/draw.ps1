@@ -6,7 +6,8 @@
 .DESCRIPTION
   The INSTALLED tab's state column shows the paused mark for a paused mod, tinted yellow by core.ui.image (so it stays
   white here), through { file = "img/paused.png" } (core story 50: core checks the PNG and imports a copy); Configure
-  shows the marker through { file = "img/custom.png", minPx = 32 } beside a setting that differs from its default. Our own work: plain
+  shows the marker through { file = "img/custom.png", minPx = 32 } beside a setting that differs from its default. The
+  CATALOGS tab draws the official catalog's tile from img/tick.png (catalogs-by-url story 5). Our own work: plain
   shapes drawn with System.Drawing, as core's art/icons/draw.ps1 draws its icons. deploy.ps1 and build.ps1 copy the
   folder's PNGs ($ModImages in deploy-lib.ps1). Re-running it rewrites the file.
 .EXAMPLE
@@ -39,6 +40,24 @@ try {
     $brush.Dispose()
 } finally { $g.Dispose() }
 $file = Join-Path $Out 'paused.png'
+$bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Dispose()
+Write-Host "wrote $file"
+
+# Catalogs by URL (story 5): the official catalog's tile, a white tick on the tile's blue, 64x64 (the game's font has no
+# tick glyph)
+$N = 64
+$bmp = [System.Drawing.Bitmap]::new($N, $N, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+try {
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+    $g.Clear([System.Drawing.Color]::FromArgb(255, 56, 89, 124))
+    $pen = [System.Drawing.Pen]::new([System.Drawing.Color]::White, 7)
+    $g.DrawLines($pen, [System.Drawing.PointF[]]@([System.Drawing.PointF]::new(16, 33), [System.Drawing.PointF]::new(28, 45), [System.Drawing.PointF]::new(49, 20)))
+    $pen.Dispose()
+} finally { $g.Dispose() }
+$file = Join-Path $Out 'tick.png'
 $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
 $bmp.Dispose()
 Write-Host "wrote $file"

@@ -53,6 +53,7 @@ end
 local function allowed(p)
     local function under(base) return p == base or p == base .. ".mm-tmp" or p == base .. ".mm-bak" end
     if under(TXT) or under(STATE) or under(MODS .. "\\Nucleus\\unverified.txt") then return true end
+    if p:match("\\ModManager\\catalog%-icons\\%x+%.png$") then return true end -- catalogs by URL: an icon's copy
     if p:match("\\NN%-problem%-report%-[%d%-]+%.txt$") then return true end -- v2 story 18: the problem report
     local f = p:match("^" .. MODS:gsub("%p", "%%%0") .. "\\([A-Za-z0-9_-]+)\\enabled%.txt$") or p:match("^" .. MODS:gsub("%p", "%%%0") .. "\\([A-Za-z0-9_-]+)\\enabled%.txt%.disabled$")
     return f ~= nil
@@ -186,8 +187,9 @@ local function boot(opts)
     for f, j in pairs(MJ) do W.files[MODS .. "\\" .. f .. "\\mod.json"] = j end
     for f, j in pairs(opts.mods or {}) do W.folders[f] = { "mod.json" }; W.files[MODS .. "\\" .. f .. "\\mod.json"] = j end -- v2 story 6
     for k, v in pairs(opts.files or {}) do W.files[k] = v or nil end
-    for _, m in ipairs({ "nucleus.client", "json", "nucleus.modid", "nucleus.semver", "nucleus.json", "inventory", "strings", "screen", "status", "modstxt", "files", "state", "catalog", "browse" }) do package.loaded[m] = nil end
-    package.preload["nucleus.client"] = nil
+    for _, m in ipairs({ "nucleus.client", "json", "nucleus.modid", "nucleus.semver", "nucleus.json", "inventory", "strings", "screen", "status", "modstxt", "files", "state", "catalog", "browse", "catalogs", "added", "catview", "catdialog", "manager", "rows" }) do package.loaded[m] = nil end
+    -- client = false: not installed (LUA_PATH would otherwise find core's own lua/pkg/client.lua)
+    package.preload["nucleus.client"] = function() error("module 'nucleus.client' not found") end
     if opts.client ~= false then
         package.preload["nucleus.client"] = function() return { connect = function(o) W.connects[#W.connects + 1] = o end } end
     end
@@ -412,7 +414,7 @@ do -- The entry, READY, a click, the window, the gear, warnings once, faults onc
     eq(#U.entries, 1, "one menu entry")
     local e = U.entries[1]
     ok(e.id == "manage" and e.style == "options" and e.label.en == "MANAGE MODS" and type(e.onClick) == "function", "entry{ id = 'manage', label = { en = 'MANAGE MODS' }, style = 'options' }")
-    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.57%.0$"), 1, "one READY line after onReady")
+    eq(#lines("^%[ModManager%] READY entry=manage need=>=0%.58%.0$"), 1, "one READY line after onReady")
     eq(W.iterations, 1, "onReady scans once (the session baseline)")
     eq(U.count("screen.open"), 0, "no window before a click")
     eq(#W.writes, 0, "onReady writes nothing")
@@ -1456,6 +1458,8 @@ local function fakeCatalog(o)
             return F.refreshes
         end,
         poll = function(job) F.polls = F.polls + 1 return o.poll(F.polls, job) end,
+        -- catalogs by URL (story 5): core's pure resolve, the real one
+        resolve = function(...) return require("nucleus.catalog").resolve(...) end,
         -- v2 story 5: stage(list) answers o.stage(n, list) (a job 101, 102, ... by default)
         stage = function(list) F.stages = (F.stages or 0) + 1 F.staged = list if o.stage then return o.stage(F.stages, list) end return 100 + F.stages end,
         -- v2 story 6: unstage(id, version) answers o.unstage(n, id, version) (a job 201, 202, ... by default)
@@ -2033,7 +2037,7 @@ do -- Refused by the resolver: no confirm, the message, INSTALL refuse.
     eq(U.byId.msg.text, "Can't install Huge (too-many)", "too-many: the message")
     eq(#lines("^%[ModManager%] INSTALL refuse x%.huge reason=too%-many$"), 1, "too-many: INSTALL refuse")
     -- unsatisfiable (the resolver's answer; the model offers only satisfiable versions, so it is stubbed here)
-    local Cat = package.loaded["catalog"]
+    local Cat = package.loaded["catalogs"]
     local real = Cat.installSet
     Cat.installSet = function() return nil, "unsatisfiable", { name = "HUD Clock", dep = "Nucleus (Mod Core)", need = ">=9.0.0" } end
     U.typeText("q", "clock") tick()
@@ -2454,7 +2458,7 @@ do -- UPDATE refusals: the resolver's and the stage's, with UPDATE texts.
     endSession()
     core, U = revSession{ stagePoll = stageOk({}) }
     U = openBrowse(core)
-    local Cat = package.loaded["catalog"]
+    local Cat = package.loaded["catalogs"]
     local real = Cat.installSet
     Cat.installSet = function() return nil, "conflict", { name = "HUD Clock" } end
     clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
@@ -2671,14 +2675,14 @@ do -- UPDATE ALL: the on mods' updates (the off one skipped) and their missing o
     endSession()
 end
 
-do -- UPDATE ALL whose set can't be met (installSetMany refuses): one log line, CAN'T UPDATE ... NEEDS, nothing staged.
+do -- UPDATE ALL whose set can't be met (the install set refuses): one log line, CAN'T UPDATE ... NEEDS, nothing staged.
     local core, U, F = revSession{ stagePoll = stageOk({}) }
     U = openMainWin(core)
-    local Cat = package.loaded.catalog -- main.lua's instance (boot loads it afresh)
-    local real = Cat.installSetMany
-    Cat.installSetMany = function() return nil, "unsatisfiable", { name = "HUD Clock", dep = "Nucleus (Mod Core)", need = ">=9.0.0" } end
+    local Cat = package.loaded.catalogs -- main.lua's instance (boot loads it afresh)
+    local real = Cat.installSet
+    Cat.installSet = function() return nil, "unsatisfiable", { name = "HUD Clock", dep = "Nucleus (Mod Core)", need = ">=9.0.0" } end
     U.click("upall") tick()
-    Cat.installSetMany = real
+    Cat.installSet = real
     eq(#lines("^%[ModManager%] UPDATEALL refuse reason=unsatisfiable$"), 1, "UPDATEALL refuse reason=unsatisfiable")
     eq(U.byId.msg.text, "Can't update: HUD Clock needs Nucleus (Mod Core) >=9.0.0", "the cantUpdateNeeds message")
     ok(not U.open.install and F.stages == nil, "no confirm, nothing staged")
@@ -3995,6 +3999,424 @@ do -- install, update, uninstall, pause and resume just staged, no restart mode:
     eq(#lines("^%[ModManager%] ENABLE stage n=3 "), 1, "no mode: RESUME staged")
     eq(U.byId.msg.text, BANNER_QUIT, "no mode: resume: the instruction")
     restore()
+end
+
+-- ---------------------------------------------------------------- catalogs by URL (story 5): the CATALOGS tab
+do
+    local FU = require("fakeui")
+    local A = "AAAAAAAAAAAAAAAA" -- core's key ids are upper-case hex (resolve compares them as such)
+    local PNG = "\137PNG\r\n\26\n" .. string.rep("x", 40)
+    local ICON = "C:\\core\\NucleusData\\catalogs\\a-icon.png"
+    local COPY = MODS .. "\\ModManager\\catalog-icons\\" .. A .. ".png"
+    local function addedPayload(id, name, o)
+        o = o or {}
+        local p = fixture("catalog-ok.json")
+        local pkgs = {}
+        for _, pk in ipairs(p.index.packages) do
+            if pk.id == NNC .. "hud-clock" then
+                pk.versions[1].sha256 = string.rep("9", 64)
+                pkgs[#pkgs + 1] = pk
+            elseif pk.id == NNC .. "whistle-mute" then
+                pk.id, pk.name = "tinker.quick-stash", "QuickStash"
+                pkgs[#pkgs + 1] = pk
+            end
+        end
+        p.index.packages = pkgs
+        p.source = o.source or "network"
+        p.catalog_id, p.catalog_name, p.catalog_owner = id, name, "tinkerer"
+        p.icon_file, p.icon_problem = o.icon, o.problem
+        return p
+    end
+    -- A session with a fake catalog of added catalogs. o: added = { { id, name, icon, payload, outcome } },
+    -- installed = rows of installed(), preview = fn(url) -> result table | nil, why; accept = fn() -> result.
+    local function catSession(o)
+        boot{ files = { [ICON] = PNG }, mods = o.mods }
+        W.queue = {}
+        os.time = function() return NOW end
+        local jobs, n = {}, 0
+        local function job(res) n = n + 1 jobs[n] = res return n end
+        local S = { added = o.added or {}, removed = {}, staged = {}, hold = o.hold }
+        local api = {
+            refresh = function(id)
+                if id == nil then return job({ outcome = "ok", payload = fixture("catalog-ok.json") }) end
+                for _, c in ipairs(S.added) do
+                    if c.id == id then
+                        local outcome = c.outcome or "ok"
+                        return job({ outcome = outcome, message = "m",
+                            payload = (outcome == "ok" or c.payload) and (c.payload or addedPayload(c.id, c.name, { icon = c.icon })) or nil })
+                    end
+                end
+                return nil, "not added"
+            end,
+            poll = function(j) if S.hold and jobs[j] and S.hold(jobs[j]) then return "running" end return "done", jobs[j] end,
+            resolve = function(...) return require("nucleus.catalog").resolve(...) end,
+            list = function()
+                local out = { { id = "official", official = true, url = "https://github.com/x", name = "Official", owner = "o", key = "k", accepted = "" } }
+                for _, c in ipairs(S.added) do
+                    out[#out + 1] = { id = c.id, official = false, url = "https://example.test/" .. c.id, name = c.name, owner = "tinkerer",
+                        key = c.id, accepted = "2026-11-01T00:00:00Z" }
+                end
+                return out
+            end,
+            installed = function() if o.installedFails then return nil, "boom" end return o.installed or {} end,
+            preview = function(url)
+                S.previewed = url
+                local res, why = o.preview(url)
+                if not res then return nil, why end
+                return job(res)
+            end,
+            accept = function(j)
+                S.accepts = (S.accepts or 0) + 1
+                local res = o.accept(S)
+                return job(res)
+            end,
+            remove = function(id)
+                if o.removeBusy then return nil, "busy" end
+                for i, c in ipairs(S.added) do if c.id == id then table.remove(S.added, i) S.removed[#S.removed + 1] = id return true end end
+                return nil, "not added"
+            end,
+            stage = function(list) if o.stageWhy then return nil, o.stageWhy end S.staged = list return job({ outcome = "ok", payload = { txn = string.rep("a", 32), owners = {}, ops = 1 } }) end,
+            unstage = function() return job({ outcome = "ok", payload = { owners = {} } }) end,
+        }
+        local core = newCore{ catalog = api }
+        FU.extras(core.ui)
+        connect(core)
+        for _ = 1, 12 do tick() end
+        return core, core.ui, S
+    end
+    local function settle() for _ = 1, 12 do tick() end end
+    local function openWin(core)
+        core.ui.open.main = nil
+        core.ui.entries[1].onClick()
+        settle()
+        return core.ui
+    end
+    local function go(U, t) tab(U, t) settle() end
+    local function t(U, id) return U.byId[id] and U.byId[id].text end
+    local function shown(U, id) return U.byId[id] ~= nil and U.byId[id].visible ~= false end
+
+    -- only the official catalog: the tab, BUILT IN, REFRESH only, the empty state
+    local core, U, S = catSession{}
+    openWin(core)
+    local tabs = {}
+    for _, x in ipairs(U.byId.tabs.tabs) do tabs[#tabs + 1] = x.label end
+    eq(table.concat(tabs, ","), "INSTALLED,BROWSE,CATALOGS", "catalogs: the third tab")
+    ok(not shown(U, "f.src"), "catalogs: no CATALOG filter with the official catalog alone")
+    go(U, "catalogs")
+    ok(shown(U, "cat.list") and not shown(U, "list"), "catalogs: its own list")
+    eq(t(U, "cp.title"), "Official catalog", "catalogs: the official panel")
+    ok(shown(U, "cp.ref") and not shown(U, "cp.rm"), "catalogs: the official catalog has no remove control")
+    ok(shown(U, "cr.empty"), "catalogs: the empty state")
+    eq(t(U, "cp.line"), "Built in. It can't be removed or changed.", "catalogs: built in")
+    eq(t(U, "cp.of"), "Official", "catalogs: the official mark")
+    ok(shown(U, "cp.of"), "catalogs: the official badge on the panel")
+
+    -- ADD: the address, the refusals
+    local preview = { outcome = "ok", payload = { url = "https://example.test/a", name = "Tinker Labs", owner = "tinkerer",
+        fingerprint = A, packages = 2, details = {} } }
+    local answers = {}
+    core, U, S = catSession{
+        preview = function(url)
+            if url:find("^http:") then return nil, "bad url: not an https:// URL" end
+            if url:find("official") then return nil, "bad url: that is the official catalog, which is always present" end
+            local k = url:match("/(%a[%a-]*)$")
+            if k == "a" then return preview end
+            return { outcome = k or "unreachable", message = "m" }
+        end,
+        accept = function(F) F.added[#F.added + 1] = { id = A, name = "Tinker Labs" }
+            return { outcome = "ok", payload = addedPayload(A, "Tinker Labs") } end }
+    openWin(core)
+    go(U, "catalogs")
+    U.click("cat.add") settle()
+    ok(U.open.catadd, "add: the dialog")
+    local function check(url)
+        U.typeText("ca.url", url)
+        U.click("ca.check") settle()
+        return t(U, "ca.err")
+    end
+    eq(check("http://example.test/a"), "That address starts with http. Catalogs must use https, so nothing was fetched.", "refusal: http")
+    eq(check("https://example.test/unreachable"), "Couldn't reach that address. Check it and try again.", "refusal: unreachable")
+    eq(check("https://example.test/bad-signature"), "That address isn't a mod catalog the game can trust, so nothing was added.", "refusal: bad signature")
+    eq(check("https://official.test/x"), "That is the official catalog, which is already built in.", "refusal: official")
+    ok(U.open.catadd and not U.open.cataccept, "refusals: still the address dialog")
+    -- DECLINE keeps nothing
+    check("https://example.test/a")
+    ok(U.open.cataccept and not U.open.catadd, "accept: the prompt")
+    eq(t(U, "cc.name.v"), "Tinker Labs", "accept: name")
+    eq(t(U, "cc.owner.v"), "tinkerer", "accept: owner")
+    eq(t(U, "cc.key.v"), "AAAA AAAA AAAA AAAA", "accept: the key in four groups")
+    eq(t(U, "cc.url.v"), "https://example.test/a", "accept: the address")
+    eq(t(U, "cc.count.v"), "2 mods", "accept: the mod count")
+    eq(t(U, "cc.warn"), "Mods are programs. They run on your computer, and the game can't check what they do. Adding this catalog means you trust tinkerer and everything they publish here, now and later.", "accept: the warning")
+    eq(t(U, "cc.mark"), "Not the official catalog", "accept: not official")
+    eq(U.focused, "cc.decline", "accept: DECLINE has the focus")
+    U.click("cc.decline") settle()
+    ok(not U.open.cataccept and (S.accepts or 0) == 0, "DECLINE: closed, nothing accepted")
+    -- B (closing) declines too
+    U.click("cat.add") settle()
+    check("https://example.test/a")
+    U.back("cataccept") settle()
+    eq(S.accepts or 0, 0, "B: nothing accepted")
+    -- ACCEPT adds and refreshes it
+    U.click("cat.add") settle()
+    check("https://example.test/a")
+    U.click("cc.accept") settle()
+    eq(S.accepts, 1, "ACCEPT: accepted once")
+    ok(not U.open.cataccept, "ACCEPT: the prompt closes")
+    eq(t(U, "cr.a1.nm") or U.byId["cr.a1.nm"].label, U.byId["cr.a1.nm"].label, "ACCEPT: a row")
+    eq(U.byId["cr.a1.nm"].label, "Tinker Labs", "ACCEPT: its name")
+    ok(shown(U, "cr.a1") and not shown(U, "cr.empty"), "ACCEPT: under ADDED BY YOU")
+    eq(t(U, "cr.h2.t"), "Added by you \u{b7} 1 of 16", "ACCEPT: the count")
+    eq(t(U, "cr.a1.st"), "OK", "ACCEPT: state")
+    -- adding it again
+    U.click("cat.add") settle()
+    eq(check("https://example.test/a"), "You already added this catalog.", "refusal: already added")
+    U.click("ca.cancel") settle()
+
+    -- an accept that fails keeps nothing
+    for why, msg in pairs({ ["key-changed"] = "The catalog's key changed since you checked it. Nothing was added.",
+        changed = "The catalog changed since you checked it. Nothing was added.", timeout = "Couldn't reach that address. Check it and try again." }) do
+        core, U, S = catSession{ preview = function() return preview end, accept = function() return { outcome = why, message = "m" } end }
+        openWin(core)
+        go(U, "catalogs")
+        U.click("cat.add") settle()
+        U.typeText("ca.url", "https://example.test/a")
+        U.click("ca.check") settle()
+        U.click("cc.accept") settle()
+        eq(t(U, "msg"), msg, "accept " .. why .. ": message")
+        ok(shown(U, "cr.empty"), "accept " .. why .. ": nothing kept")
+    end
+
+    -- sixteen
+    local full = {}
+    for i = 1, 16 do full[i] = { id = string.format("%016x", i), name = "C" .. i } end
+    core, U, S = catSession{ added = full, preview = function() return preview end }
+    openWin(core)
+    go(U, "catalogs")
+    U.click("cat.add") settle()
+    U.typeText("ca.url", "https://example.test/a")
+    U.click("ca.check") settle()
+    eq(t(U, "ca.err"), "You can add up to 16 catalogs. Remove one first.", "refusal: 16")
+    ok(S.previewed == nil, "refusal: 16: nothing fetched")
+
+    -- a look-alike: the official name and an icon, still under ADDED BY YOU with a third-party mark
+    core, U, S = catSession{ added = { { id = A, name = "Official catalog", icon = ICON } } }
+    openWin(core)
+    go(U, "catalogs")
+    ok(U.byId["cr.a1.of"] == nil, "look-alike: no official badge")
+    eq(U.byId["cr.a1.nm"].label, "Official catalog", "look-alike: its name as text")
+    eq(W.files[COPY], PNG, "icon: copied into the mod's own folder")
+    eq(U.byId["cr.a1.im"].visible, true, "icon: shown")
+    go(U, "browse")
+    local rows = {}
+    for n = 1, 64 do
+        local r = U.byId["m" .. n]
+        if r and r.visible then rows[#rows + 1] = { n = n, name = U.byId["m" .. n .. ".nm"].label, mark = t(U, "m" .. n .. ".mk"),
+            diff = U.byId["m" .. n .. ".df"] and U.byId["m" .. n .. ".df"].visible } end
+    end
+    local hud, third, off = 0, 0, 0
+    for _, r in ipairs(rows) do
+        if r.name == "HUD Clock" then
+            hud = hud + 1
+            if r.mark == "Official ca\u{2026}" then third = third + 1 elseif r.mark == "Official" then off = off + 1 end
+            ok(r.diff == true, "different file: each row says so")
+        end
+    end
+    eq(hud, 2, "two catalogs: the same id is two rows")
+    ok(third == 1 and off == 1, "two catalogs: the official mark and the look-alike's ordinary mark", third .. "/" .. off)
+    ok(shown(U, "f.src"), "two catalogs: the CATALOG filter")
+    local opts = {}
+    for _, x in ipairs(U.byId["f.src"].options) do opts[#opts + 1] = type(x) == "table" and x.text or x end
+    eq(table.concat(opts, "|"), "Catalog: All|Catalog: Official|Catalog: Official ca\u{2026}", "the filter's choices")
+    local all = #rows
+    U.pick("f.src", 3) settle()
+    local n = 0
+    for k = 1, 64 do if U.byId["m" .. k] and U.byId["m" .. k].visible then n = n + 1 end end
+    eq(n, 2, "the filter narrows BROWSE to the catalog's mods")
+    U.pick("f.src", 1) settle()
+    -- the panel: the banner and INSTALL FROM
+    for _, r in ipairs(rows) do
+        if r.name == "HUD Clock" and r.mark ~= "Official" then U.selectRow("m" .. r.n) settle() end
+    end
+    ok(t(U, "dp.ban") and t(U, "dp.ban"):find("99999999", 1, true) and t(U, "dp.ban"):find("aaaaaaaa", 1, true), "different file: the banner names both hashes", t(U, "dp.ban"))
+    eq(U.byId["dp.inst"].label, "INSTALL FROM OFFICIAL CA\u{2026}", "different file: INSTALL FROM <catalog>")
+    U.click("dp.inst") settle()
+    ok(U.open.install, "install from an added catalog: the confirm")
+    U.click("in.ok") settle()
+    local got = {}
+    for _, e in ipairs(S.staged) do got[#got + 1] = e.id .. "=" .. tostring(e.catalog) end
+    ok(table.concat(got, ","):find(NNC .. "hud-clock=" .. A, 1, true), "install: staged from that catalog", table.concat(got, ","))
+
+    -- a failing icon: the name alone, logged once
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs", icon = "C:\\nowhere.png" } } }
+    openWin(core)
+    go(U, "catalogs")
+    ok(U.byId["cr.a1.im"].visible == false, "icon that can't be read: no image")
+    eq(#lines("catalog " .. A .. ": its icon file couldn't be read"), 1, "icon that can't be read: logged once")
+
+    -- not ok: unreachable and re-keyed
+    local function installedRows(state) return { { folder = "ModManagerBase", id = NNC .. "mod-manager-base", version = "1.0.0", catalog = A,
+        recorded = true, state = state, catalog_name = "Tinker Labs" } } end
+    for _, case in ipairs({ { "unreachable", "UNREACHABLE" }, { "re-keyed", "KEY CHANGED" } }) do
+        core, U = catSession{ added = { { id = A, name = "Tinker Labs", outcome = case[1] } }, installed = installedRows(case[1]) }
+        openWin(core)
+        local badge
+        for _, x in ipairs(U.byId.tabs.tabs) do if x.id == "catalogs" then badge = x.badge end end
+        eq(badge, "(1)", case[1] .. ": the tab's warn count")
+        local row
+        for k = 1, 64 do if U.byId["m" .. k] and U.byId["m" .. k].visible and U.byId["m" .. k .. ".nm"].label == "Mod Manager Base" then row = k end end
+        eq(t(U, "m" .. row .. ".sw"), "Catalog unreachable", case[1] .. ": the installed mod is marked")
+        -- the state column is wide on the tab's first fill, not one fill late, in every row alike
+        go(U, "browse")
+        go(U, "installed")
+        local widths = {}
+        for k = 1, 64 do if U.byId["m" .. k] and U.byId["m" .. k].visible then widths[U.byId["m" .. k .. ".sw"].style.minWidth] = true end end
+        ok(widths[140] and next(widths, next(widths)) == nil, case[1] .. ": the state column is wide in every row")
+        go(U, "catalogs")
+        eq(t(U, "cr.a1.st"), case[2], case[1] .. ": the state word")
+        U.setFocus("main", "cr.a1.nm") settle()
+        eq(U.byId["cp.ref"].enabled, case[1] ~= "re-keyed", case[1] .. ": REFRESH")
+        if case[1] == "re-keyed" then
+            ok(t(U, "msg"):find("different key", 1, true), "re-keyed: the help line says why", t(U, "msg"))
+            go(U, "browse")
+            for k = 1, 64 do
+                if U.byId["m" .. k] and U.byId["m" .. k].visible then ok(t(U, "m" .. k .. ".mk") == "Official", "re-keyed: its mods are never listed") end
+            end
+        end
+    end
+
+    -- remove: confirm, then the installed mod stays, CATALOG REMOVED, no catalog, UNINSTALL works
+    local rows1 = installedRows("ok")
+    core, U, S = catSession{ added = { { id = A, name = "Tinker Labs" } }, installed = rows1 }
+    W.files[MODS:gsub("[\\/][^\\/]*$", "") .. "\\NucleusData\\installed.txt"] = "ModManagerBase\t" .. string.rep("a", 64) .. "\tx\r\n"
+    openWin(core)
+    go(U, "catalogs")
+    U.setFocus("main", "cr.a1.nm") settle()
+    U.click("cp.rm") settle()
+    ok(U.confirmed and U.confirmed.title == "Remove Tinker Labs?" and U.confirmed.cancel == "KEEP IT", "remove: the confirm, KEEP IT")
+    ok(U.confirmed.text:find("The 1 mod you installed from it stays", 1, true), "remove: the affected count", U.confirmed.text)
+    eq(#S.removed, 0, "remove: nothing before the confirm")
+    rows1[1].state = "removed"
+    U.confirmed.onConfirm() settle()
+    eq(S.removed[1], A, "remove: removed")
+    ok(shown(U, "cr.empty"), "remove: the entry is gone")
+    go(U, "installed")
+    local row
+    for k = 1, 64 do if U.byId["m" .. k] and U.byId["m" .. k].visible and U.byId["m" .. k .. ".nm"].label == "Mod Manager Base" then row = k end end
+    ok(row, "remove: the mod stays")
+    eq(t(U, "m" .. row .. ".sw"), "Catalog removed", "remove: CATALOG REMOVED")
+    eq(t(U, "m" .. row .. ".mk"), "No catalog", "remove: mark No catalog")
+    U.selectRow("m" .. row) settle()
+    ok(shown(U, "dp.un"), "remove: UNINSTALL stays")
+
+    -- busy: unchanged
+    core, U, S = catSession{ added = { { id = A, name = "Tinker Labs" } }, removeBusy = true }
+    openWin(core)
+    go(U, "catalogs")
+    U.setFocus("main", "cr.a1.nm") settle()
+    U.click("cp.rm") settle()
+    U.confirmed.onConfirm() settle()
+    eq(t(U, "msg"), "Catalog busy", "remove busy: a message")
+    ok(shown(U, "cr.a1"), "remove busy: unchanged")
+
+    -- ---- the review's findings
+    local function rowNo(U2, name)
+        for k = 1, 64 do if U2.byId["m" .. k] and U2.byId["m" .. k].visible and U2.byId["m" .. k .. ".nm"].label == name then return k end end
+    end
+    local function thirdRow(U2) -- an added catalog's row that isn't HUD Clock (its other package)
+        for k = 1, 64 do
+            if U2.byId["m" .. k] and U2.byId["m" .. k].visible and t(U2, "m" .. k .. ".mk") == "Tinker Labs" and U2.byId["m" .. k .. ".nm"].label ~= "HUD Clock" then return k end
+        end
+    end
+    local function badgeOf(U2, id)
+        for _, x in ipairs(U2.byId.tabs.tabs) do if x.id == id then return x.badge end end
+    end
+    local RECORD = MODS:gsub("[\\/][^\\/]*$", "") .. "\\NucleusData\\installed.txt"
+    local oldHud = { HudClock = modJson(NNC .. "hud-clock", "0.0.1", { NNC .. "nucleus" }) }
+
+    -- installed() failing: nobody's update, not even the official catalog's
+    core, U = catSession{ mods = oldHud }
+    openWin(core)
+    ok(badgeOf(U, "installed") ~= nil, "sources known: updates count")
+    core, U = catSession{ mods = oldHud, installedFails = true }
+    openWin(core)
+    eq(badgeOf(U, "installed"), nil, "sources unknown: no update")
+
+    -- the added catalogs are listed before the official refresh ends
+    local fromA = { { folder = "ModManagerBase", id = NNC .. "mod-manager-base", version = "1.0.0", catalog = A, recorded = true,
+        state = "unknown", catalog_name = "Tinker Labs" } }
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs" } }, installed = fromA,
+        hold = function(res) return res.payload ~= nil and res.payload.catalog_id == nil end }
+    openWin(core)
+    local k = rowNo(U, "Mod Manager Base")
+    eq(t(U, "m" .. k .. ".mk"), "Tinker Labs", "official refresh running: the added catalog's mark")
+    ok(t(U, "m" .. k .. ".sw") ~= "Catalog removed", "official refresh running: not Catalog removed", t(U, "m" .. k .. ".sw"))
+
+    -- a removed catalog's mod whose id the official catalog lists too: UNINSTALL asks
+    core, U = catSession{ mods = oldHud, installed = { { folder = "HudClock", id = NNC .. "hud-clock", version = "0.0.1", catalog = A,
+        recorded = true, state = "removed", catalog_name = "Tinker Labs" } } }
+    W.files[RECORD] = "HudClock\t" .. string.rep("a", 64) .. "\tx\r\n"
+    openWin(core)
+    k = rowNo(U, "HudClock") or rowNo(U, "HUD Clock")
+    U.selectRow("m" .. k) settle()
+    ok(shown(U, "dp.un"), "removed catalog, id listed officially: UNINSTALL shows")
+    U.click("dp.un") settle()
+    ok(U.open.uninstall, "removed catalog, id listed officially: UNINSTALL asks")
+
+    -- DECLINE and B after ACCEPT AND ADD, while core is still adding: taken out again
+    for _, way in ipairs({ "DECLINE", "B" }) do
+        core, U, S = catSession{ preview = function() return preview end,
+            accept = function(F) F.added[#F.added + 1] = { id = A, name = "Tinker Labs" }
+                return { outcome = "ok", accepting = true, payload = addedPayload(A, "Tinker Labs") } end }
+        openWin(core)
+        go(U, "catalogs")
+        U.click("cat.add") settle()
+        U.typeText("ca.url", "https://example.test/a")
+        U.click("ca.check") settle()
+        S.hold = function(res) return res.accepting == true end
+        U.click("cc.accept") settle()
+        if way == "B" then U.back("cataccept") else U.click("cc.decline") end
+        settle()
+        S.hold = nil
+        settle()
+        eq(S.removed[1], A, way .. " while adding: removed again")
+        ok(shown(U, "cr.empty"), way .. " while adding: nothing kept")
+    end
+
+    -- a stage refusal in words
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs" } }, stageWhy = "catalog-unavailable: gone" }
+    openWin(core)
+    go(U, "browse")
+    k = thirdRow(U)
+    U.selectRow("m" .. k) settle()
+    U.click("dp.inst") settle()
+    U.click("in.ok") settle()
+    eq(t(U, "msg"), "Install refused (its catalog can't be used right now)", "a catalog refusal in words")
+
+    -- an unreachable catalog's cached rows offer no INSTALL
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs", outcome = "unreachable",
+        payload = addedPayload(A, "Tinker Labs", { source = "copy" }) } } }
+    openWin(core)
+    go(U, "browse")
+    k = thirdRow(U)
+    U.selectRow("m" .. k) settle()
+    ok(not shown(U, "dp.inst"), "unreachable: no INSTALL")
+    ok(t(U, "dp.ban") and t(U, "dp.ban"):find("can't be used right now", 1, true), "unreachable: the panel says why", t(U, "dp.ban"))
+
+    -- a re-keyed catalog: A never lands on REMOVE, no REFRESH hint, X refreshes nothing
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs", outcome = "re-keyed" } } }
+    openWin(core)
+    go(U, "catalogs")
+    U.setFocus("main", "cr.a1.nm") settle()
+    eq(U.els[U.byId["cat.list"].entry].id, "cp.ref", "re-keyed: the list's entry stays REFRESH (disabled), never REMOVE")
+    for _, x in ipairs(U.byId.hints and U.byId.hints.items or {}) do
+        ok(x.key ~= "x" and x.key ~= "a", "re-keyed: no REFRESH or OPEN hint", x.key)
+    end
+    local before = #lines("CATALOG refresh " .. A)
+    U.key("x") settle()
+    eq(#lines("CATALOG refresh " .. A), before, "re-keyed: X refreshes nothing")
+    ok(t(U, "msg"):find("different key", 1, true), "re-keyed: X says why", t(U, "msg"))
+    endSession()
 end
 
 io.stdout:write(("main_test: %d passed, %d failed\n"):format(passed, failed))

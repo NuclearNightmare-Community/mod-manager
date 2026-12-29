@@ -962,6 +962,53 @@ ExpectPause (PauseLog -p2 ($z2 -replace 'AUDIT mm-paused done elements=90 faults
 ExpectPause (PauseLog -p2 ($z2 | Where-Object { $_ -notmatch 'AUDIT mm-paused' })) 1 'pause: no paused audit fails (story 4)' 'AUDIT mm-paused'
 Remove-Item (Join-Path $pzShots 'sp-p13-paused.png')
 ExpectPause (PauseLog) 1 'pause: a missing screenshot fails' 'sp-p13-paused'
+# ---------------------------------------------------------------- catalogs (catalogs-by-url story 5): two sessions
+function CatalogsSession([int] $n) {
+    $l = (Start-Log) + @(
+        (L $D 'SCENARIO catalogs'), (L $D "CATALOGS session $n"),
+        (L $M 'CONNECT ok Nucleus 0.8.0 (pong 0.8.0 boot=1)'), (L $M "READY entry=manage need=$NEEDV"),
+        (L $M 'CATALOG done outcome=ok source=network packages=1 index_issued=2026-12-29T00:00:00Z'))
+    if ($n -eq 1) {
+        foreach ($k in 'CATTAB', 'CATEMPTY', 'CATOFFICIAL', 'CATOFFICIALBADGE', 'CATHTTP', 'CATPROMPT', 'CATKEY', 'CATURL', 'CATCOUNT', 'CATWARN',
+            'CATNOTOFFICIAL', 'CATDECLINEFOCUS', 'CATDECLINED', 'CATDECLINEDLOG', 'CATLIST', 'CATLISTNOEMPTY', 'CATSTATES', 'CATLOOKALIKE',
+            'CATDETAIL', 'CATDETAILNOBADGE', 'CATDETAILURL', 'CATDETAILMODS', 'CATTWOROWS', 'CATTWOMARKS', 'CATALPHA', 'CATOFFICIALMARK',
+            'CATLOOKMARK', 'CATBANNER', 'CATFROMBUTTON', 'CATFILTER', 'CATFILTERED', 'CATSTAGED', 'CATPENDING') { $l += L $D "OK $k x" }
+        $l += L $M 'CATALOG accept cancelled'
+        $l += L $M 'CATALOG accept ok 1E2A2358990332CA'
+        $l += L $M 'CATALOG accept ok 402C82053E784A14'
+        $l += L $M 'INSTALL done outcome=ok txn=0123456789abcdef0123456789abcdef owners=1 ops=4'
+        $l += L $D 'CLICK RESTART NOW at (10,10)'
+    } else {
+        foreach ($k in 'CATINSTALLED', 'CATREKEYFILES', 'CATREKEYED', 'CATREKEYBANNER', 'CATREFRESHOFF', 'CATBADGE', 'CATNOTOFFERED', 'CATNOTOFFERED2',
+            'CATUNREACHABLE', 'CATREMOVETEXT', 'CATKEEPFOCUS', 'CATGONE', 'CATREMOVED', 'CATUNINSTALL', 'CATUNDONE') { $l += L $D "OK $k x" }
+        $l += L 'FixtureAlpha' 'loaded'
+        $l += L $M 'CATALOG added 1E2A2358990332CA outcome=re-keyed state=re-keyed packages=0 (x)'
+        $l += L $M 'CATALOG remove ok 1E2A2358990332CA'
+        $l += L $M 'UNINSTALL done outcome=ok txn=0123456789abcdef0123456789abcdef files=2 '
+        $l += L $D 'END result=PASS checks=48 failures=0'
+    }
+    return $l
+}
+$c1 = CatalogsSession 1; $c2 = CatalogsSession 2
+$ctail = @('[run.ps1] FIXTURE server pid=7 port=50000 cert=' + ('a' * 64) + ' config=x/catalog-test.json') + $itail
+function CatalogsLog($p1 = $c1, $p2 = $c2, $tl = $ctail) { @($p1) + $iS2 + @($p2) + @($tl) }
+$catShots = Join-Path $tmp 'catalog-shots'
+$null = New-Item -ItemType Directory -Force $catShots
+foreach ($sh in 'cat-only-official', 'cat-add', 'cat-add-error', 'cat-accept', 'cat-list', 'cat-detail', 'cat-browse', 'cat-filter', 'cat-install-confirm',
+    'cat-installed', 'cat-detail-bad', 'cat-installed-unreachable', 'cat-remove', 'cat-removed') { Set-Content (Join-Path $catShots "sp-$sh.png") 'x' }
+function ExpectCatalogs([string[]] $log, [int] $code, [string] $name, [string] $mustSay) {
+    $p = Join-Path $tmp "catalogs-$([guid]::NewGuid().ToString('N').Substring(0, 6)).log"
+    Set-Content $p $log
+    $out = & pwsh -NoProfile -NonInteractive -File (Join-Path $repo 'check.ps1') -Log $p -Scenario catalogs -Target vm -ShotDir $catShots 2>&1 | Out-String
+    if ($LASTEXITCODE -eq $code -and (-not $mustSay -or $out -match $mustSay)) { $script:passed++ }
+    else { $script:failed++; Write-Host "FAIL $name (exit $LASTEXITCODE, want $code)"; Write-Host ($out -split "`n" | Where-Object { $_ -match 'FAIL|warn' } | Out-String) }
+}
+ExpectCatalogs (CatalogsLog) 0 'catalogs: passes' 'All checks passed'
+ExpectCatalogs (CatalogsLog -p1 ($c1 | Where-Object { $_ -notmatch 'OK CATDECLINED ' })) 1 'catalogs: no DECLINE check fails' 'CATDECLINED '
+ExpectCatalogs (CatalogsLog -p2 ($c2 | Where-Object { $_ -notmatch '\[FixtureAlpha\]' })) 1 'catalogs: the mod not running fails' 'session 2: '
+ExpectCatalogs (CatalogsLog -p2 ($c2 -replace 'OK CATREMOVED x', 'FAIL CATREMOVED x')) 1 'catalogs: a failed check fails' 'CATREMOVED'
+Remove-Item (Join-Path $catShots 'sp-cat-remove.png')
+ExpectCatalogs (CatalogsLog) 1 'catalogs: a missing screenshot fails' 'sp-cat-remove'
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host ("check_test: {0} passed, {1} failed" -f $script:passed, $script:failed)
 exit $(if ($script:failed) { 1 } else { 0 })

@@ -75,6 +75,8 @@
 local Screen = require("screen")
 local Catalog = require("catalog")
 local Rows = require("rows")
+local Cats = require("catalogs")
+local CatView = require("catview")
 local SV = require(Rows.CORE:lower() .. ".semver")
 
 local Manager = {}
@@ -90,7 +92,10 @@ Manager.SEARCH_W = 240
 Manager.DD_W = { show = 190, cat = 350, scope = 300, ["for"] = 210 }
 Manager.LINE_ID = "fline"
 Manager.PLATE_CHARS = 64
-Manager.FILTER_LABEL = { show = "showFilter", cat = "category", scope = "scopeFilter", ["for"] = "forFilter" }
+Manager.FILTER_LABEL = { show = "showFilter", cat = "category", scope = "scopeFilter", ["for"] = "forFilter", src = "catCatalog" }
+-- catalogs by URL (story 5): the CATALOG filter's width (it has no label: its choices say "Catalog: ..."), and the state
+-- column's width while a row says CATALOG UNREACHABLE or CATALOG REMOVED
+Manager.SRC_W, Manager.STATE_WIDE = 360, 140
 -- UI design system story 4: the standard panel's body and the boxes in it (canvas units), worked out from core's panel
 -- in the polar-night theme: CARD the card's outer size (core's default theme.panel w x h: screen.open names no size),
 -- CARD_PAD its padding (theme.window.padding), TOP_H the top bar and its rule (theme.panel.tabBar 78 + rule 1), HINT_H
@@ -140,6 +145,7 @@ Manager.MAX_LOG_ROWS = 250
 Manager.MAX_NEEDTEXT_LOGS = 512
 Manager.ICON_PX = 56          -- v2 story 12: the panel's icon, the tile's size
 Manager.ROW_H = 38            -- story 16 (direction A): every list row is this high (core's list rowHeight, units)
+Manager.MARK_ICON = 16        -- a third-party catalog's icon in a row's mark
 Manager.ROW_ICON = 32         -- story 16: a row's icon and letter tile (the panel keeps ICON_PX)
 Manager.ICON_RECHECK_MS = 600 -- v2 story 12: image.status read again once while pending
 Manager.REFOCUS_MS = 300      -- UI design system story 4: the first row's focus again after the panel settles
@@ -171,7 +177,7 @@ Manager.FLAG = {
 }
 local SHOW_KEY = { all = "showAll", on = "showOn", off = "showOff", updates = "showUpdates", problems = "showProblems" }
 local STATE_KEY = { pending = "pendingRestart", paused = "paused", revoked = "stRevoked", off = "stOff", installed = "stInstalled",
-    available = "stAvailable", ["other-build"] = "stOtherBuild", conflict = "stConflict" }
+    available = "stAvailable", ["other-build"] = "stOtherBuild", conflict = "stConflict", elsewhere = "stElsewhere" }
 local cut = Screen.cut
 
 function Manager.new(ui, strings)
@@ -260,7 +266,8 @@ function Manager.panelBudget(l, n)
         for _, x in ipairs(l.needs) do c = c + weight(x, V) end
         for _, x in ipairs(l.st) do c = c + weight(x) end
         for _, k in ipairs({ "more", "src", "lock" }) do if l[k] then c = c + weight(l[k]) end end
-        for _, k in ipairs({ "cat", "who" }) do if l[k] then c = c + weight(l[k], V) end end
+        for _, k in ipairs({ "cat", "who", "from" }) do if l[k] then c = c + weight(l[k], V) end end
+        if l.ban then c = c + weight(l.ban) + 1 end
         return c
     end
     local own = l.descOwn or #l.desc -- the lines that are the description (a map mod's credits lines are not)
@@ -276,6 +283,9 @@ function Manager.panelBudget(l, n)
     end
     -- v2 story 18: the hand-installed line (story 19) goes before WHO NEEDS IT: a mod with three needs lost WHO NEEDS IT to it
     if count() > n and l.lockHand then l.lock = nil end
+    -- catalogs by URL: "Installed from" goes before WHO NEEDS IT when it says official or no catalog (the row's mark
+    -- says the same); an added catalog's stays
+    if count() > n and l.fromPlain then l.from = nil end
     if count() > n then l.who = nil end
     while count() > n and #l.desc > 0 do table.remove(l.desc); if #l.desc < own then l.descCut = true end end -- the rest of the description last
     return l
@@ -313,6 +323,9 @@ function Manager:options(kind)
     elseif kind == "show" then
         o = {}
         for _, v in ipairs(self.showValues) do o[#o + 1] = self:str(SHOW_KEY[v]) end
+    elseif kind == "src" then
+        o = { self:str("catFilterAll"), self:fmt("catFilterOne", self:str("markOfficial")) }
+        for _, c in ipairs(self.d.srcList or {}) do o[#o + 1] = self:fmt("catFilterOne", Cats.markName(c.name)) end
     else o = { self:str("forGame"), self:str("forReady"), self:str("forAll") } end
     return o
 end
@@ -325,10 +338,15 @@ function Manager:makeShowValues()
 end
 
 -- v2 story 14: filter k's values in option order (false: ALL), its default and the index of its value now.
-local FILTER_DEFAULT = { show = "all", cat = false, scope = false, ["for"] = "game" }
+local FILTER_DEFAULT = { show = "all", cat = false, scope = false, ["for"] = "game", src = false }
 function Manager:filterValues(k)
     if k == "show" then return self.showValues or Rows.SHOW end
     if k == "for" then return Catalog.FOR end
+    if k == "src" then
+        local v = { false, Cats.OFFICIAL }
+        for _, c in ipairs(self.d.srcList or {}) do v[#v + 1] = c.id end
+        return v
+    end
     local v = { false }
     for _, x in ipairs(k == "cat" and Catalog.CATEGORIES or Catalog.SCOPES) do v[#v + 1] = x end
     return v
@@ -368,9 +386,41 @@ function Manager:platesNow()
     -- only a search that filters (a searchable term), its text trimmed
     if #Catalog.terms(q) > 0 then out[#out + 1] = self:plate(self:str("searchLabel"), (q:gsub("^%s+", ""):gsub("%s+$", ""))) end
     for _, k in ipairs(Rows.FILTERS[self.tab] or {}) do
-        if self:filterActive(k) then out[#out + 1] = self:plate(self:str(Manager.FILTER_LABEL[k]), self:options(k)[self:filterIndex(k)] or "?") end
+        if self:filterActive(k) then
+            local choice = self:options(k)[self:filterIndex(k)] or "?"
+            -- the CATALOG filter's choices already say "Catalog: <name>"
+            out[#out + 1] = k == "src" and cut(choice, 256) or self:plate(self:str(Manager.FILTER_LABEL[k]), choice)
+        end
     end
     return out
+end
+
+function Manager:tabList()
+    local t = { { id = "installed", label = self:str("tabInstalled") }, { id = "browse", label = self:str("tabBrowse"), disabled = not self:catalogTabs() } }
+    if self.d.catalogsTab == true then t[3] = { id = "catalogs", label = self:str("tabCatalogs") } end
+    return t
+end
+
+-- catalogs by URL (story 5): the CATALOG filter (only with an added catalog) and the CATALOGS tab
+function Manager:buildCatalogs()
+    local ui = self.ui
+    if self.d.catalogsTab ~= true then return end
+    if self.kinds then
+        self.dd.src = ui.dropdown.create{ id = "f.src", options = self:options("src"), selected = 1, width = Manager.SRC_W,
+            place = { screen = self.win, absolute = { anchor = "top-right", x = -Manager.INSET, y = Manager.INSET + Manager.FLT_H + Manager.GAP } },
+            onChange = function(_, i) self:onDropdown("src", i) end }
+        self.vis["f.src"] = true
+        self:show("dropdown", "f.src", self.dd.src, false)
+    end
+    self.view = CatView.new(ui, self.S, {
+        defer = function(what, fn) later(self, what, function() if self:isOpen() then fn() end end) end,
+        log = function(fmt, ...) info(self, fmt, ...) end,
+        onAdd = function() if self.onCatalogAdd then self.onCatalogAdd() end end,
+        onRefreshAll = function() if self.onCatalogRefresh then self.onCatalogRefresh(nil) end end,
+        onRefresh = function(id) if self.onCatalogRefresh then self.onCatalogRefresh(id) end end,
+        onRemove = function(id) if self.onCatalogRemove then self.onCatalogRemove(id) end end,
+        onSelect = function() self:applyPrompt(); self:applyFooter() end })
+    self.view:build(self.win, self.boxes.list, self.boxes.panelTop)
 end
 
 function Manager:build()
@@ -380,7 +430,7 @@ function Manager:build()
     -- the tabs: core's tab bar in the panel's top bar (LB/RB and Q/E select with wrap; a disabled tab is skipped)
     self.tabSel = "installed"
     self.tabBar = ui.tabs.create{ id = "tabs", place = { screen = win, area = "tabs" }, selected = "installed",
-        tabs = { { id = "installed", label = self:str("tabInstalled") }, { id = "browse", label = self:str("tabBrowse"), disabled = not self:catalogTabs() } },
+        tabs = self:tabList(),
         onSelect = function(id) later(self, "the " .. tostring(id) .. " tab", function() self:switchTab(id, true) end) end }
     self.tabDisabled = not self:catalogTabs()
     self.badge = nil
@@ -423,6 +473,7 @@ function Manager:build()
     -- the details panel (before the list: the list names it as its side panel)
     self:buildPanel()
     self:makeList()
+    self:buildCatalogs()
     -- v2 story 25: NO MODS MATCH over the empty list (made after it, so it draws on top)
     self.nomatch = ui.text.create(self:noMatchSpec())
     self.texts.nomatch, self.vis.nomatch = self:str("noMatch"), true
@@ -492,6 +543,10 @@ function Manager:buildPanel()
     p.titleMin = self.boxes.titleMin
     p.ver = ui.text.create{ id = "dp.ver", text = "", place = { panel = p.hx }, style = { font = "meta" } }
     self.vis["dp.ver"] = true
+    if self.d.catalogsTab == true then
+        self.vis["dp.ban"] = true
+        p.ban = ui.text.create{ id = "dp.ban", text = "", place = at(), style = { font = "body", background = CatView.WARN_BG }, wrap = Manager.PANEL_WRAP }
+    end
     for k = 1, Manager.DESC_LINES do p.desc[k] = body("dp.d" .. k) end
     -- story 17: the row of the …more button (made right after the description lines: creation order is layout order);
     -- the button itself is made with the others below (act)
@@ -499,6 +554,7 @@ function Manager:buildPanel()
     self.vis["dp.mr"] = true
     p.cat = pair("dp.cat", "category")
     p.who = pair("dp.who", "whoNeedsCaption")
+    if self.d.catalogsTab == true then p.from = pair("dp.from", "catCatalog") end
     p.nh = pair("dp.nh", "needsHeading") -- NEEDS NOTHING ELSE
     p.nrow, p.nicon, p.ntext, p.nspec, p.ncap, p.nshows = {}, {}, {}, {}, {}, {}
     for k = 1, Manager.DEP_LINES do
@@ -535,7 +591,7 @@ function Manager:buildPanel()
     end)
     p.instSpec, p.inst = act("dp.inst", "install", function(it)
         info(self, "ACTION %s %s", Catalog.action(it.cat, self.d.pending) or "install", Catalog.token(it.logId))
-        if self.onInstall and it.id then self.onInstall(it.id) end
+        if self.onInstall and it.id then self.onInstall(it.id, it.catalog) end
     end)
     p.cfgSpec, p.cfg = act("dp.cfg", "configure", function(it)
         info(self, "ACTION configure %s", Catalog.token(it.logId))
@@ -562,7 +618,7 @@ function Manager:buildPanel()
     self.vis["dp.acts2"] = true
     p.unSpec, p.un = act("dp.un", "uninstall", function(it)
         info(self, "ACTION uninstall %s", Catalog.token(it.logId))
-        if self.onUninstall and it.id then self.onUninstall(it.id) end
+        if self.onUninstall and it.id then self.onUninstall(it.id, it.catalog) end
     end, p.acts2)
     p.enabled = { inst = true, un = true, tog = true, cfg = true }
     self.p = p
@@ -589,6 +645,60 @@ function Manager:noMatchSpec()
         style = { font = "body", minWidth = mw, align = "center" } }
 end
 
+-- A cell's part shown or hidden, only on change.
+local function cellShow(self, c, part, kind, h, on)
+    if c.vis[part] ~= on then self.ui[kind].setVisible(h, on); c.vis[part] = on end
+end
+
+-- A mark plate: core's badge, or (an older core) a caption. plate = { spec, h, kind }.
+function Manager:makePlate(id, row)
+    local ui = self.ui
+    local spec = { id = id, text = " ", place = { row = row } }
+    if type(ui.badge) == "table" then
+        spec.text, spec.level = "-", "neutral"
+        return { spec = spec, h = ui.badge.create(spec), kind = "badge" }
+    end
+    spec.style = { font = "caption" }
+    return { spec = spec, h = ui.text.create(spec), kind = "text" }
+end
+function Manager:setPlate(p, text, level)
+    if p.spec.text == text and p.spec.level == level then return end
+    p.spec.text = text
+    if p.kind == "badge" then p.spec.level = level; self.ui.badge.create(p.spec) else self.ui.text.set(p.h, text) end
+end
+
+-- A row's mark: official (accent plate, a tick), a third party (its icon and its name cut at 12, or the name alone) or
+-- "No catalog"; nil without the CATALOGS tab.
+function Manager:markOf(it)
+    local m = self.d.catalogsTab == true and it.mark or nil
+    if not m then return nil end
+    if m.kind == "official" then return self:str("markOfficial"), "info", nil end
+    if m.kind == "none" then return self:str("markNone"), "off", nil end
+    return Cats.markName(m.name), "neutral", m.icon
+end
+
+function Manager:fillMark(c, it)
+    if not c.mk then return end
+    local text, level, icon = self:markOf(it)
+    if icon and c.ciSrc ~= icon then
+        local ok = pcall(self.ui.image.set, c.ciH, { image = { file = icon, minPx = 16, maxPx = 128, maxBytes = 65536 } })
+        c.ciSrc = ok and icon or false
+    end
+    local show = icon ~= nil and c.ciSrc == icon
+    if c.vis.ci ~= show then self.ui.image.setVisible(c.ciH, show); c.vis.ci = show end
+    if text then self:setPlate(c.mk, text, level) end
+    cellShow(self, c, "mk", c.mk.kind, c.mk.h, text ~= nil)
+    local diff = self.d.catalogsTab == true and it.diff ~= nil
+    if diff then self:setPlate(c.df, self:str("markDiff"), "warn") end
+    cellShow(self, c, "df", c.df.kind, c.df.h, diff)
+end
+
+-- The state column's word for a mod whose catalog is gone or unreachable, or nil.
+function Manager:sourceWord(it)
+    if self.d.catalogsTab ~= true or not (it.inv and it.srcState) then return nil end
+    return self:str(it.srcState == "removed" and "catRemovedState" or "catUnreachableState")
+end
+
 -- Row n's elements (made once): both tabs' cells; fillRow shows the ones of the row's tab.
 function Manager:makeRow(n)
     local ui = self.ui
@@ -612,7 +722,8 @@ function Manager:makeRow(n)
         later(self, "the row's checkbox", function() self:runToggle(key, n) end)
     end }
     c.cbH = ui.checkbox.create(c.cbSpec)
-    c.swH = ui.text.create{ id = p .. ".sw", text = "", place = { row = c.row }, style = { font = "caption", minWidth = Manager.STATE_W } }
+    c.swSpec = { id = p .. ".sw", text = "", place = { row = c.row }, style = { font = "caption", minWidth = Manager.STATE_W } }
+    c.swH = ui.text.create(c.swSpec)
     c.icSpec = { id = p .. ".ic", text = "?", place = { row = c.row }, style = { font = "heading", minWidth = Manager.ROW_ICON, align = "center", background = Rows.PALETTE[1], padding = "none" } }
     -- (padding "none": a text with a background and no padding gets core's "normal" padding on all sides, which made the
     -- tile 57 units high, so every row was; VM run of story 16: ROWH desired=57.0 on all ten rows)
@@ -631,6 +742,15 @@ function Manager:makeRow(n)
     c.nmSpec = { id = p .. ".nm", label = "", place = { row = c.row }, style = { background = "none", padding = "none", hover = "none" }, onClick = function() end }
     c.nmH = ui.button.create(c.nmSpec)
     c.vrH = ui.text.create{ id = p .. ".vr", text = "", place = { row = c.row }, style = { font = "meta" } }
+    if self.d.catalogsTab == true then
+        -- catalogs by URL (story 5): the row's catalog mark (the third-party icon, then a plate) and DIFFERENT FILE
+        c.ciSpec = { id = p .. ".ci", place = { row = c.row }, size = Manager.MARK_ICON }
+        c.ciH = ui.image.create(c.ciSpec)
+        ui.image.setVisible(c.ciH, false)
+        c.mk = self:makePlate(p .. ".mk", c.row)
+        c.df = self:makePlate(p .. ".df", c.row)
+        c.vis.ci, c.vis.mk, c.vis.df = false, true, true
+    end
     c.spH = ui.text.create{ id = p .. ".sp", text = "", place = { row = c.row, fill = 1 }, style = { font = "meta" } }
     c.tx = ui.panel.create{ id = p .. ".tx", place = { row = c.row, fill = 1 }, layout = "vertical", style = { background = "none", padding = "none" } }
     c.dsH = ui.text.create{ id = p .. ".ds", text = "", place = { panel = c.tx }, style = { font = "meta", overflow = "ellipsis" } }
@@ -668,11 +788,6 @@ end
 
 -- Story 27: the target for a control, or nil (unbound, the old click-time read) when the key is not a bindable string.
 local function bindable(key) return type(key) == "string" and #key >= 1 and #key <= 128 and key or nil end
-
--- A cell's part shown or hidden, only on change.
-local function cellShow(self, c, part, kind, h, on)
-    if c.vis[part] ~= on then self.ui[kind].setVisible(h, on); c.vis[part] = on end
-end
 
 -- ---------------------------------------------------------------- what a row shows
 function Manager:versionOf(it)
@@ -715,6 +830,8 @@ function Manager:actOf(it) return Rows.action(it, self.d.pending) end
 -- v2 story 19: the catalog-less installed row as the unstage call takes it (Catalog.orphanRow), only once a verified catalog
 -- is shown (state ok, or the last verified copy): before that every installed mod lacks a row.
 function Manager:orphanOf(it)
+    -- catalogs by URL (story 5): a mod whose catalog is gone or unreachable is uninstalled from core's record too
+    if it and it.inv and it.cat == nil and it.srcState then return Catalog.orphanRow(it.inv) end
     local st = self.d.state
     if not (it and it.inv and it.cat == nil and (st == "ok" or st == "copy")) then return nil end
     return Catalog.orphanRow(it.inv)
@@ -858,8 +975,14 @@ function Manager:fillInstalledRow(c, it)
         ui.image.create(c.smSpec) -- source, tint and tooltip in one: the same id again
         c.sm = ssig
     end
-    local word = self:str(def.word)
+    local orphanWord = self:sourceWord(it)
+    local word = orphanWord or self:str(def.word)
     if c.sw ~= word then ui.text.set(c.swH, word); c.sw = word end
+    local wide = self.wideState == true and Manager.STATE_WIDE or Manager.STATE_W
+    if c.swSpec.style.minWidth ~= wide then
+        c.swSpec.style.minWidth, c.swSpec.text = wide, word
+        ui.text.create(c.swSpec)
+    end
     -- story 16: a toggleable mod (not the lock, not a pak-fixed row, not paused) shows the real checkbox, ticked when on
     local box = self:boxOf(it, sk)
     cellShow(self, c, "sm", "image", c.smH, not box)
@@ -877,6 +1000,7 @@ function Manager:fillInstalledRow(c, it)
     cellShow(self, c, "sw", "text", c.swH, true)
     fillTile(self, c, it)
     fillName(self, c, it)
+    self:fillMark(c, it)
     local fk, ftip = it.flagKey, it.flagTip
     if it.flagKey == nil and it.stateKey == nil then fk, ftip = Rows.flag(it, it.inv and it.inv.st, self.d.pending, function(k, ...) return self:fmt(k, ...) end) end
     local f = fk and Manager.FLAG[fk]
@@ -903,6 +1027,7 @@ function Manager:fillBrowseRow(c, it)
     end
     fillTile(self, c, it)
     fillName(self, c, it)
+    self:fillMark(c, it)
     -- story 16: a row is 38 units high: one line (state and category); the description is the panel's, not the row's
     cellShow(self, c, "ds", "text", c.dsH, false)
     local st, stKey = self:stateText(it)
@@ -968,6 +1093,7 @@ end
 function Manager:fillInfo()
     self.statusLine, self.ageText = self:statusText(), self:ageLine()
     self:applyFooter()
+    if self.tab == "catalogs" then return end
     if self.nomatch then -- v2 story 25: the text again (a later open's language), shown only with no match
         self:setText("nomatch", self.nomatch, self:str("noMatch"))
         self:show("text", "nomatch", self.nomatch, self:noneMatch())
@@ -988,8 +1114,10 @@ function Manager:fillDropdowns()
         self:show("text", "f." .. k .. ".l", self.fl[k], mine[k] == true)
         self:show("dropdown", "f." .. k, self.dd[k], mine[k] == true)
     end
+    if self.dd.src then self:show("dropdown", "f.src", self.dd.src, #(self.d.srcList or {}) > 0) end
     self.counts = {}
     for _, k in ipairs(Rows.FILTERS[self.tab] or {}) do
+        if not self.dd[k] then goto continue end
         local counts = Rows.counts(self.tab, self.d, self.filters, k, self:filterValues(k))
         self.counts[k] = counts
         local texts, opts, parts = self:options(k), {}, {}
@@ -1009,6 +1137,7 @@ function Manager:fillDropdowns()
             self.countSig[k] = cs
             info(self, "COUNTS %s %s", k, cs)
         end
+        ::continue::
     end
 end
 
@@ -1026,26 +1155,75 @@ function Manager:fillLine(nShown)
     return x, y
 end
 
+-- The tab bar: the INSTALLED badge "(n)" (none at 0), BROWSE disabled without core.catalog, the CATALOGS warn count.
+function Manager:fillTabs()
+    local ui = self.ui
+    local d = self.d
+    local n = Rows.updatesCount(d, d.pending)
+    local badge = n > 0 and ("(" .. math.min(n, 9999) .. ")") or nil
+    if self.badge ~= badge then ui.tabs.setBadge(self.tabBar, "installed", badge); self.badge = badge end
+    local dis = not self:catalogTabs()
+    if self.tabDisabled ~= dis and self.tab ~= "browse" then ui.tabs.setDisabled(self.tabBar, "browse", dis); self.tabDisabled = dis end
+    if self.view then
+        local w = d.catWarn or 0
+        local wb = w > 0 and ("(" .. math.min(w, 99) .. ")") or nil
+        if self.warnBadge ~= wb then ui.tabs.setBadge(self.tabBar, "catalogs", wb); self.warnBadge = wb end
+    end
+end
+
+-- catalogs by URL (story 5): the INSTALLED / BROWSE elements, or the CATALOGS tab's
+function Manager:showMain(on)
+    local ui = self.ui
+    self:show("row", "flt", self.fltRow, on)
+    if self.line and type(ui.filterline.setVisible) == "function" then self:show("filterline", "fline", self.line, on) end
+    self:show("list", "list", self.list, on)
+    if not on then
+        self:show("panel", "dp", self.dp, false)
+        if self.nomatch then self:show("text", "nomatch", self.nomatch, false) end
+        if self.dd.src then self:show("dropdown", "f.src", self.dd.src, false) end
+    end
+    self.view:show(not on)
+end
+
 function Manager:fill()
     local ui = self.ui
     local d = self.d
     d.fmt = function(k, ...) return self:fmt(k, ...) end -- the flags' tooltips in the player's language
+    -- a CATALOG filter on a catalog that is gone: back to All
+    local src = self.filters.src
+    if src and src ~= Cats.OFFICIAL then
+        local known = false
+        for _, c in ipairs(d.srcList or {}) do if c.id == src then known = true end end
+        if not known then self.filters.src = nil end
+    end
+    if self.view then
+        self:showMain(self.tab ~= "catalogs")
+        if self.tab == "catalogs" then
+            self:fillTabs()
+            self.view:fill(d.cats, self.lang)
+            self:fillInfo()
+            self:applyPrompt()
+            info(self, "TAB catalogs added=%d warn=%d", #((d.cats or {}).list or {}), d.catWarn or 0)
+            if self.onFilled then self.onFilled(self.tab, {}, 0, 0, {}) end
+            return
+        end
+    end
     local shown, matched, total, all = Rows.tab(self.tab, d, self.filters)
     while #shown > Manager.MAX_ROWS do table.remove(shown) end
     self.shown, self.matched, self.total = shown, matched, total
     for n = self.made + 1, #shown do self:makeRow(n) end
+    -- before the rows are filled: each takes the state column's width from it
+    self.wideState = false
+    if self.tab == "installed" then
+        for _, it in ipairs(shown) do if self:sourceWord(it) then self.wideState = true break end end
+    end
     local acts, states, flags = {}, {}, {}
     for n = 1, self.made do
         local c, it = self.cells[n], shown[n]
         if it then acts[n], states[n], flags[n] = self:fillRow(c, it)
         elseif c.visible then ui.row.setVisible(c.row, false); c.visible = false end
     end
-    -- the tabs: the INSTALLED badge "(n)" (none at 0), BROWSE disabled without core.catalog
-    local n = Rows.updatesCount(d, d.pending)
-    local badge = n > 0 and ("(" .. math.min(n, 9999) .. ")") or nil
-    if self.badge ~= badge then ui.tabs.setBadge(self.tabBar, "installed", badge); self.badge = badge end
-    local dis = not self:catalogTabs()
-    if self.tabDisabled ~= dis and self.tab ~= "browse" then ui.tabs.setDisabled(self.tabBar, "browse", dis); self.tabDisabled = dis end
+    self:fillTabs()
     -- the filter row: SHOW and UPDATE ALL on INSTALLED; SCOPE and FOR on BROWSE; CATEGORY on both (v2 story 14: the
     -- drop-downs with their counts; the filter line under the row)
     local inst = self.tab == "installed"
@@ -1107,6 +1285,36 @@ function Manager:stateWord(it)
     local sk = it.inv and (it.stateKey or Rows.stateColumn(it)) or nil
     if sk and Manager.STATE[sk] then return self:str(Manager.STATE[sk].word) end
     return (self:stateText(it))
+end
+
+-- catalogs by URL (story 5): the panel's banner (two files for one version, or a catalog that is gone or unreachable)
+-- and its "Installed from" / "Catalog" line.
+function Manager:sourceLines(l, it)
+    if self.d.catalogsTab ~= true then return end
+    local m = it.mark
+    if m then
+        local name = m.kind == "official" and self:str("markOfficial") or (m.kind == "none" and self:str("markNone")) or Cats.markName(m.name)
+        l.from, l.fromCaption = name, self:str(it.inv and "catFrom" or "catCatalog")
+        l.fromPlain = m.kind == "official" or m.kind == "none"
+    end
+    local mine = Catalog.clean(it.name, 64)
+    local src = Catalog.clean(it.srcName or self:str("catCatalog"), 64)
+    if it.inv and it.srcState then
+        local key = { unreachable = "catOrphanUnreachable", ["re-keyed"] = "catOrphanRekeyed", rejected = "catOrphanRejected", removed = "catOrphanRemoved" }
+        local k = key[it.srcState]
+        if k then l.ban = self:fmt(k, src, mine) end
+    elseif it.diff and #it.diff >= 2 then
+        local a, b = it.diff[1], it.diff[2]
+        for _, x in ipairs(it.diff) do if x.catalog == it.catalog then a = x end end
+        for _, x in ipairs(it.diff) do if x.catalog ~= a.catalog then b = x break end end
+        local function nm(x) return x.catalog == Cats.OFFICIAL and self:str("markOfficial") or Cats.markName(x.name) end
+        local v = Catalog.clean(it.diff.version or "", 64)
+        -- "This one installs" only when the row's own shown version is the one that differs
+        if it.cat and it.cat.version == it.diff.version and not it.cat.blocked then l.ban = self:fmt("catDiff", mine, v, nm(a), a.sha, nm(b), b.sha, nm(a))
+        else l.ban = self:fmt("catDiffOther", mine, v, nm(a), a.sha, nm(b), b.sha) end
+    elseif it.cat and it.cat.blocked and not it.inv and m then
+        l.ban = self:fmt("catBlocked", Cats.markName(m.name))
+    end
 end
 
 function Manager:panelLines(it)
@@ -1172,6 +1380,7 @@ function Manager:panelLines(it)
     local fullLines = #Catalog.wrap(it.desc or "", Manager.DESC_WIDTH, 1000)
     l.descOwn = map and math.min(#l.desc, 2) or #l.desc
     if fullLines > l.descOwn then l.descCut = true end
+    self:sourceLines(l, it)
     Manager.panelBudget(l, self.boxes and self.boxes.lines or 99)
     if l.more then l.more = self:fmt("andMoreNeeds", l.hidden or 0) end
     local W = Manager.PANEL_LINE_CHARS
@@ -1179,6 +1388,7 @@ function Manager:panelLines(it)
     local V2 = Manager.VALUE_LINE_CHARS * Manager.PANEL_WRAP_LINES -- a wrapped value beside its caption
     l.title = fit(l.title, Manager.PANEL_TITLE_CHARS)
     l.ver, l.cat, l.more, l.src = fit(l.ver, W), l.cat and fit(l.cat, V2), l.more and fit(l.more, W), l.src and fit(l.src, W2)
+    l.ban, l.from = l.ban and fit(l.ban, W * 4), l.from and fit(l.from, V2)
     l.who = l.who and fit(l.who, V2)
     for i, x in ipairs(l.needs) do l.needs[i] = { text = fit(x.text, V2), met = x.met } end
     for i, x in ipairs(l.st) do l.st[i] = fit(x, W2) end
@@ -1222,6 +1432,7 @@ function Manager:fillPanel()
         self:show("image", "dp.im", p.im, false)
     end
     txt("dp.ver", p.ver, l.ver)
+    if p.ban then txt("dp.ban", p.ban, l.ban) end
     for k = 1, Manager.DESC_LINES do txt("dp.d" .. k, p.desc[k], l.desc[k]) end
     -- the caption / value rows: a value shown shows its row (the caption is fixed)
     local function pair(id, r, t)
@@ -1230,6 +1441,10 @@ function Manager:fillPanel()
     end
     pair("dp.cat", p.cat, l.cat)
     pair("dp.who", p.who, l.who)
+    if p.from then
+        if l.fromCaption then self:setText("dp.from.c", p.from.cap, l.fromCaption) end
+        pair("dp.from", p.from, l.from)
+    end
     -- NEEDS: NOTHING ELSE when there is none, else each need with core's checkbox-on (met) or warning (not met) icon,
     -- the caption on the first need's row
     pair("dp.nh", p.nh, (it and #l.needs == 0) and self:str("needsNone") or nil)
@@ -1308,7 +1523,12 @@ function Manager:fillPanel()
     if it and it.inv and it.inv.policyOff == true and not on then label = self:str("runAnyway") end
     local tip = paused and self:str("pausedTip") or (kind == "fixed" and self:str("pakFixed")) or false
     btn("dp.tog", p.togSpec, p.tog, tog, label, { tooltip = tip })
-    btn("dp.inst", p.instSpec, p.inst, act ~= nil, self:str(act == "update" and "update" or "install"))
+    local instLabel = self:str(act == "update" and "update" or "install")
+    if act == "install" and self.d.catalogsTab == true and it.diff and it.cat then
+        local name = it.catalog == Cats.OFFICIAL and self:str("markOfficial") or Cats.markName(it.mark and it.mark.name or "")
+        instLabel = self:fmt("installFrom", name:upper())
+    end
+    btn("dp.inst", p.instSpec, p.inst, act ~= nil, instLabel)
     btn("dp.cfg", p.cfgSpec, p.cfg, cfg, self:str("configure"))
     -- story 16: DETAILS, formerly the row's button on a mod with nothing to install or configure (a revoked version's
     -- window, or why it can't be installed: the panel's own line)
@@ -1372,6 +1592,17 @@ end
 -- no mod is shown), LB/RB (Q / E) TABS. Story 16: the panel is always shown, so there is no X / F2 item.
 function Manager:hintItems()
     local items = {}
+    if self.tab == "catalogs" and self.view then
+        if self.view:entry() then items[#items + 1] = { key = "a", label = self:str("catOpen") } end
+        items[#items + 1] = { key = "y", label = self:str("addHint"),
+            onClick = function() later(self, "Y", function() if self:isOpen() and self.onCatalogAdd then self.onCatalogAdd() end end) end }
+        if self.view:canRefresh() then
+            items[#items + 1] = { key = "x", label = self:str("refreshHint"),
+                onClick = function() later(self, "X", function() if self:isOpen() and self.onCatalogRefresh then self.onCatalogRefresh(self.view.selected) end end) end }
+        end
+        items[#items + 1] = { key = "lbrb", label = self:str("tabs") }
+        return items
+    end
     local it = (self.focusKey and self:itemOf(self.focusKey)) or (self.panelKey and self:itemOf(self.panelKey))
     if it and self.entryId then items[#items + 1] = { key = "a", label = self:str("actions") } end
     items[#items + 1] = { key = "y", kb = "ctrlf", label = self:str("search"),
@@ -1428,13 +1659,15 @@ function Manager:applyFooter()
     -- v2 story 11 / 13: PAUSE MODS only while nothing is paused (RESUME MODS is the notice slot's, never the footer's)
     local pz = d.pauseOn == true and d.isPaused ~= true
     self:show("button", "restart", self.restartBtn, rs)
-    self:show("button", "refresh", self.refreshBtn, rf)
+    local onCatalogs = self.tab == "catalogs" and self.view ~= nil
+    self:show("button", "refresh", self.refreshBtn, rf and not onCatalogs) -- REFRESH ALL is the tab's own
     self:show("button", "report", self.reportBtn, true) -- v2 story 18: on every tab
     self:show("button", "pause", self.pauseBtn, pz)
     self:show("row", "foot", self.footRow, true)
     -- the message line always takes its space: the message, else the pending text, else story 4's status line, else
     -- its age line (BROWSE), else blank
-    local text = self.message or (pend and self:str(rs and "banner" or "bannerQuit")) or self.statusLine or self.ageText or " "
+    local text = self.message or (pend and self:str(rs and "banner" or "bannerQuit")) or (onCatalogs and self.view:help())
+        or self.statusLine or self.ageText or " "
     self:setText("msg", self.msg, text)
 end
 function Manager:setPending(count) self.pending = count or 0; self:applyFooter() end
@@ -1520,6 +1753,7 @@ function Manager:focus(h)
 end
 -- The first row's button (after a tab switch or a search commit), when there is a row.
 function Manager:focusFirst()
+    if self.tab == "catalogs" and self.view then return self.view:focusFirst() end
     local c = self.cells[1]
     if c and c.visible and self.shown[1] then
         local key = self.shown[1].key
@@ -1541,6 +1775,7 @@ end
 -- After a refill: focus goes to the button of the row the details panel shows, so A acts on the mod the panel names.
 -- The panel's row gone: fill already moved the panel to the first row, which then takes the focus.
 function Manager:focusPanelRow()
+    if self.tab == "catalogs" then return false end
     local _, n = self:itemOf(self.panelKey)
     local c = n and self.cells[n]
     if not (c and c.visible) then return self:focusFirst() end
@@ -1551,7 +1786,8 @@ end
 
 function Manager:visibleTabs()
     local t = { "installed" }
-    if self:catalogTabs() then t[2] = "browse" end
+    if self:catalogTabs() then t[#t + 1] = "browse" end
+    if self.view then t[#t + 1] = "catalogs" end
     return t
 end
 function Manager:switchTab(tab, focusFirst)
@@ -1604,7 +1840,7 @@ end
 -- panel shows this mod (it already does: its lock line says why it can't be installed).
 function Manager:details(it)
     local key = Rows.state(it, self.d.pending)
-    if key == "revoked" and self.onRevoked and it.id then self.onRevoked(it.id) return end
+    if key == "revoked" and self.onRevoked and it.id then self.onRevoked(it.id, it.catalog) return end
     self.panelKey = it.key
     local l = self:fillPanel()
     if self.onDetails then self.onDetails(it, l and #l.desc or 0) end
@@ -1613,8 +1849,8 @@ end
 -- ---------------------------------------------------------------- open, update
 function Manager:resetFilters()
     local ui = self.ui
-    self.filters = { q = "", cat = nil, scope = nil, ["for"] = "game", show = "all" }
-    for _, k in ipairs({ "show", "cat", "scope", "for" }) do
+    self.filters = { q = "", cat = nil, scope = nil, ["for"] = "game", show = "all", src = nil }
+    for _, k in ipairs({ "show", "cat", "scope", "for", "src" }) do
         if self.dd and self.dd[k] then ui.dropdown.set(self.dd[k], 1) end
     end
     ui.textbox.set(self.q, "")
@@ -1644,13 +1880,28 @@ function Manager:relabel()
 end
 
 function Manager:actions()
-    local search = function() later(self, "Y", function() if self:isOpen() then self:focus(self.q) end end) end
+    local search = function() later(self, "Y", function() if self:isOpen() and self.tab ~= "catalogs" then self:focus(self.q) end end) end
     return {
-        y = search, -- the pad's Y (story 16: X and F2 are no keys any more, the panel is always shown)
+        -- on CATALOGS the pad's Y adds a catalog and X refreshes the selected one (story 5)
+        y = function()
+            later(self, "Y", function()
+                if not self:isOpen() then return end
+                if self.tab == "catalogs" then
+                    if self.onCatalogAdd then self.onCatalogAdd() end
+                else self:focus(self.q) end
+            end)
+        end, -- the pad's Y (story 16: X and F2 are no keys any more, the panel is always shown)
         -- UI design system story 39: the keyboard map (Ctrl+F, F1); the printable X and Y are no keys any more
         search = search,
-        fulltext = function() later(self, "F1", function() if self:isOpen() then self:fullText() end end) end,
-        x = function() later(self, "X", function() if self:isOpen() then self:saveReport() end end) end, -- v2 story 18
+        fulltext = function() later(self, "F1", function() if self:isOpen() and self.tab ~= "catalogs" then self:fullText() end end) end,
+        x = function()
+            later(self, "X", function()
+                if not self:isOpen() then return end
+                if self.tab == "catalogs" and self.view then
+                    if self.onCatalogRefresh then self.onCatalogRefresh(self.view.selected) end
+                else self:saveReport() end -- v2 story 18
+            end)
+        end,
     }
 end
 
@@ -1665,6 +1916,7 @@ function Manager:layout(size)
     if not old or old.panelTop ~= b.panelTop then self.ui.panel.create{ id = "dp", place = self:panelPlace(), layout = "vertical" } end
     local resized = not old or old.list.w ~= b.list.w or old.list.h ~= b.list.h
     if resized then self:makeList() end
+    if resized and self.view then self.view:resize(b.list) end
     if resized or old.panelTop ~= b.panelTop then -- v2 story 25: NO MODS MATCH stays in the list's middle
         local spec = self:noMatchSpec()
         ui.text.create(spec)

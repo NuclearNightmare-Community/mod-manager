@@ -63,7 +63,7 @@
 param(
     [Parameter(Mandatory)] [string] $Instance,
     [switch] $Test,
-    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause', 'alert')]
+    [ValidateSet('screen', 'no-core', 'old-core', 'restart', 'apply', 'browse', 'keys', 'hints', 'install', 'update', 'layout', 'icons', 'pause', 'alert', 'catalogs')]
     [string] $Scenario = 'screen',
     [switch] $Force,
     [switch] $Remove,
@@ -121,6 +121,12 @@ if ($usesUpdateFixture) {
     if ($Scenario -ne 'alert') { $mine += $updateMods }
     if ($Scenario -eq 'update') { $mine += @($orphanMod) + $panelMods }
     if ($Scenario -in 'layout', 'icons') { $mine += $layoutTarget }
+}
+# Catalogs by URL (story 5): the catalogs scenario installs FixtureAlpha from a fixture catalog (VM stage only).
+$catalogsMods = @('FixtureAlpha', 'SharedGauge')
+if ($Test -and $Scenario -eq 'catalogs') {
+    if (-not $Staged) { Stop-Deploy 'the catalogs scenario runs only in the VM (run.ps1 -Scenario catalogs), which deploys into its stage with -Staged.' }
+    $mine += $catalogsMods
 }
 # v2 story 11: the pause scenario installs its own HudClock (with a pak), WhistleMute and Waypoints (VM stage only).
 if ($Test -and $Scenario -eq 'pause') {
@@ -218,6 +224,18 @@ if ($Test -and $Scenario -eq 'pause') {
     }
 }
 
+# Catalogs by URL (story 5): core's test main.dll and the catalogs scenario's fixture catalogs. Built before anything is written.
+$catalogsTmp = $null
+if ($Test -and $Scenario -eq 'catalogs') {
+    $ws = Split-Path (Split-Path $inst)
+    $testDll = Join-Path $ws "mods\$CoreName\native\build-test\main.dll"
+    if (-not (Test-Path -LiteralPath $testDll)) { Stop-Deploy "the catalogs scenario needs core's test main.dll at $testDll ($CoreName's build.ps1 -TestCatalog)." }
+    if (-not [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($testDll)).Contains($testMarker)) { Stop-Deploy "$testDll is not core's test flavour (no $testMarker)." }
+    . (Join-Path $here 'test\catalogs-fixture.ps1')
+    $catalogsTmp = Join-Path ([IO.Path]::GetTempPath()) ("mm-catalogs-fixture-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-CatalogsFixture -Workspace $ws -Out $catalogsTmp -GameCopy $GameCopy
+}
+
 # The fixture pak (screen scenario): built once by build.ps1 -Fixtures.
 $fixturePak = Join-Path $here "build\fixtures\${name}Pak_P.pak"
 if ($Test -and -not (Test-Path $fixturePak)) {
@@ -235,6 +253,9 @@ foreach ($f in $ModScripts) { Copy-Item (Join-Path $here "Scripts\$f") $dest -Fo
 $imgDest = Join-Path $modsDir "$name\img"
 New-Item -ItemType Directory -Force $imgDest | Out-Null
 foreach ($f in $ModImages) { Copy-Item (Join-Path $here "img\$f") $imgDest -Force }
+$iconsDest = Join-Path $modsDir "$name\$ModIconsDir"
+New-Item -ItemType Directory -Force $iconsDest | Out-Null
+Copy-Item (Join-Path $here "$ModIconsDir\$ModIconsFile") $iconsDest -Force
 
 # mods.txt: below core, above Keybinds. The driver goes between core and the Mod Manager (its old-core mode must run
 # before the Mod Manager's main.lua); the fixture's line is off.
@@ -243,7 +264,7 @@ $off = @()
 if ($Test) {
     Copy-Item (Join-Path $here "test\$driver") (Join-Path $modsDir $driver) -Recurse -Force
     if ($Scenario -eq 'alert') { Copy-Item -LiteralPath $nnRes (Join-Path $modsDir "$driver\Scripts\nn_res.lua") -Force }
-    foreach ($f in 'scenario.txt', 'request.txt', 'done.txt', 'restart-facts.txt', 'apply-session.txt', 'install-session.txt', 'update-session.txt', 'layout-session.txt', 'icons-session.txt', 'pause-session.txt') { Remove-Item (Join-Path $modsDir "$driver\Scripts\$f") -ErrorAction SilentlyContinue }
+    foreach ($f in 'scenario.txt', 'request.txt', 'done.txt', 'restart-facts.txt', 'apply-session.txt', 'install-session.txt', 'update-session.txt', 'layout-session.txt', 'icons-session.txt', 'pause-session.txt', 'catalogs-session.txt') { Remove-Item (Join-Path $modsDir "$driver\Scripts\$f") -ErrorAction SilentlyContinue }
     Get-ChildItem (Join-Path $modsDir "$driver\Scripts") -Filter 'pause-s1-*.txt' -File -ErrorAction SilentlyContinue | Remove-Item -Force
     [IO.File]::WriteAllText((Join-Path $modsDir "$driver\Scripts\scenario.txt"), $Scenario)
     # v2 story 11 (test only, never packaged): the names the Mod Manager leaves out of DISABLE MODS (its log: PAUSE keep=).
@@ -281,6 +302,14 @@ if ($Test) {
         Remove-Item $fx -Recurse -Force -ErrorAction SilentlyContinue
         Move-Item -LiteralPath $fixtureTmp -Destination $fx
         Write-Host "alert scenario: core's test main.dll and the fixture catalog (core $($updateFixture.Core) offered) in Mods/$driver/fixture."
+    }
+    if ($Scenario -eq 'catalogs') {
+        Copy-Item -LiteralPath $testDll (Join-Path $modsDir "$CoreName\dlls\main.dll") -Force
+        $fx = Join-Path $modsDir "$driver\fixture"
+        Remove-Item $fx -Recurse -Force -ErrorAction SilentlyContinue
+        Move-Item -LiteralPath $catalogsTmp -Destination $fx
+        foreach ($m in $catalogsMods) { Remove-Item (Join-Path $modsDir $m) -Recurse -Force -ErrorAction SilentlyContinue }
+        Write-Host "catalogs scenario: core's test main.dll and the fixture catalogs in Mods/$driver/fixture."
     }
     if ($Scenario -in 'update', 'layout', 'icons') {
         # Story 6 (v2): core's test main.dll, the fixture catalog in the driver's folder, HudClock 0.3.0 and WhistleMute as

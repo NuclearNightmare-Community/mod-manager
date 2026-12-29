@@ -3,6 +3,10 @@
 -- run alone, a test falls back to the Nucleus checkout beside this repo (mods/Nucleus). Usage, after ROOT is known:
 --   dofile(ROOT .. "/test/unit/nucleus_pkg.lua")(ROOT)
 return function(root)
+    -- core's generated version module (nucleus.catalog requires it): the game's install has it, lua/pkg doesn't
+    if not package.preload["nucleus.version"] then
+        package.preload["nucleus.version"] = function() return { name = "Nucleus", version = "0.58.0", floor = "0.1.0" } end
+    end
     -- core's own folder first (LUA_PATH from test.ps1, then the sibling checkout): the Mod Manager's Scripts/json.lua must
     -- never stand in for nucleus.json
     local path = (os.getenv("LUA_PATH") or ""):gsub(";;", ";") .. ";" .. root .. "/../Nucleus/lua/pkg/?.lua;" .. package.path

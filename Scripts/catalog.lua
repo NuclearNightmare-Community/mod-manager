@@ -18,31 +18,24 @@
 --   V8.3.6 story 4: model's 6th argument opts = { policy = "ask" | "allow" | "block" | function }. A package with no version
 --       for this build is offered its newest non-revoked version of another build with game.unverified "allow" whose
 --       dependsOn is satisfiable, unless policy is "block"; row.unverified marks it, row.why (when not offered) is
---       "block" | "dep" | "revoked" | "build". installSet entries carry unverified and gameVersion.
+--       "block" | "dep" | "revoked" | "build". row.sha256 is the shown version's.
+--   Catalogs by URL (story 5): opts.external = { [id] = { version, name } } (the official catalog's offered versions, for
+--       an added catalog's dependencies it doesn't list itself), opts.skip = { [id] = true } (ids an added catalog may
+--       not list: Nucleus and the Mod Manager). The install sets come from core.catalog.resolve (catalogs.lua).
 --   Catalog.filter(rows, f) -> shown, matched, all
 --       f = { cat = <id|nil>, show = "all" | "installed" | "not-installed" | "update", scope = <scope|nil>,
---             ["for"] = "game" | "ready" | "all", q = <text> }; shown sorted by name without case, at most MAX_SHOWN;
+--             ["for"] = "game" | "ready" | "all", q = <text>, src = <catalog id | nil> (row.catalog, default "official") }; shown sorted by name without case, at most MAX_SHOWN;
 --       matched is how many matched before the cut; all is every match, in the same order.
 --   Catalog.terms(q) -> { term, ... }   the text cut to 64 characters, split on spaces, at most 8 terms, ASCII lower
 --   Catalog.age(iso, nowUtc) -> { key, n } | nil   key "justNow" | "hoursAgo" | "daysAgo" (strings.lua), n the count
 --   Catalog.wrap(text, width, maxLines) -> { line, ... }   words wrapped by character count; a word longer than width is
 --       split; text past maxLines ends the last line with "..."
---   v2 story 5:
---   Catalog.installSet(rows, targetId) -> set | nil, reason, info
---       What INSTALL stages for a package of Catalog.model's rows: its offered version, after every dependency the
---       installed version doesn't satisfy (semver.satisfies), checked recursively (depth MAX_DEPTH, a visited set).
---       set = { { id, version, name, size, flag = "new" | "update", from = <installed version | nil> }, ... },
---       dependencies first, the target last. reason: "unsatisfiable" (no offered version meets a need, or the target
---       has none), "conflict" (the folder of the target or a dependency holds another id), "downgrade" (only a version
---       lower than the installed one is offered), "too-many" (more than MAX_SET). info = { name = <the package that
---       needs it>, dep = <the dependency's name>, need = <the need> } (dep and need for unsatisfiable and downgrade).
 --   Catalog.sizeText(bytes) -> { key = "sizeKB" | "sizeMB", n }   the download size: KB (rounded up) under 1 MB, else
 --       MB with one decimal (n a string, "1.5"; strings.lua)
 --   v2 story 6:
 --   rows gain revoked = { reason, action, fix = <offered version | nil> } when the installed version is revoked: a
 --       verified entry with the same id (normalized) and version whose sha256 is the index's for that version, or the
 --       index no longer lists that version (Catalog.revokedMatch). Both actions only flag; nothing is turned off.
---   Catalog.installSet also takes an update target, and a revoked one whose fix is older (the only downgrade).
 --   Catalog.action(row, pending) -> "install" | "update" | nil;  Catalog.canUninstall(row, pending) -> boolean
 --   Catalog.orphanRow(inventoryRow) -> { id, name, installedVersion } | nil   (v2 story 19) an installed mod folder the
 --       catalog does not list, shaped for canUninstall and the unstage call; nil for a pak-only or id-less row, core, the Mod Manager
@@ -50,8 +43,6 @@
 --   Catalog.revokedInstalled(rows, pending) -> { { id, name, version, reason, action, fix }, ... }   rows: the model's
 --       rows and its orphans
 --   Catalog.dependents(installedRows, staged, id) -> names, ids   who still needs id (installed rows, staged owners)
---   v2 story 13: Catalog.installSetMany(rows, ids) -> set | nil, reason, info   UPDATE ALL: the union of the ids' install
---       sets, each package once, with installSet's refusals
 --   v2 story 9: rows gain repo = Catalog.repoText(the package's repo): "<owner>/<name>" of [%w._-] (neither part starting with a dot),
 --   at most MAX_REPO characters, else nil. It is display text only (the details panel's SOURCE line), never a link or a path.
 local CORE = "Nucleus"
@@ -266,6 +257,8 @@ local function revokedSet(revoked)
     return set, byVer
 end
 
+Catalog.revokedSet = revokedSet
+
 -- v2 story 6: whether the installed version v of package id is revoked: a verified entry with the same id (normalized)
 -- and version, and either its sha256 equals the index's sha256 for that version (without case), or the index no longer
 -- lists that version. versions: the package's version entries ({ version, sha256 }). Returns the entry or nil.
@@ -309,6 +302,8 @@ function Catalog.model(index, revoked, installedRows, coreVersion, build, opts)
         local where = "package " .. i .. (id and (" " .. id) or "")
         if type(p) ~= "table" or not id then warn("catalog:pkg:" .. i, "catalog %s skipped: no valid id", where)
         elseif p.kind ~= "mod" then -- base and installer (and any later kind) are never listed
+        elseif type(opts) == "table" and opts.skip and opts.skip[id] then
+            warn("catalog:base:" .. id, "catalog %s skipped: only the official catalog may list that id", where)
         elseif byId[id] then warn("catalog:dup:" .. id, "catalog %s skipped: the id is listed twice", where)
         elseif type(p.name) ~= "string" or p.name == "" then warn("catalog:pkg:" .. id, "catalog %s skipped: no name", where)
         elseif type(p.versions) ~= "table" or p.versions == J.null then warn("catalog:pkg:" .. id, "catalog %s skipped: no versions", where)
@@ -377,9 +372,15 @@ function Catalog.model(index, revoked, installedRows, coreVersion, build, opts)
         local dep = byId[d.id]
         local inst = dep and installedOf(dep) or installedById[d.id]
         if inst and type(inst.version) == "string" and SV.satisfies(inst.version, d.need) then return true, false end
-        if not dep then return false, false end
+        if not dep then
+            local ext = type(opts) == "table" and opts.external and opts.external[d.id] or nil
+            return ext ~= nil and SV.satisfies(ext.version, d.need), false
+        end
         local o, cut = offered(dep, depth + 1, visiting)
-        return o ~= nil and SV.satisfies(o.version, d.need), cut
+        if o ~= nil and SV.satisfies(o.version, d.need) then return true, cut end
+        -- catalogs by URL (R9): then the official catalog's (core.catalog.resolve's own order)
+        local ext = type(opts) == "table" and opts.external and opts.external[d.id] or nil
+        return ext ~= nil and SV.satisfies(ext.version, d.need), cut
     end
     offered = function(row, depth, visiting)
         if memo[row.id] ~= nil then return memo[row.id] or nil, false end
@@ -435,6 +436,7 @@ function Catalog.model(index, revoked, installedRows, coreVersion, build, opts)
         row.shown = o or row.versions[1]
         local v = row.shown
         row.version = v.version
+        row.sha256 = v.sha256 and v.sha256:lower() or nil
         row.icon = v.icon -- v2 story 12: the shown version's icon (a package-level picture), or nil
         row.scope = v.scope or "unknown"
         row.gameVersion, row.gameBuild = v.gameVersion, v.build
@@ -458,7 +460,9 @@ function Catalog.model(index, revoked, installedRows, coreVersion, build, opts)
         for _, d in ipairs(v.deps) do
             local dep = byId[d.id]
             local met = depMet(d, 0, {})
-            row.deps[#row.deps + 1] = { id = d.id, need = clean(d.need, Catalog.MAX_FIELD), met = met, name = dep and dep.name or nil }
+            local ext = type(opts) == "table" and opts.external and opts.external[d.id] or nil
+            row.deps[#row.deps + 1] = { id = d.id, need = clean(d.need, Catalog.MAX_FIELD), met = met,
+                name = dep and dep.name or ext and ext.name or nil }
             if d.id == Catalog.CORE_ID and o then
                 row.coreNeed = clean(d.need, Catalog.MAX_FIELD)
                 if not (type(coreVersion) == "string" and SV.satisfies(coreVersion, d.need)) then row.needsCore = true end
@@ -488,115 +492,11 @@ function Catalog.model(index, revoked, installedRows, coreVersion, build, opts)
     return rows, warns, total, orphans
 end
 
--- ---------------------------------------------------------------- v2 story 5: the install set
-function Catalog.installSet(rows, targetId)
-    local byId = {}
-    for _, r in ipairs(rows or {}) do if type(r) == "table" and type(r.id) == "string" then byId[r.id] = r end end
-    local target = byId[targetId]
-    local function nameOf(id) local r = byId[id] return r and r.name ~= "" and r.name or token(id) end
-    if not target or not target.offered then return nil, "unsatisfiable", { name = nameOf(targetId) } end
-    if target.state == "conflict" then return nil, "conflict", { name = target.name } end
-    local function installed(r)
-        local v = r and r.installedVersion
-        return type(v) == "string" and v ~= "" and v or nil
-    end
-    local ti = installed(target)
-    -- v2 story 6: a downgrade only away from a revoked installed version (core checks that again against its own list)
-    if ti and (SV.compare(target.offered.version, ti) or 0) < 0 and not target.revoked then return nil, "downgrade", { name = target.name } end
-    local set, chosen, visiting = {}, {}, {}
-    local metByInstalled = {} -- { by, dep, need }: needs the installed version met; re-checked if that dep is chosen later
-    local fail
-    local function add(r)
-        local inst = installed(r)
-        local e = { id = r.id, version = r.offered.version, name = r.name, size = r.offered.size,
-            unverified = r.unverified == true, gameVersion = r.offered.gameVersion,
-            flag = r.installedVersion ~= nil and "update" or "new", from = r.installedVersion ~= nil and (inst or "-") or nil }
-        set[#set + 1] = e
-        chosen[r.id] = e
-    end
-    local function visit(r, depth)
-        if depth > Catalog.MAX_DEPTH then fail = { "unsatisfiable", { name = r.name } } return end
-        visiting[r.id] = true
-        for _, d in ipairs(r.offered.deps or {}) do
-            local dep = byId[d.id]
-            local inst = installed(dep)
-            if inst and SV.satisfies(inst, d.need) then -- the installed version will do (unless a later need updates it)
-                metByInstalled[#metByInstalled + 1] = { by = r.name, dep = d.id, need = d.need }
-            elseif chosen[d.id] then
-                if not SV.satisfies(chosen[d.id].version, d.need) then fail = { "unsatisfiable", { name = r.name, dep = nameOf(d.id), need = d.need } } end
-            elseif visiting[d.id] then -- a cycle: the version being chosen must meet this need too
-                if not (dep.offered and SV.satisfies(dep.offered.version, d.need)) then fail = { "unsatisfiable", { name = r.name, dep = nameOf(d.id), need = d.need } } end
-            elseif not dep then
-                -- not in the catalog: only an installed copy (outside it) can meet the need; model's met says whether it does
-                local met = false
-                for _, x in ipairs(r.deps or {}) do if x.id == d.id and x.met then met = true end end
-                if not met then fail = { "unsatisfiable", { name = r.name, dep = nameOf(d.id), need = d.need } } end
-            elseif dep.state == "conflict" then
-                fail = { "conflict", { name = dep.name, dep = dep.name, need = d.need } }
-            else
-                local o = dep.offered
-                local lower = inst and o and (SV.compare(o.version, inst) or 0) < 0
-                if lower then fail = { "downgrade", { name = r.name, dep = dep.name, need = d.need } }
-                elseif not (o and SV.satisfies(o.version, d.need)) then fail = { "unsatisfiable", { name = r.name, dep = dep.name, need = d.need } }
-                else
-                    visit(dep, depth + 1)
-                    if not fail then add(dep) end
-                end
-            end
-            if fail then break end
-        end
-        visiting[r.id] = nil
-    end
-    visit(target, 0)
-    if fail then return nil, fail[1], fail[2] end
-    add(target)
-    for _, m in ipairs(metByInstalled) do
-        local c = chosen[m.dep]
-        if c and not SV.satisfies(c.version, m.need) then return nil, "unsatisfiable", { name = m.by, dep = nameOf(m.dep), need = m.need } end
-    end
-    if #set > Catalog.MAX_SET then return nil, "too-many", { name = target.name } end
-    return set
-end
-
--- v2 story 13: UPDATE ALL's set: the union of each id's install set (Catalog.installSet), in the ids' order; each
--- id's own set keeps its order and each package appears once (where the first set that names it places it), with
--- installSet's refusals (the first id that
--- is refused refuses the whole set: nil, why, info) and the union's needs checked again (a version another id's set
--- chose must meet every need on it), at most MAX_SET entries ("too-many"). ids: 1 or more catalog ids.
-function Catalog.installSetMany(rows, ids)
-    if type(ids) ~= "table" or #ids == 0 then return nil, "unsatisfiable", { name = "-" } end
-    local byId = {}
-    for _, r in ipairs(rows or {}) do if type(r) == "table" and type(r.id) == "string" then byId[r.id] = r end end
-    local set, chosen = {}, {}
-    for _, id in ipairs(ids) do
-        local one, why, info = Catalog.installSet(rows, id)
-        if not one then return nil, why, info end
-        for _, e in ipairs(one) do
-            if not chosen[e.id] then
-                chosen[e.id] = e
-                set[#set + 1] = e
-            end
-        end
-    end
-    for _, e in ipairs(set) do
-        local r = byId[e.id]
-        for _, d in ipairs(r and r.offered and r.offered.deps or {}) do
-            local c = chosen[d.id]
-            if c and not SV.satisfies(c.version, d.need) then
-                local dep = byId[d.id]
-                return nil, "unsatisfiable", { name = e.name, dep = dep and dep.name ~= "" and dep.name or token(d.id), need = d.need }
-            end
-        end
-    end
-    if #set > Catalog.MAX_SET then return nil, "too-many", { name = set[#set].name } end
-    return set
-end
-
 -- ---------------------------------------------------------------- v2 story 6: updates, revocations, uninstall
 -- What a package's button does now: "install" (available), "update" (an update, or a revoked installed version with a
 -- fix), or nil (anything else, or pending: staged this session).
 function Catalog.action(r, pending)
-    if type(r) ~= "table" or not r.offered or (pending and pending[r.id]) then return nil end
+    if type(r) ~= "table" or not r.offered or r.blocked or (pending and pending[r.id]) then return nil end
     if r.state == "available" then return "install" end
     if r.state == "update" then return "update" end
     if r.revoked and r.revoked.fix and r.installedVersion and r.installedVersion ~= "" then return "update" end
@@ -705,10 +605,12 @@ function Catalog.filter(rows, f)
     f = f or {}
     local terms = Catalog.terms(f.q or "")
     local show = SHOW[f.show or "all"] or SHOW.all
+    local src = f.src
     local forWhat = f["for"] or "game"
     local hits = {}
     for _, r in ipairs(rows or {}) do
         local keep = show(r.state)
+        if keep and src then keep = (r.catalog or "official") == src end
         if keep and f.cat then
             local any = false
             for _, c in ipairs(r.categories) do if c == f.cat then any = true end end
@@ -730,7 +632,9 @@ function Catalog.filter(rows, f)
     table.sort(hits, function(a, b)
         local la, lb = lowerAscii(a.name), lowerAscii(b.name)
         if la ~= lb then return la < lb end
-        return a.id < b.id
+        if a.id ~= b.id then return a.id < b.id end
+        if (a.catalogOrder or 1) ~= (b.catalogOrder or 1) then return (a.catalogOrder or 1) < (b.catalogOrder or 1) end
+        return false
     end)
     local shown = {}
     for k = 1, math.min(#hits, Catalog.MAX_SHOWN) do shown[k] = hits[k] end

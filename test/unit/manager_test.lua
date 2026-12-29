@@ -1397,6 +1397,12 @@ do -- Long name and description: the row's name in one line with an ellipsis, th
     ok(l.src == nil and #l.desc == 2 and #l.st == 2, "the budget: SOURCE first, then the description down to 2")
     l = Manager.panelBudget({ desc = { "1", "2", "3", "4" }, needs = { { text = "a" } }, st = {}, cat = "c", who = "w", src = "s" }, 99)
     ok(l.src == "s" and #l.desc == 4, "room: nothing dropped")
+    do -- catalogs by URL: an official or no-catalog "Installed from" line gives way to WHO NEEDS IT; an added catalog's stays
+        local function one(plain) return Manager.panelBudget({ desc = { "1", "2" }, needs = {}, st = {}, who = "w", from = "f", fromPlain = plain, lock = "Always on" }, 5) end
+        local a, b = one(true), one(false)
+        ok(a.from == nil and a.who == "w", "panelBudget: the plain Installed from line goes before WHO NEEDS IT")
+        ok(b.from == "f" and b.who == nil, "panelBudget: an added catalog's Installed from stays")
+    end
     l = Manager.panelBudget({ desc = { "1", "2", "3" }, needs = {}, st = {}, cat = "c", who = "w", src = "s", lock = "Always on" }, 7)
     ok(l.src == nil and #l.desc == 3, "the always-on line counts: SOURCE goes for it")
     l = Manager.panelBudget({ desc = { "1", "2" }, needs = { { text = "a" }, { text = "b" }, { text = "c" } }, st = { "s1", "s2" }, cat = "c", who = "w" }, 5)
