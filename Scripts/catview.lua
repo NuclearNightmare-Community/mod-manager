@@ -153,6 +153,8 @@ function CatView:build(win, listSize, panelY)
         return spec, ui.button.create(spec)
     end
     p.refSpec, p.ref = act("cp.ref", "refresh", function(id) if self.cb.onRefresh then self.cb.onRefresh(id) end end)
+    -- REMOVE apart, at the right end of the row (DESIGN item 3)
+    text(self, "cp.gap", " ", { row = p.acts, fill = 1 }, { font = "meta" })
     p.rmSpec, p.rm = act("cp.rm", "catRemove", function(id) if self.cb.onRemove then self.cb.onRemove(id) end end)
     self.p = p
     self.listSize = listSize

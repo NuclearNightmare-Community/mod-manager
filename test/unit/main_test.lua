@@ -2066,7 +2066,7 @@ do -- Stage outcomes other than ok: the message, nothing pending, INSTALL again.
         endSession()
     end
     -- refused before a job: busy, applying
-    for _, c in ipairs({ { "busy", "Catalog busy" }, { "applying", "Install refused (applying)" }, { "no verified index", "Install refused (no verified index)" } }) do
+    for _, c in ipairs({ { "busy", "Catalog busy" }, { "applying", "Install refused (an earlier change isn't finished yet)" }, { "no verified index", "Install refused (its catalog can't be used right now)" } }) do
         local core, U = installSession{ stage = function() return nil, c[1] end, stagePoll = stageOk({}) }
         U = openBrowse(core)
         clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
@@ -2578,7 +2578,7 @@ do -- UNINSTALL: BACK stages nothing; refusals; from the revoked window; the pol
         ok(U2.byId["dp.un"].visible and U2.byId["dp.un"].enabled, c[1] .. ": UNINSTALL offered again")
         endSession()
     end
-    for _, c in ipairs({ { "busy", "Catalog busy" }, { "applying", "Uninstall refused (applying)" }, { "interrupted", "Uninstall refused (interrupted)" } }) do
+    for _, c in ipairs({ { "busy", "Catalog busy" }, { "applying", "Uninstall refused (an earlier change isn't finished yet)" }, { "interrupted", "Uninstall refused (an earlier change isn't finished yet)" } }) do
         local core2, U2 = revSession{ unstage = function() return nil, c[1] end, unstagePoll = unstageOk(), stagePoll = stageOk({}) }
         U2 = openBrowse(core2)
         focusRow(U2, rowNamed(U2, "Whistle Emote Mute"))

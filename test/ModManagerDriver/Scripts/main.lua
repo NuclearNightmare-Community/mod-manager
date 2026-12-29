@@ -5108,7 +5108,8 @@ local function buildCatalogs()
     local SESSION = scriptDir .. "\\catalogs-session.txt"
     local FIX = (scriptDir:match("^(.*)[/\\][Ss]cripts$") or ".") .. "\\fixture\\site\\"
     local ALPHA, GAUGE = "Fixture Alpha", "Shared Gauge"
-    local A_NAME, B_NAME = "Fixture Mods", "Nuclear Nightmare Community"
+    local A_NAME, B_NAME = "Fixture Mods", "Official catalog" -- B declares the official catalog's name and icon (R3)
+    local B_MARK = "OFFICIAL CA\u{2026}" -- its row mark: the name cut at 12, never the official plate's "OFFICIAL"
     local A_URL, B_URL = "https://catalogs.example/fixture/", "https://other.example/catalog/"
     local DONE = "[" .. MOD .. "] "
     local n = 1
@@ -5244,7 +5245,7 @@ local function buildCatalogs()
         for _, r in ipairs(readRows()) do
             if r.name == name then
                 local mk, df = cell(r.n, "mk"), cell(r.n, "df")
-                t[#t + 1] = { n = r.n, mark = shownW(mk) and up(words(mk)) or "-", diff = shownW(df) and up(words(df)) or "-", state = r.state }
+                t[#t + 1] = { n = r.n, icon = shownW(cell(r.n, "ci")), mark = shownW(mk) and up(words(mk)) or "-", diff = shownW(df) and up(words(df)) or "-", state = r.state }
             end
         end
         return t
@@ -5293,7 +5294,6 @@ local function buildCatalogs()
             check(up(words(el("cr.a1.nm"))) == up(A_NAME) and up(words(el("cr.a2.nm"))) == up(B_NAME), "CATLIST the added catalogs: %s, %s", tostring(words(el("cr.a1.nm"))), tostring(words(el("cr.a2.nm"))))
             check(not seen("cr.empty"), "CATLISTNOEMPTY the empty text is gone")
             check(has("cr.a1.st", "OK") and has("cr.a2.st", "OK"), "CATSTATES both OK (%s, %s)", tostring(words(el("cr.a1.st"))), tostring(words(el("cr.a2.st"))))
-            check(not seen("cr.a1.of") and el("cr.a2.of") == nil, "CATLOOKALIKE the look-alike %s has no official badge", B_NAME)
         end)
         picture("cat-list")
         selectRow("cr.a1")
@@ -5313,11 +5313,12 @@ local function buildCatalogs()
             check(#a == 1 and a[1].mark == up(A_NAME) and a[1].diff == "-", "CATALPHA %s once, from %s (%s)", ALPHA, A_NAME, marks(a))
             local hc = browseRows("HUD Clock")
             check(#hc == 1 and hc[1].mark == "OFFICIAL", "CATOFFICIALMARK HUD Clock has the official badge (%s)", marks(hc))
-            for _, x in ipairs(g) do
-                if x.mark ~= up(A_NAME) then
-                    check(x.mark:find("OFFICIAL", 1, true) == nil and x.mark:find("NUCLEAR", 1, true) == 1, "CATLOOKMARK the look-alike's mark is its cut name (%s)", x.mark)
-                end
-            end
+            local b
+            for _, x in ipairs(g) do if x.mark ~= up(A_NAME) then b = x end end
+            -- the third-party mark: the cut name beside its own icon (the official plate is "OFFICIAL" with no icon)
+            check(b ~= nil and b.mark == B_MARK, "CATLOOKMARK the look-alike's mark is its cut name (%s)", tostring(b and b.mark))
+            check(b ~= nil and b.mark ~= "OFFICIAL" and b.icon == true, "CATLOOKALIKE the look-alike %s draws the third-party mark with its icon (%s), not the official plate",
+                B_NAME, tostring(b and b.icon))
         end)
         local function gaugeFromA()
             for _, x in ipairs(browseRows(GAUGE)) do if x.mark == up(A_NAME) then return x.n end end
@@ -5325,7 +5326,7 @@ local function buildCatalogs()
         hoverRow(GAUGE .. " from " .. A_NAME, gaugeFromA)
         step("catalogs: different file", function()
             local ban = words(dpEl("dp.ban")) or ""
-            check(up(ban):find(up(A_NAME), 1, true) ~= nil and up(ban):find("NUCLEAR NIG", 1, true) ~= nil, "CATBANNER the banner names both (%s)", ban)
+            check(up(ban):find(up(A_NAME), 1, true) ~= nil and up(ban):find(up(B_NAME), 1, true) ~= nil, "CATBANNER the banner names both (%s)", ban)
             local b = labelOf(dpAct("dp.inst"))
             check(up(b) == "INSTALL FROM " .. up(A_NAME), "CATFROMBUTTON the button reads %s", tostring(b))
         end)
@@ -5337,7 +5338,7 @@ local function buildCatalogs()
             local names = {}
             for _, o in ipairs(DD.options()) do names[#names + 1] = o.text end
             local function ends(n, want) return type(names[n]) == "string" and up(names[n]):sub(-#want) == up(want) end
-            check(#names == 4 and ends(1, "All") and ends(2, "Official") and ends(3, A_NAME) and up(names[4]):find("NUCLEAR NIG", 1, true) ~= nil,
+            check(#names == 4 and ends(1, "All") and ends(2, "Official") and ends(3, A_NAME) and up(names[4]):find("OFFICIAL CA", 1, true) ~= nil,
                 "CATFILTER All, Official and each added catalog (%s)", table.concat(names, ", "))
         end)
         picture("cat-filter")

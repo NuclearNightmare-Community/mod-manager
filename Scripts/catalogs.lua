@@ -245,7 +245,7 @@ function Cats.mark(inv, a, officialIds)
     if src == Cats.OFFICIAL then
         -- installed by hand (no record) and unknown to the official catalog: no catalog's
         local own = (e and e.recorded) or inv.state == "locked" or (id ~= nil and BASE_IDS[id])
-            or (id ~= nil and (officialIds == nil or officialIds[id]))
+            or (id ~= nil and officialIds ~= nil and officialIds[id])
         if own then return { kind = "official" }, Cats.OFFICIAL end
         return { kind = "none" }, nil
     end
