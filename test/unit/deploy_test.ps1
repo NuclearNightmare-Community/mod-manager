@@ -197,7 +197,7 @@ try {
     $pkg = Join-Path $repo 'build\package'
     $files = @(Get-ChildItem $pkg -Recurse -File | ForEach-Object { $_.FullName.Substring($pkg.Length + 1).Replace('\', '/') } | Sort-Object)
     $wantFiles = @('Mods/ModManager/mod.json') + @($ModScripts | ForEach-Object { "Mods/ModManager/Scripts/$_" }) + @($ModImages | ForEach-Object { "Mods/ModManager/img/$_" }) + @("Mods/ModManager/$ModIconsDir/$ModIconsFile") | Sort-Object
-    Eq ($files -join ',') ($wantFiles -join ',') 'build: Mods/ModManager/{mod.json, Scripts/*.lua, img/*.png} only'
+    Eq ($files -join ',') ($wantFiles -join ',') 'build: Mods/ModManager/{mod.json, Scripts/*.lua, img/*.png, catalog-icons/readme.txt} only'
 
     # ------------------------------------------------------------ deploy.ps1 end to end, fake instance
     $inst = Join-Path $tmp 'game-instances\fake'

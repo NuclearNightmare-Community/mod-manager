@@ -6,3 +6,6 @@
   Story: catalogs-by-url-v1 5.
   For players: You can now add other people's mod catalogs by address and install their mods. Adding a catalog means
   trusting its owner: mods are programs that run on your computer.
+
+### Fixed
+- Catalogs review: an added catalog named "Official" or "No catalog" is shown in quotes; a refused catalog refresh is said in words; icons held back by checking a new catalog are fetched; unit tests for the source-catalog rules.

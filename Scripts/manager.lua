@@ -1295,7 +1295,7 @@ function Manager:sourceLines(l, it)
     if self.d.catalogsTab ~= true then return end
     local m = it.mark
     if m then
-        local name = m.kind == "official" and self:str("markOfficial") or (m.kind == "none" and self:str("markNone")) or Catalog.clean(m.name, Catalog.MAX_NAME)
+        local name = m.kind == "official" and self:str("markOfficial") or (m.kind == "none" and self:str("markNone")) or Cats.plainName(m.name)
         l.from, l.fromCaption = name, self:str(it.inv and "catFrom" or "catCatalog")
         l.fromPlain = m.kind == "official" or m.kind == "none"
     end
