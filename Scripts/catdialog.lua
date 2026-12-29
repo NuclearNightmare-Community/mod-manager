@@ -85,7 +85,7 @@ function CatDialog:openAdd(lang)
         a.fieldSpec = { id = "ca.url", text = "", hint = self:str("catAddHint"), width = CatDialog.FIELD_W, maxChars = Cats.MAX_URL,
             place = at(), onChange = function(_, t) a.url = t end, onCommit = function(_, t) a.url = t end }
         a.field = ui.textbox.create(a.fieldSpec)
-        a.error = ui.text.create{ id = "ca.err", text = " ", place = at(), style = { font = "body", background = "none" }, wrap = CatDialog.WRAP }
+        a.error = ui.text.create{ id = "ca.err", text = " ", place = at(), style = { font = "body", background = "none" }, wrap = CatDialog.FIELD_W }
         a.acts = ui.row.create{ id = "ca.acts", place = at() }
         a.cancel = ui.button.create{ id = "ca.cancel", label = self:str("catCancel"), place = { row = a.acts },
             onClick = function() self:later("CANCEL", function() leave(self, "add") end) end }

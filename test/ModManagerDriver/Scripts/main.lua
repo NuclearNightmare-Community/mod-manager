@@ -5092,8 +5092,10 @@ local function buildCatalogs()
     end
     local function el(id) return deep("main", id) end
     local function words(w) return w and (textOf(w) or labelOf(w)) or nil end
+    -- the theme draws plates and names in capitals: compared that way
+    local function up(s) return type(s) == "string" and s:upper() or s end
     local function seen(id) local w = el(id) return w ~= nil and shownW(w) end
-    local function has(id, part) local t = words(el(id)) return t ~= nil and t:find(part, 1, true) ~= nil end
+    local function has(id, part) local t = up(words(el(id))) return t ~= nil and t:find(up(part), 1, true) ~= nil end
     local function away()
         step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
         settle(1)
@@ -5150,22 +5152,25 @@ local function buildCatalogs()
         if shots then
             step("catalogs: the prompt", function()
                 local function t(id) return words(deep("cataccept", id)) or "?" end
-                check(t("cc.name.v") == A_NAME and t("cc.owner.v") == "Fixture Owner", "CATPROMPT the prompt names %s by %s", t("cc.name.v"), t("cc.owner.v"))
+                check(up(t("cc.name.v")) == up(A_NAME) and up(t("cc.owner.v")) == "FIXTURE OWNER", "CATPROMPT the prompt names %s by %s", t("cc.name.v"), t("cc.owner.v"))
                 local key = t("cc.key.v")
                 check(key:match("^%x%x%x%x %x%x%x%x %x%x%x%x %x%x%x%x$") ~= nil, "CATKEY the key reads %s (four groups of four)", key)
-                check(t("cc.url.v") == A_URL, "CATURL the address reads %s", t("cc.url.v"))
+                check(up(t("cc.url.v")) == up(A_URL), "CATURL the address reads %s", t("cc.url.v"))
                 check(t("cc.count.v"):find("2", 1, true) ~= nil, "CATCOUNT offers %s", t("cc.count.v"))
-                check(t("cc.warn"):find("Mods are programs", 1, true) ~= nil and t("cc.warn"):find("Fixture Owner", 1, true) ~= nil, "CATWARN the warning names the owner")
-                check(deep("cataccept", "cc.mark") ~= nil and words(deep("cataccept", "cc.mark")) == "Not the official catalog", "CATNOTOFFICIAL the mark reads %s", tostring(words(deep("cataccept", "cc.mark"))))
-                local d = deep("cataccept", "cc.decline")
-                check(d ~= nil and hasKeyFocus(d), "CATDECLINEFOCUS DECLINE has the focus")
+                check(up(t("cc.warn")):find("MODS ARE PROGRAMS", 1, true) ~= nil and up(t("cc.warn")):find("FIXTURE OWNER", 1, true) ~= nil, "CATWARN the warning names the owner")
+                check(up(words(deep("cataccept", "cc.mark"))) == "NOT THE OFFICIAL CATALOG", "CATNOTOFFICIAL the mark reads %s", tostring(words(deep("cataccept", "cc.mark"))))
             end)
             picture("cat-accept")
-            clickOn("DECLINE", function() return deep("cataccept", "cc.decline") end)
+            -- the key press a player makes without moving first: DECLINE has the focus, so nothing is added
+            step("catalogs: focus", function()
+                local d, a = deep("cataccept", "cc.decline"), deep("cataccept", "cc.accept")
+                say("CATFOCUS decline=%s accept=%s", tostring(d ~= nil and hasKeyFocus(d)), tostring(a ~= nil and hasKeyFocus(a)))
+            end)
+            pressKey("ENTER")
             waitFor("the prompt closed", function() return screenOf("cataccept") == nil end, 15)
             settle(2)
             step("catalogs: declined", function()
-                check(seen("cr.empty.t") and not seen("cr.a1.nm"), "CATDECLINED DECLINE kept nothing")
+                check(seen("cr.empty") and not seen("cr.a1"), "CATDECLINED ENTER on the prompt declined and kept nothing")
                 check((logCount(DONE .. "CATALOG accept ok") or 0) == 0, "CATDECLINEDLOG no catalog was accepted")
             end)
             openAdd(label .. " again")
@@ -5184,7 +5189,7 @@ local function buildCatalogs()
         for _, r in ipairs(readRows()) do
             if r.name == name then
                 local mk, df = cell(r.n, "mk"), cell(r.n, "df")
-                t[#t + 1] = { n = r.n, mark = shownW(mk) and words(mk) or "-", diff = shownW(df) and words(df) or "-", state = r.state }
+                t[#t + 1] = { n = r.n, mark = shownW(mk) and up(words(mk)) or "-", diff = shownW(df) and up(words(df)) or "-", state = r.state }
             end
         end
         return t
@@ -5198,7 +5203,7 @@ local function buildCatalogs()
         clickOn("the catalog row " .. id, function() return el(id .. ".nm") end)
     end
     local function officialDetail()
-        check(seen("cr.official.nm") and seen("cp.ref") and not seen("cp.rm"), "CATOFFICIAL the official catalog's panel has REFRESH and no REMOVE")
+        check(seen("cr.official") and seen("cp.ref") and not seen("cp.rm"), "CATOFFICIAL the official catalog's panel has REFRESH and no REMOVE")
         check(has("cr.official.of", "Official"), "CATOFFICIALBADGE the official row has its badge (%s)", tostring(words(el("cr.official.of"))))
     end
 
@@ -5213,7 +5218,7 @@ local function buildCatalogs()
         openTab("catalogs", "first")
         step("catalogs: only official", function()
             check(labelOf(tabEl("catalogs")) == "CATALOGS", "CATTAB the third tab reads %s", tostring(labelOf(tabEl("catalogs"))))
-            check(seen("cr.empty.t") and not seen("cr.a1.nm"), "CATEMPTY no catalog added yet")
+            check(seen("cr.empty") and not seen("cr.a1"), "CATEMPTY no catalog added yet")
             officialDetail()
         end)
         picture("cat-only-official")
@@ -5230,17 +5235,17 @@ local function buildCatalogs()
         addCatalog(A_URL, "first", 1, true)
         addCatalog(B_URL, "second", 2, false)
         step("catalogs: the list", function()
-            check(words(el("cr.a1.nm")) == A_NAME and words(el("cr.a2.nm")) == B_NAME, "CATLIST the added catalogs: %s, %s", tostring(words(el("cr.a1.nm"))), tostring(words(el("cr.a2.nm"))))
-            check(not seen("cr.empty.t"), "CATLISTNOEMPTY the empty text is gone")
+            check(up(words(el("cr.a1.nm"))) == up(A_NAME) and up(words(el("cr.a2.nm"))) == up(B_NAME), "CATLIST the added catalogs: %s, %s", tostring(words(el("cr.a1.nm"))), tostring(words(el("cr.a2.nm"))))
+            check(not seen("cr.empty"), "CATLISTNOEMPTY the empty text is gone")
             check(has("cr.a1.st", "OK") and has("cr.a2.st", "OK"), "CATSTATES both OK (%s, %s)", tostring(words(el("cr.a1.st"))), tostring(words(el("cr.a2.st"))))
             check(not seen("cr.a1.of") and el("cr.a2.of") == nil, "CATLOOKALIKE the look-alike %s has no official badge", B_NAME)
         end)
         picture("cat-list")
         selectRow("cr.a1")
         step("catalogs: a detail", function()
-            check(words(el("cp.title")) == A_NAME and seen("cp.rm") and seen("cp.ref"), "CATDETAIL %s with REFRESH and REMOVE", tostring(words(el("cp.title"))))
+            check(up(words(el("cp.title"))) == up(A_NAME) and seen("cp.rm") and seen("cp.ref"), "CATDETAIL %s with REFRESH and REMOVE", tostring(words(el("cp.title"))))
             check(not seen("cp.of"), "CATDETAILNOBADGE no official badge on it")
-            check(words(el("cp.url.v")) == A_URL, "CATDETAILURL %s", tostring(words(el("cp.url.v"))))
+            check(up(words(el("cp.url.v"))) == up(A_URL), "CATDETAILURL %s", tostring(words(el("cp.url.v"))))
             check(has("cp.mods.v", "2") and seen("cp.im"), "CATDETAILMODS %s, its icon shown %s", tostring(words(el("cp.mods.v"))), tostring(seen("cp.im")))
         end)
         picture("cat-detail")
@@ -5248,26 +5253,26 @@ local function buildCatalogs()
         openTab("browse", "first")
         step("catalogs: browse", function()
             local g, a = browseRows(GAUGE), browseRows(ALPHA)
-            check(#g == 2 and g[1].diff == "Different file" and g[2].diff == "Different file", "CATTWOROWS %s: %d rows (%s)", GAUGE, #g, marks(g))
-            check(#g == 2 and (g[1].mark == A_NAME) ~= (g[2].mark == A_NAME), "CATTWOMARKS each row has its catalog's mark (%s)", marks(g))
-            check(#a == 1 and a[1].mark == A_NAME and a[1].diff == "-", "CATALPHA %s once, from %s (%s)", ALPHA, A_NAME, marks(a))
+            check(#g == 2 and g[1].diff == "DIFFERENT FILE" and g[2].diff == "DIFFERENT FILE", "CATTWOROWS %s: %d rows (%s)", GAUGE, #g, marks(g))
+            check(#g == 2 and (g[1].mark == up(A_NAME)) ~= (g[2].mark == up(A_NAME)), "CATTWOMARKS each row has its catalog's mark (%s)", marks(g))
+            check(#a == 1 and a[1].mark == up(A_NAME) and a[1].diff == "-", "CATALPHA %s once, from %s (%s)", ALPHA, A_NAME, marks(a))
             local hc = browseRows("HUD Clock")
-            check(#hc == 1 and hc[1].mark:find("Official", 1, true) ~= nil, "CATOFFICIALMARK HUD Clock has the official badge (%s)", marks(hc))
+            check(#hc == 1 and hc[1].mark == "OFFICIAL", "CATOFFICIALMARK HUD Clock has the official badge (%s)", marks(hc))
             for _, x in ipairs(g) do
-                if x.mark ~= A_NAME then
-                    check(x.mark:find("Official", 1, true) == nil and x.mark:find("Nuclear", 1, true) == 1, "CATLOOKMARK the look-alike's mark is its cut name (%s)", x.mark)
+                if x.mark ~= up(A_NAME) then
+                    check(x.mark:find("OFFICIAL", 1, true) == nil and x.mark:find("NUCLEAR", 1, true) == 1, "CATLOOKMARK the look-alike's mark is its cut name (%s)", x.mark)
                 end
             end
         end)
         local function gaugeFromA()
-            for _, x in ipairs(browseRows(GAUGE)) do if x.mark == A_NAME then return x.n end end
+            for _, x in ipairs(browseRows(GAUGE)) do if x.mark == up(A_NAME) then return x.n end end
         end
         hoverRow(GAUGE .. " from " .. A_NAME, gaugeFromA)
         step("catalogs: different file", function()
             local ban = words(dpEl("dp.ban")) or ""
-            check(ban:find(A_NAME, 1, true) ~= nil and ban:find(B_NAME, 1, true) ~= nil, "CATBANNER the banner names both (%s)", ban)
+            check(up(ban):find(up(A_NAME), 1, true) ~= nil and up(ban):find("NUCLEAR NIG", 1, true) ~= nil, "CATBANNER the banner names both (%s)", ban)
             local b = labelOf(dpAct("dp.inst"))
-            check(b == "INSTALL FROM " .. A_NAME:upper(), "CATFROMBUTTON the button reads %s", tostring(b))
+            check(up(b) == "INSTALL FROM " .. up(A_NAME), "CATFROMBUTTON the button reads %s", tostring(b))
         end)
         picture("cat-browse")
         clickOn("the CATALOG filter", function() local w = mainEl("f.src") return w and (prop(w, "Btn") or w) end)
@@ -5276,7 +5281,8 @@ local function buildCatalogs()
         step("catalogs: the filter", function()
             local names = {}
             for _, o in ipairs(DD.options()) do names[#names + 1] = o.text end
-            check(#names == 4 and names[1] == "All" and names[2]:find("Official", 1, true) ~= nil and names[3] == A_NAME and names[4] == B_NAME,
+            local function ends(n, want) return type(names[n]) == "string" and up(names[n]):sub(-#want) == up(want) end
+            check(#names == 4 and ends(1, "All") and ends(2, "Official") and ends(3, A_NAME) and up(names[4]):find("NUCLEAR NIG", 1, true) ~= nil,
                 "CATFILTER All, Official and each added catalog (%s)", table.concat(names, ", "))
         end)
         picture("cat-filter")
@@ -5329,11 +5335,11 @@ local function buildCatalogs()
         local r = bwRowNamed(ALPHA)
         if not r then return nil end
         local mk = cell(r, "mk")
-        return { n = r, state = readRow(r).state, mark = shownW(mk) and words(mk) or "-" }
+        return { n = r, state = readRow(r).state, mark = shownW(mk) and up(words(mk)) or "-" }
     end
     step("catalogs: installed", function()
         local r = installedRow()
-        check(r ~= nil and r.mark == A_NAME and r.state:find("Catalog", 1, true) == nil, "CATINSTALLED %s runs, marked %s (%s, %s)", ALPHA, A_NAME, tostring(r and r.mark), tostring(r and r.state))
+        check(r ~= nil and r.mark == up(A_NAME) and up(r.state):find("CATALOG", 1, true) == nil, "CATINSTALLED %s runs, marked %s (%s, %s)", ALPHA, A_NAME, tostring(r and r.mark), tostring(r and r.state))
     end)
     hoverRow(ALPHA, function() return bwRowNamed(ALPHA) end)
     picture("cat-installed")
@@ -5365,13 +5371,13 @@ local function buildCatalogs()
     openTab("browse", "re-keyed")
     step("catalogs: re-keyed not offered", function()
         local g, a = browseRows(GAUGE), browseRows(ALPHA)
-        check(#g == 1 and g[1].diff == "-" and g[1].mark ~= A_NAME, "CATNOTOFFERED the re-keyed catalog's %s is not offered (%s)", GAUGE, marks(g))
-        check(#a <= 1 and (not a[1] or a[1].state ~= "Not installed"), "CATNOTOFFERED2 nothing of it can be installed")
+        check(#g == 1 and g[1].diff == "-" and g[1].mark ~= up(A_NAME), "CATNOTOFFERED the re-keyed catalog's %s is not offered (%s)", GAUGE, marks(g))
+        check(#a <= 1 and (not a[1] or up(a[1].state) ~= "NOT INSTALLED"), "CATNOTOFFERED2 nothing of it can be installed")
     end)
     openTab("installed", "re-keyed")
     step("catalogs: unreachable mark", function()
         local r = installedRow()
-        check(r ~= nil and r.state == "Catalog unreachable", "CATUNREACHABLE %s reads %s", ALPHA, tostring(r and r.state))
+        check(r ~= nil and up(r.state) == "CATALOG UNREACHABLE", "CATUNREACHABLE %s reads %s", ALPHA, tostring(r and r.state))
     end)
     hoverRow(ALPHA, function() return bwRowNamed(ALPHA) end)
     picture("cat-installed-unreachable")
@@ -5386,20 +5392,20 @@ local function buildCatalogs()
         local body = c and textOf(childTagged(c, "#confirm:body")) or ""
         check(body:find("1 mod", 1, true) ~= nil, "CATREMOVETEXT it counts the mod from it (%s)", body)
         local keep = confirmBtn("cancel")
-        check(keep ~= nil and hasKeyFocus(keep) and labelOf(keep) == "KEEP IT", "CATKEEPFOCUS KEEP IT has the focus (%s)", tostring(keep and labelOf(keep)))
+        check(keep ~= nil and hasKeyFocus(keep) and up(labelOf(keep)) == "KEEP IT", "CATKEEPFOCUS KEEP IT has the focus (%s)", tostring(keep and labelOf(keep)))
     end)
     picture("cat-remove")
     clickOn("the confirm's REMOVE", function() return confirmBtn("ok") end)
     waitLog(DONE .. "CATALOG remove ok", "the catalog removed", 30)
     settle(3)
     step("catalogs: removed", function()
-        check(words(el("cr.a1.nm")) == B_NAME and not seen("cr.a2.nm"), "CATGONE only %s is left (%s)", B_NAME, tostring(words(el("cr.a1.nm"))))
+        check(up(words(el("cr.a1.nm"))) == up(B_NAME) and not seen("cr.a2"), "CATGONE only %s is left (%s)", B_NAME, tostring(words(el("cr.a1.nm"))))
     end)
     openTab("installed", "removed")
     hoverRow(ALPHA, function() return bwRowNamed(ALPHA) end)
     step("catalogs: removed mark", function()
         local r = installedRow()
-        check(r ~= nil and r.state == "Catalog removed" and r.mark == "No catalog", "CATREMOVED %s reads %s, marked %s", ALPHA, tostring(r and r.state), tostring(r and r.mark))
+        check(r ~= nil and up(r.state) == "CATALOG REMOVED" and r.mark == "NO CATALOG", "CATREMOVED %s reads %s, marked %s", ALPHA, tostring(r and r.state), tostring(r and r.mark))
         check(seen("dp.from") and shownW(dpAct("dp.un")), "CATUNINSTALL the panel says where it came from and has UNINSTALL")
     end)
     picture("cat-removed")

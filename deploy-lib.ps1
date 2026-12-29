@@ -13,7 +13,7 @@
 # build.ps1 both use this list).
 $ModScripts = 'main.lua', 'json.lua', 'inventory.lua', 'strings.lua', 'screen.lua', 'status.lua', 'modstxt.lua', 'files.lua', 'state.lua', 'catalog.lua', 'browse.lua', 'rows.lua', 'report.lua', 'manager.lua', 'catalogs.lua', 'added.lua', 'catview.lua', 'catdialog.lua', 'need.lua'
 # v2 story 13: the img/ files a deploy installs and a release ships under ue4ss/Mods/<name>/img/ (our own art: img/draw.ps1).
-$ModImages = 'paused.png', 'custom.png'
+$ModImages = 'paused.png', 'custom.png', 'tick.png'
 # Catalogs by URL: Lua can't create a folder, so the one added catalogs' icons are copied into ships with this file.
 $ModIconsDir, $ModIconsFile = 'catalog-icons', 'readme.txt'
 

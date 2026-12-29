@@ -4108,7 +4108,7 @@ do
     ok(shown(U, "cp.ref") and not shown(U, "cp.rm"), "catalogs: the official catalog has no remove control")
     ok(shown(U, "cr.empty"), "catalogs: the empty state")
     eq(t(U, "cp.line"), "Built in. It can't be removed or changed.", "catalogs: built in")
-    eq(t(U, "cp.of"), "\u{2713} Official" == t(U, "cp.of") and t(U, "cp.of") or "Official", "catalogs: the official mark")
+    eq(t(U, "cp.of"), "Official", "catalogs: the official mark")
     ok(shown(U, "cp.of"), "catalogs: the official badge on the panel")
 
     -- ADD: the address, the refusals
@@ -4218,7 +4218,7 @@ do
     for _, r in ipairs(rows) do
         if r.name == "HUD Clock" then
             hud = hud + 1
-            if r.mark == "Official ca\u{2026}" then third = third + 1 elseif r.mark == "\u{2713} Official" then off = off + 1 end
+            if r.mark == "Official ca\u{2026}" then third = third + 1 elseif r.mark == "Official" then off = off + 1 end
             ok(r.diff == true, "different file: each row says so")
         end
     end
@@ -4236,7 +4236,7 @@ do
     U.pick("f.src", 1) settle()
     -- the panel: the banner and INSTALL FROM
     for _, r in ipairs(rows) do
-        if r.name == "HUD Clock" and r.mark ~= "\u{2713} Official" then U.selectRow("m" .. r.n) settle() end
+        if r.name == "HUD Clock" and r.mark ~= "Official" then U.selectRow("m" .. r.n) settle() end
     end
     ok(t(U, "dp.ban") and t(U, "dp.ban"):find("99999999", 1, true) and t(U, "dp.ban"):find("aaaaaaaa", 1, true), "different file: the banner names both hashes", t(U, "dp.ban"))
     eq(U.byId["dp.inst"].label, "INSTALL FROM OFFICIAL CA\u{2026}", "different file: INSTALL FROM <catalog>")
@@ -4274,7 +4274,7 @@ do
             ok(t(U, "msg"):find("different key", 1, true), "re-keyed: the help line says why", t(U, "msg"))
             go(U, "browse")
             for k = 1, 64 do
-                if U.byId["m" .. k] and U.byId["m" .. k].visible then ok(t(U, "m" .. k .. ".mk") == "\u{2713} Official", "re-keyed: its mods are never listed") end
+                if U.byId["m" .. k] and U.byId["m" .. k].visible then ok(t(U, "m" .. k .. ".mk") == "Official", "re-keyed: its mods are never listed") end
             end
         end
     end

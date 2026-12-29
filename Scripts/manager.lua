@@ -669,7 +669,7 @@ end
 function Manager:markOf(it)
     local m = self.d.catalogsTab == true and it.mark or nil
     if not m then return nil end
-    if m.kind == "official" then return "\u{2713} " .. self:str("markOfficial"), "info", nil end
+    if m.kind == "official" then return self:str("markOfficial"), "info", nil end
     if m.kind == "none" then return self:str("markNone"), "off", nil end
     return Cats.markName(m.name), "neutral", m.icon
 end

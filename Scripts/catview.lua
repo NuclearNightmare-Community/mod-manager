@@ -25,6 +25,7 @@ CatView.PANEL_WRAP = 536
 CatView.VALUE_WRAP = 380
 CatView.CAPTION_W = 144
 CatView.OFFICIAL = "official"
+CatView.OFFICIAL_ICON = "img/tick.png" -- ours (img/draw.ps1): the game's font has no tick glyph
 CatView.TILE = 32
 CatView.ICON_PX = 24
 CatView.HEAD_ICON = 56
@@ -129,8 +130,8 @@ function CatView:build(win, listSize, panelY)
     p.imSpec = { id = "cp.im", place = { row = p.hd }, size = CatView.HEAD_ICON }
     p.im = ui.image.create(p.imSpec)
     ui.image.setVisible(p.im, false)
-    p.title = text(self, "cp.title", " ", { row = p.hd }, { font = "heading", minWidth = CatView.PANEL_WRAP - 140 })
-    p.of = makeBadge(self, "cp.of", self:str("markOfficial"), "info", at())
+    p.title = text(self, "cp.title", " ", { row = p.hd }, { font = "heading", minWidth = CatView.PANEL_WRAP - 200 })
+    p.of = makeBadge(self, "cp.of", self:str("markOfficial"), "info", { row = p.hd })
     p.owner = text(self, "cp.owner", " ", at(), { font = "meta" })
     p.ban = text(self, "cp.ban", " ", at(), { font = "body", background = CatView.WARN_BG }, CatView.PANEL_WRAP)
     local function pair(id, capKey)
@@ -214,7 +215,7 @@ local function iconSource(rel) return { file = rel, minPx = 16, maxPx = 128, max
 
 -- A catalog's tile (its letter) or its icon.
 local function fillIcon(self, tile, im, c, key)
-    local rel = c.icon
+    local rel = c.icon or (c.id == CatView.OFFICIAL and CatView.OFFICIAL_ICON) or nil
     if rel and self.shownVis[key .. ".src"] ~= rel then
         local ok = pcall(self.ui.image.set, im, { image = iconSource(rel) })
         self.shownVis[key .. ".src"] = ok and rel or false
@@ -222,7 +223,7 @@ local function fillIcon(self, tile, im, c, key)
     local showIm = rel ~= nil and self.shownVis[key .. ".src"] == rel
     vis(self, "image", im, key .. ".im", showIm)
     vis(self, "text", tile.h, key .. ".ic", not showIm)
-    local letter = c.id == CatView.OFFICIAL and "\226\156\147" or (Catalog.clean(c.name or "", 1):upper())
+    local letter = Catalog.clean(c.name or "", 1):upper()
     setText(self, tile, letter ~= "" and letter or "?")
 end
 
