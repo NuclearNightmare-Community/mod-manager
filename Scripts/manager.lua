@@ -501,7 +501,7 @@ end
 -- The details panel's elements (once), UI design system story 4 (MM 3, the mockup DS_ModManager): the head row dp.hd
 -- (the tile dp.tile or the icon dp.im, then the vertical panel dp.hx: the name dp.title in rowTitle and the version
 -- line dp.ver in meta), the description lines (body), the caption / value rows dp.cat, dp.who and the needs (a caption
--- of CAPTION_W, then the value in body; a need's met or unmet icon before its text), AND n MORE, SOURCE and the status
+-- of CAPTION_W, then the value in body; a warning icon before an unmet need's text), AND n MORE, SOURCE and the status
 -- lines (body), the actions row (a plain row), the always-on line, and NO MOD SELECTED (not with NO MODS MATCH).
 function Manager:buildPanel()
     local ui = self.ui
@@ -518,7 +518,9 @@ function Manager:buildPanel()
         self.vis[id] = true
         r.cap = ui.text.create{ id = id .. ".c", text = capKey and self:str(capKey) or " ", place = { row = r.row }, style = { font = "caption", minWidth = Manager.CAPTION_W } }
         if icon then
-            r.ispec = { id = id .. ".i", place = { row = r.row }, size = Manager.ICON, image = { icon = "warning" } }
+            -- only the warning: a met need is words alone, its icon collapsed (no tick, which read as a check box)
+            r.ispec = { id = id .. ".i", place = { row = r.row }, size = Manager.ICON, image = { icon = "warning" },
+                style = { tint = Manager.COLOUR.yellow } }
             r.icon = ui.image.create(r.ispec)
         end
         r.val = ui.text.create{ id = id .. ".v", text = "", place = { row = r.row }, style = { font = "body" }, wrap = icon and Manager.NEED_WRAP or Manager.VALUE_WRAP }
@@ -556,10 +558,10 @@ function Manager:buildPanel()
     p.who = pair("dp.who", "whoNeedsCaption")
     if self.d.catalogsTab == true then p.from = pair("dp.from", "catCatalog") end
     p.nh = pair("dp.nh", "needsHeading") -- NEEDS NOTHING ELSE
-    p.nrow, p.nicon, p.ntext, p.nspec, p.ncap, p.nshows = {}, {}, {}, {}, {}, {}
+    p.nrow, p.nicon, p.ntext, p.ncap = {}, {}, {}, {}
     for k = 1, Manager.DEP_LINES do
         local r = pair("dp.n" .. k, k == 1 and "needsHeading" or nil, true)
-        p.nrow[k], p.nicon[k], p.ntext[k], p.nspec[k], p.ncap[k] = r.row, r.icon, r.val, r.ispec, r.cap
+        p.nrow[k], p.nicon[k], p.ntext[k], p.ncap[k] = r.row, r.icon, r.val, r.cap
     end
     p.more = body("dp.nmore")
     p.src = body("dp.src", true)
@@ -1442,20 +1444,14 @@ function Manager:fillPanel()
         if l.fromCaption then self:setText("dp.from.c", p.from.cap, l.fromCaption) end
         pair("dp.from", p.from, l.from)
     end
-    -- NEEDS: NOTHING ELSE when there is none, else each need with core's checkbox-on (met) or warning (not met) icon,
-    -- the caption on the first need's row
+    -- NEEDS: NOTHING ELSE when there is none, else each need in words, one not met led by core's warning icon; the
+    -- caption on the first need's row
     pair("dp.nh", p.nh, (it and #l.needs == 0) and self:str("needsNone") or nil)
     for k = 1, Manager.DEP_LINES do
         local x = l.needs[k]
         local id = "dp.n" .. k
         if x then
-            local icon = x.met and "checkbox-on" or "warning"
-            if p.nshows[k] ~= icon then -- (nil at first: the first fill always draws, the tint with it)
-                p.nspec[k].image = { icon = icon }
-                p.nspec[k].style = (not x.met) and { tint = Manager.COLOUR.yellow } or nil
-                ui.image.create(p.nspec[k])
-                p.nshows[k] = icon -- (kept beside the spec: core.ui refuses unknown keys)
-            end
+            self:show("image", id .. ".i", p.nicon[k], not x.met)
             self:setText(id .. ".v", p.ntext[k], x.text)
         end
         self:show("row", id, p.nrow[k], x ~= nil)

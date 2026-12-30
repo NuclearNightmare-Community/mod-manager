@@ -772,7 +772,7 @@ do -- The panel's content and actions: CONFIGURE enabled or not, TURN OFF / ON, 
     ok(not U.byId["dp.lock"].visible, "HudClock: no always-on line")
     ok(not U.byId["dp.nh"].visible and U.byId["dp.n1.c"].text == "Needs", "the NEEDS caption on the first need's row")
     eq(U.byId["dp.n1.v"].text, "Nucleus 0.1.0 or later · you have 0.1.0", "a need in words")
-    eq(U.byId["dp.n1.i"].image.icon, "checkbox-on", "met: core's checkbox-on")
+    eq(U.byId["dp.n1.i"].visible, false, "met: words only, no icon")
     ok(not U.byId["dp.src"].visible, "no repo: no SOURCE")
     eq(U.byId["dp.d1"].text, "About hud-clock.", "the description")
     U.click("dp.tog"); U.click("dp.cfg"); U.click("dp.un")
@@ -1349,6 +1349,7 @@ do -- The panel's NEEDS: a heading, each need in words with an icon (met / not m
     ok(U.byId["dp.n1.c"].style.minWidth == 144 and U.byId["dp.n2.c"].style.minWidth == 144, "story 4: every need's caption column 144 (the values line up)")
     eq(U.byId["dp.n1.v"].text, "Nucleus (Mod Core) 0.31.0 or later · you have 0.28.0", "too old, in words")
     eq(U.byId["dp.n1.i"].image.icon, "warning", "not met: core's warning icon")
+    ok(U.byId["dp.n1.i"].visible == true, "not met: the icon shows")
     eq(U.byId["dp.n1.i"].style and U.byId["dp.n1.i"].style.tint, Manager.COLOUR.yellow, "not met at the first fill: the warning tinted yellow")
     eq(U.byId["dp.n2.v"].text, "x.gone 1.0.0 or later · not installed", "missing")
     ok(not U.byId["dp.n3"].visible, "two lines only")
@@ -1361,7 +1362,7 @@ do -- The panel's NEEDS: a heading, each need in words with an icon (met / not m
     eq(count(L, "^NEEDTEXT x%.mine 1 "), 1, "logged once per text")
 end
 
-do -- A met need: core's tick, untinted.
+do -- A met need: words only, no icon.
     local invRows = {
         inv("Nucleus", { id = "nuclearnightmare-community.nucleus", name = "Nucleus (Mod Core)", version = "0.34.0", state = "locked" }),
         inv("Mine", { id = "x.mine", version = "1.0.0", deps = { { id = "nuclearnightmare-community.nucleus", need = "^0.31.0" } } }),
@@ -1370,8 +1371,12 @@ do -- A met need: core's tick, untinted.
     m:open(data(invRows, {}), "en", SIZE)
     m:focus(U.byId.m2.handle)
     eq(U.byId["dp.n1.v"].text, "Nucleus (Mod Core) 0.31.0 or later · you have 0.34.0", "met, in words")
-    eq(U.byId["dp.n1.i"].image.icon, "checkbox-on", "met: core's tick")
-    ok(U.byId["dp.n1.i"].style == nil or U.byId["dp.n1.i"].style.tint == nil, "met: the tick has no tint")
+    eq(U.byId["dp.n1.i"].visible, false, "met: words only, no icon")
+    -- the same line turns unmet: the icon comes back
+    invRows[1].version = "0.28.0"
+    m:open(data(invRows, {}), "en", SIZE)
+    m:focus(U.byId.m2.handle)
+    ok(U.byId["dp.n1.i"].visible == true, "met, then not met: the icon shows again")
 end
 
 do -- Long name and description: the row's name in one line with an ellipsis, the panel's description 4 lines, SOURCE
