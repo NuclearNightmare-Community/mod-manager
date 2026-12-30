@@ -501,7 +501,7 @@ end
 -- The details panel's elements (once), UI design system story 4 (MM 3, the mockup DS_ModManager): the head row dp.hd
 -- (the tile dp.tile or the icon dp.im, then the vertical panel dp.hx: the name dp.title in rowTitle and the version
 -- line dp.ver in meta), the description lines (body), the caption / value rows dp.cat, dp.who and the needs (a caption
--- of CAPTION_W, then the value in body; a need's met or unmet icon before its text), AND n MORE, SOURCE and the status
+-- of CAPTION_W, then the value in body; a warning icon before an unmet need's text), AND n MORE, SOURCE and the status
 -- lines (body), the actions row (a plain row), the always-on line, and NO MOD SELECTED (not with NO MODS MATCH).
 function Manager:buildPanel()
     local ui = self.ui
