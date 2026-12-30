@@ -3,10 +3,10 @@
 -- window (manager.lua).
 --
 --   local b = Browse.new(ui, strings)
---   b:openInstall(spec)           -> true | false, err. spec = { title, also = { line, ... } | nil, more = n | nil,
+--   b:openInstall(spec)           -> true | false, err. spec = { title, from = line | nil, also = { line, ... } | nil, more = n | nil,
 --                                 note = text | nil (V8.3.6 story 4: a line for a version not verified on this game),
 --                                 size = text, okLabel = <INSTALL | UPDATE>, ask = n, screen = window | nil }
---   b:installText(spec)           the body: ALSO INSTALLS and its lines, AND <n> MORE, the note, the size
+--   b:installText(spec)           the body: the FROM line, ALSO INSTALLS and its lines, AND <n> MORE, the note, the size
 --   b:openUninstall{ title, ask, screen }  -> true | false, err; REMOVES ITS FILES AND ITS MODS.TXT LINE, UNINSTALL
 -- spec.ask (an integer, the caller's number for this ask) goes back with the callbacks, so the caller drops a stale one.
 -- Callbacks the caller sets: onInstallConfirm(ask), onUninstallConfirm(ask) (the action), onInstallCancel(ask),
@@ -32,7 +32,8 @@ local function later(self, what, fn)
     if self.defer then self.defer(what, fn) else fn() end
 end
 
--- The install confirm's body. Over core's limit: fewer lines and a larger AND <n> MORE; the note and the size stay.
+-- The install confirm's body. Over core's limit: fewer lines and a larger AND <n> MORE; the catalog's line, the note and
+-- the size stay.
 function Browse:installText(spec)
     local also = spec.also or {}
     local note = type(spec.note) == "string" and spec.note or ""
@@ -46,6 +47,7 @@ function Browse:installText(spec)
             if hidden > 0 then list[#list + 1] = self:fmt("alsoMore", hidden) end
             blocks[1] = table.concat(list, "\n")
         end
+        if type(spec.from) == "string" then table.insert(blocks, 1, spec.from) end
         if note ~= "" then blocks[#blocks + 1] = note end
         blocks[#blocks + 1] = spec.size or ""
         local text = Screen.validText(table.concat(blocks, "\n\n"))

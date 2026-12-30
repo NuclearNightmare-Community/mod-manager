@@ -894,7 +894,11 @@ if ($Scenario -eq 'catalogs') {
     for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\[run\.ps1\] SESSION 2 ') { $cut = $i; break } }
     $s1 = if ($cut -gt 0) { @($lines[0..($cut - 1)]) } elseif ($cut -lt 0) { $lines } else { @() }
     $s2 = if ($cut -ge 0 -and $cut + 1 -lt $lines.Count) { @($lines[($cut + 1)..($lines.Count - 1)]) } else { @() }
-    $each = $running + @("\[$D\] SCENARIO catalogs\s*$", "\[$M\] CATALOG done outcome=ok source=network ")
+    # ticket 10: the look-alike declares the official picture: one WARN a session, the only WARN allowed
+    $tickWarn = "catalog [0-9A-F]{16}: its icon is the official catalog's picture; not drawn"
+    $each = @($running | Where-Object { $_ -notmatch [regex]::Escape('WARN (?!hud slow tick') }) + @(
+        "!\[$M\] WARN (?!hud slow tick |$tickWarn)", "#1|\[$M\] WARN $tickWarn\s*$",
+        "\[$D\] SCENARIO catalogs\s*$", "\[$M\] CATALOG done outcome=ok source=network ")
     function OkLines([string[]] $names) { @($names | ForEach-Object { "\[$D\] OK $_ " }) }
     Test-Patterns ($each + @(
         "#1|\[$D\] CATALOGS session 1\s*$"
@@ -907,21 +911,23 @@ if ($Scenario -eq 'catalogs') {
     ) + (OkLines @('CATTAB', 'CATEMPTY', 'CATOFFICIAL', 'CATOFFICIALBADGE', 'CATHTTP', 'CATPROMPT', 'CATKEY', 'CATURL', 'CATCOUNT', 'CATWARN',
                 'CATNOTOFFICIAL', 'CATDECLINEFOCUS', 'CATDECLINED', 'CATDECLINEDLOG', 'CATLIST', 'CATLISTNOEMPTY', 'CATSTATES', 'CATLOOKALIKE',
                 'CATDETAIL', 'CATDETAILNOBADGE', 'CATDETAILURL', 'CATDETAILMODS', 'CATTWOROWS', 'CATTWOMARKS', 'CATALPHA', 'CATOFFICIALMARK',
-                'CATLOOKMARK', 'CATBANNER', 'CATFROMBUTTON', 'CATFILTER', 'CATFILTERED', 'CATINCONFBTNS', 'CATINCONFFOCUS', 'CATINCONFHINTS', 'CATSTAGED', 'CATPENDING'))) $s1 'session 1: '
+                'CATLOOKMARK', 'CATBANNER', 'CATFROMBUTTON', 'CATFILTER', 'CATFILTERED', 'CATINCONFBTNS', 'CATINCONFFOCUS', 'CATINCONFHINTS', 'CATSTAGED', 'CATPENDING', 'CATNOTICK', 'CATLOOKDETAIL', 'CATINFROM'))) $s1 'session 1: '
     Test-Patterns ($each + @(
         "#1|\[$D\] CATALOGS session 2\s*$"
         "\[FixtureAlpha\] loaded"
         "\[$M\] CATALOG added [0-9A-F]{16} outcome=re-keyed state=re-keyed "
         "#1|\[$M\] CATALOG remove ok "
         "#1|\[$M\] UNINSTALL done outcome=ok "
+        "#1|\[$M\] CATALOG accept ok "
         "\[$D\] END result=PASS"
-    ) + (OkLines @('CATINSTALLED', 'CATREKEYFILES', 'CATREKEYED', 'CATREKEYBANNER', 'CATREFRESHOFF', 'CATBADGE', 'CATNOTOFFERED', 'CATNOTOFFERED2',
+    ) + (OkLines @('CATBOTHKEYS', 'CATHOSTILEPROMPT', 'CATHOSTILE', 'CATHOSTILEMARK', 'CATLONGNAME', 'CATINSTALLED', 'CATREKEYFILES', 'CATREKEYED', 'CATREKEYBANNER', 'CATREFRESHOFF', 'CATBADGE', 'CATNOTOFFERED', 'CATNOTOFFERED2',
                 'CATUNREACHABLE', 'CATREMOVETEXT', 'CATKEEPFOCUS', 'CATGONE', 'CATREMOVED', 'CATUNINSTALL', 'CATUNCONFBTNS', 'CATUNCONFFOCUS', 'CATUNCONFHINTS', 'CATUNDONE'))) $s2 'session 2: '
     if ($Target -eq 'vm') {
         if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
         $logStart = (Get-Item -LiteralPath $Log).LastWriteTime.AddHours(-2)
         foreach ($sh in 'cat-only-official', 'cat-add', 'cat-add-error', 'cat-accept', 'cat-list', 'cat-detail', 'cat-browse', 'cat-filter', 'cat-install-confirm',
-            'cat-installed', 'cat-detail-bad', 'cat-installed-unreachable', 'cat-remove', 'cat-removed') {
+            'cat-installed', 'cat-detail-bad', 'cat-installed-unreachable', 'cat-remove', 'cat-removed', 'cat-detail-lookalike', 'cat-hostile-accept',
+            'cat-hostile-list', 'cat-hostile-browse', 'cat-long-refused') {
             $f = Join-Path $ShotDir "sp-$sh.png"
             $it = if (Test-Path -LiteralPath $f) { Get-Item -LiteralPath $f } else { $null }
             if (-not $it -or $it.Length -le 0) { Fail "screenshot sp-$sh.png in $ShotDir" }

@@ -70,6 +70,20 @@ do -- The body: at most 8 lines and And n more; over 400 characters fewer lines 
     ok(b:openInstall{ title = "Install " .. string.rep("é", 100) .. "?", also = also, size = "S" }, "a long title and set still open")
 end
 
+do -- INST1: the added catalog's line leads the body and stays while dependency lines are dropped to fit.
+    local _, b = new()
+    local from = 'From "' .. string.rep("é", 64) .. '", a catalog you added.'
+    local also = {}
+    for i = 1, 8 do also[i] = i .. string.rep("é", 60) .. " 1.0.0 (new)" end
+    local note = string.rep("n", 64) .. " was made for game V8.3.5 and is not verified on this game."
+    local t = b:installText{ from = from, also = also, more = 2, note = note, size = "Download 12.5 MB" }
+    ok(t:sub(1, #from + 2) == from .. "\n\n", "the line leads", t)
+    ok(utf8.len(t) <= 400 and t:find("\nAnd %d+ more\n") ~= nil and t:find(note .. "\n\nDownload 12.5 MB", 1, true) ~= nil,
+        "lines dropped, the note and the size kept", utf8.len(t))
+    eq(b:installText{ size = "Download 1 KB" }, "Download 1 KB", "INST2: without it the body is as before")
+    eq(b:installText{ from = "F.", size = "Download 1 KB" }, "F.\n\nDownload 1 KB", "without dependencies")
+end
+
 do -- The uninstall confirm: its title, its line, UNINSTALL; deferred click; cancel.
     local U, b = new()
     ok(b:openUninstall{ title = "Uninstall X 1.0.0?", ask = 5 }, "the confirm opens")

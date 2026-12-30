@@ -8,7 +8,7 @@
 --   v:build(win, listSize, panelY)   once (hidden)
 --   v:show(on)                        the whole tab
 --   v:fill(d, lang)                   d = { official = <catalog>, list = { <added catalog>, ... }, now }; a catalog is
---                                     { id, name, owner, key, url, state, icon, accepted, checkedAt, mods, installed }
+--                                     { id, name, owner, key, newKey, url, state, icon, accepted, checkedAt, mods, installed }
 --   v:help() -> the message line's text for the selected catalog
 --   v:entry() -> boolean              the panel has a button (the A OPEN hint)
 --   v:focusFirst()
@@ -140,7 +140,9 @@ function CatView:build(win, listSize, panelY)
         r.val = text(self, id .. ".v", " ", { row = r.row }, { font = "body" }, CatView.VALUE_WRAP)
         return r
     end
-    p.key, p.url = pair("cp.key", "catKeyCaption"), pair("cp.url", "catUrlCaption")
+    p.key = pair("cp.key", "catKeyCaption")
+    p.newKey = pair("cp.newkey", "catNewKeyCaption") -- shown only for a changed key core named
+    p.url = pair("cp.url", "catUrlCaption")
     p.state, p.mods = pair("cp.state", "catStateCaption"), pair("cp.mods", "catModsCaption")
     p.added = pair("cp.added", "catAddedCaption")
     p.line = text(self, "cp.line", self:str("catBuiltInLine"), at(), { font = "body" }, CatView.PANEL_WRAP)
@@ -247,7 +249,6 @@ function CatView:fill(d, lang)
     self.d = d or self.d
     self.lang = lang or self.lang
     self:relabel()
-    local ui = self.ui
     local list = self.d.list or {}
     if not self:find(self.selected) then self.selected = CatView.OFFICIAL end
     self:fillRow(self.rows[1], self.d.official)
@@ -269,7 +270,7 @@ function CatView:relabel()
         x[1].label = self:str(x[2])
         ui.button.create(x[1])
     end
-    for _, r in ipairs({ self.p.key, self.p.url, self.p.state, self.p.mods, self.p.added }) do setText(self, r.cap, self:str(r.capKey)) end
+    for _, r in ipairs({ self.p.key, self.p.newKey, self.p.url, self.p.state, self.p.mods, self.p.added }) do setText(self, r.cap, self:str(r.capKey)) end
     setText(self, self.p.line, self:str("catBuiltInLine"))
     setText(self, self.empty.t, self:str("catEmpty"))
     setBadge(self, self.p.of, self:str("markOfficial"), "info")
@@ -311,6 +312,11 @@ function CatView:fillPanel()
     if banner then setText(self, p.ban, banner) end
     vis(self, "text", p.ban.h, "cp.ban", banner ~= nil)
     setText(self, p.key.val, official and self:str("catOfficialKey") or c.key)
+    -- a changed key: the accepted one and, under it, the new one (only when core named it)
+    local newKey = not official and c.state == "re-keyed" and c.newKey or nil
+    setText(self, p.key.cap, self:str(newKey and "catAcceptedKeyCaption" or "catKeyCaption"))
+    if newKey then setText(self, p.newKey.val, newKey) end
+    vis(self, "row", p.newKey.row, "cp.newkey", newKey ~= nil)
     setText(self, p.url.val, official and self:str("catOfficialUrl") or c.url)
     local st = STATE[c.state] or STATE.unknown
     local age = ageText(self, c.checkedAt)
@@ -339,7 +345,7 @@ function CatView:onRowFocus(row)
     local id = row and row.id
     if type(id) ~= "string" then return end
     local key = id:match("^cr%.(.+)$")
-    local cid = nil
+    local cid
     if key == CatView.OFFICIAL then cid = CatView.OFFICIAL
     else
         local n = key and tonumber(key:match("^a(%d+)$"))
