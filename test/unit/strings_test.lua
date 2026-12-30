@@ -145,6 +145,9 @@ for k, v in pairs({
     whyWrongSource = "it was installed from another catalog", whyUnavailable = "its catalog can't be used right now",
     whyNotOfficial = "it must come from the official catalog", whyError = "something went wrong, see the log",
     whyNotAdded = "it is no longer added", whyApplying = "an earlier change isn't finished yet", catOffersOne = "1 mod",
+    -- ticket 10
+    catAcceptedKeyCaption = "Accepted key", catNewKeyCaption = "New key",
+    fromAddedCatalog = 'From "%s", a catalog you added.',
 }) do want[k] = v end
 -- the rest of the tab's strings (captions, state words, help and banners)
 for k, v in pairs(S.TABLES.en) do

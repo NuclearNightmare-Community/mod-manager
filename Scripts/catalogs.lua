@@ -310,7 +310,7 @@ local function forResolve(c, rows, build)
 end
 
 function Cats.installSet(a)
-    local indexes, versions, official = {}, {}, {}
+    local indexes, versions = {}, {}
     for _, c in ipairs(a.cats or {}) do
         if listed(c) and updatesAllowed(c) then
             indexes[c.id], versions[c.id] = forResolve(c, a.rows, a.build)

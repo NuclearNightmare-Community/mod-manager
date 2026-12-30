@@ -7,8 +7,8 @@
 --              fs = fn() -> fs, paths, onChange = fn(), onRefused = fn(catalog, why) } -> added
 --   added.supported          core has list, installed, preview, accept and remove
 --   added.list               the added catalogs, in core's order: { id, name, owner, key, url, accepted, state, outcome,
---                            decoded, icon }  (state "unknown" | "checking" | "ok" | "unreachable" | "re-keyed" |
---                            "rejected")
+--                            decoded, icon, newKey }  (state "unknown" | "checking" | "ok" | "unreachable" |
+--                            "re-keyed" | "rejected"; newKey: a re-keyed catalog's new key as shown, or nil)
 --   added:reload() -> ok     list() again (states and data of the ids still there are kept)
 --   added:ensureList() -> ok  list() once, when no reload has worked yet
 --   added:sources() -> <Catalogs.sources map> | false   installed(); the last good one when it fails, false before one
@@ -30,11 +30,36 @@ Added.POLL_MS = 250
 Added.MAX_POLLS = 2400
 Added.MAX_ICON_BYTES = 65536
 Added.ICON_DIR = "catalog-icons"
+Added.OFFICIAL_PICTURE = "img/tick.png" -- the official catalog's tile: no added catalog is drawn with it
+Added.MAX_MESSAGE = 4096                -- core's re-keyed message, read for the new key
 
 local PNG = "\137PNG\r\n\26\n"
 
 local function first(v) return (tostring(v):match("^[^\n]*")) end
 local function word(v) return Catalog.clean(first(v), 96) end
+
+-- Core gives a changed key only inside its re-keyed message (native/src/catalog/{added,verify,fetch}.cpp): one of four
+-- reasons in the brackets that end it, led by "endpoint <address>: ". The catalog's own name comes first in the message,
+-- so only the end is read.
+local KEY_FORMS = {
+    "()signed by key id (%x+), which is not a trusted release or backup key%)$",
+    "()revoked list signed by key id (%x+), which is not a trusted revoke key%)$",
+    "()field catalog%.key: key id (%x+) is not the key that signed the index %(%x+%)%)$",
+    "()field catalog%.key: key id (%x+) is not the pinned key %x+%)$",
+}
+-- The new key as shown (four groups of four), or nil: anything but exactly 16 hex digits that differ from the accepted.
+local function newKey(message, accepted)
+    if type(message) ~= "string" or #message > Added.MAX_MESSAGE then return nil end
+    for _, form in ipairs(KEY_FORMS) do
+        local at, id = message:match(form)
+        local head = at and message:sub(1, at - 1)
+        if head and (head:sub(-1) == "(" or head:match("%(endpoint https://%S+: $")) then
+            if Cats.isId(id) and id:lower() ~= accepted:lower() then return Cats.keyText(id) end
+            return nil
+        end
+    end
+    return nil
+end
 
 function Added.new(o)
     local api = o.api
@@ -128,8 +153,17 @@ function Added:dropIcon(c)
     if okE and there then pcall(fs.remove, path) end
 end
 
+-- The official catalog's picture as shipped with this mod, or nil.
+local function officialPicture(fs, paths)
+    local ok, bytes = pcall(fs.readFile, paths.mods .. "\\ModManager\\" .. Added.OFFICIAL_PICTURE:gsub("/", "\\"),
+        Added.MAX_ICON_BYTES + 1)
+    if ok and type(bytes) == "string" and #bytes <= Added.MAX_ICON_BYTES and bytes:sub(1, 8) == PNG then return bytes end
+    return nil
+end
+
 -- The catalog's verified icon (a file under core's data folder) copied into this mod's folder, where core.ui.image
--- may draw it: at most MAX_ICON_BYTES, a PNG, named <key id>.png. Any failure: the name alone, logged once.
+-- may draw it: at most MAX_ICON_BYTES, a PNG, named <key id>.png, and not the official catalog's own picture (when
+-- that can't be read, no added icon is drawn). Any failure: the name alone, logged once.
 function Added:copyIcon(c, source, problem)
     if type(source) ~= "string" then
         if problem ~= nil then self.warnOnce("catalog-icon:" .. c.id, "catalog %s: its icon was refused (%s)", c.id, word(problem)) end
@@ -141,6 +175,16 @@ function Added:copyIcon(c, source, problem)
     local okR, bytes = pcall(fs.readFile, source, Added.MAX_ICON_BYTES + 1)
     if not okR or type(bytes) ~= "string" or #bytes > Added.MAX_ICON_BYTES or bytes:sub(1, 8) ~= PNG then
         self.warnOnce("catalog-icon:" .. c.id, "catalog %s: its icon file couldn't be read", c.id)
+        return self:dropIcon(c)
+    end
+    local _, paths = self.fs()
+    local official = officialPicture(fs, paths)
+    if not official then
+        self.warnOnce("catalog-icon-official", "%s couldn't be read: no added catalog's icon is drawn", Added.OFFICIAL_PICTURE)
+        return self:dropIcon(c)
+    end
+    if bytes == official then
+        self.warnOnce("catalog-icon-official:" .. c.id, "catalog %s: its icon is the official catalog's picture; not drawn", c.id)
         return self:dropIcon(c)
     end
     local okW, res = pcall(fs.writeFile, path, bytes)
@@ -158,6 +202,7 @@ function Added:apply(c, res, reason)
     local payload = res and type(res.payload) == "table" and res.payload or nil
     local decoded = payload and self.decode(payload) or nil
     c.outcome = outcome
+    c.newKey = outcome == "re-keyed" and newKey(res.message, c.id) or nil
     if outcome == "ok" then c.checkedAt = os.time() end
     if outcome == "ok" then
         c.state, c.decoded = decoded and "ok" or "rejected", decoded

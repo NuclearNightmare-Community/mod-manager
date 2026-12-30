@@ -183,7 +183,7 @@ local function boot(opts)
         folders = { Nucleus = { "mod.json" }, ModManager = { "mod.json" }, ModManagerFixture = { "mod.json" }, ModManagerBase = { "mod.json" },
             ModManagerDep = { "mod.json" }, ModManagerBare = {}, Keybinds = {}, shared = {} },
         paks = { "NuclearNightmare-Windows.pak", "ModManagerPak_P.pak" }, logicMods = { "Nucleus.pak" },
-        files = { [TXT] = TXT0 } }
+        files = { [TXT] = TXT0, [MODS .. "\\ModManager\\img\\tick.png"] = "\137PNG\r\n\26\n" .. "tick" } }
     for f, j in pairs(MJ) do W.files[MODS .. "\\" .. f .. "\\mod.json"] = j end
     for f, j in pairs(opts.mods or {}) do W.folders[f] = { "mod.json" }; W.files[MODS .. "\\" .. f .. "\\mod.json"] = j end -- v2 story 6
     for k, v in pairs(opts.files or {}) do W.files[k] = v or nil end
@@ -4065,14 +4065,16 @@ do
         end
         p.index.packages = pkgs
         p.source = o.source or "network"
-        p.catalog_id, p.catalog_name, p.catalog_owner = id, name, "tinkerer"
+        p.catalog_id, p.catalog_name, p.catalog_owner = id, name, o.owner or "tinkerer"
         p.icon_file, p.icon_problem = o.icon, o.problem
         return p
     end
     -- A session with a fake catalog of added catalogs. o: added = { { id, name, icon, payload, outcome } },
     -- installed = rows of installed(), preview = fn(url) -> result table | nil, why; accept = fn() -> result.
     local function catSession(o)
-        boot{ files = { [ICON] = PNG }, mods = o.mods }
+        local files = { [ICON] = PNG }
+        for k, v in pairs(o.files or {}) do files[k] = v end
+        boot{ files = files, mods = o.mods }
         W.queue = {}
         os.time = function() return NOW end
         local jobs, n = {}, 0
@@ -4089,8 +4091,8 @@ do
                 for _, c in ipairs(S.added) do
                     if c.id == id then
                         local outcome = c.outcome or "ok"
-                        return job({ outcome = outcome, message = "m",
-                            payload = (outcome == "ok" or c.payload) and (c.payload or addedPayload(c.id, c.name, { icon = c.icon })) or nil })
+                        return job({ outcome = outcome, message = c.message or "m",
+                            payload = (outcome == "ok" or c.payload) and (c.payload or addedPayload(c.id, c.name, { icon = c.icon, owner = c.owner })) or nil })
                     end
                 end
                 return nil, "not added"
@@ -4100,7 +4102,7 @@ do
             list = function()
                 local out = { { id = "official", official = true, url = "https://github.com/x", name = "Official", owner = "o", key = "k", accepted = "" } }
                 for _, c in ipairs(S.added) do
-                    out[#out + 1] = { id = c.id, official = false, url = "https://example.test/" .. c.id, name = c.name, owner = "tinkerer",
+                    out[#out + 1] = { id = c.id, official = false, url = "https://example.test/" .. c.id, name = c.name, owner = c.owner or "tinkerer",
                         key = c.id, accepted = "2026-11-01T00:00:00Z" }
                 end
                 return out
@@ -4300,6 +4302,8 @@ do
     eq(U.byId["dp.inst"].label, "INSTALL FROM OFFICIAL CA\u{2026}", "different file: INSTALL FROM <catalog>")
     U.click("dp.inst") settle()
     ok(asksInstall(U), "install from an added catalog: the confirm")
+    ok(U.dialog().text:find('From "Official catalog", a catalog you added.', 1, true), "INST1: the confirm names the catalog, in quotes",
+        U.dialog().text)
     U.accept() settle()
     local got = {}
     for _, e in ipairs(S.staged) do got[#got + 1] = e.id .. "=" .. tostring(e.catalog) end
@@ -4566,6 +4570,165 @@ do
     U.accept() settle()
     go(U, "installed")
     eq(visibleRows(U), all2, "INSTALLED: its catalog removed, the filter is All again")
+    endSession()
+
+    -- ---- ticket 10: the official picture, the new key, the install prompt's catalog
+    local TICKFILE = MODS .. "\\ModManager\\img\\tick.png"
+    local TICK = "\137PNG\r\n\26\n" .. "tick"
+    local function noIcons(what)
+        eq(W.files[COPY], nil, what .. ": no copy kept")
+        go(U, "catalogs")
+        ok(U.byId["cr.a1.im"].visible == false and U.byId["cr.a1.ic"].visible ~= false, what .. ": the list's letter tile")
+        eq(t(U, "cr.a1.ic"), "O", what .. ": its letter")
+        U.setFocus("main", "cr.a1.nm") settle()
+        ok(U.byId["cp.im"].visible == false and U.byId["cp.ic"].visible ~= false, what .. ": the details' letter tile")
+        for _, tabName in ipairs({ "browse", "installed" }) do
+            go(U, tabName)
+            local third = 0
+            for k = 1, 64 do
+                local r, mk = U.byId["m" .. k], U.byId["m" .. k .. ".mk"]
+                if r and r.visible and mk and mk.text == "Official ca\u{2026}" then
+                    third = third + 1
+                    ok(U.byId["m" .. k .. ".ci"].visible == false, what .. ": " .. tabName .. ": the name-only mark")
+                end
+            end
+            ok(third > 0, what .. ": " .. tabName .. ": the added catalog's row is there")
+        end
+    end
+    -- ICON1: an added catalog declares the official picture; a copy an earlier version made goes
+    core, U = catSession{ added = { { id = A, name = "Official catalog", icon = ICON } }, files = { [ICON] = TICK, [COPY] = TICK },
+        installed = installedRows("ok") }
+    openWin(core)
+    noIcons("official picture")
+    go(U, "catalogs")
+    U.click("cat.all") settle()
+    eq(#lines("catalog " .. A .. ": its icon is the official catalog's picture"), 1, "official picture: logged once")
+    endSession()
+    -- ICON2: without the reference no added icon is drawn
+    core, U = catSession{ added = { { id = A, name = "Official catalog", icon = ICON } }, files = { [TICKFILE] = false, [COPY] = PNG },
+        installed = installedRows("ok") }
+    openWin(core)
+    noIcons("no reference")
+    go(U, "catalogs")
+    U.click("cat.all") settle()
+    eq(#lines("img/tick%.png couldn't be read"), 1, "no reference: logged once")
+    endSession()
+
+    -- KEY1-KEY3: core's re-keyed message, word for word (native/src/catalog/{added,verify,fetch}.cpp)
+    local B = "BBBB2222CCCC3333"
+    local function rekeyed(why, name, lead)
+        return "catalog " .. (name or "Tinker Labs") .. " (key " .. A .. ") is now signed by another key than the one you accepted; "
+            .. "it is refused and its earlier copy is not used (" .. (lead or "endpoint https://example.test/a(1)/: ") .. why .. ")"
+    end
+    local function keyPanel(message, name)
+        core, U, S = catSession{ added = { { id = A, name = name or "Tinker Labs", outcome = "re-keyed", message = message },
+            { id = B, name = "Other" } } }
+        openWin(core)
+        go(U, "catalogs")
+        U.setFocus("main", "cr.a1.nm") settle()
+    end
+    local function newKeyShown() return U.byId["cp.newkey"] ~= nil and U.byId["cp.newkey"].visible ~= false end
+    local forms = {
+        "signed by key id " .. B .. ", which is not a trusted release or backup key",
+        "revoked list signed by key id " .. B .. ", which is not a trusted revoke key",
+        "field catalog.key: key id " .. B .. " is not the key that signed the index (" .. A .. ")",
+        "field catalog.key: key id " .. B .. " is not the pinned key " .. A,
+    }
+    for i, why in ipairs(forms) do
+        keyPanel(rekeyed(why))
+        ok(newKeyShown(), "KEY1 form " .. i .. ": the New key row")
+        eq(t(U, "cp.key.c"), "Accepted key", "KEY1 form " .. i .. ": the accepted key's caption")
+        eq(t(U, "cp.key.v"), "AAAA AAAA AAAA AAAA", "KEY1 form " .. i .. ": the accepted key")
+        eq(t(U, "cp.newkey.c"), "New key", "KEY1 form " .. i .. ": caption")
+        eq(t(U, "cp.newkey.v"), "BBBB 2222 CCCC 3333", "KEY1 form " .. i .. ": four groups of four")
+        endSession()
+    end
+    local function why(id) return "signed by key id " .. id .. ", which is not a trusted release or backup key" end
+    local forged = "x (" .. why(B) .. ")"
+    keyPanel(rekeyed(why(B), nil, ""))
+    ok(newKeyShown(), "KEY1 without an endpoint lead")
+    endSession()
+    local none = {
+        { "another message", "m" },
+        { "another reason", rekeyed("something else") },
+        { "not hex", rekeyed(why("BBBB2222CCCC333Z")) },
+        { "15 digits", rekeyed(why("BBBB2222CCCC333")) },
+        { "17 digits", rekeyed(why("BBBB2222CCCC33334")) },
+        { "the accepted key", rekeyed(why(A)) },
+        { "the accepted key in lower case", rekeyed(why(A:lower())) },
+        { "another lead", rekeyed(why(B), nil, "field packages[0].id: ") },
+        { "forged in the name", rekeyed("something else", forged), forged },
+        { "too long", string.rep("x", 5000) .. rekeyed(why(B)) },
+    }
+    for _, c in ipairs(none) do
+        keyPanel(c[2], c[3])
+        ok(not newKeyShown(), "KEY2 " .. c[1] .. ": no New key row")
+        eq(t(U, "cp.key.c"), "Key", "KEY2 " .. c[1] .. ": the caption")
+        eq(t(U, "cr.a1.st"), "KEY CHANGED", "KEY2 " .. c[1] .. ": still the key-changed panel")
+        endSession()
+    end
+    keyPanel(rekeyed(why(B)))
+    U.setFocus("main", "cr.a2.nm") settle()
+    ok(not newKeyShown(), "KEY3 another catalog: no New key row")
+    eq(t(U, "cp.key.c"), "Key", "KEY3 another catalog: the caption")
+    U.setFocus("main", "cr.a1.nm") settle()
+    ok(newKeyShown(), "KEY3 back on it: the row")
+    for _, outcome in ipairs({ "unreachable", "ok" }) do
+        S.added[1].outcome, S.added[1].message = outcome, nil
+        U.click("cat.all") settle()
+        ok(not newKeyShown(), "KEY3 a later " .. outcome .. " refresh: no New key row")
+        eq(t(U, "cp.key.c"), "Key", "KEY3 " .. outcome .. ": the caption")
+    end
+    endSession()
+
+    -- INST1: a hostile 64-character name, as plain text in quotes
+    local hostile = 'Evil "q" %s %d %n <b>&amp;</> {0} \\ ' .. string.rep("z", 64)
+    core, U, S = catSession{ added = { { id = A, name = hostile, icon = ICON } } }
+    openWin(core)
+    go(U, "browse")
+    local picked
+    for k = 1, 64 do
+        local r = U.byId["m" .. k]
+        if r and r.visible and U.byId["m" .. k .. ".nm"].label == "QuickStash" then picked = k end
+    end
+    for k = 1, 64 do
+        local r = U.byId["m" .. k]
+        if not picked and r and r.visible and U.byId["m" .. k .. ".mk"].text ~= "Official" then picked = k end
+    end
+    ok(picked, "INST1: a mod of the added catalog")
+    U.selectRow("m" .. picked) settle()
+    U.click("dp.inst") settle()
+    ok(asksInstall(U), "INST1: the confirm")
+    local want = 'From "' .. require("catalog").cutChars(hostile, 64) .. '", a catalog you added.'
+    ok(U.dialog().text:find(want, 1, true), "INST1: the whole cut name, nothing interpreted", U.dialog().text)
+    endSession()
+
+    -- a 64-character name and owner are cut on the row and the panel
+    core, U = catSession{ added = { { id = A, name = string.rep("W", 64), owner = string.rep("O", 64), icon = ICON } } }
+    openWin(core)
+    go(U, "catalogs")
+    U.setFocus("main", "cr.a1.nm") settle()
+    local cut = string.rep("W", 23) .. "\u{2026}"
+    eq(U.byId["cr.a1.nm"].label, cut, "a long name: cut on the row")
+    eq(t(U, "cp.title"), cut, "a long name: cut in the panel")
+    eq(t(U, "cr.a1.ow"), string.rep("O", 15) .. "\u{2026}", "a long owner: cut on the row")
+    eq(t(U, "cp.owner"), string.rep("O", 39) .. "\u{2026}", "a long owner: cut in the panel")
+    eq(t(U, "cr.official.ow"), "NuclearNightmare-Community", "the official owner is not cut")
+    endSession()
+
+    -- INST2: an official target's body has no such line
+    core, U = catSession{ added = { { id = A, name = "Tinker Labs" } } }
+    openWin(core)
+    go(U, "browse")
+    for k = 1, 64 do
+        local r = U.byId["m" .. k]
+        if r and r.visible and U.byId["m" .. k .. ".nm"].label == "HUD Clock" and U.byId["m" .. k .. ".mk"].text == "Official" then
+            U.selectRow("m" .. k) settle()
+        end
+    end
+    U.click("dp.inst") settle()
+    ok(asksInstall(U), "INST2: the confirm")
+    ok(not U.dialog().text:find("catalog you added", 1, true) and U.dialog().text:find("Download", 1, true), "INST2: as before", U.dialog().text)
     endSession()
 end
 

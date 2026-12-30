@@ -609,7 +609,8 @@ local function start(core)
             local n = perCatalog[c.id]
             if not n and c.decoded and type(c.decoded.index) == "table" and type(c.decoded.index.packages) == "table" then n = #c.decoded.index.packages end
             list[#list + 1] = { id = c.id, name = c.name, owner = c.owner, key = c.key, url = c.url, state = c.state, icon = c.icon,
-                accepted = c.accepted, checkedAt = c.checkedAt, mods = n or 0, installed = installed[c.id] or 0 }
+                accepted = c.accepted, checkedAt = c.checkedAt, mods = n or 0, installed = installed[c.id] or 0,
+                newKey = c.newKey }
             srcList[#srcList + 1] = { id = c.id, name = c.name }
             if c.state == "unreachable" or c.state == "re-keyed" then warn = warn + 1 end
         end
@@ -2282,13 +2283,20 @@ local function start(core)
                 break
             end
         end
+        -- catalogs by URL (ticket 10): a mod from an added catalog names it, always in quotes
+        local from
+        if target.catalog ~= Cats.OFFICIAL then
+            local catalogName = target.catalog
+            for _, c in ipairs(cat.specs or {}) do if c.id == target.catalog then catalogName = c.name break end end
+            from = fmt("fromAddedCatalog", Catalog.clean(catalogName, Catalog.MAX_NAME))
+        end
         local a = { kind = kind, id = id, name = named(target.name), set = set, n = nextAsk() }
         log.info("%s ask %s set=%s", tag, id, setLog(set))
         local title = kind == "update"
             and fmt("updateTitle", named(target.name), Catalog.clean(row.installedVersion ~= "" and row.installedVersion or "-", 64), Catalog.clean(target.version, 64))
             or fmt("installTitle", named(target.name), Catalog.clean(target.version, 64))
         browse.lang = view.lang
-        local okO, errO = browse:openInstall{ title = title, also = also, more = more, note = note, size = fmt("downloadSize", fmt(size.key, size.n)),
+        local okO, errO = browse:openInstall{ title = title, from = from, also = also, more = more, note = note, size = fmt("downloadSize", fmt(size.key, size.n)),
             okLabel = S.get(kind == "update" and "update" or "install", view.lang), ask = a.n, screen = confirmOver() }
         if not okO then noConfirm(tag, errO) return end
         ins.ask = a

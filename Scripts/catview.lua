@@ -8,7 +8,7 @@
 --   v:build(win, listSize, panelY)   once (hidden)
 --   v:show(on)                        the whole tab
 --   v:fill(d, lang)                   d = { official = <catalog>, list = { <added catalog>, ... }, now }; a catalog is
---                                     { id, name, owner, key, url, state, icon, accepted, checkedAt, mods, installed }
+--                                     { id, name, owner, key, newKey, url, state, icon, accepted, checkedAt, mods, installed }
 --   v:help() -> the message line's text for the selected catalog
 --   v:entry() -> boolean              the panel has a button (the A OPEN hint)
 --   v:focusFirst()
@@ -23,6 +23,11 @@ CatView.ROW_H = 38
 CatView.PANEL_W = 560
 CatView.PANEL_WRAP = 536
 CatView.VALUE_WRAP = 380
+-- Characters of a catalog's name and owner drawn on one line: the longest core allows (64, any glyph) would push the
+-- row's state word and the panel's rows out of view.
+CatView.NAME_CHARS = 24
+CatView.ROW_OWNER_CHARS = 16
+CatView.PANEL_OWNER_CHARS = 40
 CatView.CAPTION_W = 144
 CatView.OFFICIAL = "official"
 CatView.OFFICIAL_ICON = "img/tick.png" -- ours (img/draw.ps1): the game's font has no tick glyph
@@ -140,7 +145,9 @@ function CatView:build(win, listSize, panelY)
         r.val = text(self, id .. ".v", " ", { row = r.row }, { font = "body" }, CatView.VALUE_WRAP)
         return r
     end
-    p.key, p.url = pair("cp.key", "catKeyCaption"), pair("cp.url", "catUrlCaption")
+    p.key = pair("cp.key", "catKeyCaption")
+    p.newKey = pair("cp.newkey", "catNewKeyCaption") -- shown only for a changed key core named
+    p.url = pair("cp.url", "catUrlCaption")
     p.state, p.mods = pair("cp.state", "catStateCaption"), pair("cp.mods", "catModsCaption")
     p.added = pair("cp.added", "catAddedCaption")
     p.line = text(self, "cp.line", self:str("catBuiltInLine"), at(), { font = "body" }, CatView.PANEL_WRAP)
@@ -210,6 +217,13 @@ function CatView:find(id)
     for _, c in ipairs(self:catalogs()) do if c.id == id then return c end end
 end
 
+-- At most n characters, the last one an ellipsis when cut.
+local function fit(s, n)
+    s = s or ""
+    if Catalog.cutChars(s, n) == s then return s end
+    return Catalog.cutChars(s, n - 1) .. "\226\128\166"
+end
+
 local function setRow(self, r, on)
     if r.visible ~= on then self.ui.row.setVisible(r.row, on); r.visible = on end
 end
@@ -235,9 +249,10 @@ function CatView:fillRow(r, c, first)
     setRow(self, r, c ~= nil)
     if not c then return end
     fillIcon(self, r.tile, r.im, c, r.id)
-    local name = Screen.cut(c.name, 128)
+    local official = c.id == CatView.OFFICIAL -- ours, so never cut
+    local name = official and c.name or fit(c.name, CatView.NAME_CHARS)
     if r.nmSpec.label ~= name then r.nmSpec.label = name; ui.button.setLabel(r.nm, name) end
-    setText(self, r.owner, c.owner)
+    setText(self, r.owner, official and c.owner or fit(c.owner, CatView.ROW_OWNER_CHARS))
     local st = STATE[c.state] or STATE.unknown
     setBadge(self, r.st, self:str(st.key), st.level)
 end
@@ -247,7 +262,6 @@ function CatView:fill(d, lang)
     self.d = d or self.d
     self.lang = lang or self.lang
     self:relabel()
-    local ui = self.ui
     local list = self.d.list or {}
     if not self:find(self.selected) then self.selected = CatView.OFFICIAL end
     self:fillRow(self.rows[1], self.d.official)
@@ -269,7 +283,7 @@ function CatView:relabel()
         x[1].label = self:str(x[2])
         ui.button.create(x[1])
     end
-    for _, r in ipairs({ self.p.key, self.p.url, self.p.state, self.p.mods, self.p.added }) do setText(self, r.cap, self:str(r.capKey)) end
+    for _, r in ipairs({ self.p.key, self.p.newKey, self.p.url, self.p.state, self.p.mods, self.p.added }) do setText(self, r.cap, self:str(r.capKey)) end
     setText(self, self.p.line, self:str("catBuiltInLine"))
     setText(self, self.empty.t, self:str("catEmpty"))
     setBadge(self, self.p.of, self:str("markOfficial"), "info")
@@ -299,8 +313,8 @@ function CatView:fillPanel()
     if not c then return end
     local official = c.id == CatView.OFFICIAL
     fillIcon(self, p.tile, p.im, c, "cp")
-    setText(self, p.title, Screen.cut(c.name, 128))
-    setText(self, p.owner, c.owner)
+    setText(self, p.title, official and c.name or fit(c.name, CatView.NAME_CHARS))
+    setText(self, p.owner, official and c.owner or fit(c.owner, CatView.PANEL_OWNER_CHARS))
     vis(self, p.of.kind, p.of.h, "cp.of", official)
     local banner, red = self:banner(c)
     if banner and self.bannerRed ~= red then
@@ -311,6 +325,11 @@ function CatView:fillPanel()
     if banner then setText(self, p.ban, banner) end
     vis(self, "text", p.ban.h, "cp.ban", banner ~= nil)
     setText(self, p.key.val, official and self:str("catOfficialKey") or c.key)
+    -- a changed key: the accepted one and, under it, the new one (only when core named it)
+    local newKey = not official and c.state == "re-keyed" and c.newKey or nil
+    setText(self, p.key.cap, self:str(newKey and "catAcceptedKeyCaption" or "catKeyCaption"))
+    if newKey then setText(self, p.newKey.val, newKey) end
+    vis(self, "row", p.newKey.row, "cp.newkey", newKey ~= nil)
     setText(self, p.url.val, official and self:str("catOfficialUrl") or c.url)
     local st = STATE[c.state] or STATE.unknown
     local age = ageText(self, c.checkedAt)
@@ -339,7 +358,7 @@ function CatView:onRowFocus(row)
     local id = row and row.id
     if type(id) ~= "string" then return end
     local key = id:match("^cr%.(.+)$")
-    local cid = nil
+    local cid
     if key == CatView.OFFICIAL then cid = CatView.OFFICIAL
     else
         local n = key and tonumber(key:match("^a(%d+)$"))

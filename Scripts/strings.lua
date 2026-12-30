@@ -139,6 +139,8 @@ S.TABLES = {
         pendingRestart = "Pending restart",          -- a row staged this session
         installTitle = "Install %s %s?",             -- the confirm
         alsoInstalls = "Also installs:",
+        -- catalogs by URL (ticket 10): the confirm's line for a mod from an added catalog
+        fromAddedCatalog = "From \"%s\", a catalog you added.",
         -- game update V8.3.6 story 4: a version made for another game build that allows unverified use
         installUnverified = "%s was made for game %s and is not verified on this game.", -- a line of the confirm
         stAvailableUnverified = "Not verified here",   -- the state word of an installable row made for another game build
@@ -263,7 +265,7 @@ S.TABLES = {
         catOfficialName = "Official catalog", catOfficialOwner = "NuclearNightmare-Community",
         catOfficialKey = "Built into Nucleus", catOfficialUrl = "github.com/NuclearNightmare-Community/catalog",
         catBuiltInLine = "Built in. It can't be removed or changed.",
-        catKeyCaption = "Key", catUrlCaption = "Address", catStateCaption = "State", catModsCaption = "Mods",
+        catKeyCaption = "Key", catAcceptedKeyCaption = "Accepted key", catNewKeyCaption = "New key", catUrlCaption = "Address", catStateCaption = "State", catModsCaption = "Mods",
         catAddedCaption = "Added", catModsValue = "%d · %d installed",
         catStateOk = "OK", catStateUnreachable = "UNREACHABLE", catStateRekeyed = "KEY CHANGED", catStateRejected = "REFUSED",
         catStateChecking = "CHECKING", catStateUnknown = "NOT CHECKED", catStateAge = "%s · checked %s",

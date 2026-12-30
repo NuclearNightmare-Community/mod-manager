@@ -9,8 +9,11 @@
     site/a/   "Fixture Mods" by "Fixture Owner" (schema 3, with an icon): Fixture Alpha and Shared Gauge
     site/a-rekey/   the same catalog signed by another key, its catalog block naming that key (the driver copies these
                     over site/a/ and refreshes: the key changed)
-    site/b/   a look-alike: the official catalog's name and tick icon, by "Somebody": Shared Gauge with the same id
-              and version as A's and another zip (DIFFERENT FILE)
+    site/b/   a look-alike: the official catalog's name and tick icon (which the Mod Manager does not draw), by
+              "Somebody": Shared Gauge with the same id and version as A's and another zip (DIFFERENT FILE)
+    site/c/   a hostile name of 64 characters (quotes, format and markup characters core allows): Fixture Alpha
+    site/d/   a name of 65 characters, which core refuses
+    site/keys.txt   the key ids of A and A re-keyed, for the driver's checks of the re-keyed panel
     site/files/*.zip   installable Lua mods (mod.json and Scripts/main.lua)
     map.json  https-fixture-server.ps1's transport map (the built-in bases, https://catalogs.example/fixture/,
               https://other.example/catalog/ and every zip url)
@@ -32,7 +35,7 @@ function New-CatalogsFixture {
     if (-not (Test-Path -LiteralPath (Join-Path $hudRepo 'mod.json'))) { throw "the catalogs scenario's fixtures need $hudRepo" }
     if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
     $site = Join-Path $Out 'site'
-    foreach ($d in 'files', 'a', 'a-rekey', 'b') { New-Item -ItemType Directory -Force (Join-Path $site $d) | Out-Null }
+    foreach ($d in 'files', 'a', 'a-rekey', 'b', 'c', 'd') { New-Item -ItemType Directory -Force (Join-Path $site $d) | Out-Null }
     $utf8 = [Text.UTF8Encoding]::new($false)
     $now = [datetime]::UtcNow.AddMinutes(-5).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
     $game = Get-UpdateFixtureGame $GameCopy
@@ -88,6 +91,8 @@ function New-CatalogsFixture {
     foreach ($f in 'index.json', 'index.json.minisig', 'revoked.json', 'revoked.json.minisig') {
         $map["https://catalogs.example/fixture/$f"] = @{ status = 200; file = "site/a/$f" }
         $map["https://other.example/catalog/$f"] = @{ status = 200; file = "site/b/$f" }
+        $map["https://hostile.example/catalog/$f"] = @{ status = 200; file = "site/c/$f" }
+        $map["https://long.example/catalog/$f"] = @{ status = 200; file = "site/d/$f" }
     }
     $map['https://catalogs.example/fixture/icon.png'] = @{ status = 200; file = 'site/a/icon.png' }
     $icon = New-UpdateFixturePng 64 1
@@ -108,7 +113,7 @@ function New-CatalogsFixture {
     New-Item -ItemType Directory -Force $keyDir | Out-Null
     try {
         $keys = [ordered]@{}
-        foreach ($role in 'release', 'backup', 'revoke', 'a', 'a2', 'b') {
+        foreach ($role in 'release', 'backup', 'revoke', 'a', 'a2', 'b', 'c', 'd') {
             $pub = Join-Path $keyDir "$role.pub"; $sec = Join-Path $keyDir "$role.key"
             $o = & $Minisign -G -W -p $pub -s $sec 2>&1
             if ($LASTEXITCODE) { throw "minisign -G failed for $role`: $o" }
@@ -119,6 +124,9 @@ function New-CatalogsFixture {
             $o = & $Minisign -S -s $keys[$Role].Sec -m $File -t "serial=$Serial" 2>&1
             if ($LASTEXITCODE) { throw "minisign -S failed for $File`: $o" }
         }
+        # a minisign public key is 'Ed', the key id (8 bytes, written by core in this order) and the key
+        $keyId = { param([string] $Role) [Convert]::ToHexString([byte[]][Convert]::FromBase64String($keys[$Role].Pub)[2..9]) }
+        [IO.File]::WriteAllText((Join-Path $site 'keys.txt'), "$(& $keyId 'a') $(& $keyId 'a2')", $utf8)
         & $sign (Join-Path $Out 'index.json') 'release' 1
         & $sign (Join-Path $Out 'revoked.json') 'revoke' 1
         $iconBlock = [ordered]@{ url = 'icon.png'; sha256 = (Get-UpdateFixtureSha $icon); size = $icon.Length; width = 64; height = 64 }
@@ -126,7 +134,10 @@ function New-CatalogsFixture {
         foreach ($c in @(
                 @{ Dir = 'a'; Key = 'a'; Serial = 1; Name = 'Fixture Mods'; Owner = 'Fixture Owner'; Icon = $iconBlock; Packages = @($alpha, $gaugeA) },
                 @{ Dir = 'a-rekey'; Key = 'a2'; Serial = 2; Name = 'Fixture Mods'; Owner = 'Fixture Owner'; Icon = $iconBlock; Packages = @($alpha, $gaugeA) },
-                @{ Dir = 'b'; Key = 'b'; Serial = 1; Name = 'Official catalog'; Owner = 'Somebody'; Icon = $tickBlock; Packages = @($gaugeB) })) {
+                @{ Dir = 'b'; Key = 'b'; Serial = 1; Name = 'Official catalog'; Owner = 'Somebody'; Icon = $tickBlock; Packages = @($gaugeB) },
+                # the driver (test/ModManagerDriver) has the same 64 characters
+                @{ Dir = 'c'; Key = 'c'; Serial = 1; Name = ('W' * 24) + "'Official' %s %d %n [b]&amp;{0} " + ('W' * 8); Owner = 'Somebody'; Icon = $null; Packages = @($alpha) },
+                @{ Dir = 'd'; Key = 'd'; Serial = 1; Name = 'N' * 65; Owner = 'Somebody'; Icon = $null; Packages = @($alpha) })) {
             $block = [ordered]@{ name = $c.Name; owner = $c.Owner; key = $keys[$c.Key].Pub }
             if ($c.Icon) { $block.icon = $c.Icon }
             $dir = Join-Path $site $c.Dir

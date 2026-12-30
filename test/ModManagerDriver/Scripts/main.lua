@@ -5216,7 +5216,8 @@ end
 -- Two sessions, counted in catalogs-session.txt next to this file. Session 1: the CATALOGS tab with only the official
 -- catalog, ADD (an http address refused; DECLINE; ACCEPT) for two catalogs, the list and a detail, BROWSE (two rows of one
 -- id, DIFFERENT FILE, the marks, the CATALOG filter), INSTALL Fixture Alpha, RESTART NOW. Session 2: it runs, its mark;
--- the first catalog re-signed with another key and refreshed; then removed; UNINSTALL.
+-- the first catalog re-signed with another key and refreshed; then removed; UNINSTALL; last, a catalog with a hostile
+-- 64-character name added and one with a 65-character name refused.
 local function buildCatalogs()
     local SESSION = scriptDir .. "\\catalogs-session.txt"
     local FIX = (scriptDir:match("^(.*)[/\\][Ss]cripts$") or ".") .. "\\fixture\\site\\"
@@ -5224,6 +5225,16 @@ local function buildCatalogs()
     local A_NAME, B_NAME = "Fixture Mods", "Official catalog" -- B declares the official catalog's name and icon (R3)
     local B_MARK = "OFFICIAL CA\u{2026}" -- its row mark: the name cut at 12, never the official plate's "OFFICIAL"
     local A_URL, B_URL = "https://catalogs.example/fixture/", "https://other.example/catalog/"
+    -- catalogs-fixture.ps1's site c (64 characters) and d (65, refused by core)
+    local C_NAME, C_URL, D_URL = string.rep("W", 24) .. "'Official' %s %d %n [b]&amp;{0} " .. string.rep("W", 8), "https://hostile.example/catalog/", "https://long.example/catalog/"
+    local function fixtureKeys()
+        local f = io.open(FIX .. "keys.txt", "r")
+        local s = f and f:read("a") or ""
+        if f then f:close() end
+        local function grouped(id) return (id:gsub("(%x%x%x%x)", "%1 "):sub(1, -2)) end
+        local a, a2 = s:match("^(%x+) (%x+)")
+        if a then return grouped(a), grouped(a2) end
+    end
     local DONE = "[" .. MOD .. "] "
     local n = 1
     do
@@ -5407,6 +5418,9 @@ local function buildCatalogs()
             check(up(words(el("cr.a1.nm"))) == up(A_NAME) and up(words(el("cr.a2.nm"))) == up(B_NAME), "CATLIST the added catalogs: %s, %s", tostring(words(el("cr.a1.nm"))), tostring(words(el("cr.a2.nm"))))
             check(not seen("cr.empty"), "CATLISTNOEMPTY the empty text is gone")
             check(has("cr.a1.st", "OK") and has("cr.a2.st", "OK"), "CATSTATES both OK (%s, %s)", tostring(words(el("cr.a1.st"))), tostring(words(el("cr.a2.st"))))
+            check(seen("cr.official.im") and seen("cr.a1.im") and not seen("cr.a2.im") and seen("cr.a2.ic"),
+                "CATNOTICK the official tile has its tick, A its icon, the look-alike its letter (%s, %s, %s)", tostring(seen("cr.official.im")),
+                tostring(seen("cr.a1.im")), tostring(seen("cr.a2.im")))
         end)
         picture("cat-list")
         selectRow("cr.a1")
@@ -5417,6 +5431,12 @@ local function buildCatalogs()
             check(has("cp.mods.v", "2") and seen("cp.im"), "CATDETAILMODS %s, its icon shown %s", tostring(words(el("cp.mods.v"))), tostring(seen("cp.im")))
         end)
         picture("cat-detail")
+        selectRow("cr.a2")
+        step("catalogs: the look-alike's detail", function()
+            check(up(words(el("cp.title"))) == up(B_NAME) and not seen("cp.of") and not seen("cp.im") and seen("cp.ic"),
+                "CATLOOKDETAIL the look-alike's panel has a letter tile and no tick or badge (%s)", tostring(seen("cp.im")))
+        end)
+        picture("cat-detail-lookalike")
 
         openTab("browse", "first")
         step("catalogs: browse", function()
@@ -5428,9 +5448,9 @@ local function buildCatalogs()
             check(#hc == 1 and hc[1].mark == "OFFICIAL", "CATOFFICIALMARK HUD Clock has the official badge (%s)", marks(hc))
             local b
             for _, x in ipairs(g) do if x.mark ~= up(A_NAME) then b = x end end
-            -- the third-party mark: the cut name beside its own icon (the official plate is "OFFICIAL" with no icon)
+            -- the third-party mark: the cut name alone (it declares the official picture, which is not drawn)
             check(b ~= nil and b.mark == B_MARK, "CATLOOKMARK the look-alike's mark is its cut name (%s)", tostring(b and b.mark))
-            check(b ~= nil and b.mark ~= "OFFICIAL" and b.icon == true, "CATLOOKALIKE the look-alike %s draws the third-party mark with its icon (%s), not the official plate",
+            check(b ~= nil and b.mark ~= "OFFICIAL" and b.icon == false, "CATLOOKALIKE the look-alike %s draws the name-only third-party mark (icon %s), not the official plate",
                 B_NAME, tostring(b and b.icon))
         end)
         local function gaugeFromA()
@@ -5471,7 +5491,12 @@ local function buildCatalogs()
         clickOn("INSTALL " .. ALPHA, function() return dpAct("dp.inst") end)
         waitFor("the install confirm", CONF.isOpen, 15)
         settle(2)
-        step("catalogs: the install confirm", function() CONF.look("CATINCONF", "INSTALL") end)
+        step("catalogs: the install confirm", function()
+            CONF.look("CATINCONF", "INSTALL")
+            local body = CONF.text("body") or ""
+            check(up(body):find(up('From "' .. A_NAME .. '", a catalog you added.'), 1, true) ~= nil, "CATINFROM the confirm names the catalog (%s)",
+                (body:gsub("\n", " / ")))
+        end)
         picture("cat-install-confirm")
         clickOn("the confirm's INSTALL", function() return CONF.btn("ok") end)
         waitLog(DONE .. "INSTALL done ", "INSTALL done", 300)
@@ -5536,6 +5561,10 @@ local function buildCatalogs()
         local b = prop(el("cp.ref"), "Btn")
         check(b ~= nil and try(function() return b:GetIsEnabled() end) == false, "CATREFRESHOFF REFRESH is disabled")
         check(tabBadge("catalogs") ~= nil and tabBadge("catalogs"):find("1", 1, true) ~= nil, "CATBADGE the CATALOGS tab counts %s", tostring(tabBadge("catalogs")))
+        local old, new = fixtureKeys()
+        check(old ~= nil and seen("cp.key.v") and seen("cp.newkey.v") and up(words(el("cp.key.c"))) == "ACCEPTED KEY" and up(words(el("cp.newkey.c"))) == "NEW KEY"
+            and up(words(el("cp.key.v"))) == old and up(words(el("cp.newkey.v"))) == new, "CATBOTHKEYS accepted %s (%s), new %s (%s)",
+            tostring(words(el("cp.key.v"))), tostring(old), tostring(words(el("cp.newkey.v"))), tostring(new))
     end)
     picture("cat-detail-bad")
     openTab("browse", "re-keyed")
@@ -5588,6 +5617,59 @@ local function buildCatalogs()
     step("catalogs: uninstall staged", function()
         check((logCount(DONE .. "UNINSTALL done outcome=ok ") or 0) == 1, "CATUNDONE %s's uninstall staged", ALPHA)
     end)
+    -- last: the names at core's limit
+    openTab("catalogs", "for the names")
+    openAdd("hostile name")
+    checkUrl(C_URL)
+    waitFor("the accept prompt of the hostile name", function() return screenOf("cataccept") ~= nil end, 90)
+    settle(2)
+    step("catalogs: the hostile prompt", function()
+        local name = words(deep("cataccept", "cc.name.v"))
+        check(up(name) == up(C_NAME), "CATHOSTILEPROMPT the prompt shows the name as text (%s)", tostring(name))
+    end)
+    picture("cat-hostile-accept")
+    clickOn("ACCEPT AND ADD the hostile name", function() return deep("cataccept", "cc.accept") end)
+    waitLog(DONE .. "CATALOG accept ok", "the hostile catalog accepted", 90)
+    waitFor("the dialogs closed", function() return screenOf("cataccept") == nil and screenOf("catadd") == nil end, 15)
+    settle(3)
+    selectRow("cr.a2")
+    step("catalogs: the hostile row", function()
+        local cut = up(C_NAME:sub(1, 23) .. "\u{2026}")
+        check(up(words(el("cr.a2.nm"))) == cut and up(words(el("cp.title"))) == cut, "CATHOSTILE the row and panel read the name cut (%s)",
+            tostring(words(el("cr.a2.nm"))))
+        -- nothing pushed out: the row's state word where the other row's is, the panel's key within the panel's buttons
+        local mine, other, key, rm = absR(el("cr.a2.st")), absR(el("cr.a1.st")), absR(el("cp.key.v")), absR(el("cp.rm"))
+        -- and the cut name itself ends before the row's state word, the panel's title within the panel's buttons
+        local name, title = absR(el("cr.a2.nm")), absR(el("cp.title"))
+        check(mine ~= nil and other ~= nil and seen("cr.a2.st") and mine.r <= other.r + 1 and key ~= nil and rm ~= nil and seen("cp.key.v")
+            and key.r <= rm.r + 1 and name ~= nil and name.r <= mine.l + 1 and title ~= nil and title.r <= rm.r + 1,
+            "CATHOSTILEFITS the name, the state word, the title and the key stay in view (%s, %s, %s, %s, %s, %s)", tostring(mine and mine.r),
+            tostring(other and other.r), tostring(key and key.r), tostring(rm and rm.r), tostring(name and name.r), tostring(title and title.r))
+    end)
+    picture("cat-hostile-list")
+    openTab("browse", "the hostile name")
+    step("catalogs: the hostile mark", function()
+        local want = up(string.rep("W", 11) .. "\u{2026}")
+        local found, all = false, {}
+        for _, x in ipairs(browseRows(ALPHA)) do
+            all[#all + 1] = x.mark
+            if x.mark == want then found = true end
+        end
+        check(found, "CATHOSTILEMARK the mark is the name cut at 12 (%s)", table.concat(all, ", "))
+    end)
+    picture("cat-hostile-browse")
+    openTab("catalogs", "for the long name")
+    openAdd("long name")
+    checkUrl(D_URL)
+    waitFor("the long name refused", function() local t = words(deep("catadd", "ca.err")) return t ~= nil and up(t):find("CATALOG", 1, true) ~= nil end, 90)
+    settle(2)
+    step("catalogs: the long name", function()
+        local t = words(deep("catadd", "ca.err"))
+        check(screenOf("cataccept") == nil and up(t):find("ISN'T A MOD CATALOG", 1, true) ~= nil, "CATLONGNAME a 65-character name is refused (%s)", tostring(t))
+    end)
+    picture("cat-long-refused")
+    clickOn("CANCEL the long name", function() return deep("catadd", "ca.cancel") end)
+    waitFor("the add dialog closed again", function() return screenOf("catadd") == nil end, 15)
     step("catalogs: end", function() finish() end)
 end
 
