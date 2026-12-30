@@ -5226,7 +5226,7 @@ local function buildCatalogs()
     local B_MARK = "OFFICIAL CA\u{2026}" -- its row mark: the name cut at 12, never the official plate's "OFFICIAL"
     local A_URL, B_URL = "https://catalogs.example/fixture/", "https://other.example/catalog/"
     -- catalogs-fixture.ps1's site c (64 characters) and d (65, refused by core)
-    local C_NAME, C_URL, D_URL = "'Official' %s %d %n [b]&amp;{0} " .. string.rep("W", 32), "https://hostile.example/catalog/", "https://long.example/catalog/"
+    local C_NAME, C_URL, D_URL = string.rep("W", 24) .. "'Official' %s %d %n [b]&amp;{0} " .. string.rep("W", 8), "https://hostile.example/catalog/", "https://long.example/catalog/"
     local function fixtureKeys()
         local f = io.open(FIX .. "keys.txt", "r")
         local s = f and f:read("a") or ""
@@ -5639,14 +5639,17 @@ local function buildCatalogs()
             tostring(words(el("cr.a2.nm"))))
         -- nothing pushed out: the row's state word where the other row's is, the panel's key within the panel's buttons
         local mine, other, key, rm = absR(el("cr.a2.st")), absR(el("cr.a1.st")), absR(el("cp.key.v")), absR(el("cp.rm"))
+        -- and the cut name itself ends before the row's state word, the panel's title within the panel's buttons
+        local name, title = absR(el("cr.a2.nm")), absR(el("cp.title"))
         check(mine ~= nil and other ~= nil and seen("cr.a2.st") and mine.r <= other.r + 1 and key ~= nil and rm ~= nil and seen("cp.key.v")
-            and key.r <= rm.r + 1, "CATHOSTILEFITS the state word and the key stay in view (%s, %s, %s, %s)", tostring(mine and mine.r),
-            tostring(other and other.r), tostring(key and key.r), tostring(rm and rm.r))
+            and key.r <= rm.r + 1 and name ~= nil and name.r <= mine.l + 1 and title ~= nil and title.r <= rm.r + 1,
+            "CATHOSTILEFITS the name, the state word, the title and the key stay in view (%s, %s, %s, %s, %s, %s)", tostring(mine and mine.r),
+            tostring(other and other.r), tostring(key and key.r), tostring(rm and rm.r), tostring(name and name.r), tostring(title and title.r))
     end)
     picture("cat-hostile-list")
     openTab("browse", "the hostile name")
     step("catalogs: the hostile mark", function()
-        local want = up("'Official' \u{2026}")
+        local want = up(string.rep("W", 11) .. "\u{2026}")
         local found, all = false, {}
         for _, x in ipairs(browseRows(ALPHA)) do
             all[#all + 1] = x.mark

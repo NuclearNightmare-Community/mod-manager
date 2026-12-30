@@ -99,7 +99,8 @@ A third tab, **CATALOGS**, shows the official catalog (built in; it has no REMOV
 - **REMOVE** forgets the address and the key. Mods installed from it stay, marked CATALOG REMOVED, and can be uninstalled.
 - BROWSE and INSTALLED mark each mod with its catalog and, once you added one, have a **CATALOG** filter. The same mod id in two catalogs is two rows (**DIFFERENT FILE** when the files differ); installs, updates and revocations use the catalog the mod came from.
 
-- INSTALL and UPDATE of a mod from a catalog you added say so in the confirm: `From "<name>", a catalog you added.`
+- The INSTALL or UPDATE confirm of one mod from a catalog you added says so: `From "<name>", a catalog you added.` UPDATE ALL's confirm does not.
+- On the CATALOGS list and panel a long name of a catalog you added is cut at 24 characters, and its owner at 16 on the list and 40 in the panel.
 - Only the official catalog is drawn with its tick picture: an added catalog that declares that very picture (compared byte for byte with `img/tick.png`) gets its letter tile and name-only mark. Any other picture, a redrawn or re-saved tick included, is drawn; the OFFICIAL badge still marks only the real one.
 
 Adding a catalog means trusting its owner: mods are programs that run on your computer. Everything a catalog supplies is shown as plain, cut text.

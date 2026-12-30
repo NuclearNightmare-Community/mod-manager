@@ -136,7 +136,7 @@ function New-CatalogsFixture {
                 @{ Dir = 'a-rekey'; Key = 'a2'; Serial = 2; Name = 'Fixture Mods'; Owner = 'Fixture Owner'; Icon = $iconBlock; Packages = @($alpha, $gaugeA) },
                 @{ Dir = 'b'; Key = 'b'; Serial = 1; Name = 'Official catalog'; Owner = 'Somebody'; Icon = $tickBlock; Packages = @($gaugeB) },
                 # the driver (test/ModManagerDriver) has the same 64 characters
-                @{ Dir = 'c'; Key = 'c'; Serial = 1; Name = "'Official' %s %d %n [b]&amp;{0} " + ('W' * 32); Owner = 'Somebody'; Icon = $null; Packages = @($alpha) },
+                @{ Dir = 'c'; Key = 'c'; Serial = 1; Name = ('W' * 24) + "'Official' %s %d %n [b]&amp;{0} " + ('W' * 8); Owner = 'Somebody'; Icon = $null; Packages = @($alpha) },
                 @{ Dir = 'd'; Key = 'd'; Serial = 1; Name = 'N' * 65; Owner = 'Somebody'; Icon = $null; Packages = @($alpha) })) {
             $block = [ordered]@{ name = $c.Name; owner = $c.Owner; key = $keys[$c.Key].Pub }
             if ($c.Icon) { $block.icon = $c.Icon }

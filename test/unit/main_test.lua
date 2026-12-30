@@ -4065,7 +4065,7 @@ do
         end
         p.index.packages = pkgs
         p.source = o.source or "network"
-        p.catalog_id, p.catalog_name, p.catalog_owner = id, name, "tinkerer"
+        p.catalog_id, p.catalog_name, p.catalog_owner = id, name, o.owner or "tinkerer"
         p.icon_file, p.icon_problem = o.icon, o.problem
         return p
     end
@@ -4092,7 +4092,7 @@ do
                     if c.id == id then
                         local outcome = c.outcome or "ok"
                         return job({ outcome = outcome, message = c.message or "m",
-                            payload = (outcome == "ok" or c.payload) and (c.payload or addedPayload(c.id, c.name, { icon = c.icon })) or nil })
+                            payload = (outcome == "ok" or c.payload) and (c.payload or addedPayload(c.id, c.name, { icon = c.icon, owner = c.owner })) or nil })
                     end
                 end
                 return nil, "not added"
@@ -4102,7 +4102,7 @@ do
             list = function()
                 local out = { { id = "official", official = true, url = "https://github.com/x", name = "Official", owner = "o", key = "k", accepted = "" } }
                 for _, c in ipairs(S.added) do
-                    out[#out + 1] = { id = c.id, official = false, url = "https://example.test/" .. c.id, name = c.name, owner = "tinkerer",
+                    out[#out + 1] = { id = c.id, official = false, url = "https://example.test/" .. c.id, name = c.name, owner = c.owner or "tinkerer",
                         key = c.id, accepted = "2026-11-01T00:00:00Z" }
                 end
                 return out
@@ -4704,13 +4704,15 @@ do
     endSession()
 
     -- a 64-character name and owner are cut on the row and the panel
-    core, U = catSession{ added = { { id = A, name = string.rep("W", 64), icon = ICON } } }
+    core, U = catSession{ added = { { id = A, name = string.rep("W", 64), owner = string.rep("O", 64), icon = ICON } } }
     openWin(core)
     go(U, "catalogs")
     U.setFocus("main", "cr.a1.nm") settle()
     local cut = string.rep("W", 23) .. "\u{2026}"
     eq(U.byId["cr.a1.nm"].label, cut, "a long name: cut on the row")
     eq(t(U, "cp.title"), cut, "a long name: cut in the panel")
+    eq(t(U, "cr.a1.ow"), string.rep("O", 15) .. "\u{2026}", "a long owner: cut on the row")
+    eq(t(U, "cp.owner"), string.rep("O", 39) .. "\u{2026}", "a long owner: cut in the panel")
     eq(t(U, "cr.official.ow"), "NuclearNightmare-Community", "the official owner is not cut")
     endSession()
 
