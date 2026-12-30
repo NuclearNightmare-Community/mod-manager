@@ -24,7 +24,7 @@ Set-Content $catalogIndex ('{ "packages": [ ' + ((@('nucleus|Nucleus (Mod Core)|
 # UI design system story 29: the VM screen run's two screenshots (check.ps1 -ShotDir)
 $script:screenShots = Join-Path $tmp 'sshots'
 New-Item -ItemType Directory -Force $script:screenShots | Out-Null
-foreach ($sh in 'mm-cb-tick-hover', 'mm-cb-tick-away', 'mm-row-empty', 'mm-row-gap', 'mm-cfg-theme', 'mm-more', 'mm-more-polar-night', 'mm-pending', 'mm-cfg-off-rest-polar-night', 'mm-cfg-off-hover-polar-night', 'mm-cfg-off-rest-nightmare', 'mm-cfg-off-hover-nightmare') { Set-Content (Join-Path $script:screenShots "sp-$sh.png") 'png' }
+foreach ($sh in 'mm-need-met', 'mm-need-unmet', 'mm-cb-tick-hover', 'mm-cb-tick-away', 'mm-row-empty', 'mm-row-gap', 'mm-cfg-theme', 'mm-more', 'mm-more-polar-night', 'mm-pending', 'mm-cfg-off-rest-polar-night', 'mm-cfg-off-hover-polar-night', 'mm-cfg-off-rest-nightmare', 'mm-cfg-off-hover-nightmare') { Set-Content (Join-Path $script:screenShots "sp-$sh.png") 'png' }
 
 $script:t = 0
 function L([string] $tag, [string] $msg) { $script:t++; "[2026-11-14 01:00:{0:D2}.{1:D7}] [Lua] [$tag] $msg" -f [int]($script:t / 1000 % 60), $script:t }
@@ -84,7 +84,7 @@ $statusLines = @(
 # UI design system story 4: the audits the screen scenario asks for, each with faults=0
 $auditLines = @('AUDIT mm-main done elements=96 faults=0', 'AUDIT mm-configure/main done elements=96 faults=0', 'AUDIT mm-configure/configure done elements=40 faults=0')
 $toggleOks = @('TGROWS x', 'TXT0 x', 'TGLIVE x', 'TGSTART x', 'TGDEPOFF x', 'TGNOCONFIRM x', 'TGDEPICON x', 'PENDINGUI x', 'STATEOFF x', 'CARDFIT2 x', 'TGDEPON x',
-    'TGDEPON2 x', 'PENDINGOFF x', 'STATEON x', 'CONFIRMTEXT x', 'CONFIRMWAIT x', 'CONFIRMBACK x', 'CONFIRMCLOSED x', 'CONFIRMOFF x', 'TGBASEICON x', 'DEPICON x',
+    'TGDEPON2 x', 'PENDINGOFF x', 'STATEON x', 'CONFIRMTEXT x', 'CONFIRMWAIT x', 'CONFIRMBACK x', 'CONFIRMCLOSED x', 'CONFIRMOFF x', 'TGBASEICON x', 'DEPICON x', 'NEEDMET x', 'NEEDUNMET x',
     'PENDINGUI2 x', 'STATEBASE x', 'PAKFIXED x', 'LOCKPANEL x')
 $settingOks = @('SETKINDS x', 'SETBY x', 'SETRO x', 'SETMARK x', 'SETFILE x', 'RESTARTICON x', 'SETNOMSG x', 'CFGTITLE x', 'CFGTITLE2 x', 'CFGHINTS x', 'CFGSIZE x',
     'CFGMARK x', 'CFGRESET x')

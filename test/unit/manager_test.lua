@@ -772,7 +772,7 @@ do -- The panel's content and actions: CONFIGURE enabled or not, TURN OFF / ON, 
     ok(not U.byId["dp.lock"].visible, "HudClock: no always-on line")
     ok(not U.byId["dp.nh"].visible and U.byId["dp.n1.c"].text == "Needs", "the NEEDS caption on the first need's row")
     eq(U.byId["dp.n1.v"].text, "Nucleus 0.1.0 or later · you have 0.1.0", "a need in words")
-    eq(U.byId["dp.n1.i"].image.icon, "checkbox-on", "met: core's checkbox-on")
+    eq(U.byId["dp.n1.i"].visible, false, "met: words only, no icon")
     ok(not U.byId["dp.src"].visible, "no repo: no SOURCE")
     eq(U.byId["dp.d1"].text, "About hud-clock.", "the description")
     U.click("dp.tog"); U.click("dp.cfg"); U.click("dp.un")
@@ -1370,8 +1370,8 @@ do -- A met need: core's tick, untinted.
     m:open(data(invRows, {}), "en", SIZE)
     m:focus(U.byId.m2.handle)
     eq(U.byId["dp.n1.v"].text, "Nucleus (Mod Core) 0.31.0 or later · you have 0.34.0", "met, in words")
-    eq(U.byId["dp.n1.i"].image.icon, "checkbox-on", "met: core's tick")
-    ok(U.byId["dp.n1.i"].style == nil or U.byId["dp.n1.i"].style.tint == nil, "met: the tick has no tint")
+    eq(U.byId["dp.n1.i"].visible, false, "met: words only, no icon")
+    eq(U.byId["dp.n1.i"].style.tint, Manager.COLOUR.yellow, "the icon is the warning's yellow from creation; met hides it")
 end
 
 do -- Long name and description: the row's name in one line with an ellipsis, the panel's description 4 lines, SOURCE

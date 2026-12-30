@@ -1658,6 +1658,16 @@ local function buildScreen()
         check(pendingHidden(), "PENDINGOFF the banner and RESTART NOW are hidden again")
         check(readFile(STATE_REL) == '{"version":1,"off":[],"seen":[]}', "STATEON state.json: Dep removed (%s)", tostring(readFile(STATE_REL)))
     end)
+    -- v2 story 24: a met need is words alone in the panel; one not met has the warning icon (shots mm-need-met, -unmet).
+    local function needIcon() return childTagged(prop(dpEl("dp.n1"), "HBox"), "dp.n1.i") end
+    clickBox(DEP, "panel")
+    step("need met", function()
+        local text = textOf(dpVal("dp.n1"))
+        check(textOf(dpEl("dp.title")) == DEP and text ~= nil and text:find("Mod Manager Base 1.0.0 or later", 1, true) == 1 and needIcon() ~= nil and not shownW(needIcon()),
+            "NEEDMET Dep's need on Base, met: words only, its icon not drawn (%s, icon %s)", tostring(text), tostring(shownW(needIcon())))
+    end)
+    step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
+    shot("mm-need-met")
     -- Base: Dep needs it, so the confirm asks; BACK cancels.
     clickBox(BASE, "tg")
     waitFor("the confirm", function() return screenOf("confirm") ~= nil end, 10)
@@ -1693,6 +1703,14 @@ local function buildScreen()
         check(pendingShown() and noQuitButton(), "PENDINGUI2 the banner and RESTART NOW are shown, no QUIT GAME button")
         check(readFile(STATE_REL) == '{"version":1,"off":["ModManagerBase"],"seen":[]}', "STATEBASE state.json lists exactly Base (%s)", tostring(readFile(STATE_REL)))
     end)
+    clickBox(DEP, "panel")
+    step("need unmet", function()
+        local text = textOf(dpVal("dp.n1"))
+        check(textOf(dpEl("dp.title")) == DEP and text ~= nil and text:find("turned off", 1, true) ~= nil and needIcon() ~= nil and shownW(needIcon()),
+            "NEEDUNMET Dep's need on Base, turned off: the warning icon drawn (%s, icon %s)", tostring(text), tostring(shownW(needIcon())))
+    end)
+    step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
+    shot("mm-need-unmet")
     -- Fixed rows: Nucleus's lock and a pak row's disabled box change nothing, write nothing, log nothing.
     step("fixed: begin", function()
         R.before = sig(readRows())
