@@ -210,7 +210,7 @@ local FIXTURE_SETTINGS = {
 local function newCore(o)
     o = o or {}
     local core = { name = "Nucleus", version = "0.12.1", log = newLog("ModManager"), clock = { micros = function() return 100 end } }
-    if o.ui ~= false then core.ui = FakeUi.new() end
+    if o.ui ~= false then core.ui = FakeUi.confirm(FakeUi.new()) end -- v2 story 23: every confirm is core's
     -- v2 story 14: core's drop-down and filter line (o.kinds = false: an older core without them)
     if o.kinds ~= false then core.has = function(n) return n == "ui.dropdown.create" or n == "ui.filterline.create" end end
     local settings = {}
@@ -328,6 +328,11 @@ local function isOn(U, n) local t = U.byId["m" .. n .. ".sw"].text return t == "
 local function configure(U, name) pick(U, name) return U.click("dp.cfg") end
 -- A tab of the one window (a click on it).
 local function tab(U, t) return U.tabClick(U.byId.tabs.handle, t) end
+-- v2 story 23: the open confirm is one of these (its action's label).
+local function asks(U, a, b) local d = U.dialog() return d ~= nil and (d.confirm == a or d.confirm == b) end
+local function asksInstall(U) return asks(U, "INSTALL", "UPDATE") end
+local function asksUninstall(U) return asks(U, "UNINSTALL") end
+local function asksForget(U) return asks(U, "FORGET") end
 local function badWrites() local r = {} for _, p in ipairs(W.writes) do if not allowed(p) then r[#r + 1] = p end end return r end
 
 -- ---------------------------------------------------------------- bootstrap
@@ -539,16 +544,18 @@ do -- Off with dependents: the confirm; BACK -> still on, nothing written; TURN 
     local core, U = session()
     local base = rowOf(U, "Mod Manager Base")
     toggleN(U, base)
-    ok(U.open.confirm and U.byId["confirm.text"].text == "Turn off Mod Manager Base? Mod Manager Dep need it.", "the confirm names Mod Manager Dep", U.byId["confirm.text"] and U.byId["confirm.text"].text)
+    local d = U.dialog()
+    ok(d and d.title == "Turn off Mod Manager Base?" and d.text == "Mod Manager Dep needs it." and d.confirm == "TURN OFF" and d.screen == U.windows.main,
+        "the confirm names Mod Manager Dep, over the main window", d and (d.title .. " / " .. d.text))
     eq(#W.writes, 0, "nothing written while it asks")
-    U.back("confirm")
+    U.back("#confirm")
     ok(isOn(U, base) == true, "BACK: the box set back on")
     eq(#W.writes, 0, "BACK: nothing written")
-    eq(#lines("^%[ModManager%] CONFIRM ModManagerBase cancelled %(close%)$"), 1, "the cancel is logged")
+    eq(#lines("^%[ModManager%] CONFIRM ModManagerBase cancelled$"), 1, "the cancel is logged")
     -- again, then TURN OFF
     toggleN(U, base)
-    U.byId["confirm.ok"].onClick()
-    ok(not U.open.confirm, "TURN OFF closes the confirm")
+    U.accept()
+    ok(not U.dialog(), "TURN OFF closes the confirm")
     eq(W.files[TXT], TXT0:gsub("ModManagerBase : 1", "ModManagerBase : 0"), "TURN OFF: ': 0'")
     eq(#lines("^%[ModManager%] TOGGLE ModManagerBase off$"), 1, "TOGGLE ModManagerBase off")
     local dep = rowOf(U, "Mod Manager Dep")
@@ -564,10 +571,10 @@ do -- Off with dependents: the confirm; BACK -> still on, nothing written; TURN 
     toggleN(U, base) -- back on: no confirm
     eq(W.files[TXT], TXT0, "Base back on")
     toggleN(U, base)
-    ok(U.open.confirm, "asks again")
+    ok(U.dialog(), "asks again")
     U.back("main")
-    ok(not U.open.confirm and isOn(U, base) == true and W.files[TXT] == TXT0, "the main window closed under it: cancelled, nothing written")
-    eq(#lines("CONFIRM ModManagerBase cancelled %(parent%)"), 1, "reason parent")
+    ok(not U.dialog() and isOn(U, base) == true and W.files[TXT] == TXT0, "the main window closed under it: cancelled, nothing written")
+    eq(#lines("CONFIRM ModManagerBase cancelled"), 2, "one more cancel")
     eq(#badWrites(), 0, "writes only to the allowed paths")
     eq(#lines("WARN"), 0, "no WARN")
     restore()
@@ -685,9 +692,9 @@ do -- Story 16 (ds): the row's checkbox: shown for a toggleable mod only, a clic
     ok(cb(dep).checked == true, "story 16: ticked again")
     -- a toggle that asks first (Dep needs Base): the box is real again while the confirm waits, and after BACK
     local w0 = #W.writes
-    ok(U.toggle("m" .. base .. ".cb") and U.open.confirm, "story 16: Base has dependents: the confirm opens")
+    ok(U.toggle("m" .. base .. ".cb") and U.dialog(), "story 16: Base has dependents: the confirm opens")
     ok(cb(base).checked == true and #W.writes == w0, "story 16: the box shows the real state (still on) while it asks")
-    U.back("confirm")
+    U.back("#confirm")
     ok(cb(base).checked == true, "story 16: BACK: still ticked")
     restore()
 end
@@ -801,11 +808,11 @@ do -- TURN OFF with no scheduler, or one that raises: written inline.
         local core, U = session()
         local base = rowOf(U, "Mod Manager Base")
         toggleN(U, base)
-        ok(U.open.confirm, sched .. ": the confirm")
+        ok(U.dialog(), sched .. ": the confirm")
         if sched == "nil" then ExecuteInGameThreadWithDelay = nil else ExecuteInGameThreadWithDelay = function() error("boom scheduler") end end
-        U.click("confirm.ok")
+        U.accept()
         eq(W.files[TXT], (TXT0:gsub("ModManagerBase : 1", "ModManagerBase : 0")), sched .. " scheduler: TURN OFF written at once")
-        ok(not U.open.confirm, sched .. " scheduler: the confirm closed")
+        ok(not U.dialog(), sched .. " scheduler: the confirm closed")
         eq(#lines("^%[ModManager%] TOGGLE ModManagerBase off$"), 1, sched .. " scheduler: TOGGLE")
         eq(#lines("WARN"), 0, sched .. " scheduler: no WARN")
         restore()
@@ -873,18 +880,16 @@ do -- A setting's deferred body throws before the save succeeded: the control ba
     restore()
 end
 
-do -- TURN OFF: queued; BACK before the tick cancels; a throw sets the box back.
+do -- TURN OFF: queued; CANCEL writes nothing; a throw sets the box back; a confirm that can't open asks nothing.
     local core, U = session()
     W.queue = {}
     local base = rowOf(U, "Mod Manager Base")
     toggleN(U, base); drain()
-    ok(U.open.confirm, "the confirm (after the tick)")
-    U.click("confirm.ok")
+    ok(U.dialog(), "the confirm (after the tick)")
+    U.accept()
     eq(W.files[TXT], TXT0, "TURN OFF queued: nothing written on return")
-    ok(U.open.confirm, "TURN OFF queued: the confirm still open on return")
     drain()
     eq(W.files[TXT], (TXT0:gsub("ModManagerBase : 1", "ModManagerBase : 0")), "TURN OFF after the tick: ': 0'")
-    ok(not U.open.confirm, "the confirm closed")
     ok(#U.hookCalls == 0, "no ui call inside the hook", hookNames(U))
     restore()
 
@@ -892,26 +897,45 @@ do -- TURN OFF: queued; BACK before the tick cancels; a throw sets the box back.
     W.queue = {}
     base = rowOf(U, "Mod Manager Base")
     toggleN(U, base); drain()
-    U.click("confirm.ok")
-    U.back("confirm")
+    local first = U.confirmed
+    U.back("#confirm")
     drain()
-    eq(W.files[TXT], TXT0, "BACK before the tick: nothing written")
-    eq(isOn(U, base), true, "BACK before the tick: the box on")
+    eq(W.files[TXT], TXT0, "CANCEL: nothing written")
+    eq(isOn(U, base), true, "CANCEL: the box on")
     eq(#lines("TOGGLE"), 0, "no TOGGLE")
+    first.onConfirm(); drain()
+    eq(W.files[TXT], TXT0, "v2 story 23: a cancelled ask's action does nothing")
+    toggleN(U, base); drain()
+    first.onConfirm(); first.onCancel(); drain()
+    eq(W.files[TXT], TXT0, "v2 story 23: nor once a later ask is open")
+    U.accept(); drain()
+    eq(#lines("^%[ModManager%] TOGGLE ModManagerBase off$"), 1, "v2 story 23: and the later ask still runs")
     restore()
 
     core, U = session()
     W.queue = {}
     base = rowOf(U, "Mod Manager Base")
     toggleN(U, base); drain()
-    local realClose = U.screen.close
-    U.screen.close = function() U.screen.close = realClose error("boom close") end
-    U.click("confirm.ok")
+    U.accept()
+    W.failWrite = "mods%.txt%.mm%-tmp$"
     drain()
-    eq(isOn(U, base), true, "TURN OFF throws: the box back on")
-    ok(U.byId.msg.visible and U.byId.msg.text == "Could not save the change", "TURN OFF throws: COULD NOT SAVE THE CHANGE")
-    eq(#lines("^%[ModManager%] WARN TURN OFF failed: .*boom close"), 1, "one WARN 'TURN OFF failed'")
-    eq(W.files[TXT], TXT0, "nothing written")
+    eq(isOn(U, base), true, "TURN OFF can't write: the box back on")
+    ok(U.byId.msg.visible and U.byId.msg.text == "Could not save the change", "TURN OFF can't write: the message")
+    restore()
+
+    core, U = session()
+    base = rowOf(U, "Mod Manager Base")
+    U.failConfirm = true
+    toggleN(U, base)
+    ok(not U.dialog() and isOn(U, base) == true and W.files[TXT] == TXT0, "v2 story 23: a raising confirm.open: nothing done")
+    ok(U.byId.msg.text == "Could not save the change", "v2 story 23: the message line says so")
+    eq(#lines("^%[ModManager%] WARN TURN OFF: the confirm could not be opened: .*boom"), 1, "v2 story 23: one WARN")
+    eq(#lines("CONFIRM "), 0, "v2 story 23: no CONFIRM line")
+    toggleN(U, base)
+    eq(#lines("the confirm could not be opened"), 1, "v2 story 23: once")
+    U.failConfirm = false
+    toggleN(U, base)
+    ok(U.dialog(), "v2 story 23: and the next try asks")
     restore()
 end
 
@@ -922,7 +946,7 @@ do -- The guard: every toggle, pick, slide and click with the queue on makes no 
     step(function() toggleN(U, rowOf(U, "Mod Manager Dep")) end)   -- off: the first restart icon
     step(function() toggleN(U, rowOf(U, "Mod Manager Dep")) end)   -- on
     step(function() toggleN(U, rowOf(U, "Mod Manager Base")) end)  -- the confirm
-    step(function() U.click("confirm.ok") end)                                    -- TURN OFF
+    step(function() U.accept() end)                                               -- TURN OFF
     step(function() toggleN(U, rowOf(U, "Mod Manager Base")) end)  -- back on
     step(function() cfgN(U, 1) end)                                        -- a gear
     step(function() cfgN(U, rowOf(U, "ModManagerFixture")) end)
@@ -1808,8 +1832,8 @@ do -- A row's button acts on the mod its row showed at the click, even when a re
     eq(second, "Map Waypoints+  0.3.1", "refill before the click: row 2 was Waypoints at the click")
     eq(#lines("^%[ModManager%] ACTION install nuclearnightmare%-community%.waypoints$"), 1, "refill before the click: the clicked package's action")
     tick()
-    ok(U.open.install, "the install confirm for Waypoints")
-    U.back("install")
+    ok(asksInstall(U), "the install confirm for Waypoints")
+    U.back("#confirm")
     U.typeText("q", "")
     tick()
     U.typeText("q", "whistle")   -- HUD Clock (row 1) is filtered away before the click runs
@@ -1817,7 +1841,7 @@ do -- A row's button acts on the mod its row showed at the click, even when a re
     tick()
     eq(#lines("ACTION install nuclearnightmare%-community%.hud%-clock"), 0, "a row filtered away before its click ran: nothing")
     eq(U.byId.msg.text, "Mod list changed", "a row filtered away: Mod list changed")
-    ok(not U.open.install, "a row filtered away: no confirm")
+    ok(not asksInstall(U), "a row filtered away: no confirm")
     endSession()
 end
 
@@ -1888,9 +1912,9 @@ do
     ok(n and actBtn(U, n).visible and actBtn(U, n).label == "INSTALL", "unverified: the row of another build with allow has INSTALL")
     clickAct(U, "m" .. n)
     tick()
-    ok(U.open.install, "unverified: the confirm opens")
-    ok(U.byId["in.note"].visible and U.byId["in.note"].text == "HUD Clock was made for game V8.3.5 and is not verified on this game.", "unverified: the confirm's note", U.byId["in.note"].text)
-    U.click("in.ok")
+    ok(asksInstall(U), "unverified: the confirm opens")
+    ok(U.confirmed.text:find("HUD Clock was made for game V8.3.5 and is not verified on this game.\n\nDownload", 1, true), "unverified: the confirm's note", U.confirmed.text)
+    U.accept()
     tick()
     eq(F.stages, 1, "unverified: INSTALL stages it")
     ok(F.staged and F.staged[1].id == NNC .. "hud-clock", "unverified: the staged id")
@@ -1923,19 +1947,15 @@ do -- A plain install: HUD Clock (the installed Nucleus 0.12.1 meets >=0.9.0): t
     ok(clickAct(U, "m" .. n), "plain: INSTALL clicked")
     eq(#U.hookCalls, h0, "plain: INSTALL does no ui work inside core's hook")
     tick()
-    ok(U.open.install, "plain: the confirm window (id install) opens")
-    eq(U.byId["in.title"].text, "Install HUD Clock 0.3.0?", "plain: the title")
-    eq(U.byId["in.also"].visible, false, "plain: no ALSO INSTALLS")
-    eq(U.byId["in.l1"].visible, false, "plain: no dependency lines")
-    eq(U.byId["in.more"].visible, false, "plain: no AND MORE")
-    eq(U.byId["in.size"].text, "Download 1 KB", "plain: the download size")
-    local okBtn = U.byId["in.ok"]
-    ok(okBtn.kind == "button" and okBtn.label == "INSTALL" and okBtn.visible and okBtn.enabled, "plain: INSTALL is one of core's buttons (focusable: keys and a gamepad reach it and BACK)")
+    ok(asksInstall(U), "plain: the confirm window (id install) opens")
+    eq(U.confirmed.title, "Install HUD Clock 0.3.0?", "plain: the title")
+    eq(U.confirmed.text, "Download 1 KB", "plain: no ALSO INSTALLS, the download size")
+    eq(U.confirmed.confirm, "INSTALL", "plain: its button")
     eq(#lines("^%[ModManager%] INSTALL ask nuclearnightmare%-community%.hud%-clock set=nuclearnightmare%-community%.hud%-clock@0%.3%.0$"), 1, "plain: INSTALL ask")
     eq(F.stages, nil, "plain: nothing staged before the confirm")
-    U.click("in.ok")
+    U.accept()
     tick()
-    ok(not U.open.install, "plain: the confirm closes")
+    ok(not asksInstall(U), "plain: the confirm closes")
     eq(F.stages, 1, "plain: one stage call")
     ok(F.staged and #F.staged == 1 and F.staged[1].id == NNC .. "hud-clock" and F.staged[1].version == "0.3.0", "plain: core.catalog.stage({ { id, version } })")
     eq(#lines("^%[ModManager%] INSTALL stage job=101$"), 1, "plain: INSTALL stage job")
@@ -1982,15 +2002,11 @@ do -- Missing and too-old dependencies: Target needs Alpha (absent) and Nucleus 
     U = openBrowse(core)
     U.typeText("q", "target") tick()
     clickAct(U, "m1") tick()
-    eq(U.byId["in.title"].text, "Install Target 1.0.0?", "deps: the title")
-    eq(U.byId["in.also"].visible, true, "deps: Also installs:")
-    eq(U.byId["in.also"].text, "Also installs:", "deps: its text")
-    eq(U.byId["in.l1"].text, "Alpha 1.0.0 (new)", "deps: the missing one (NEW)")
-    eq(U.byId["in.l2"].text, "Nucleus (Mod Core) 0.22.0 (update from 0.12.1)", "deps: the too-old one (UPDATE FROM)")
-    eq(U.byId["in.l3"].visible, false, "deps: two lines")
-    eq(U.byId["in.size"].text, "Download 5.7 MB", "deps: the summed index sizes (3000000 + 100 + 3000000 bytes)")
+    eq(U.confirmed.title, "Install Target 1.0.0?", "deps: the title")
+    eq(U.confirmed.text, "Also installs:\nAlpha 1.0.0 (new)\nNucleus (Mod Core) 0.22.0 (update from 0.12.1)\n\nDownload 5.7 MB",
+        "deps: the missing one (new), the too old one (update from), the summed index sizes (3000000 + 100 + 3000000 bytes)")
     eq(#lines("^%[ModManager%] INSTALL ask x%.target set=x%.alpha@1%.0%.0,nuclearnightmare%-community%.nucleus@0%.22%.0,x%.target@1%.0%.0$"), 1, "deps: INSTALL ask, dependencies first")
-    U.click("in.ok") tick()
+    U.accept() tick()
     ok(#F.staged == 3 and F.staged[1].id == "x.alpha" and F.staged[2].id == NNC .. "nucleus" and F.staged[2].version == "0.22.0" and F.staged[3].id == "x.target",
         "deps: one stage of three, dependencies first")
     tick()
@@ -1998,21 +2014,17 @@ do -- Missing and too-old dependencies: Target needs Alpha (absent) and Nucleus 
     -- ten dependencies: eight lines, then AND 2 MORE
     U.typeText("q", "big") tick()
     clickAct(U, "m1") tick()
-    eq(U.byId["in.l8"].text, "Dep8 1.0.0 (new)", "many: the eighth line")
-    eq(U.byId["in.more"].visible, true, "many: AND MORE shows")
-    eq(U.byId["in.more"].text, "And 2 more", "many: AND 2 MORE")
-    U.back("install") tick()
-    eq(#lines("^%[ModManager%] INSTALL cancel x%.big %(close%)$"), 1, "BACK: cancelled, logged")
-    local nref = #U.refused
-    local askN = U.byId["in.ok"].target
-    ok(math.type(askN) == "integer", "story 27: the confirm's button is bound to the ask's number")
-    U.click("in.ok") tick()
-    eq(F.stages, 1, "BACK: a stale confirm click stages nothing")
-    eq(#U.refused, nref + 1, "story 27: and core's gate refused it (the ask is gone)")
-    -- a second ask: a new number, bound to the button
+    ok(U.confirmed.text:find("\nDep8 1.0.0 (new)\nAnd 2 more\n\n", 1, true), "many: the eighth line, then And 2 more", U.confirmed.text)
+    U.back("#confirm") tick()
+    eq(#lines("^%[ModManager%] INSTALL cancel x%.big$"), 1, "BACK: cancelled, logged")
+    local stale = U.confirmed
+    stale.onConfirm() tick()
+    eq(F.stages, 1, "BACK: a stale confirm's action stages nothing")
+    -- a second ask: the first one's action still does nothing
     U.typeText("q", "big") tick()
     clickAct(U, "m1") tick()
-    ok(U.byId["in.ok"].target ~= askN and math.type(U.byId["in.ok"].target) == "integer", "story 27: the next ask has its own number")
+    stale.onConfirm() tick()
+    eq(F.stages, 1, "v2 story 23: nor once a later ask is open")
     endSession()
 end
 
@@ -2029,7 +2041,7 @@ do -- Refused by the resolver: no confirm, the message, INSTALL refuse.
     U = openBrowse(core)
     U.typeText("q", "uses") tick()
     clickAct(U, "m1") tick()
-    ok(not U.open.install, "conflict: no confirm")
+    ok(not asksInstall(U), "conflict: no confirm")
     eq(U.byId.msg.text, "Can't install Held (conflict)", "conflict: the message")
     eq(#lines("^%[ModManager%] INSTALL refuse x%.uses reason=conflict$"), 1, "conflict: INSTALL refuse")
     U.typeText("q", "sixteen") tick()
@@ -2056,7 +2068,7 @@ do -- Stage outcomes other than ok: the message, nothing pending, INSTALL again.
         U = openBrowse(core)
         local n = rowNamed(U, "HUD Clock")
         clickAct(U, "m" .. n) tick()
-        U.click("in.ok") tick()
+        U.accept() tick()
         tick()
         eq(U.byId.msg.text, c[2], c[1] .. ": the message")
         eq(#lines("^%[ModManager%] INSTALL done outcome=" .. c[1]:gsub("%-", "%%-") .. " txn=%- owners=0 ops=%-$"), 1, c[1] .. ": INSTALL done")
@@ -2070,7 +2082,7 @@ do -- Stage outcomes other than ok: the message, nothing pending, INSTALL again.
         local core, U = installSession{ stage = function() return nil, c[1] end, stagePoll = stageOk({}) }
         U = openBrowse(core)
         clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
-        U.click("in.ok") tick()
+        U.accept() tick()
         eq(U.byId.msg.text, c[2], "stage nil, " .. c[1] .. ": the message")
         eq(#lines("^%[ModManager%] INSTALL stage job=" .. c[1]:gsub("%-", "%%-") .. "$"), 1, "stage nil, " .. c[1] .. ": logged")
         endSession()
@@ -2079,7 +2091,7 @@ do -- Stage outcomes other than ok: the message, nothing pending, INSTALL again.
     local core, U, F = installSession{ stagePoll = function() return "running" end }
     U = openBrowse(core)
     clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
-    U.click("in.ok") tick()
+    U.accept() tick()
     for _ = 1, 2400 do tick() end
     eq(U.byId.msg.text, "Install failed", "poll cap: Install failed after 10 minutes")
     eq(#lines("^%[ModManager%] INSTALL done outcome=error "), 1, "poll cap: done as error")
@@ -2093,9 +2105,9 @@ do -- A second install before the restart: both pending (core merges them into o
     local core, U, F, A = installSession{ stagePoll = function(n) if n == 1 then return stageOk({ NNC .. "hud-clock" })() end return stageOk({ NNC .. "whistle-mute" })() end }
     U = openBrowse(core)
     clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
-    U.click("in.ok") tick() tick()
+    U.accept() tick() tick()
     clickAct(U, "m" .. rowNamed(U, "Whistle Emote Mute")) tick()
-    U.click("in.ok") tick() tick()
+    U.accept() tick() tick()
     eq(stateOf(U, rowNamed(U, "HUD Clock")), "Pending restart", "merge: the first stays pending")
     eq(stateOf(U, rowNamed(U, "Whistle Emote Mute")), "Pending restart", "merge: the second pending too")
     eq(#lines("INSTALL done outcome=ok"), 2, "merge: two stages")
@@ -2110,7 +2122,7 @@ do -- APPLY start "already started" counts as fine; core without core.catalog.st
     local core, U, F, A = installSession{ apply = { start = { false, "already started" } }, stagePoll = stageOk({ NNC .. "hud-clock" }) }
     U = openBrowse(core)
     clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
-    U.click("in.ok") tick() tick()
+    U.accept() tick() tick()
     eq(#lines("^%[ModManager%] APPLY start already started$"), 1, "already started: logged")
     eq(U.byId.msg.text, "HUD Clock installs when the game restarts", "already started: still the result message")
     endSession()
@@ -2259,14 +2271,14 @@ do -- Revoked, newer fix: the title-screen notice, REVIEW, LATER stages nothing;
     U.click("tn.review") tick()
     ok(U.open.revoked, "REVIEW: the revoked window opens")
     U.click("rv.r1.upd") tick()
-    ok(U.open.install, "UPDATE TO: the confirm window (id install) opens")
-    eq(U.byId["in.title"].text, "Update HUD Clock 0.3.0 → 0.3.1?", "UPDATE: the title")
-    eq(U.byId["in.ok"].label, "UPDATE", "UPDATE: its button reads UPDATE")
-    eq(U.byId["in.also"].visible, false, "UPDATE: no ALSO INSTALLS")
-    eq(U.byId["in.size"].text, "Download 1 KB", "UPDATE: the download size")
+    ok(asksInstall(U), "UPDATE TO: the confirm window (id install) opens")
+    eq(U.confirmed.title, "Update HUD Clock 0.3.0 → 0.3.1?", "UPDATE: the title")
+    eq(U.confirmed.confirm, "UPDATE", "UPDATE: its button reads UPDATE")
+    ok(not U.confirmed.text:find("Also installs:", 1, true), "UPDATE: no ALSO INSTALLS")
+    eq(U.confirmed.text, "Download 1 KB", "UPDATE: the download size")
     eq(#lines("^%[ModManager%] UPDATE ask nuclearnightmare%-community%.hud%-clock set=nuclearnightmare%-community%.hud%-clock@0%.3%.1$"), 1, "UPDATE ask")
     eq(F.stages, nil, "UPDATE: nothing staged before the confirm")
-    U.click("in.ok") tick()
+    U.accept() tick()
     ok(F.staged and #F.staged == 1 and F.staged[1].version == "0.3.1", "UPDATE: core.catalog.stage({ { hud-clock, 0.3.1 } })")
     eq(#lines("^%[ModManager%] UPDATE stage job=101$"), 1, "UPDATE stage")
     eq(U.byId["rv.msg"].text, "Downloading HUD Clock...", "UPDATE: the revoked window's message while it runs")
@@ -2311,9 +2323,9 @@ do -- The notice reappears on the next launch (no seen-state); a revoked row in 
             ok(U.byId["dp.inst"].visible and U.byId["dp.inst"].label == "UPDATE", "the panel: UPDATE")
             ok(U.byId["dp.un"].visible and U.byId["dp.un"].label == "UNINSTALL", "details: UNINSTALL for an installed mod")
             U.click("dp.inst") tick()
-            eq(U.byId["in.title"].text, "Update HUD Clock 0.3.0 → 0.3.1?", "details: UPDATE opens the confirm")
-            U.back("install") tick()
-            eq(#lines("^%[ModManager%] UPDATE cancel nuclearnightmare%-community%.hud%-clock %(close%)$"), 1, "details: BACK cancels, logged")
+            eq(U.confirmed.title, "Update HUD Clock 0.3.0 → 0.3.1?", "details: UPDATE opens the confirm")
+            U.back("#confirm") tick()
+            eq(#lines("^%[ModManager%] UPDATE cancel nuclearnightmare%-community%.hud%-clock$"), 1, "details: BACK cancels, logged")
             ok(U.byId.restart.visible == false or U.byId.restart.visible == nil, "details: BACK staged nothing")
         end
         endSession()
@@ -2329,20 +2341,17 @@ do -- The revoked window with a gamepad (or the keys): focus moves through UPDAT
     eq(table.concat(P.items(), ","), "rv.r1.upd,rv.r1.un,BACK", "pad: the focus order is UPDATE TO, UNINSTALL, BACK")
     eq(P.at(), "rv.r1.upd", "pad: focus starts on UPDATE TO")
     ok(P.accept(), "pad: accept on UPDATE TO") tick()
-    ok(U.open.install and U.byId["in.title"].text == "Update HUD Clock 0.3.0 → 0.3.1?", "pad: UPDATE TO opens the UPDATE confirm")
-    local Pi = U.pad("install")
-    eq(Pi.items()[1], "in.ok", "pad: the confirm's focus starts on UPDATE")
-    eq(Pi.down(), "BACK", "pad: down reaches BACK")
-    Pi.accept() tick()
-    ok(not U.open.install and U.open.revoked, "pad: BACK closes the confirm, the revoked window stays")
+    ok(asksInstall(U) and U.confirmed.title == "Update HUD Clock 0.3.0 → 0.3.1?", "pad: UPDATE TO opens the UPDATE confirm")
+    eq(U.confirmed.screen, U.windows.revoked, "v2 story 23: it is opened over the revoked window")
+    U.back("#confirm") tick()
+    ok(not U.dialog() and U.open.revoked, "pad: CANCEL closes the confirm, the revoked window stays")
     eq(F.stages, nil, "pad: BACK staged nothing")
     eq(P.right(), "rv.r1.un", "pad: right reaches UNINSTALL")
     P.accept() tick()
-    ok(U.open.uninstall, "pad: UNINSTALL opens its confirm")
-    eq(U.byId["un.title"].text, "Uninstall HUD Clock 0.3.0?", "pad: the UNINSTALL confirm names the revoked mod")
-    local Pu = U.pad("uninstall")
-    Pu.down() Pu.accept() tick()
-    ok(not U.open.uninstall, "pad: BACK closes the UNINSTALL confirm")
+    ok(asksUninstall(U), "pad: UNINSTALL opens its confirm")
+    eq(U.confirmed.title, "Uninstall HUD Clock 0.3.0?", "pad: the UNINSTALL confirm names the revoked mod")
+    U.back("#confirm") tick()
+    ok(not U.dialog(), "pad: BACK closes the UNINSTALL confirm")
     eq(F.unstages, nil, "pad: BACK unstaged nothing")
     eq(P.down(), "BACK", "pad: down reaches LATER (core's BACK)")
     P.accept() tick()
@@ -2388,8 +2397,8 @@ do -- A later REFRESH that fails keeps the notice until resolved; a revoked mod 
     eq(U.byId["rv.d1.why"].text, "steals saves", "orphan: its reason")
     ok(not U.byId["rv.r1.upd"].visible and U.byId["rv.r1.un"].visible, "orphan: UNINSTALL only")
     U.click("rv.r1.un") tick()
-    eq(U.byId["un.title"].text, "Uninstall GoneMod 1.0.0?", "orphan: the UNINSTALL confirm")
-    U.click("un.ok") tick() tick()
+    eq(U.confirmed.title, "Uninstall GoneMod 1.0.0?", "orphan: the UNINSTALL confirm")
+    U.accept() tick() tick()
     ok(F.unstaged and F.unstaged.id == NNC .. "gone-mod" and F.unstaged.version == "1.0.0", "orphan: core.catalog.unstage(id, version)")
     eq(#lines("^%[ModManager%] UNINSTALL done outcome=not%-in%-catalog "), 1, "orphan: UNINSTALL done outcome=not-in-catalog")
     eq(#lines("^%[ModManager%] UNINSTALL done outcome=ok "), 0, "orphan: never ok")
@@ -2410,8 +2419,8 @@ do -- Revoked, older fix: UPDATE TO 0.3.1 from 0.4.0 (the only downgrade); revok
     U.click("tn.review") tick()
     eq(U.byId["rv.r1.upd"].label, "UPDATE TO 0.3.1", "older fix: UPDATE TO 0.3.1")
     U.click("rv.r1.upd") tick()
-    eq(U.byId["in.title"].text, "Update HUD Clock 0.4.0 → 0.3.1?", "older fix: the confirm")
-    U.click("in.ok") tick() tick()
+    eq(U.confirmed.title, "Update HUD Clock 0.4.0 → 0.3.1?", "older fix: the confirm")
+    U.accept() tick() tick()
     ok(F.staged and F.staged[1].version == "0.3.1", "older fix: 0.3.1 staged")
     endSession()
     core, U, F = revSession{ payload = revPayload{ hud = { { "0.3.0", A64 } } }, stagePoll = stageOk({}) }
@@ -2442,14 +2451,14 @@ do -- UPDATE refusals: the resolver's and the stage's, with UPDATE texts.
     local core, U = revSession{ stagePoll = function() return "done", { outcome = "downgrade", message = "x", payload = {} } end }
     U = openBrowse(core)
     clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
-    U.click("in.ok") tick() tick()
+    U.accept() tick() tick()
     eq(U.byId.msg.text, "Update refused (downgrade)", "update refused: the message")
     eq(#lines("^%[ModManager%] UPDATE done outcome=downgrade "), 1, "update refused: UPDATE done")
     endSession()
     core, U = revSession{ stagePoll = function() return "done", { outcome = "error", message = "x", payload = {} } end }
     U = openBrowse(core)
     clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
-    U.click("in.ok") tick() tick()
+    U.accept() tick() tick()
     eq(U.byId.msg.text, "Update failed", "update error: UPDATE FAILED")
     endSession()
     core, U = revSession{ stagePoll = stageOk({}) }
@@ -2462,6 +2471,32 @@ do -- UPDATE refusals: the resolver's and the stage's, with UPDATE texts.
     eq(U.byId.msg.text, "Can't update HUD Clock (conflict)", "update resolver refusal: the message")
     eq(#lines("^%[ModManager%] UPDATE refuse nuclearnightmare%-community%.hud%-clock reason=conflict$"), 1, "UPDATE refuse logged")
     endSession()
+end
+
+do -- v2 story 23: a raising confirm.open on INSTALL and UNINSTALL: one WARN, nothing pending, staged or unstaged.
+    local core, U, F = installSession{}
+    U = openBrowse(core)
+    local n = rowNamed(U, "HUD Clock")
+    U.failConfirm = true
+    clickAct(U, "m" .. n) tick()
+    ok(not U.dialog() and F.stages == nil, "v2 story 23: INSTALL: no confirm, nothing staged")
+    eq(#lines("WARN INSTALL: the confirm could not be opened"), 1, "v2 story 23: INSTALL: one WARN")
+    U.failConfirm = false
+    clickAct(U, "m" .. n) tick()
+    ok(asksInstall(U), "v2 story 23: INSTALL: the next click asks")
+    restore()
+
+    core, U, F = revSession{}
+    U = openBrowse(core)
+    focusRow(U, rowNamed(U, "Whistle Emote Mute"))
+    U.failConfirm = true
+    U.click("dp.un") tick()
+    ok(not U.dialog() and F.unstages == nil, "v2 story 23: UNINSTALL: no confirm, nothing unstaged")
+    eq(#lines("WARN UNINSTALL: the confirm could not be opened"), 1, "v2 story 23: UNINSTALL: one WARN")
+    U.failConfirm = false
+    U.click("dp.un") tick()
+    ok(asksUninstall(U), "v2 story 23: UNINSTALL: the next click asks")
+    restore()
 end
 
 do -- UNINSTALL from Details: the confirm, the unstage, Pending restart; Nucleus and the Mod Manager have none.
@@ -2480,14 +2515,14 @@ do -- UNINSTALL from Details: the confirm, the unstage, Pending restart; Nucleus
     U.click("dp.un")
     eq(#U.hookCalls, h0, "UNINSTALL does no ui work inside core's hook")
     tick()
-    ok(U.open.uninstall, "UNINSTALL: the confirm window (id uninstall)")
-    eq(U.byId["un.title"].text, "Uninstall Whistle Emote Mute 0.2.1?", "UNINSTALL: the title")
-    eq(U.byId["un.line"].text, "Removes its files and its mods.txt line", "UNINSTALL: the line")
-    ok(U.byId["un.ok"].kind == "button" and U.byId["un.ok"].label == "UNINSTALL" and U.byId["un.ok"].visible, "UNINSTALL: its button (core's: keys and a gamepad reach it and BACK)")
+    ok(asksUninstall(U), "UNINSTALL: the confirm window (id uninstall)")
+    eq(U.confirmed.title, "Uninstall Whistle Emote Mute 0.2.1?", "UNINSTALL: the title")
+    eq(U.confirmed.text, "Removes its files and its mods.txt line.", "UNINSTALL: the line")
+    ok(U.confirmed.confirm == "UNINSTALL" and U.confirmed.screen == U.windows.main, "UNINSTALL: its button, over the main window")
     eq(#lines("^%[ModManager%] UNINSTALL ask nuclearnightmare%-community%.whistle%-mute$"), 1, "UNINSTALL ask")
     eq(F.unstages, nil, "UNINSTALL: nothing before the confirm")
-    U.click("un.ok") tick()
-    ok(not U.open.uninstall, "UNINSTALL: the confirm closes")
+    U.accept() tick()
+    ok(not asksUninstall(U), "UNINSTALL: the confirm closes")
     ok(F.unstaged and F.unstaged.id == NNC .. "whistle-mute" and F.unstaged.version == "0.2.1", "UNINSTALL: core.catalog.unstage(id, version)")
     eq(#lines("^%[ModManager%] UNINSTALL stage job=201$"), 1, "UNINSTALL stage")
     eq(U.byId["dp.un"].enabled, false, "UNINSTALL: disabled while it runs")
@@ -2527,10 +2562,10 @@ do -- v2 story 19: a mod the verified catalog does not list is uninstalled from 
         "hand-installed: no UNINSTALL, the line says why")
     focusRow(U, n)
     U.click("dp.un") tick()
-    ok(U.open.uninstall, "orphan: the confirm window")
-    eq(U.byId["un.title"].text, "Uninstall Dropped 1.0.0?", "orphan: the confirm's title")
+    ok(asksUninstall(U), "orphan: the confirm window")
+    eq(U.confirmed.title, "Uninstall Dropped 1.0.0?", "orphan: the confirm's title")
     eq(#lines("^%[ModManager%] UNINSTALL ask nuclearnightmare%-community%.dropped$"), 1, "orphan: UNINSTALL ask")
-    U.click("un.ok") tick()
+    U.accept() tick()
     ok(F.unstaged and F.unstaged.id == NNC .. "dropped" and F.unstaged.version == "1.0.0", "orphan: core.catalog.unstage(id, installed version)")
     tick() tick()
     eq(#lines("^%[ModManager%] UNINSTALL done outcome=ok "), 1, "orphan: UNINSTALL done")
@@ -2556,10 +2591,10 @@ do -- UNINSTALL: BACK stages nothing; refusals; from the revoked window; the pol
     U = openBrowse(core)
     focusRow(U, rowNamed(U, "Whistle Emote Mute"))
     U.click("dp.un") tick()
-    U.back("uninstall") tick()
-    eq(#lines("^%[ModManager%] UNINSTALL cancel nuclearnightmare%-community%.whistle%-mute %(close%)$"), 1, "BACK: cancelled, logged")
-    U.click("un.ok") tick()
-    eq(F.unstages, nil, "BACK: a stale confirm click unstages nothing")
+    U.back("#confirm") tick()
+    eq(#lines("^%[ModManager%] UNINSTALL cancel nuclearnightmare%-community%.whistle%-mute$"), 1, "BACK: cancelled, logged")
+    U.confirmed.onConfirm() tick()
+    eq(F.unstages, nil, "BACK: a stale confirm's action unstages nothing")
     endSession()
     for _, c in ipairs({ { "not-in-catalog", "Uninstall refused (not-in-catalog)" }, { "changed", "Uninstall refused (changed)" }, { "error", "Uninstall failed" } }) do
         local core2, U2, _, A2 = revSession{ unstagePoll = function() return "done", { outcome = c[1], message = "why", payload = {} } end, stagePoll = stageOk({}) }
@@ -2567,7 +2602,7 @@ do -- UNINSTALL: BACK stages nothing; refusals; from the revoked window; the pol
         local n = rowNamed(U2, "Whistle Emote Mute")
         focusRow(U2, n)
         U2.click("dp.un") tick()
-        U2.click("un.ok") tick() tick()
+        U2.accept() tick() tick()
         eq(U2.byId.msg.text, c[2], c[1] .. ": the message")
         eq(#lines("^%[ModManager%] UNINSTALL done outcome=" .. c[1]:gsub("%-", "%%-") .. " txn=%- files=0 kept=0$"), 1, c[1] .. ": UNINSTALL done")
         eq(A2.calls.start, 0, c[1] .. ": no helper")
@@ -2579,7 +2614,7 @@ do -- UNINSTALL: BACK stages nothing; refusals; from the revoked window; the pol
         U2 = openBrowse(core2)
         focusRow(U2, rowNamed(U2, "Whistle Emote Mute"))
         U2.click("dp.un") tick()
-        U2.click("un.ok") tick()
+        U2.accept() tick()
         eq(U2.byId.msg.text, c[2], "unstage nil, " .. c[1] .. ": the message")
         eq(#lines("^%[ModManager%] UNINSTALL stage job=" .. c[1] .. "$"), 1, "unstage nil, " .. c[1] .. ": logged")
         endSession()
@@ -2589,8 +2624,8 @@ do -- UNINSTALL: BACK stages nothing; refusals; from the revoked window; the pol
         owners = { { id = NNC .. "hud-clock", version = "0.3.0", name = "HudClock", files = 2, kept = 0 } }, ops = 3 } } end, stagePoll = stageOk({}) }
     U.click("tn.review") tick()
     U.click("rv.r1.un") tick()
-    eq(U.byId["un.title"].text, "Uninstall HUD Clock 0.3.0?", "revoked window: UNINSTALL opens its confirm")
-    U.click("un.ok") tick() tick()
+    eq(U.confirmed.title, "Uninstall HUD Clock 0.3.0?", "revoked window: UNINSTALL opens its confirm")
+    U.accept() tick() tick()
     eq(F.unstaged.version, "0.3.0", "revoked window: the revoked version unstaged")
     eq(U.byId["rv.msg"].text, "HUD Clock is removed when the game restarts", "revoked window: the message")
     eq(#lines("^%[ModManager%] NOTICE removed$"), 1, "revoked window: resolved, NOTICE removed")
@@ -2600,7 +2635,7 @@ do -- UNINSTALL: BACK stages nothing; refusals; from the revoked window; the pol
     U = openBrowse(core)
     focusRow(U, rowNamed(U, "Whistle Emote Mute"))
     U.click("dp.un") tick()
-    U.click("un.ok") tick()
+    U.accept() tick()
     for _ = 1, 2400 do tick() end
     eq(U.byId.msg.text, "Uninstall failed", "poll cap: Uninstall failed after 10 minutes")
     endSession()
@@ -2613,7 +2648,7 @@ do -- UNINSTALL refused while an installed or staged mod needs it: no confirm, t
     U = openBrowse(core)
     focusRow(U, rowNamed(U, "Whistle Emote Mute"))
     U.click("dp.un") tick()
-    ok(not U.open.uninstall, "needed: no confirm")
+    ok(not asksUninstall(U), "needed: no confirm")
     eq(U.byId.msg.text, "Can't uninstall Whistle Emote Mute: needed by Needs1, Needs2, Needs3, Needs4 and 2 more", "needed: the names, at most 4, then AND 2 MORE")
     eq(#lines("^%[ModManager%] UNINSTALL refuse nuclearnightmare%-community%.whistle%-mute needed%-by=x%.needs%d,x%.needs%d,x%.needs%d,x%.needs%d,x%.needs%d,x%.needs%d$"), 1, "needed: UNINSTALL refuse with the ids")
     eq(F.unstages, nil, "needed: nothing unstaged")
@@ -2624,7 +2659,7 @@ do -- UNINSTALL refused while an installed or staged mod needs it: no confirm, t
     core, U, F = revSession{ payload = revPayload{ extra = { pk } }, unstagePoll = unstageOk(), stagePoll = stageOk({ "x.uses" }) }
     U = openBrowse(core)
     clickAct(U, "m" .. rowNamed(U, "Uses")) tick()
-    U.click("in.ok") tick() tick()
+    U.accept() tick() tick()
     focusRow(U, rowNamed(U, "Whistle Emote Mute"))
     U.click("dp.un") tick()
     eq(U.byId.msg.text, "Can't uninstall Whistle Emote Mute: needed by Uses", "needed by a staged mod: refused")
@@ -2646,12 +2681,12 @@ do -- UPDATE ALL: the on mods' updates (the off one skipped) and their missing o
     eq(#U.hookCalls, h0, "UPDATE ALL does no ui work inside core's hook")
     tick()
     eq(#lines("^%[ModManager%] UPDATEALL n=2 skipped=nuclearnightmare%-community%.hud%-clock$"), 1, "UPDATEALL n=2 skipped=<the off id>")
-    ok(U.open.install, "one confirm window (id install)")
-    eq(U.byId["in.title"].text, "Update 2 Mods?", "its title")
-    ok(U.byId["in.also"].visible, "it lists the set")
+    ok(asksInstall(U), "one confirm window (id install)")
+    eq(U.confirmed.title, "Update 2 Mods?", "its title")
+    ok(U.confirmed.text:find("Also installs:", 1, true), "it lists the set")
     eq(#lines("^%[ModManager%] UPDATE ask all n=2 set=nuclearnightmare%-community%.nucleus@[%d.]+,nuclearnightmare%-community%.mod%-manager@0%.4%.0$"), 1, "UPDATE ask all: Nucleus once, before what needs it")
     eq(F.stages, nil, "nothing staged before the confirm")
-    U.click("in.ok") tick()
+    U.accept() tick()
     eq(F.stages, 1, "one stage job")
     eq(#F.staged, 2, "the whole set in it")
     tick() tick()
@@ -2667,7 +2702,7 @@ do -- UPDATE ALL: the on mods' updates (the off one skipped) and their missing o
     U.click("upall") tick()
     eq(#lines("^%[ModManager%] UPDATEALL refuse busy$"), 1, "a catalog job runs: refused")
     eq(U.byId.msg.text, "Catalog busy", "Catalog busy")
-    ok(not U.open.install and F.stages == nil, "busy: no confirm, nothing staged")
+    ok(not asksInstall(U) and F.stages == nil, "busy: no confirm, nothing staged")
     endSession()
 end
 
@@ -2681,7 +2716,7 @@ do -- UPDATE ALL whose set can't be met (the install set refuses): one log line,
     Cat.installSet = real
     eq(#lines("^%[ModManager%] UPDATEALL refuse reason=unsatisfiable$"), 1, "UPDATEALL refuse reason=unsatisfiable")
     eq(U.byId.msg.text, "Can't update: HUD Clock needs Nucleus (Mod Core) >=9.0.0", "the cantUpdateNeeds message")
-    ok(not U.open.install and F.stages == nil, "no confirm, nothing staged")
+    ok(not asksInstall(U) and F.stages == nil, "no confirm, nothing staged")
     endSession()
 end
 
@@ -2695,7 +2730,7 @@ do -- UPDATE ALL while a pause is staged: refused with the switch message, nothi
     U.click("upall") tick()
     eq(#lines("^%[ModManager%] UPDATEALL refuse nuclearnightmare%-community%.%S+ reason=switch%-staged$"), 1, "refused: switch staged")
     eq(U.byId.msg.text, "The mods switch at the next restart. Restart first.", "the switch message")
-    ok(not U.open.install and F.stages == nil, "no confirm, nothing staged")
+    ok(not asksInstall(U) and F.stages == nil, "no confirm, nothing staged")
     endSession()
 end
 
@@ -2734,8 +2769,8 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     eq(P.at(), "dp.inst", "A on the row: focus on the panel's first button, INSTALL")
     P.accept() tick()
     eq(#lines("^%[ModManager%] ACTION install nuclearnightmare%-community%.waypoints$"), 1, "A: ACTION install")
-    ok(U.open.install, "A: the install confirm")
-    U.pad("install").accept() tick() tick() tick()
+    ok(asksInstall(U), "A: the install confirm")
+    U.accept() tick() tick() tick()
     eq(#lines("^%[ModManager%] INSTALL done outcome=ok "), 1, "the install staged")
     -- LB back to INSTALLED; Whistle Emote Mute: Right into the panel, UNINSTALL
     U.typeText("q", "") tick() -- the search stays across tabs: cleared
@@ -2752,9 +2787,8 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     eq(P.right(), "dp.tog", "RIGHT: the disabled CONFIGURE (no settings) is skipped (v2 story 27)")
     eq(P.down(), "dp.un", "DOWN: UNINSTALL, apart in its own row")
     P.accept() tick()
-    ok(U.open.uninstall, "A on UNINSTALL: its confirm")
-    local Pu = U.pad("uninstall")
-    Pu.accept() tick() tick() tick()
+    ok(asksUninstall(U), "A on UNINSTALL: its confirm")
+    U.accept() tick() tick() tick()
     eq(#lines("^%[ModManager%] UNINSTALL done outcome=ok "), 1, "the uninstall staged")
     ok(not U.byId["dp.un"].visible, "UNINSTALL gone: staged")
     endSession()
@@ -2766,13 +2800,12 @@ do -- D-pad, A, X, Y, LB / RB through the one window: the panel follows, X hides
     if P2.at():match("%.cb$") then P2.right() end
     eq(P2.right(), "dp.tog", "keys: RIGHT from the row's name into the panel (TURN OFF, the first button)")
     P2.accept()
-    ok(U2.open.confirm, "keys: the confirm")
-    U2.pad("confirm") -- focus on TURN OFF
-    U2.back("confirm")
+    ok(U2.dialog(), "keys: the confirm")
+    U2.back("#confirm")
     eq(W.files[TXT], TXT0, "keys: BACK, nothing written")
     eq(P2.at(), "dp.tog", "keys: focus back on TURN OFF")
     P2.accept()
-    U2.pad("confirm").accept()
+    U2.accept()
     eq(W.files[TXT], (TXT0:gsub("ModManagerBase : 1", "ModManagerBase : 0")), "keys: TURN OFF written")
     eq(#lines("^%[ModManager%] ACTION toggle nuclearnightmare%-community%.mod%-manager%-base$"), 2, "ACTION toggle logged per press")
     restore()
@@ -2922,8 +2955,8 @@ do -- A user action during an icon job waits for it (ICON busy-wait), never CATA
     eq(actBtn(U, n).label, "INSTALL", "busy-wait: Waypoints offers INSTALL")
     clickAct(U, "m" .. n)
     tick()
-    ok(U.open.install, "busy-wait: the confirm opens")
-    U.click("in.ok")
+    ok(asksInstall(U), "busy-wait: the confirm opens")
+    U.accept()
     tick()
     eq(#lines("^%[ModManager%] ICON busy%-wait install$"), 1, "ICON busy-wait install")
     eq(F.stages, nil, "busy-wait: the stage waits for the icon job")
@@ -2957,12 +2990,12 @@ do -- While the install confirm asks: no icon job starts (the running one finish
     local n = rowOf(U, "Map Waypoints+") or rowOf(U, "Waypoints")
     clickAct(U, "m" .. n)
     tick()
-    ok(U.open.install, "asked: the confirm is open")
+    ok(asksInstall(U), "asked: the confirm is open")
     release = true
     ticks(3)
     eq(#lines("ICON done"), 1, "asked: the running icon job finished")
     eq(#I.calls, 1, "no icon job starts while the confirm asks")
-    U.back("install")
+    U.back("#confirm")
     ticks(4)
     ok(#I.calls == 3, "after the cancel: the icons go on", #I.calls)
     endSession()
@@ -3039,8 +3072,8 @@ do -- UNINSTALL confirmed while an icon job runs: ICON busy-wait uninstall, no u
     focusRow(U, n)
     U.click("dp.un")
     tick()
-    ok(U.open.uninstall, "uninstall: the confirm opens")
-    U.click("un.ok")
+    ok(asksUninstall(U), "uninstall: the confirm opens")
+    U.accept()
     tick()
     eq(#lines("^%[ModManager%] ICON busy%-wait uninstall$"), 1, "ICON busy-wait uninstall")
     eq(F.unstages, nil, "uninstall: no unstage while the icon job runs")
@@ -3083,7 +3116,7 @@ do -- core.catalog.icon answering nil, "busy" (another mod's job): requeued, not
     local n = rowNamed(U, "Map Waypoints+")
     clickAct(U, "m" .. n)
     tick()
-    U.click("in.ok")
+    U.accept()
     ticks(4)
     eq(#lines("^%[ModManager%] INSTALL done outcome=ok "), 1, "busy: the stage ran")
     ok(#I.calls >= 2 and I.calls[2].id == I.calls[1].id, "busy: the same id asked again after the stage", I.calls[2] and I.calls[2].id)
@@ -3300,7 +3333,7 @@ do -- A switch staged: INSTALL, UPDATE and UNINSTALL are refused (the log line, 
         U.click(c[2]) tick()
         eq(#lines("^%[ModManager%] " .. c[3] .. " refuse nuclearnightmare%-community%." .. c[4] .. " reason=switch%-staged$"), 1, c[1] .. ": " .. c[3] .. " refuse ... reason=switch-staged")
         eq(U.byId.msg.text, SW, c[1] .. ": the switchStaged message")
-        ok(not U.open.install and not U.open.uninstall, c[1] .. ": no confirm window")
+        ok(not asksInstall(U) and not asksUninstall(U), c[1] .. ": no confirm window")
     end
     eq(F.stages, nil, "switch staged: no core.catalog.stage call")
     eq(F.unstages, nil, "switch staged: no core.catalog.unstage call")
@@ -3616,11 +3649,12 @@ do
     pick(U, "Mod Manager Dep")
     ok(U.byId["dp.fg"].visible and U.byId["dp.fg"].label == "FORGET MY ANSWER", "story 58: the button shows on an answered mod")
     U.click("dp.fg")
-    ok(U.open.forget, "story 58: the confirm window opens")
+    ok(asksForget(U), "story 58: the confirm window opens")
     eq(nReset(asked), 0, "story 58: nothing sent before FORGET")
-    ok(U.byId["forget.text"].text:find("Forget your answer for Mod Manager Dep?", 1, true), "story 58: the confirm names the mod", U.byId["forget.text"].text)
-    U.click("forget.ok")
-    ok(not U.open.forget, "story 58: FORGET closes the window")
+    ok(U.confirmed.title == "Forget your answer for Mod Manager Dep?" and U.confirmed.text == "You are asked about it again." and U.confirmed.confirm == "FORGET",
+        "story 58: the confirm names the mod", U.confirmed.title)
+    U.accept()
+    ok(not asksForget(U), "story 58: FORGET closes the window")
     eq(nReset(asked), 1, "story 58: the op is sent once")
     ok(not (W.files[ANS] or ""):find("ModManagerDep"), "story 58: no line of the folder is left")
     ok(not U.byId["dp.fg"].visible, "story 58: the button is gone")
@@ -3630,7 +3664,7 @@ do
 
     -- several builds, core unaware (a line Mod Manager wrote): Mod Manager removes both, the others stay
     core, U, asked = run58("ModManagerDep vV8.1.0=run\nmodmanagerdep vV9=off\nOther vV8.2.3=run\n")
-    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.click("forget.ok")
+    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.accept()
     eq(W.files[ANS], "Other vV8.2.3=run\n", "story 58: both builds forgotten, a line of another mod kept")
     ok(not U.byId["dp.fg"].visible, "story 58: the button is gone after Mod Manager's own removal")
     eq(#badWrites(), 0, "story 58: only allowed paths written")
@@ -3638,25 +3672,37 @@ do
 
     -- BACK: nothing sent, nothing written
     core, U, asked = run58(KEY .. "=run\n")
-    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.back("forget")
+    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.back("#confirm")
     eq(nReset(asked), 0, "story 58: BACK sends nothing"); eq(W.files[ANS], KEY .. "=run\n", "story 58: BACK writes nothing")
     ok(U.byId["dp.fg"].visible, "story 58: BACK keeps the button")
     restore()
 
+    -- v2 story 23: a raising confirm.open: couldNotForget, one WARN, nothing pending, so the next click asks
+    core, U, asked = run58(KEY .. "=run\n")
+    U.failConfirm = true
+    pick(U, "Mod Manager Dep"); U.click("dp.fg")
+    ok(not U.dialog() and nReset(asked) == 0, "v2 story 23: FORGET: no confirm, nothing sent")
+    eq(U.byId.msg.text, "Could not forget the answer", "v2 story 23: FORGET: the message")
+    eq(#lines("WARN FORGET MY ANSWER: the confirm could not be opened"), 1, "v2 story 23: FORGET: one WARN")
+    U.failConfirm = false
+    U.click("dp.fg")
+    ok(asksForget(U), "v2 story 23: FORGET: the next click asks")
+    restore()
+
     -- core error: couldNotForget, nothing written, one WARN
     core, U, asked = run58(KEY .. "=run\n", function() return nil, "err:unknown-op" end)
-    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.click("forget.ok")
+    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.accept()
     eq(U.byId.msg.text, "Could not forget the answer", "story 58: a core error says so")
     eq(W.files[ANS], KEY .. "=run\n", "story 58: a core error writes nothing")
     eq(#lines("WARN FORGET MY ANSWER"), 1, "story 58: one WARN")
     restore()
     core, U = run58(KEY .. "=run\n", function() error("boom") end)
-    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.click("forget.ok")
+    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.accept()
     eq(U.byId.msg.text, "Could not forget the answer", "story 58: a raising call says so")
     eq(W.files[ANS], KEY .. "=run\n", "story 58: a raising call writes nothing")
     restore()
     core, U = run58(KEY .. "=run\n", function() return true, "forgot 1 SomethingElse" end)
-    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.click("forget.ok")
+    pick(U, "Mod Manager Dep"); U.click("dp.fg"); U.accept()
     eq(U.byId.msg.text, "Could not forget the answer", "story 58: a reply for another folder doesn't count")
     restore()
 
@@ -3664,7 +3710,7 @@ do
     core, U, asked = run58(KEY .. "=run\n")
     pick(U, "Mod Manager Dep"); U.click("dp.fg")
     W.failWrite = "unverified%.txt"
-    U.click("forget.ok")
+    U.accept()
     eq(U.byId.msg.text, "Could not save the change", "story 58: a failed removal says couldNotSave")
     eq(#lines("WARN FORGET MY ANSWER: could not remove"), 1, "story 58: one WARN")
     ok(U.byId["dp.fg"].visible, "story 58: the button stays")
@@ -3964,7 +4010,7 @@ do -- install, update, uninstall, pause and resume just staged, no restart mode:
     local core, U = installSession{ restart = none, stagePoll = stageOk({ NNC .. "hud-clock" }) }
     U = openBrowse(core)
     clickAct(U, "m" .. rowNamed(U, "HUD Clock")) tick()
-    U.click("in.ok") tick() tick()
+    U.accept() tick() tick()
     eq(#lines("^%[ModManager%] INSTALL done outcome=ok "), 1, "no mode: INSTALL staged")
     eq(U.byId.msg.text, BANNER_QUIT, "no mode: install: the instruction")
     ok(not U.byId.restart.visible, "no mode: install: no RESTART NOW")
@@ -3972,7 +4018,7 @@ do -- install, update, uninstall, pause and resume just staged, no restart mode:
     core, U = revSession{ restart = none, stagePoll = stageOk({ NNC .. "hud-clock" }) }
     U.click("tn.review") tick()
     U.click("rv.r1.upd") tick()
-    U.click("in.ok") tick() tick()
+    U.accept() tick() tick()
     eq(#lines("^%[ModManager%] UPDATE done outcome=ok "), 1, "no mode: UPDATE staged")
     eq(U.byId["rv.msg"].text, BANNER_QUIT, "no mode: update: the instruction (the revoked window)")
     endSession()
@@ -3980,7 +4026,7 @@ do -- install, update, uninstall, pause and resume just staged, no restart mode:
     U = openBrowse(core)
     focusRow(U, rowNamed(U, "Whistle Emote Mute"))
     U.click("dp.un") tick()
-    U.click("un.ok") tick() tick()
+    U.accept() tick() tick()
     eq(#lines("^%[ModManager%] UNINSTALL done outcome=ok "), 1, "no mode: UNINSTALL staged")
     eq(U.byId.msg.text, BANNER_QUIT, "no mode: uninstall: the instruction")
     endSession()
@@ -4253,8 +4299,8 @@ do
     ok(t(U, "dp.ban") and t(U, "dp.ban"):find("99999999", 1, true) and t(U, "dp.ban"):find("aaaaaaaa", 1, true), "different file: the banner names both hashes", t(U, "dp.ban"))
     eq(U.byId["dp.inst"].label, "INSTALL FROM OFFICIAL CA\u{2026}", "different file: INSTALL FROM <catalog>")
     U.click("dp.inst") settle()
-    ok(U.open.install, "install from an added catalog: the confirm")
-    U.click("in.ok") settle()
+    ok(asksInstall(U), "install from an added catalog: the confirm")
+    U.accept() settle()
     local got = {}
     for _, e in ipairs(S.staged) do got[#got + 1] = e.id .. "=" .. tostring(e.catalog) end
     ok(table.concat(got, ","):find(NNC .. "hud-clock=" .. A, 1, true), "install: staged from that catalog", table.concat(got, ","))
@@ -4309,7 +4355,7 @@ do
     ok(U.confirmed.text:find("The 1 mod you installed from it stays", 1, true), "remove: the affected count", U.confirmed.text)
     eq(#S.removed, 0, "remove: nothing before the confirm")
     rows1[1].state = "removed"
-    U.confirmed.onConfirm() settle()
+    U.accept() settle()
     eq(S.removed[1], A, "remove: removed")
     ok(shown(U, "cr.empty"), "remove: the entry is gone")
     go(U, "installed")
@@ -4327,7 +4373,7 @@ do
     go(U, "catalogs")
     U.setFocus("main", "cr.a1.nm") settle()
     U.click("cp.rm") settle()
-    U.confirmed.onConfirm() settle()
+    U.accept() settle()
     eq(t(U, "msg"), "Catalog busy", "remove busy: a message")
     ok(shown(U, "cr.a1"), "remove busy: unchanged")
 
@@ -4373,7 +4419,7 @@ do
     U.selectRow("m" .. k) settle()
     ok(shown(U, "dp.un"), "removed catalog, id listed officially: UNINSTALL shows")
     U.click("dp.un") settle()
-    ok(U.open.uninstall, "removed catalog, id listed officially: UNINSTALL asks")
+    ok(asksUninstall(U), "removed catalog, id listed officially: UNINSTALL asks")
 
     -- DECLINE and B after ACCEPT AND ADD, while core is still adding: taken out again
     for _, way in ipairs({ "DECLINE", "B" }) do
@@ -4402,7 +4448,7 @@ do
     k = thirdRow(U)
     U.selectRow("m" .. k) settle()
     U.click("dp.inst") settle()
-    U.click("in.ok") settle()
+    U.accept() settle()
     eq(t(U, "msg"), "Install refused (its catalog can't be used right now)", "a catalog refusal in words")
 
     -- an unreachable catalog's cached rows offer no INSTALL
@@ -4504,7 +4550,7 @@ do
     eq(W.files[COPY], PNG, "icon: copied")
     U.setFocus("main", "cr.a1.nm") settle()
     U.click("cp.rm") settle()
-    U.confirmed.onConfirm() settle()
+    U.accept() settle()
     eq(W.files[COPY], nil, "REMOVE: the copy is deleted")
 
     -- the CATALOG filter on INSTALLED, back to All when its catalog goes
@@ -4517,7 +4563,7 @@ do
     go(U, "catalogs")
     U.setFocus("main", "cr.a1.nm") settle()
     U.click("cp.rm") settle()
-    U.confirmed.onConfirm() settle()
+    U.accept() settle()
     go(U, "installed")
     eq(visibleRows(U), all2, "INSTALLED: its catalog removed, the filter is All again")
     endSession()

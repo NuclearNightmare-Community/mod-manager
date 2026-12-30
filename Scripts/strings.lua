@@ -44,9 +44,10 @@ S.TABLES = {
         askText = "%s was made for %s. You are running %s. Nobody has verified it on this game, so it may not work.\n\nRun it anyway? Your answer is kept for this game version.",
         runIt = "RUN IT",
         keepOff = "KEEP IT OFF",
-        -- game update V8.3.3 story 58: the per-mod FORGET MY ANSWER button (details panel) and its confirm window
+        -- game update V8.3.3 story 58: the per-mod FORGET MY ANSWER button (details panel) and its confirm
         forgetAnswer = "FORGET MY ANSWER",
-        forgetText = "Forget your answer for %s? You are asked about it again.",
+        forgetTitle = "Forget your answer for %s?",
+        forgetText = "You are asked about it again.",
         forget = "FORGET",
         forgotten = "Forgot your answer for %s: you are asked again",
         couldNotForget = "Could not forget the answer",
@@ -55,7 +56,8 @@ S.TABLES = {
         turnsOn = "Turns on after a restart",        -- the restart icon's lines
         turnsOff = "Turns off after a restart",
         settingRestart = "A setting applies after a restart",
-        confirm = "Turn off %s? %s need it.",        -- the confirm window
+        confirmTitle = "Turn off %s?",               -- the TURN OFF confirm, and its body below (one mod, several)
+        needsIt = "%s needs it.", needIt = "%s need it.",
         andMore = "%s and %d more",
         turnOff = "TURN OFF",
         couldNotSave = "Could not save the change",  -- the main window's message line
@@ -132,10 +134,10 @@ S.TABLES = {
         noMatch = "No mods match",
         needsNone = "Nothing else",                  -- the NEEDS caption's value when a mod needs nothing (UI design system story 4)
         andMoreNeeds = "And %d more",
-        -- v2 story 5: INSTALL (a Browse row's button and Details'), its confirm window and the results
+        -- v2 story 5: INSTALL (a Browse row's button and Details'), its confirm and the results
         install = "INSTALL",                         -- the buttons
         pendingRestart = "Pending restart",          -- a row staged this session
-        installTitle = "Install %s %s?",             -- the confirm window
+        installTitle = "Install %s %s?",             -- the confirm
         alsoInstalls = "Also installs:",
         -- game update V8.3.6 story 4: a version made for another game build that allows unverified use
         installUnverified = "%s was made for game %s and is not verified on this game.", -- a line of the confirm
@@ -162,7 +164,7 @@ S.TABLES = {
         cantInstall = "Can't install %s (%s)",
         -- v2 story 6: UPDATE (the INSTALL slot's button on an update or a revoked mod with a fix, and in Details)
         update = "UPDATE",
-        updateTitle = "Update %s %s → %s?",          -- the confirm window (id install)
+        updateTitle = "Update %s %s → %s?",          -- the confirm
         updatesOnRestart = "%s updates when the game restarts",
         updateRefused = "Update refused (%s)",
         updateFailed = "Update failed",
@@ -177,10 +179,10 @@ S.TABLES = {
         revokedTitle = "Revoked Mods",                -- the revoked window
         updateTo = "UPDATE TO %s",
         noReason = "No reason given",
-        -- UNINSTALL (Details, the revoked window) and its confirm window (id uninstall)
+        -- UNINSTALL (Details, the revoked window) and its confirm
         uninstall = "UNINSTALL",
         uninstallTitle = "Uninstall %s %s?",
-        uninstallLine = "Removes its files and its mods.txt line",
+        uninstallLine = "Removes its files and its mods.txt line.",
         cantUninstall = "Can't uninstall %s: needed by %s",
         andMoreNames = "%s and %d more",
         removedOnRestart = "%s is removed when the game restarts",
@@ -232,7 +234,7 @@ S.TABLES = {
         flagUpdateTip = "Update available: %s → %s.",
         showFilter = "Show", showAll = "All", showOn = "On", showOff = "Off", showUpdates = "Updates", showProblems = "Problems",
         updateAll = "UPDATE ALL (%d)",
-        updateAllTitle = "Update %d Mods?",                -- UPDATE ALL's confirm window (id install)
+        updateAllTitle = "Update %d Mods?",                -- UPDATE ALL's confirm
         updateAllOnRestart = "%d mods update when the game restarts",
         countAll = "%d mods",                              -- UPDATE ALL's confirm (the filter line's SHOWING X OF Y is core's)
         plate = "%s: %s",                                  -- v2 story 14: an active filter's plate, <FILTER>: <CHOICE>

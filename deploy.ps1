@@ -264,7 +264,7 @@ $off = @()
 if ($Test) {
     Copy-Item (Join-Path $here "test\$driver") (Join-Path $modsDir $driver) -Recurse -Force
     if ($Scenario -eq 'alert') { Copy-Item -LiteralPath $nnRes (Join-Path $modsDir "$driver\Scripts\nn_res.lua") -Force }
-    foreach ($f in 'scenario.txt', 'request.txt', 'done.txt', 'restart-facts.txt', 'apply-session.txt', 'install-session.txt', 'update-session.txt', 'layout-session.txt', 'icons-session.txt', 'pause-session.txt', 'catalogs-session.txt') { Remove-Item (Join-Path $modsDir "$driver\Scripts\$f") -ErrorAction SilentlyContinue }
+    foreach ($f in 'scenario.txt', 'request.txt', 'done.txt', 'restart-facts.txt', 'apply-session.txt', 'install-session.txt', 'install-version.txt', 'update-session.txt', 'layout-session.txt', 'icons-session.txt', 'pause-session.txt', 'catalogs-session.txt') { Remove-Item (Join-Path $modsDir "$driver\Scripts\$f") -ErrorAction SilentlyContinue }
     Get-ChildItem (Join-Path $modsDir "$driver\Scripts") -Filter 'pause-s1-*.txt' -File -ErrorAction SilentlyContinue | Remove-Item -Force
     [IO.File]::WriteAllText((Join-Path $modsDir "$driver\Scripts\scenario.txt"), $Scenario)
     # v2 story 11 (test only, never packaged): the names the Mod Manager leaves out of DISABLE MODS (its log: PAUSE keep=).

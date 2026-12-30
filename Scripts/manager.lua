@@ -1810,7 +1810,7 @@ function Manager:boxOf(it, sk)
 end
 
 -- Story 16: the row checkbox's click, after core's hook: the same path as the panel's TURN OFF / ON (onToggle: refused
--- toggles, the confirm window and paused / staged rows behave as there). The item is found again by its key at the click;
+-- toggles, the confirm and paused / staged rows behave as there). The item is found again by its key at the click;
 -- a changed list runs nothing (MOD LIST CHANGED). Either way the box shows row n's real state again afterwards (a
 -- refused or confirm-waiting toggle reverts; an applied one is already refilled).
 function Manager:runToggle(key, n)

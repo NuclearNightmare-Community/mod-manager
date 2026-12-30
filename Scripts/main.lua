@@ -18,7 +18,7 @@
 -- (ExecuteInGameThreadWithDelay, chained), one job at a time, never on a timer. The Mod Manager reads no catalog file
 -- and fetches nothing itself.
 -- v2 story 5: INSTALL on an available Browse row (and in Details) works out the install set (catalog.lua installSet:
--- the mod and every dependency missing or too old), asks in a confirm window, then stages it through
+-- the mod and every dependency missing or too old), asks in a confirm, then stages it through
 -- core.catalog.stage (core downloads, verifies and opens the zips; nothing from Lua becomes a path), polls that job like a
 -- refresh, starts core's apply helper (core.apply.start) and shows RESTART NOW. The Mod Manager writes no install file.
 -- v2 story 6: UPDATE (an update, or a revoked installed version with a fix) stages like INSTALL; a revoked installed
@@ -89,7 +89,7 @@ local Files = require("files")
 local State = require("state")
 local Catalog = require("catalog")
 local Report = require("report") -- v2 story 18: the problem report
-local Browse = require("browse") -- v2 story 9: the install and uninstall confirm windows
+local Browse = require("browse") -- v2 story 9: the install and uninstall confirms
 local Manager = require("manager")
 local Cats = require("catalogs") -- catalogs by URL (story 5): several catalogs side by side (pure)
 local Added = require("added")   -- the added catalogs' session state and jobs
@@ -244,6 +244,14 @@ local function start(core)
 
     local view = Screen.new(ui, S) -- the dialogs: Configure, the confirm and alert windows, the revoked window
     local mgr = Manager.new(ui, S) -- v2 story 9: the one window, id main
+    -- v2 story 23: the window a confirm is opened from (the revoked window, else the main one): its theme
+    local function confirmOver()
+        if view:isRevokedOpen() then return view.revWin end
+        return mgr.win
+    end
+    local function noConfirm(what, err)
+        warnOnce("confirm:" .. what, "%s: the confirm could not be opened: %s", what, tostring(err):match("^[^\n]*"))
+    end
     mgr.log = function(f, ...) log.info(f, ...) end
     -- v2 story 14: the filter drop-downs and the filter line need core's ui.dropdown and ui.filterline (an older core:
     -- one WARN, the search only)
@@ -258,7 +266,7 @@ local function start(core)
     local session = { baseline = nil, state = State.empty(), settingsPending = {}, running = {}, status = {}, pending = 0,
         statusLogged = {}, nStatusLogged = 0, restartMode = nil, restartAsked = false,
         applyStaged = "none", applyResult = nil, applyShown = false }
-    local confirm -- { n, key } while the confirm window asks (story 27: n numbers the ask; the window's TURN OFF is bound to it)
+    local confirm -- { n, key } while the TURN OFF confirm asks (n numbers the ask; the confirm's answer carries it)
     local confirmSeq = 0
     -- v2 story 4-6: the catalog (cat) and this session's stages (ins), set up below with Browse; declared here because
     -- the main window's rows show their update and revocation (annotate)
@@ -874,7 +882,7 @@ local function start(core)
     end
 
     -- TURN OFF / TURN ON in the details panel (after core's hook): the row's state flips; turning off a mod others need
-    -- asks first (the confirm window).
+    -- asks first (core's confirm).
     local function onToggle(key)
         local _, row = invOf(key)
         if not row then mgr:setMessage(fmt("modListChanged")) return end
@@ -896,8 +904,10 @@ local function start(core)
             local deps = Status.dependents(view.data, row)
             if #deps > 0 then
                 confirmSeq = confirmSeq + 1
-                confirm = { key = key, n = confirmSeq }
-                view:openConfirm(fmt("confirm", Screen.clean(row.name, 64), Status.confirmNames(deps, fmt)), confirm.n)
+                local c = { key = key, n = confirmSeq }
+                local okO, errO = view:openConfirm(fmt("confirmTitle", Screen.clean(row.name, 64)), Status.needText(deps, fmt), c.n, confirmOver())
+                if not okO then noConfirm("TURN OFF", errO) mgr:setMessage(fmt("couldNotSave")) return end
+                confirm = c
                 log.info("CONFIRM %s needed by %d", row.folder, #deps)
                 return
             end
@@ -930,22 +940,27 @@ local function start(core)
     mgr.onToggle = function(key)
         if not guard("the toggle", onToggle, key) then pcall(mgr.setMessage, mgr, fmt("couldNotSave")) end
     end
-    view.checkConfirm = function(n) return confirm ~= nil and confirm.n == n end -- story 27: core's gate on the bound button
     view.onAlertOk = function() soon("ALERT", function() view:closeAlert() end) end
     view.onConfirm = function(n)
         local c0 = confirm
-        if n ~= nil and (c0 == nil or c0.n ~= n) then return end -- the ask this click belongs to is gone
+        if c0 == nil or c0.n ~= n then return end -- the ask this answer belongs to is gone
         soon("TURN OFF", function()
-            if confirm ~= c0 then return end -- cancelled (BACK) or another confirm since the click: nothing written
+            if confirm ~= c0 then return end -- another confirm since the click: nothing written
             local c = confirm
             confirm = nil
-            view:closeConfirm()
-            if not c then return end
             local _, row = invOf(c.key)
             if row then applyToggle(row, false) else mgr:setMessage(fmt("modListChanged")) end
         end, function()
             pcall(mgr.setMessage, mgr, fmt("couldNotSave"))
         end)
+    end
+    -- Any other close of the confirm (CANCEL, B or Escape, a click outside, the menu lost): nothing is written.
+    view.onConfirmCancel = function(n)
+        local c = confirm
+        if c == nil or c.n ~= n then return end
+        confirm = nil
+        local _, row = invOf(c.key)
+        log.info("CONFIRM %s cancelled", row and row.folder or "?")
     end
     -- Story 57: RUN IT / KEEP IT OFF. The answer is recorded first (a failed write: one WARN, the message line, nothing else
     -- changes and it is asked again at the next open); KEEP IT OFF then turns the mod off like Block does.
@@ -991,10 +1006,10 @@ local function start(core)
         end)
     end
     -- ---------------------------------------------------------------- game update V8.3.3 story 58: FORGET MY ANSWER
-    -- The details panel's button asks first (FORGET / BACK, bound to the ask's number like the story 57 ask window). FORGET
+    -- The details panel's button asks first (core's confirm: CANCEL / FORGET, the ask's number as the TURN OFF one). FORGET
     -- sends core's unverified-reset op for the folder; core forgets only the answers it loaded at its start, so the file is
     -- read again and any line of that folder still in it (one Mod Manager wrote this session) is removed here.
-    local forget, forgetSeq = nil, 0 -- { n, folder, key } while the forget window shows
+    local forget, forgetSeq = nil, 0 -- { n, folder, key } while the forget confirm shows
     local function validFolder(f) return type(f) == "string" and #f >= 1 and #f <= 64 and f:match("^[A-Za-z0-9_-]+$") ~= nil end
     -- Drops every line of folder (any game build, case-insensitive) from the answers file: true | nil, why. Writes only
     -- when a line of that folder is in it.
@@ -1016,22 +1031,25 @@ local function start(core)
         if row.answered ~= true or forget then return end
         forgetSeq = forgetSeq + 1
         local f = { n = forgetSeq, folder = row.folder, key = row.key }
+        local okO, errO = view:openForget(fmt("forgetTitle", Screen.clean(row.name, 64)), fmt("forgetText"), f.n, confirmOver())
+        if not okO then noConfirm("FORGET MY ANSWER", errO) mgr:setMessage(fmt("couldNotForget")) return end
         forget = f
-        local okO, errO = pcall(view.openForget, view, fmt("forgetText", Screen.clean(row.name, 64)), f.n)
-        if not okO then forget = nil error(errO, 0) end -- no window: nothing pending (guard logs it and shows couldNotForget)
         log.info("FORGET ask %s", row.folder)
     end
     mgr.onForget = function(key)
         if not guard("FORGET MY ANSWER", onForgetOpen, key) then pcall(mgr.setMessage, mgr, fmt("couldNotForget")) end
     end
-    view.checkForget = function(n) return forget ~= nil and forget.n == n end
+    view.onForgetCancel = function(n) -- nothing sent, nothing written
+        if forget == nil or forget.n ~= n then return end
+        log.info("FORGET %s cancelled", forget.folder)
+        forget = nil
+    end
     view.onForget = function(n)
         local f0 = forget
-        if n ~= nil and (f0 == nil or f0.n ~= n) then return end
+        if f0 == nil or f0.n ~= n then return end
         soon("FORGET", function()
-            if forget ~= f0 or not f0 then return end
-            forget = nil -- before the close: the watch below must not read it as BACK
-            view:closeForget()
+            if forget ~= f0 then return end
+            forget = nil
             local _, row = invOf(f0.key)
             if not row then mgr:setMessage(fmt("modListChanged")) return end
             if not validFolder(row.folder) then
@@ -1067,7 +1085,6 @@ local function start(core)
         end)
     end
 
-    -- Any other close of the confirm window (BACK, Escape, a parent closed, the menu lost): nothing is written.
     local okW, errW = pcall(ui.screen.watch, function(_, info)
         -- story 57: the ask window closed with BACK (or lost): nothing recorded, asked again at the next open, no more asks now
         if type(info) == "table" and info.id == "ask" and info.event ~= "opened" and ask then
@@ -1075,24 +1092,13 @@ local function start(core)
             ask = nil
             session.askQueue = {}
         end
-        -- story 58: the forget window closed with BACK (or lost): nothing sent, nothing written
-        if type(info) == "table" and info.id == "forget" and info.event ~= "opened" and forget then
-            log.info("FORGET %s cancelled (%s)", forget.folder, tostring(info.reason or info.event))
-            forget = nil
-        end
         -- story 57: the Nucleus build alert is closed: the asks that waited for it
         if type(info) == "table" and info.id == "alert" and info.event ~= "opened" and session.askWait then
             session.askWait = false
             soon("ASK", function() mmAskNext() end)
         end
-        if type(info) == "table" and info.id == "confirm" and info.event ~= "opened" and confirm then
-            local c = confirm
-            confirm = nil
-            local _, row = invOf(c.key)
-            log.info("CONFIRM %s cancelled (%s)", row and row.folder or "?", tostring(info.reason or info.event))
-        end
     end)
-    if not okW then warnOnce("watch", "the confirm window can't be watched: %s", tostring(errW):match("^[^\n]*")) end
+    if not okW then warnOnce("watch", "the ask and alert windows can't be watched: %s", tostring(errW):match("^[^\n]*")) end
 
     -- ---------------------------------------------------------------- Restart now
     local function quitGame()
@@ -1172,12 +1178,12 @@ local function start(core)
     end
 
     -- ---------------------------------------------------------------- v2 story 4: the catalog (BROWSE, UPDATES)
-    local browse = Browse.new(ui, S) -- the install and uninstall confirm windows
+    local browse = Browse.new(ui, S) -- the install and uninstall confirms
     browse.defer = function(what, fn) soon(what, fn) end
     -- cat.state: "checking" (a job runs) | "ok" | "copy" | "unavailable" | "refused" | "error" | "none" (no core.catalog)
     cat = { job = nil, polls = 0, state = catalogApi and "checking" or "none", outcome = nil, decoded = nil, rows = {},
         build = nil, loggedBuild = nil, specs = {}, officialIds = nil, checkedAt = nil }
-    -- v2 story 5-6: ins.ask: { kind, id, name, set } while the install or update confirm asks; un.ask: { id, version,
+    -- v2 story 5-6: ins.ask: { kind, id, name, set, n } while the install or update confirm asks; un.ask: { id, version,
     -- name } while the uninstall confirm asks; ins.job: the stage or unstage job while it runs (ins.kind: "install" |
     -- "update" | "uninstall"); ins.staged: the ids this session staged ({ [id] = <its catalog id> | true }), shown
     -- PENDING RESTART on the installed row and that catalog's row;
@@ -1208,8 +1214,8 @@ local function start(core)
                 mgr:setMessage(why == "busy" and fmt("busy") or fmt("catRefreshFailed", named(c.name), whyText(why)))
             end)
         end }
-    -- Story 27 (bound actions): every confirm ask gets a number; the confirm's button is bound to it (browse.lua), so an
-    -- OK that belongs to a replaced or cancelled ask is refused by core, and the handler re-checks it.
+    -- Every confirm ask gets a number; it comes back with the confirm's answer (browse.lua), so an answer that belongs
+    -- to a replaced or cancelled ask does nothing.
     local askSeq = 0
     local function nextAsk() askSeq = askSeq + 1 return askSeq end
     -- ---------------------------------------------------------------- v2 story 12: icons
@@ -2149,7 +2155,6 @@ local function start(core)
     local function installDone(res)
         local kind = ins.kind or "install"
         ins.job = nil
-        browse:setInstalling(false)
         mgr:setInstalling(false)
         local outcome = Catalog.token(type(res.outcome) == "string" and res.outcome or "error")
         local p = type(res.payload) == "table" and res.payload or {}
@@ -2178,7 +2183,6 @@ local function start(core)
     -- A finished unstage (uninstall), or a poll chain that gave up: error.
     local function uninstallDone(res)
         ins.job = nil
-        browse:setInstalling(false)
         mgr:setInstalling(false)
         local outcome = Catalog.token(type(res.outcome) == "string" and res.outcome or "error")
         local p = type(res.payload) == "table" and res.payload or {}
@@ -2239,7 +2243,7 @@ local function start(core)
 
     -- ---------------------------------------------------------------- INSTALL and UPDATE
     -- INSTALL or UPDATE on a row, in Details or in the revoked window (after core's hook): the install set, then the
-    -- confirm window (id install), or why not.
+    -- confirm, or why not.
     local function onInstall(id, catalog)
         if not stageApi then return end
         if ins.job then say(fmt("busy")) return end -- a stage job runs: the row's button stays enabled, so say why not
@@ -2278,17 +2282,19 @@ local function start(core)
                 break
             end
         end
-        ins.ask = { kind = kind, id = id, name = named(target.name), set = set, n = nextAsk() }
+        local a = { kind = kind, id = id, name = named(target.name), set = set, n = nextAsk() }
         log.info("%s ask %s set=%s", tag, id, setLog(set))
         local title = kind == "update"
             and fmt("updateTitle", named(target.name), Catalog.clean(row.installedVersion ~= "" and row.installedVersion or "-", 64), Catalog.clean(target.version, 64))
             or fmt("installTitle", named(target.name), Catalog.clean(target.version, 64))
         browse.lang = view.lang
-        browse:openInstall{ title = title, also = also, more = more, note = note, size = fmt("downloadSize", fmt(size.key, size.n)),
-            okLabel = S.get(kind == "update" and "update" or "install", view.lang), ask = ins.ask.n }
+        local okO, errO = browse:openInstall{ title = title, also = also, more = more, note = note, size = fmt("downloadSize", fmt(size.key, size.n)),
+            okLabel = S.get(kind == "update" and "update" or "install", view.lang), ask = a.n, screen = confirmOver() }
+        if not okO then noConfirm(tag, errO) return end
+        ins.ask = a
     end
     mgr.onInstall = onInstall
-    -- v2 story 13: UPDATE ALL (manager.lua chose the ids and logged UPDATEALL; after core's hook): one confirm (id install)
+    -- v2 story 13: UPDATE ALL (manager.lua chose the ids and logged UPDATEALL; after core's hook): one confirm
     -- listing every update and every missing or too old dependency of them (core.catalog.resolve), then the same
     -- confirm and stage job as UPDATE. Refused while a catalog job runs (CATALOG BUSY) or a switch is staged.
     mgr.onUpdateAll = function(ids)
@@ -2317,21 +2323,43 @@ local function start(core)
         local more = #also > Browse.INSTALL_LINES and #also - Browse.INSTALL_LINES or nil
         while #also > Browse.INSTALL_LINES do table.remove(also) end
         local size = Catalog.sizeText(bytes)
-        ins.ask = { kind = "update", id = ids[1], name = fmt("countAll", #ids), set = set, many = #ids, n = nextAsk() }
+        local a = { kind = "update", id = ids[1], name = fmt("countAll", #ids), set = set, many = #ids, n = nextAsk() }
         log.info("UPDATE ask all n=%d set=%s", #ids, setLog(set))
         browse.lang = view.lang
-        browse:openInstall{ title = fmt("updateAllTitle", #ids), also = also, more = more, size = fmt("downloadSize", fmt(size.key, size.n)),
-            okLabel = S.get("update", view.lang), ask = ins.ask.n }
+        local okO, errO = browse:openInstall{ title = fmt("updateAllTitle", #ids), also = also, more = more, size = fmt("downloadSize", fmt(size.key, size.n)),
+            okLabel = S.get("update", view.lang), ask = a.n, screen = confirmOver() }
+        if not okO then noConfirm("UPDATEALL", errO) return end
+        ins.ask = a
     end
-    -- The confirm window's INSTALL or UPDATE (after core's hook): the stage job, polled from the game thread.
-    browse.checkInstall = function(n) return ins.ask ~= nil and ins.ask.n == n end
-    browse.checkUninstall = function(n) return unAsk ~= nil and unAsk.n == n end
+    -- v2 story 12: the icons held back while a confirm asked go on (soon: after the confirm's action took its turn).
+    local function iconsAfterConfirm()
+        if iconPump then soon("the icons", iconPump) end
+    end
+    -- Any other close of the confirm (CANCEL, B or Escape, a click outside, the menu lost): nothing is staged.
+    browse.onInstallCancel = function(ask)
+        local a = ins.ask
+        if a and a.n == ask then
+            ins.ask = nil
+            log.info("%s cancel %s", TAG[a.kind], a.id)
+        end
+        iconsAfterConfirm()
+    end
+    browse.onUninstallCancel = function(ask)
+        local a = unAsk
+        if a and a.n == ask then
+            unAsk = nil
+            log.info("UNINSTALL cancel %s", a.id)
+        end
+        iconsAfterConfirm()
+    end
+    -- The confirm's INSTALL or UPDATE (after core's hook): the stage job, polled from the game thread.
     browse.onInstallConfirm = function(ask)
         local a = ins.ask
-        if not a or (ask ~= nil and a.n ~= ask) then return end
+        if not a or a.n ~= ask then return end
         ins.ask = nil
-        browse:closeInstall()
-        if ins.job or not stageApi then return end
+        iconsAfterConfirm()
+        if ins.job then say(fmt("busy")) return end
+        if not stageApi then return end
         afterIcon(a.kind, function() -- v2 story 12: after a running icon job
         if ins.job then say(fmt("busy")) return end
         local tag = TAG[a.kind]
@@ -2347,7 +2375,6 @@ local function start(core)
         if okS and math.type(job) == "integer" then
             ins.job, ins.polls, ins.name, ins.kind, ins.many = job, 0, a.name, a.kind, a.many
             log.info("%s stage job=%d", tag, job)
-            browse:setInstalling(true)
             mgr:setInstalling(true)
             say(fmt("downloading", a.name))
             jobLater()
@@ -2373,7 +2400,7 @@ local function start(core)
         return text
     end
     -- UNINSTALL in Details or in the revoked window (after core's hook): refused while an installed or staged mod needs
-    -- it (no confirm), else the confirm window (id uninstall).
+    -- it (no confirm), else the confirm.
     local function onUninstall(id, catalog)
         if ins.job or not unstageApi then return end
         if pz.refuseStage("UNINSTALL", id) then return end -- v2 story 11: a switch is staged
@@ -2393,26 +2420,29 @@ local function start(core)
             say(fmt("cantUninstall", named(row.name), neededBy(names)))
             return
         end
-        unAsk = { id = id, version = row.installedVersion, name = named(row.name), n = nextAsk() }
+        local a = { id = id, version = row.installedVersion, name = named(row.name), n = nextAsk() }
         log.info("UNINSTALL ask %s", id)
         browse.lang = view.lang
-        browse:openUninstall{ title = fmt("uninstallTitle", unAsk.name, Catalog.clean(row.installedVersion, 64)), ask = unAsk.n }
+        local okO, errO = browse:openUninstall{ title = fmt("uninstallTitle", a.name, Catalog.clean(row.installedVersion, 64)), ask = a.n,
+            screen = confirmOver() }
+        if not okO then noConfirm("UNINSTALL", errO) return end
+        unAsk = a
     end
     mgr.onUninstall = onUninstall
-    -- The confirm window's UNINSTALL (after core's hook): the unstage job, polled from the game thread.
+    -- The confirm's UNINSTALL (after core's hook): the unstage job, polled from the game thread.
     browse.onUninstallConfirm = function(ask)
         local a = unAsk
-        if not a or (ask ~= nil and a.n ~= ask) then return end
+        if not a or a.n ~= ask then return end
         unAsk = nil
-        browse:closeUninstall()
-        if ins.job or not unstageApi then return end
+        iconsAfterConfirm()
+        if ins.job then say(fmt("busy")) return end
+        if not unstageApi then return end
         afterIcon("uninstall", function() -- v2 story 12: after a running icon job
         if ins.job then say(fmt("busy")) return end
         local okS, job, why = pcall(unstageApi, a.id, a.version)
         if okS and math.type(job) == "integer" then
             ins.job, ins.polls, ins.name, ins.kind, ins.target = job, 0, a.name, "uninstall", a.id
             log.info("UNINSTALL stage job=%d", job)
-            browse:setInstalling(true)
             mgr:setInstalling(true)
             say(fmt("removing", a.name))
             jobLater()
@@ -2432,23 +2462,12 @@ local function start(core)
     view.onRevokedUpdate = function(id) soon("UPDATE TO", function() onInstall(id) end) end
     view.onRevokedUninstall = function(id) soon("UNINSTALL", function() onUninstall(id) end) end
 
-    -- Any other close of a confirm window (BACK, Escape, a parent closed): nothing is staged.
     local okIW, errIW = pcall(ui.screen.watch, function(_, info)
-        if type(info) ~= "table" or info.event == "opened" then return end
-        if info.id == "install" and ins.ask then
-            local a = ins.ask
-            ins.ask = nil
-            log.info("%s cancel %s (%s)", TAG[a.kind], a.id, tostring(info.reason or info.event))
-        elseif info.id == "uninstall" and unAsk then
-            local a = unAsk
-            unAsk = nil
-            log.info("UNINSTALL cancel %s (%s)", a.id, tostring(info.reason or info.event))
-        elseif info.id == "revoked" then
+        if type(info) == "table" and info.event ~= "opened" and info.id == "revoked" then
             log.info("REVIEW closed (%s)", tostring(info.reason or info.event)) -- LATER: nothing staged
         end
-        if (info.id == "install" or info.id == "uninstall") and iconPump then soon("the icons", iconPump) end -- v2 story 12
     end)
-    if not okIW then warnOnce("watch-install", "the install window can't be watched: %s", tostring(errIW):match("^[^\n]*")) end
+    if not okIW then warnOnce("watch-revoked", "the revoked window can't be watched: %s", tostring(errIW):match("^[^\n]*")) end
     if catalogApi and not stageApi then warnOnce("no-stage", "%s has no core.catalog.stage: the window has no INSTALL", CORE) end
     if catalogApi and not unstageApi then warnOnce("no-unstage", "%s has no core.catalog.unstage: the window has no UNINSTALL", CORE) end
     if catalogApi then

@@ -125,7 +125,9 @@ do -- dependents and the confirm names
     eq(Status.confirmNames({ "A" }, fmt), "A", "one name")
     eq(Status.confirmNames({ "A", "B", "C", "D", "E" }, fmt), "A, B, C, D, E", "five names")
     eq(Status.confirmNames({ "A", "B", "C", "D", "E", "F", "G" }, fmt), "A, B, C, D, E and 2 more", "then AND n MORE")
-    eq(S.fmt("confirm", "en", "Mod Manager Base", Status.confirmNames({ "Mod Manager Dep" }, fmt)), "Turn off Mod Manager Base? Mod Manager Dep need it.", "the confirm text")
+    eq(Status.needText({ "Mod Manager Dep" }, fmt), "Mod Manager Dep needs it.", "v2 story 23: one dependent")
+    eq(Status.needText({ "A", "B" }, fmt), "A, B need it.", "v2 story 23: two dependents")
+    eq(Status.needText({ "A", "B", "C", "D", "E", "F", "G" }, fmt), "A, B, C, D, E and 2 more need it.", "v2 story 23: more than five")
 end
 do -- the alert key
     local n = rows()[1]

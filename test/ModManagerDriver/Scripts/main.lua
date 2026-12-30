@@ -18,7 +18,8 @@
 --             (CHIP enter2, box on, shot mm-chip-enter-on), a third ENTER turns it off again; a mouse click back on
 --             within 10 s (TGFIRSTCLICK), the IconBack hidden after it (CHIP backoff); MEASURE of the long name;
 --             CARDFIT (the content inside the card, the list above BACK); story 6: Dep off and on with mods.txt and state.json read back, Base off
---             through the confirm (BACK, then TURN OFF), the restart and dependency icons, the banner and RESTART NOW
+--             through the confirm (CANCEL, then TURN OFF; TGCONF*: CANCEL left of the action, focus on CANCEL, the key hints, as
+--             for every confirm below), the restart and dependency icons, the banner and RESTART NOW
 --             (CARDFIT2), Nucleus's lock and a pak's disabled box changing nothing (FIXED); the fixture's Configure:
 --             its problem lines, its settings' controls, a checkbox click, a choice arrow, a typed slider value, the
 --             restart setting, settings.json read back; Configure on top of the main window, a mod without settings' disabled CONFIGURE (CFGDIMINERT; CFGDIMDRAW per theme),
@@ -598,6 +599,36 @@ local function texOf(img) return try(function() local o = img.Brush.ResourceObje
 -- warning placeholder for a file it could not show)
 local function markShown(img) local t = texOf(img) return t ~= "none" and t ~= "?" and t ~= "T_Warning" end
 local function shownW(w) local s = visOf(w) return v(w) and s ~= VIS_COLLAPSED and s ~= VIS_HIDDEN end
+-- Core's confirm ("#confirm", Nucleus 0.41.0): every Mod Manager confirm since v2 story 23.
+local CONF = {}
+function CONF.isOpen() return screenOf("#confirm") ~= nil end
+function CONF.text(part) local _, c = screenOf("#confirm") return c and textOf(childTagged(c, "#confirm:" .. part)) end
+function CONF.btn(which) -- "ok" or "cancel"
+    local _, c = screenOf("#confirm")
+    local row = c and childTagged(c, "#confirm:btns")
+    local box = row and (prop(row, "HBox") or row)
+    return box and childTagged(box, "#confirm:" .. which)
+end
+-- The buttons (CANCEL left of the action), the focus on CANCEL and core's key hints (ENTER CHOOSE, ESC CANCEL).
+function CONF.look(name, action)
+    local cancel, ok = CONF.btn("cancel"), CONF.btn("ok")
+    local rc, ro = absR(cancel), absR(ok)
+    local cl, ol = string.upper(tostring(cancel and labelOf(cancel))), string.upper(tostring(ok and labelOf(ok)))
+    check(shownW(cancel) and shownW(ok) and cl == "CANCEL" and ol == action and rc ~= nil and ro ~= nil and rc.r <= ro.l + 0.5,
+        "%sBTNS CANCEL left of %s (%s %s, %s %s)", name, action, cl, rs(rc), ol, rs(ro))
+    check(cancel ~= nil and hasKeyFocus(cancel), "%sFOCUS the focus is on CANCEL", name)
+    local s = screenOf("#confirm")
+    local function unchip(t) return (tostring(t):gsub("^%[[^%]]*%] ", "")) end
+    local choose, choiceShown = "", false
+    for slot = 1, 3 do -- the label sits in the last of the item's key-glyph slots
+        local w = s and childTagged(prop(s, "HintLeft"), string.format("#hint:#corebar:#confirm:1:%d", slot))
+        local l = w and labelOf(w)
+        if l and l ~= "" then choose, choiceShown = unchip(l), shownW(w) break end
+    end
+    local back = s and childTagged(prop(s, "HintRight"), "#hint:#corebar:#confirm:back")
+    local bl = back and unchip(labelOf(back))
+    check(choiceShown and choose == "CHOOSE" and shownW(back) and bl == "CANCEL", "%sHINTS the key hints ENTER %s, ESC %s", name, choose, tostring(bl))
+end
 local function tipOf(w) return try(function() return w.ToolTipText:ToString() end) end
 local function near4(c, want) return c ~= nil and math.abs(c.R - want[1]) < 0.01 and math.abs(c.G - want[2]) < 0.01 and math.abs(c.B - want[3]) < 0.01 and math.abs(c.A - want[4]) < 0.01 end
 -- v2 story 9: one row as drawn: name and version (m<n>.nm "<name>  <version>"), its state (m<n>.sub before " · "),
@@ -1595,7 +1626,7 @@ local function buildScreen()
     auditReq("mm-main")
 
     -- 3. Story 6: on/off. Dep off and on (mods.txt read back after each: the value, then the session start's bytes);
-    -- Base off through the confirm (BACK first: nothing written; then TURN OFF); the restart and dependency icons, the
+    -- Base off through the confirm (CANCEL first: nothing written; then TURN OFF); the restart and dependency icons, the
     -- banner and RESTART NOW, state.json; then Nucleus's lock and a pak row's disabled box change nothing.
     step("toggle: begin", function()
         for _, r in ipairs(R.rows or {}) do
@@ -1623,7 +1654,7 @@ local function buildScreen()
     step("dep off", function()
         local t = readFile("mods.txt")
         check(t ~= nil and t == (R.txt0:gsub("ModManagerDep : 1", "ModManagerDep : 0")), "TGDEPOFF mods.txt: Dep's value is 0, every other byte as at the start")
-        check(screenOf("confirm") == nil, "TGNOCONFIRM no confirm for a mod nothing needs")
+        check(not CONF.isOpen(), "TGNOCONFIRM no confirm for a mod nothing needs")
         local d = rowNamed(DEP)
         check(d ~= nil and d.toggle == "off" and d.icons == "restart" and d.state == "Off after restart",
             "TGDEPICON Dep: off, OFF AFTER RESTART (%s, %s, %s)", tostring(d and d.toggle), tostring(d and d.icons), tostring(d and d.state))
@@ -1668,32 +1699,34 @@ local function buildScreen()
     end)
     step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
     shot("mm-need-met")
-    -- Base: Dep needs it, so the confirm asks; BACK cancels.
+    -- Base: Dep needs it, so core's confirm asks; CANCEL cancels.
     clickBox(BASE, "tg")
-    waitFor("the confirm", function() return screenOf("confirm") ~= nil end, 10)
+    waitFor("the confirm", CONF.isOpen, 10)
     settle(1)
     step("confirm", function()
-        local _, c = screenOf("confirm")
-        local text = textOf(childTagged(c, "confirm.text"))
-        check(text == "Turn off Mod Manager Base? Mod Manager Dep need it.", "CONFIRMTEXT %s", tostring(text))
+        local title, body = CONF.text("title"), CONF.text("body")
+        check(title == "Turn off Mod Manager Base?" and body == "Mod Manager Dep needs it.", "CONFIRMTEXT %s / %s", tostring(title), tostring(body))
         check(readFile("mods.txt") == R.txt0, "CONFIRMWAIT nothing written while it asks")
+        CONF.look("TGCONF", "TURN OFF")
     end)
+    step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
     shot("mm-confirm")
-    clickOn("the confirm's BACK", function() return closeOf("confirm") end)
-    waitFor("the confirm closed", function() return screenOf("confirm") == nil end, 10)
+    clickOn("the confirm's CANCEL", function() return CONF.btn("cancel") end)
+    waitFor("the confirm closed", function() return not CONF.isOpen() end, 10)
     settle(1)
     step("confirm back", function()
         local b = rowNamed(BASE)
-        check(b ~= nil and b.toggle == "on" and readFile("mods.txt") == R.txt0, "CONFIRMBACK BACK: Base still on, nothing written (%s)", tostring(b and b.toggle))
+        check(b ~= nil and b.toggle == "on" and readFile("mods.txt") == R.txt0, "CONFIRMBACK CANCEL: Base still on, nothing written (%s)", tostring(b and b.toggle))
+        check(hasKeyFocus(dpAct("dp.tog")), "CONFIRMFOCUS the focus is back on TURN OFF")
     end)
     clickBox(BASE, "tg")
-    waitFor("the confirm again", function() return screenOf("confirm") ~= nil end, 10)
+    waitFor("the confirm again", CONF.isOpen, 10)
     settle(1)
-    clickOn("TURN OFF", function() local _, c = screenOf("confirm") return childTagged(c, "confirm.ok") end)
+    clickOn("TURN OFF", function() return CONF.btn("ok") end)
     fileWait("Base off in mods.txt", "mods.txt", function(t) return t:find("ModManagerBase : 0", 1, true) ~= nil end)
     settle(1)
     step("base off", function()
-        check(screenOf("confirm") == nil, "CONFIRMCLOSED TURN OFF closed the confirm")
+        check(not CONF.isOpen(), "CONFIRMCLOSED TURN OFF closed the confirm")
         check(readFile("mods.txt") == (R.txt0:gsub("ModManagerBase : 1", "ModManagerBase : 0")), "CONFIRMOFF mods.txt: Base's value is 0, every other byte as at the start")
         local b, d = rowNamed(BASE), rowNamed(DEP)
         check(b ~= nil and b.toggle == "off" and b.icons == "restart", "TGBASEICON Base: off, the restart icon (%s)", tostring(b and b.icons))
@@ -1729,7 +1762,7 @@ local function buildScreen()
     step("fixed: end", function()
         say("FIXED end")
         local now = sig(readRows())
-        check(now == R.before and readFile("mods.txt") == R.txtB and screenOf("configure") == nil and screenOf("confirm") == nil and visOf(screenOf("main")) == VIS_VISIBLE,
+        check(now == R.before and readFile("mods.txt") == R.txtB and screenOf("configure") == nil and not CONF.isOpen() and visOf(screenOf("main")) == VIS_VISIBLE,
             "FIXEDINERT the lock and the pak's box changed nothing (rows the same: %s, mods.txt the same, main window on top)", tostring(now == R.before))
     end)
 
@@ -3005,6 +3038,8 @@ local function buildInstall()
         if g then g:write(tostring(n)); g:close() end
     end
     say("INSTALL session %d", n)
+    -- The catalog is the live one: session 1 records the version it offers, session 2 checks that one is installed.
+    local VERSION = scriptDir .. "\\install-version.txt"
     local function applyStatus()
         local mods = scriptDir:match("^(.*)[/\\][^/\\]+[/\\][Ss]cripts$") or "."
         local add = mods .. "\\" .. CORE .. "\\Scripts\\?.lua"
@@ -3048,21 +3083,24 @@ local function buildInstall()
             check(r ~= nil and r.act == "INSTALL", "INBUTTON %s's row shows INSTALL (%s)", HC_NAME, tostring(r and r.act))
         end)
         clickRowAction("INSTALL", function() return 1 end, "dp.inst")
-        waitFor("the install confirm", function() return screenOf("install") ~= nil end, 15)
+        waitFor("the install confirm", CONF.isOpen, 15)
         settle(2)
         step("install: the confirm", function()
-            local _, c = screenOf("install")
-            local title = textOf(childTagged(c, "in.title"))
-            check(title == "Install HUD Clock 0.3.0?", "INTITLE the confirm reads %s", tostring(title))
-            check(not shownW(childTagged(c, "in.also")), "INNOALSO no ALSO INSTALLS (the installed Nucleus meets HUD Clock's need)")
-            local size = textOf(childTagged(c, "in.size"))
-            check(size == "DOWNLOAD 9 KB", "INSIZE the confirm reads %s (8620 bytes)", tostring(size))
-            check(shownW(childTagged(c, "in.ok")), "INOK the confirm shows INSTALL")
+            local title, body = CONF.text("title"), CONF.text("body") or ""
+            local v = tostring(title):match("^Install HUD Clock (%d+%.%d+%.%d+)%?$")
+            check(v ~= nil, "INTITLE the confirm reads %s", tostring(title))
+            local g = io.open(VERSION, "w")
+            if g then g:write(v or ""); g:close() end
+            check(body:find("Also installs:", 1, true) == nil, "INNOALSO no ALSO INSTALLS (the installed Nucleus meets HUD Clock's need)")
+            check(body:find("^Download [%d%.]+ [KM]B$") ~= nil, "INSIZE the confirm reads %s", body)
+            local ok = CONF.btn("ok")
+            check(shownW(ok) and string.upper(tostring(ok and labelOf(ok))) == "INSTALL", "INOK the confirm shows INSTALL")
+            CONF.look("INCONF", "INSTALL")
         end)
         step("cursor away", function() return request("move 5 5"), 30, "cursor away" end)
         settle(1)
         shot("install-confirm")
-        clickOn("the confirm's INSTALL", function() local _, c = screenOf("install") return childTagged(c, "in.ok") end)
+        clickOn("the confirm's INSTALL", function() return CONF.btn("ok") end)
         waitLog("[" .. MOD .. "] INSTALL done ", "INSTALL done", 300)
         settle(2)
         step("install: done", function()
@@ -3106,7 +3144,11 @@ local function buildInstall()
             local ih, ik = t:find("HudClock : 1", 1, true), t:find("Keybinds : 1", 1, true)
             check(ih ~= nil and ik ~= nil and ih < ik, "INMODSTXT mods.txt has HudClock : 1 above Keybinds : 1")
             local j = readFile("HudClock\\mod.json") or ""
-            check(j:find('"version": "0.3.0"', 1, true) ~= nil or j:find('"version":"0.3.0"', 1, true) ~= nil, "INJSON Mods/HudClock/mod.json is 0.3.0")
+            local g = io.open(VERSION, "r")
+            local v = g and (g:read("a") or ""):match("^%d+%.%d+%.%d+")
+            if g then g:close() end
+            local found = j:match('"version"%s*:%s*"([^"]*)"')
+            check(v ~= nil and found == v, "INJSON Mods/HudClock/mod.json is %s (offered %s)", tostring(found), tostring(v))
         end)
         openMain("session 2")
         openBrowse("session 2")
@@ -3148,7 +3190,6 @@ local function menuHostEl(id)
 end
 local function rvRow(k) local _, c = screenOf("revoked") return childTagged(prop(childTagged(c, "rv.list"), "VBox"), "rv.r" .. k) end
 local function rvEl(k, part) return childTagged(prop(rvRow(k), "HBox"), "rv.r" .. k .. "." .. part) end
-local function winEl(win, id) local _, c = screenOf(win) return childTagged(c, id) end
 local function buildUpdate()
     local HC, NU, WM = "HUD Clock", "Nucleus (Mod Core)", "Whistle Emote Mute"
     local ORPH, BASE = "Mod Manager Orphan", "Mod Manager Base" -- v2 story 19: no catalog row; recorded in installed.txt / not
@@ -3292,17 +3333,19 @@ local function buildUpdate()
         panelCase("Held", "UPHELD", "1.0.0")
         step("update: back to the top", function() nested(function() intoView(1) end) end)
         clickOn("UPDATE ALL", function() return fltEl("upall") end)
-        waitFor("the update-all confirm", function() return screenOf("install") ~= nil end, 15)
+        waitFor("the update-all confirm", CONF.isOpen, 15)
         settle(2)
         step("update: the confirm", function()
-            local t = textOf(winEl("install", "in.title"))
+            local t, body = CONF.text("title"), CONF.text("body") or ""
             check(t == "Update 2 Mods?", "UPALLTITLE the confirm reads %s", tostring(t))
-            check(shownW(winEl("install", "in.also")), "UPALLALSO it lists the set")
-            check(shownW(winEl("install", "in.ok")), "UPOK the confirm shows UPDATE")
+            check(body:find("Also installs:", 1, true) ~= nil and body:find("HUD Clock", 1, true) ~= nil, "UPALLALSO it lists the set (%s)", body)
+            local ok = CONF.btn("ok")
+            check(shownW(ok) and string.upper(tostring(ok and labelOf(ok))) == "UPDATE", "UPOK the confirm shows UPDATE")
+            CONF.look("UPALLCONF", "UPDATE")
         end)
         away()
         shot("update-confirm")
-        clickOn("the confirm's UPDATE", function() return winEl("install", "in.ok") end)
+        clickOn("the confirm's UPDATE", function() return CONF.btn("ok") end)
         waitLogN(UPD_DONE, 1, "UPDATE done (UPDATE ALL)", 300)
         settle(2)
         step("update: all staged", function()
@@ -3329,19 +3372,20 @@ local function buildUpdate()
             check(r ~= nil and r.act == "INSTALL", "UNVBUTTON %s's row shows INSTALL (%s)", UA, tostring(r and r.act))
         end)
         clickRowAction("INSTALL (Unverified Allow)", function() return bwRowNamed(UA) end, "dp.inst")
-        waitFor("the unverified install confirm", function() return screenOf("install") ~= nil end, 15)
+        waitFor("the unverified install confirm", CONF.isOpen, 15)
         settle(2)
         step("update: unverified confirm", function()
-            local t = textOf(winEl("install", "in.title"))
+            local t, body = CONF.text("title"), CONF.text("body") or ""
             check(t == "Install " .. UA .. " 0.1.0?", "UNVTITLE the confirm reads %s", tostring(t))
-            local note = textOf(winEl("install", "in.note")) or ""
-            check(UA_VER ~= "?" and shownW(winEl("install", "in.note")) and note:find("was made for game " .. UA_VER .. " and is not verified on this game.", 1, true) ~= nil,
-                "UNVNOTE the confirm's note reads %s (want ... made for game %s ...)", note, UA_VER)
-            check(shownW(winEl("install", "in.ok")), "UNVOK the confirm shows INSTALL")
+            check(UA_VER ~= "?" and body:find("was made for game " .. UA_VER .. " and is not verified on this game.", 1, true) ~= nil,
+                "UNVNOTE the confirm's note reads %s (want ... made for game %s ...)", body, UA_VER)
+            local ok = CONF.btn("ok")
+            check(shownW(ok) and string.upper(tostring(ok and labelOf(ok))) == "INSTALL", "UNVOK the confirm shows INSTALL")
+            CONF.look("UNVCONF", "INSTALL")
         end)
         away()
         shot("update-unverified-confirm")
-        clickOn("the confirm's INSTALL", function() return winEl("install", "in.ok") end)
+        clickOn("the confirm's INSTALL", function() return CONF.btn("ok") end)
         waitLogN("[" .. MOD .. "] INSTALL done ", 1, "INSTALL done (Unverified Allow)", 300)
         settle(2)
         step("update: unverified staged", function()
@@ -3429,13 +3473,14 @@ local function buildUpdate()
         end)
         shot("update-orphan")
         clickOn("UNINSTALL (orphan)", function() return dpAct("dp.un") end)
-        waitFor("the uninstall confirm (orphan)", function() return screenOf("uninstall") ~= nil end, 15)
+        waitFor("the uninstall confirm (orphan)", CONF.isOpen, 15)
         settle(2)
         step("update: the orphan's uninstall confirm", function()
-            local t = textOf(winEl("uninstall", "un.title"))
-            check(t == "Uninstall " .. ORPH .. " 1.0.0?", "UPORPHTITLE the confirm reads %s", tostring(t))
+            local t, body = CONF.text("title"), CONF.text("body")
+            check(t == "Uninstall " .. ORPH .. " 1.0.0?" and body == "Removes its files and its mods.txt line.", "UPORPHTITLE the confirm reads %s / %s", tostring(t), tostring(body))
+            CONF.look("UPORPHCONF", "UNINSTALL")
         end)
-        clickOn("the confirm's UNINSTALL (orphan)", function() return winEl("uninstall", "un.ok") end)
+        clickOn("the confirm's UNINSTALL (orphan)", function() return CONF.btn("ok") end)
         waitLogN("[" .. MOD .. "] UNINSTALL done ", 1, "UNINSTALL done (orphan)", 300)
         settle(2)
         step("update: the orphan's uninstall staged", function()
@@ -3450,13 +3495,16 @@ local function buildUpdate()
         hoverRow(HC, function() return bwRowNamed(HC) end)
         waitFor("the details panel's UNINSTALL", function() return shownW(dpAct("dp.un")) end, 15)
         clickOn("UNINSTALL", function() return dpAct("dp.un") end)
-        waitFor("the uninstall confirm", function() return screenOf("uninstall") ~= nil end, 15)
+        waitFor("the uninstall confirm", CONF.isOpen, 15)
         settle(2)
         step("update: the HUD Clock uninstall confirm", function()
-            local t = textOf(winEl("uninstall", "un.title"))
-            check(t == "Uninstall HUD Clock 0.3.1?", "UPUNTITLE2 the confirm reads %s", tostring(t))
+            local t, body = CONF.text("title"), CONF.text("body")
+            check(t == "Uninstall HUD Clock 0.3.1?" and body == "Removes its files and its mods.txt line.", "UPUNTITLE2 the confirm reads %s / %s", tostring(t), tostring(body))
+            CONF.look("UPUNCONF", "UNINSTALL")
         end)
-        clickOn("the confirm's UNINSTALL", function() return winEl("uninstall", "un.ok") end)
+        away()
+        shot("update-uninstall-confirm")
+        clickOn("the confirm's UNINSTALL", function() return CONF.btn("ok") end)
         waitLogN("[" .. MOD .. "] UNINSTALL done ", 2, "UNINSTALL done (HUD Clock)", 300)
         settle(2)
         step("update: HUD Clock uninstall staged", function()
@@ -3599,7 +3647,7 @@ local function buildLayout()
             return done, 30, "key " .. k
         end)
     end
-    local function confirmed(win) waitFor("the " .. win .. " confirm", function() return screenOf(win) ~= nil end, 15) settle(2) end
+    local function confirmed(what) waitFor("the " .. what .. " confirm", CONF.isOpen, 15) settle(2) end
     local function applyStatus()
         local add = MODS_DIR .. "\\" .. CORE .. "\\Scripts\\?.lua"
         if not package.path:find(add, 1, true) then package.path = package.path .. ";" .. add end
@@ -3918,10 +3966,11 @@ local function buildLayout()
         key("ENTER")
         confirmed("install")
         step("layout: the install confirm", function()
-            local t = textOf(winEl("install", "in.title")) or ""
+            local t = CONF.text("title") or ""
             check(t:find("Install Map Waypoints+ ", 1, true) == 1, "LYINTITLE the confirm reads %s", t)
+            CONF.look("LYINCONF", "INSTALL")
         end)
-        clickOn("the confirm's INSTALL", function() return winEl("install", "in.ok") end)
+        clickOn("the confirm's INSTALL", function() return CONF.btn("ok") end)
         waitLogN("[" .. MOD .. "] INSTALL done ", 1, "INSTALL done", 300)
         settle(2)
         step("layout: installed Waypoints", function()
@@ -3942,7 +3991,7 @@ local function buildLayout()
         end)
         clickOn("HUD Clock's UPDATE", function() return dpAct("dp.inst") end)
         confirmed("install")
-        clickOn("the confirm's UPDATE", function() return winEl("install", "in.ok") end)
+        clickOn("the confirm's UPDATE", function() return CONF.btn("ok") end)
         waitLogN("[" .. MOD .. "] UPDATE done ", 1, "UPDATE done (HUD Clock)", 300)
         settle(2)
         step("layout: HUD Clock staged", function()
@@ -3960,9 +4009,12 @@ local function buildLayout()
         key("ENTER")
         confirmed("install")
         step("layout: the Nucleus confirm", function()
-            local t = textOf(winEl("install", "in.title")) or ""
+            local t = CONF.text("title") or ""
             check(t:find("Update Nucleus (Mod Core) ", 1, true) == 1 and t:find(CORE_NEW, 1, true) ~= nil, "LYCORETITLE the confirm reads %s", t)
+            CONF.look("LYUPCONF", "UPDATE")
         end)
+        key("RIGHT") -- the confirm's focus starts on CANCEL
+        step("layout: onto UPDATE", function() check(hasKeyFocus(CONF.btn("ok")), "LYUPKEY RIGHT: the focus is on UPDATE") end)
         key("ENTER")
         waitLogN("[" .. MOD .. "] UPDATE done ", 2, "UPDATE done (Nucleus)", 300)
         settle(2)
@@ -4022,9 +4074,12 @@ local function buildLayout()
         key("ENTER")
         confirmed("uninstall")
         step("layout: the uninstall confirm", function()
-            local t = textOf(winEl("uninstall", "un.title"))
+            local t = CONF.text("title")
             check(t ~= nil and t:find("^Uninstall Whistle Emote Mute %d+%.%d+%.%d+%?$") ~= nil, "LYUNTITLE the confirm reads %s", tostring(t))
+            CONF.look("LYUNCONF", "UNINSTALL")
         end)
+        key("RIGHT")
+        step("layout: onto UNINSTALL", function() check(hasKeyFocus(CONF.btn("ok")), "LYUNKEY RIGHT: the focus is on UNINSTALL") end)
         key("ENTER")
         waitLogN("[" .. MOD .. "] UNINSTALL done ", 1, "UNINSTALL done", 300)
         settle(2)
@@ -4367,9 +4422,9 @@ local function buildIcons()
     end)
     key("ENTER") -- into the panel, onto INSTALL
     key("ENTER")
-    waitFor("the install confirm", function() return screenOf("install") ~= nil end, 15)
+    waitFor("the install confirm", CONF.isOpen, 15)
     settle(2)
-    clickOn("the confirm's INSTALL", function() return winEl("install", "in.ok") end)
+    clickOn("the confirm's INSTALL", function() return CONF.btn("ok") end)
     waitLogN(L("ICON busy-wait install"), 1, "ICON busy-wait install", 20)
     step("icons: busy-wait", function()
         check((logCount(L("INSTALL stage job")) or 0) == 0 and (logCount(L("ICON done " .. NN .. "hud-clock ")) or 0) == 0,
@@ -5094,15 +5149,21 @@ local function buildAlert()
     end)
     shot("mm-alert-forget")
     clickOn("FORGET MY ANSWER", function() return dpAct("dp.fg") end)
-    waitFor("the forget window", function() return screenOf("forget") ~= nil end, 20)
-    clickOn("FORGET", function() local _, c = screenOf("forget") return childTagged(c, "forget.ok") end)
-    waitFor("the forget closed", function() return screenOf("forget") == nil end, 10)
+    waitFor("the forget confirm", CONF.isOpen, 20)
+    settle(1)
+    step("alert: forget confirm", function()
+        local t, body = CONF.text("title"), CONF.text("body")
+        check(t == "Forget your answer for " .. DEP .. "?" and body == "You are asked about it again.", "FORGETTEXT the confirm reads %s / %s", tostring(t), tostring(body))
+        CONF.look("FORGETCONF", "FORGET")
+    end)
+    clickOn("FORGET", function() return CONF.btn("ok") end)
+    waitFor("the forget closed", function() return not CONF.isOpen() end, 10)
     settle(1)
     step("alert: forgotten", function()
         local f = ANSWERS_BEFORE and io.open(ANSWERS_BEFORE.path, "rb")
         local text = f and f:read("*a") or ""
         if f then f:close() end
-        check(screenOf("forget") == nil and text:find("^ModManagerDep ") == nil and text:find("\nModManagerDep ") == nil,
+        check(not CONF.isOpen() and text:find("^ModManagerDep ") == nil and text:find("\nModManagerDep ") == nil,
             "FORGETDONE FORGET closed the window and no line of %s is left in unverified.txt (%s)", DEP, text:gsub("\n", " | "))
         check(not shownW(dpAct("dp.fg")), "FORGETGONE the FORGET MY ANSWER button is gone")
     end)
@@ -5408,10 +5469,11 @@ local function buildCatalogs()
 
         hoverRow(ALPHA, function() return bwRowNamed(ALPHA) end)
         clickOn("INSTALL " .. ALPHA, function() return dpAct("dp.inst") end)
-        waitFor("the install confirm", function() return screenOf("install") ~= nil end, 15)
+        waitFor("the install confirm", CONF.isOpen, 15)
         settle(2)
+        step("catalogs: the install confirm", function() CONF.look("CATINCONF", "INSTALL") end)
         picture("cat-install-confirm")
-        clickOn("the confirm's INSTALL", function() local _, c = screenOf("install") return childTagged(c, "in.ok") end)
+        clickOn("the confirm's INSTALL", function() return CONF.btn("ok") end)
         waitLog(DONE .. "INSTALL done ", "INSTALL done", 300)
         settle(2)
         step("catalogs: staged", function()
@@ -5518,9 +5580,10 @@ local function buildCatalogs()
     end)
     picture("cat-removed")
     clickOn("UNINSTALL", function() return dpAct("dp.un") end)
-    waitFor("the uninstall confirm", function() return screenOf("uninstall") ~= nil end, 15)
+    waitFor("the uninstall confirm", CONF.isOpen, 15)
     settle(2)
-    clickOn("the confirm's UNINSTALL", function() local _, c = screenOf("uninstall") return childTagged(c, "un.ok") end)
+    step("catalogs: the uninstall confirm", function() CONF.look("CATUNCONF", "UNINSTALL") end)
+    clickOn("the confirm's UNINSTALL", function() return CONF.btn("ok") end)
     waitLog(DONE .. "UNINSTALL done ", "UNINSTALL done", 300)
     step("catalogs: uninstall staged", function()
         check((logCount(DONE .. "UNINSTALL done outcome=ok ") or 0) == 1, "CATUNDONE %s's uninstall staged", ALPHA)
