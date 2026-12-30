@@ -239,6 +239,11 @@ function Status.confirmNames(names, fmt)
     return text
 end
 
+-- v2 story 23: the TURN OFF confirm's body.
+function Status.needText(names, fmt)
+    return fmt(#names == 1 and "needsIt" or "needIt", Status.confirmNames(names, fmt))
+end
+
 -- v2 story 29: a version text from mod.json or the catalog (untrusted) as the alert's table shows it: control
 -- characters out, bytes that aren't UTF-8 as "?", at most max bytes (and "..."); nil when there's nothing to show.
 Status.ALERT_VERSION = 12

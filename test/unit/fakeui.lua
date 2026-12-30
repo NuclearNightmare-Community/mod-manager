@@ -501,10 +501,23 @@ function F.new()
         return true
     end
     local function dispatch(info) for _, w in ipairs(U.watchers) do w(U.windows[info.id], info) end end
+    U.callHook = inHook
     local function closeOne(id, reason)
         U.open[id] = nil
         for i = #U.order, 1, -1 do if U.order[i] == id then table.remove(U.order, i) end end
         dispatch({ event = "closed", id = id, reason = reason })
+        if id == "#confirm" and U.pending then
+            local o = U.pending
+            U.pending = nil
+            if o.onCancel then inHook(o.onCancel) end
+        end
+    end
+    -- F.confirm's dialog window, on top (core's internal window: the watchers see it open and close too)
+    function U.openDialog()
+        U.windows["#confirm"] = U.windows["#confirm"] or handle("window", "#confirm")
+        U.open["#confirm"] = true
+        U.order[#U.order + 1] = "#confirm"
+        dispatch({ event = "opened", id = "#confirm", reason = "screen.open" })
     end
     local function closeWith(id, reason)
         local idx
@@ -933,7 +946,7 @@ function F.settings(decls)
 end
 
 -- Catalogs by URL (story 5): the three newer widgets (core.ui.badge, spinner, confirm), added to a fake only by the
--- tests that need them (other tests stand for a core without them). U.confirmed is the open confirm's options.
+-- tests that need them (other tests stand for a core without them); confirm is F.confirm, below.
 function F.extras(U)
     local function add(kind, o) assert(type(o.id) == "string" and o.id:match("^[%w_%.%-]+$"), kind .. ".create: bad id") end
     local function simple(kind)
@@ -955,12 +968,45 @@ function F.extras(U)
         return api
     end
     U.badge, U.spinner = simple("badge"), simple("spinner")
-    U.confirm = { open = function(o)
-        assert(type(o.title) == "string" and #o.title >= 1 and #o.title <= 64, "confirm: title")
-        assert(type(o.text) == "string" and #o.text >= 1 and #o.text <= 400, "confirm: text")
-        U.confirmed = o
+    return F.confirm(U)
+end
+
+-- core.ui.confirm (Nucleus 0.41.0, UI design system story 9): the dialog is the window "#confirm", over screen; one at a
+-- time (an open while one is open raises); title 1-64 and labels 1-64 characters on one line, text 1-400 (newlines
+-- allowed). U.accept() presses the action: the dialog closes, then onConfirm; any other close (U.back("#confirm"):
+-- CANCEL, B, Escape, a click outside; U.back of a window below; U.lose()) runs onCancel. Both run inside core's hook,
+-- as U.click's handlers do. U.confirmed is the last confirm's options; U.dialog() the open one's, else nil.
+function F.confirm(U)
+    local function chars(v, what, max, lines)
+        local n = type(v) == "string" and utf8.len(v)
+        assert(n and n >= 1 and n <= max, "confirm: " .. what .. " must be 1 to " .. max .. " characters")
+        assert(not v:find(lines and "[%z\1-\9\11-\31\127]" or "[%z\1-\31\127]"), "confirm: " .. what .. " has a control byte")
+    end
+    U.confirm = { open = function(o, ...)
+        assert(select("#", ...) == 0, "confirm.open: one argument")
+        for k in pairs(o) do
+            assert(({ title = true, text = true, confirm = true, cancel = true, onConfirm = true, onCancel = true, screen = true })[k], "confirm: unknown key " .. tostring(k))
+        end
+        chars(o.title, "title", 64)
+        chars(o.text, "text", 400, true)
+        if o.confirm ~= nil then chars(o.confirm, "confirm", 64) end
+        if type(o.cancel) == "string" then chars(o.cancel, "cancel", 64) end
+        assert(o.screen == nil or U.open[o.screen.id], "confirm: screen is not open")
+        if U.failConfirm then error("nucleus.ui.confirm.open: boom", 0) end
+        if U.open["#confirm"] then error("nucleus.ui.confirm.open: a confirm is already open", 0) end
+        U.confirmed, U.pending = o, o
+        U.openDialog(o.screen)
         return true
     end }
+    function U.dialog() return U.open["#confirm"] and U.pending or nil end
+    function U.accept()
+        local o = U.dialog()
+        if not o then return false end
+        U.pending = nil -- before the close: it is not a cancel
+        U.back("#confirm")
+        if o.onConfirm then U.callHook(o.onConfirm) end
+        return true
+    end
     return U
 end
 

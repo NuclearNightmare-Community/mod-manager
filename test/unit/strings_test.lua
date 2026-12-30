@@ -27,12 +27,12 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     turnedOffAsk = "Turned off: made for %s, you chose KEEP IT OFF.",
     waitingAsk = "Waiting for your answer: Mod Manager asks when it opens.",
     runAnyway = "RUN ANYWAY", runIt = "RUN IT", keepOff = "KEEP IT OFF",
-    forgetAnswer = "FORGET MY ANSWER", forget = "FORGET", forgetText = "Forget your answer for %s? You are asked about it again.",
+    forgetAnswer = "FORGET MY ANSWER", forget = "FORGET", forgetTitle = "Forget your answer for %s?", forgetText = "You are asked about it again.",
     forgotten = "Forgot your answer for %s: you are asked again", couldNotForget = "Could not forget the answer",
     askText = "%s was made for %s. You are running %s. Nobody has verified it on this game, so it may not work.\n\nRun it anyway? Your answer is kept for this game version.",
     needsMissing = "Needs %s", needsOff = "Needs %s", needsVersion = "Needs %s",
     turnsOn = "Turns on after a restart", turnsOff = "Turns off after a restart", settingRestart = "A setting applies after a restart",
-    confirm = "Turn off %s? %s need it.", andMore = "%s and %d more", turnOff = "TURN OFF",
+    confirmTitle = "Turn off %s?", needsIt = "%s needs it.", needIt = "%s need it.", andMore = "%s and %d more", turnOff = "TURN OFF",
     couldNotSave = "Could not save the change", banner = "Changes apply after a restart.",
     bannerQuit = "Changes apply after a restart. Quit from the game's menu, then start the game again.",
     alertOutdated = "Nucleus is out of date", alertNotReady = "Nucleus isn't ready for this game version",
@@ -88,7 +88,7 @@ local want = { manage = "MANAGE MODS", title = "Mod Manager", version = "Version
     review = "REVIEW",
     oneRevoked = "%s %s was revoked", manyRevoked = "%d installed mods were revoked", revokedTitle = "Revoked Mods",
     updateTo = "UPDATE TO %s", noReason = "No reason given", uninstall = "UNINSTALL", uninstallTitle = "Uninstall %s %s?",
-    uninstallLine = "Removes its files and its mods.txt line", cantUninstall = "Can't uninstall %s: needed by %s",
+    uninstallLine = "Removes its files and its mods.txt line.", cantUninstall = "Can't uninstall %s: needed by %s",
     andMoreNames = "%s and %d more", removedOnRestart = "%s is removed when the game restarts",
     uninstallRefused = "Uninstall refused (%s)", uninstallFailed = "Uninstall failed", removing = "Removing %s...",
     -- v2 story 9: the one window (layout D)
@@ -206,7 +206,7 @@ end
 eq(S.fmt("needOff", "en", "MOD MANAGER BASE"), "MOD MANAGER BASE · turned off", "fmt: filled")
 eq(S.fmt("andMore", "en", "A, B", 2), "A, B and 2 more", "fmt: %d")
 eq(S.fmt("needOff", "en"), "%s · turned off", "fmt: a missing value gives the template")
-eq(S.fmt("confirm", "en", "100%", "x"), "Turn off 100%? x need it.", "fmt: a % in a value is text")
+eq(S.fmt("confirmTitle", "en", "100%"), "Turn off 100%?", "fmt: a % in a value is text")
 
 -- The picker, with a test table set (a de table present, no zh).
 local T = { en = { name = "NAME", title = "MOD MANAGER" }, de = { name = "NAME-DE" }, ["zh-Hant"] = { name = "NAME-ZHT" } }

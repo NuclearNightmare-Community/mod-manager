@@ -29,7 +29,7 @@
       work (CIPROBE: the class, the subsystem, a number input type, a boolean simulated-click flag), the focus chip stays on
       the checkbox, over core's dark IconBack with the icon not in the chip's ink, after that ENTER (CHIP enter1, box
       off) and after a second ENTER (CHIP enter2, box on), a third ENTER turns it off again; a mouse click turns it back
-      on within 10 s (TGFIRSTCLICK) and the IconBack is collapsed after it (CHIP backoff); ROWA and ROWAB (story 16: A on Base's selected row moves focus into the panel's first button, TURN OFF, and B returns to the row) ROWTILE, ROWVER and ROWEMPTY (story 17: a real click on a row's tile, version or empty part selects it and the panel follows), ROWGAP (the selection bar clears the row's checkbox by 8 units), MORE_SHOWN and MORE (the ...more button under Nucleus's cut description opens the whole text in core's confirm); MOREONE, MORECLOSE and MOREESC (story 20: that box has one button, CLOSE; CLOSE and Escape close it and focus is back on ...more), each again with a PN suffix in Polar Night, and the shot sp-mm-more-polar-night, THLABELS (Configure's Theme options read Auto, Nightmare, Polar Night; VM: the screenshots sp-mm-row-empty, sp-mm-row-gap, sp-mm-cfg-theme and sp-mm-more exist too), and ROWCB (a mouse click on Dep's row checkbox toggles it and selects its row), CBHOVER and CBAWAY (UI design system story 29: the tick that click draws reaches 3:1 on the hover face with the pointer still on it, and on the normal face once it leaves; VM: the screenshots sp-mm-cb-tick-hover and sp-mm-cb-tick-away exist in -ShotDir, not older than the log by more than two hours), NEEDMET and NEEDUNMET (v2 story 24: Dep's met need in the panel has no icon, its unmet one the warning; VM: the screenshots sp-mm-need-met and sp-mm-need-unmet), CFGDIMINERT and CFGDIMDRAW polar-night / nightmare (v2 story 27: CONFIGURE of a mod without settings is a disabled button that a click and the keys can't use, with its border and the same drawing at rest and hover; VM: the screenshots sp-mm-cfg-off-rest-<theme> and sp-mm-cfg-off-hover-<theme>); so Dep is toggled off and on
+      on within 10 s (TGFIRSTCLICK) and the IconBack is collapsed after it (CHIP backoff); ROWA and ROWAB (story 16: A on Base's selected row moves focus into the panel's first button, TURN OFF, and B returns to the row) ROWTILE, ROWVER and ROWEMPTY (story 17: a real click on a row's tile, version or empty part selects it and the panel follows), ROWGAP (the selection bar clears the row's checkbox by 8 units), MORE_SHOWN and MORE (the ...more button under Nucleus's cut description opens the whole text in core's confirm); MOREONE, MORECLOSE and MOREESC (story 20: that box has one button, CLOSE; CLOSE and Escape close it and focus is back on ...more), each again with a PN suffix in Polar Night, and the shot sp-mm-more-polar-night, THLABELS (Configure's Theme options read Auto, Nightmare, Polar Night; VM: the screenshots sp-mm-row-empty, sp-mm-row-gap, sp-mm-cfg-theme and sp-mm-more exist too), and ROWCB (a mouse click on Dep's row checkbox toggles it and selects its row), CBHOVER and CBAWAY (UI design system story 29: the tick that click draws reaches 3:1 on the hover face with the pointer still on it, and on the normal face once it leaves; VM: the screenshots sp-mm-cb-tick-hover and sp-mm-cb-tick-away exist in -ShotDir, not older than the log by more than two hours), NEEDMET and NEEDUNMET (v2 story 24: Dep's met need in the panel has no icon, its unmet one the warning; VM: the screenshots sp-mm-need-met and sp-mm-need-unmet), CFGDIMINERT and CFGDIMDRAW polar-night / nightmare (v2 story 27: CONFIGURE of a mod without settings is a disabled button that a click and the keys can't use, with its border and the same drawing at rest and hover; VM: the screenshots sp-mm-cfg-off-rest-<theme> and sp-mm-cfg-off-hover-<theme>); TGCONF* and CONFIRMFOCUS (v2 story 23: the TURN OFF confirm is core's: CANCEL left of TURN OFF, focus on CANCEL, the key hints; CANCEL puts focus back on TURN OFF; the other scenarios' confirms have the same three checks, except icons' INSTALL and layout's HUD Clock UPDATE); so Dep is toggled off and on
       three times in the run, nine TOGGLE lines in all.
     - FIXED: no [ModManager] line between the driver's FIXED begin and FIXED end (the lock and a pak's box log nothing).
     - QUIT: the game closed itself ("[run.ps1] RUN game exited") with the driver's "CLICK QUIT at" (a real click on the
@@ -62,11 +62,11 @@
   install (Mod Manager v2 story 5; VM, the live catalog, two sessions split at "[run.ps1] SESSION 2 (relaunched by the
   game)"): the whole log has no crash or driver FAIL, one RELAUNCH line with the same command line and the userdir,
   "RUN finished", no ERROR line anywhere. Session 1: CATALOG done ok from the network, "INSTALL ask
-  nuclearnightmare-community.hud-clock set=nuclearnightmare-community.hud-clock@0.3.0", "INSTALL stage job=<n>",
+  nuclearnightmare-community.hud-clock set=nuclearnightmare-community.hud-clock@<the offered version>", "INSTALL stage job=<n>",
   "INSTALL done outcome=ok ... owners=1", "APPLY start ok" (or already started), core's stage job lines, the driver's
   IN* checks (the confirm, PENDING RESTART, RESTART NOW), "RESTART mode=direct", no END line. Session 2: "APPLY status
   staged=none result=applied", "APPLY result applied" and "APPLY ack ok", a "[HudClock]" line, "BROWSE pkg
-  nuclearnightmare-community.hud-clock v=0.3.0 ... state=installed", the driver's IN*2 checks, END result=PASS.
+  nuclearnightmare-community.hud-clock v=<version> ... state=installed", the driver's IN*2 checks, END result=PASS.
   browse (Mod Manager v2 story 4; VM, the live catalog): two refreshes (startup and REFRESH), each "CATALOG done
   outcome=ok source=network", "BUILD <this repo's mod.json game.build> from=index|manifest", BROWSE open with at least five
   packages and state=ok, no base or installer package, Nucleus and the Mod Manager installed with their Nucleus need met,
@@ -219,6 +219,7 @@ $expect = @{
         "\[$D\] OK TGDEPICON ", "\[$D\] OK PENDINGUI ", "\[$D\] OK STATEOFF ", "\[$D\] OK CARDFIT2 ", "\[$D\] OK TGDEPON ", "\[$D\] OK TGDEPON2 "
         "\[$D\] OK PENDINGOFF ", "\[$D\] OK STATEON ", "\[$D\] OK CONFIRMTEXT ", "\[$D\] OK CONFIRMWAIT ", "\[$D\] OK CONFIRMBACK "
         "\[$D\] OK CONFIRMCLOSED ", "\[$D\] OK CONFIRMOFF ", "\[$D\] OK TGBASEICON ", "\[$D\] OK DEPICON ", "\[$D\] OK PENDINGUI2 "
+        "\[$D\] OK CONFIRMFOCUS ", "\[$D\] OK TGCONFBTNS ", "\[$D\] OK TGCONFFOCUS ", "\[$D\] OK TGCONFHINTS "
         "\[$D\] OK STATEBASE ", "\[$D\] OK PAKFIXED ", "\[$D\] OK LOCKPANEL ", "\[$D\] OK FIXEDINERT "
         # v2 story 24: a met need is words only, one not met has the warning icon
         "\[$D\] OK NEEDMET ", "\[$D\] OK NEEDUNMET "
@@ -234,7 +235,7 @@ $expect = @{
         "!\[$M\] WARN .*(focus chip|list row)"
         "#4|\[$M\] TOGGLE ModManagerDep off\s*$", "#4|\[$M\] TOGGLE ModManagerDep on\s*$", "#1|\[$M\] TOGGLE ModManagerBase off\s*$"
         "#9|\[$M\] TOGGLE "
-        "#1|\[$M\] CONFIRM ModManagerBase cancelled \(close\)\s*$"
+        "#1|\[$M\] CONFIRM ModManagerBase cancelled\s*$"
         # story 6: Configure's settings (UI design system story 4: no problem lines; the panel titled with the mod's name,
         # MOD MANAGER's title hidden under it, its hints, 900 x 660; the custom markers; Y resets Mode to its default)
         "\[$D\] OK SETKINDS ", "\[$D\] OK SETBY ", "\[$D\] OK SETRO ", "\[$D\] OK SETMARK ", "\[$D\] OK SETFILE "
@@ -320,7 +321,7 @@ $expect = @{
         "\[$M\] ASK ModManagerDep\s*$"
         "#1|\[$M\] ASK ModManagerDep answered run\s*$"
         "!\[$M\] UNVERIFIED ModManagerDep turned off"
-        "\[$D\] OK ASKSHOWN ", "\[$D\] OK ASKBUTTONS ", "\[$D\] OK ASKANSWER ", "\[$D\] OK FORGETSHOWN ", "\[$D\] OK FORGETDONE ", "\[$D\] OK FORGETGONE ", "#1|\[$M\] FORGET ModManagerDep core forgot \d+\s*$", "\[$D\] ALERTANSWERS unverified.txt put back "
+        "\[$D\] OK ASKSHOWN ", "\[$D\] OK ASKBUTTONS ", "\[$D\] OK ASKANSWER ", "\[$D\] OK FORGETSHOWN ", "\[$D\] OK FORGETTEXT ", "\[$D\] OK FORGETCONFBTNS ", "\[$D\] OK FORGETCONFFOCUS ", "\[$D\] OK FORGETCONFHINTS ", "\[$D\] OK FORGETDONE ", "\[$D\] OK FORGETGONE ", "#1|\[$M\] FORGET ModManagerDep core forgot \d+\s*$", "\[$D\] ALERTANSWERS unverified.txt put back "
     )
     # Mod Manager v2 story 4: Browse against the live catalog (VM).
     'browse' = $running + @(
@@ -632,16 +633,17 @@ if ($Scenario -eq 'install') {
     Test-Patterns ($each + @(
         "#1|\[$D\] INSTALL session 1\s*$"
         "!\[HudClock\] "
-        "\[$M\] BROWSE pkg $HC v=0\.3\.0 \S+ \S+ state=available core=ok\s*$"
-        "#1|\[$M\] INSTALL ask $HC set=$HC@0\.3\.0\s*$"
+        "\[$M\] BROWSE pkg $HC v=\d+\.\d+\.\d+ \S+ \S+ state=available core=ok\s*$"
+        "#1|\[$M\] INSTALL ask $HC set=$HC@\d+\.\d+\.\d+\s*$"
         "#1|\[$M\] INSTALL stage job=\d+\s*$"
-        "#1|\[$M\] INSTALL done outcome=ok txn=[0-9a-f]{32} owners=1 ops=4\s*$"
+        "#1|\[$M\] INSTALL done outcome=ok txn=[0-9a-f]{32} owners=1 ops=\d+\s*$"
         "!\[$M\] INSTALL (refuse|cancel) "
         "#1|\[$M\] APPLY start (ok|already started)\s*$"
-        "\[$K\] native: catalog: stage job \d+ started \($HC 0\.3\.0\)"
+        "\[$K\] native: catalog: stage job \d+ started \($HC \d+\.\d+\.\d+\)"
         "\[$K\] native: catalog: stage job \d+ done: ok: "
         "\[$K\] native: apply: helper started \(mode=direct"
         "\[$D\] OK INROW ", "\[$D\] OK INSTATE ", "\[$D\] OK INBUTTON ", "\[$D\] OK INTITLE ", "\[$D\] OK INNOALSO ", "\[$D\] OK INSIZE ", "\[$D\] OK INOK "
+        "\[$D\] OK INCONFBTNS ", "\[$D\] OK INCONFFOCUS ", "\[$D\] OK INCONFHINTS "
         "\[$D\] OK INDONE ", "\[$D\] OK INWAIT ", "\[$D\] OK INPENDING ", "\[$D\] OK INNOBUTTON ", "\[$D\] OK INMSG ", "\[$D\] OK INRESTART "
         "\[$D\] CLICK RESTART NOW at "
         "#1|\[$M\] RESTART mode=direct pending=[1-9]\d*\s*$"
@@ -655,7 +657,7 @@ if ($Scenario -eq 'install') {
         "#1|\[$M\] APPLY result applied "
         "#1|\[$M\] APPLY ack ok\s*$"
         "!\[$M\] APPLY start "
-        "\[$M\] BROWSE pkg $HC v=0\.3\.0 \S+ \S+ state=installed core=ok\s*$"
+        "\[$M\] BROWSE pkg $HC v=\d+\.\d+\.\d+ \S+ \S+ state=installed core=ok\s*$"
         "!\[$M\] INSTALL "
         "\[$D\] OK INAPPLIED ", "\[$D\] OK INLOADED ", "\[$D\] OK INMODSTXT ", "\[$D\] OK INJSON ", "\[$D\] OK INROW2 ", "\[$D\] OK ININSTALLED ", "\[$D\] OK INNOBUTTON2 "
         "\[$D\] END result=PASS"
@@ -697,9 +699,11 @@ if ($Scenario -eq 'update') {
         "\[$K\] native: catalog: stage job \d+ done: ok: "
         "\[$D\] OK UPNOTICE ", "\[$D\] OK UPREVIEWBTN ", "\[$D\] OK UPRVNAME ", "\[$D\] OK UPRVBUTTONS ", "\[$D\] OK UPLINE "
         "\[$D\] OK UPAHEAD ", "\[$D\] OK UPEVEN ", "\[$D\] OK UPHELD " # v2 story 28: the panel reads the installed mod.json
+        "\[$D\] OK UPALLCONFBTNS ", "\[$D\] OK UPALLCONFFOCUS ", "\[$D\] OK UPALLCONFHINTS "
         "\[$D\] OK UPALLBTN ", "\[$D\] OK UPWMOFF ", "\[$D\] OK UPFLAGS ", "\[$D\] OK UPALLTITLE ", "\[$D\] OK UPALLALSO ", "\[$D\] OK UPOK "
         "\[$D\] OK UPDONEALL ", "\[$D\] OK UPREMOVED ", "\[$D\] OK UPNONOTICE ", "\[$D\] OK UPPENDING ", "\[$D\] OK UPWAIT ", "\[$D\] OK UPRESTART "
         # game update V8.3.6 story 4: BROWSE offers Unverified Allow (made for another build, game.unverified allow)
+        "\[$D\] OK UNVCONFBTNS ", "\[$D\] OK UNVCONFFOCUS ", "\[$D\] OK UNVCONFHINTS "
         "\[$D\] OK UNVROW ", "\[$D\] OK UNVSTATE ", "\[$D\] OK UNVBUTTON ", "\[$D\] OK UNVTITLE ", "\[$D\] OK UNVNOTE ", "\[$D\] OK UNVOK "
         "\[$D\] OK UNVDONE ", "\[$D\] OK UNVNOBUTTON "
         "#1|\[$M\] INSTALL ask nuclearnightmare-community\.unv-allow set=nuclearnightmare-community\.unv-allow@0\.1\.0\s*$"
@@ -729,12 +733,14 @@ if ($Scenario -eq 'update') {
         "#1|\[$M\] UNINSTALL ask nuclearnightmare-community\.mod-manager-orphan\s*$"
         "#1|\[$M\] UNINSTALL done outcome=ok txn=[0-9a-f]{32} files=1 kept=0\s*$"
         "!\[$M\] UNINSTALL done outcome=not-in-catalog"
+        "\[$D\] OK UPORPHCONFBTNS ", "\[$D\] OK UPORPHCONFFOCUS ", "\[$D\] OK UPORPHCONFHINTS "
         "\[$D\] OK UPORPHDONE ", "\[$D\] OK UPORPHNOTCAT "
         # the HUD Clock uninstall that starts core's helper (from installed.txt: kept=0), then the .old gone
         "#1|\[$M\] UNINSTALL ask $HC\s*$"
         "#2|\[$M\] UNINSTALL done outcome=ok txn=[0-9a-f]{32} files=[1-9]\d* kept=0\s*$"
         "!\[$M\] UNINSTALL refuse "
         "\[$M\] APPLY start ok\s*$"
+        "\[$D\] OK UPUNCONFBTNS ", "\[$D\] OK UPUNCONFFOCUS ", "\[$D\] OK UPUNCONFHINTS "
         "\[$D\] OK UPUNTITLE2 ", "\[$D\] OK UPUNDONE2 ", "\[$D\] OK UPWAIT2 ", "\[$D\] OK UPOLD "
         "\[$D\] END result=PASS"
         "!\[$M\] RESTART mode="
@@ -809,6 +815,7 @@ if ($Scenario -eq 'layout') {
         # v2 story 31: the revoked BROWSE row, focused and not, in both themes, has no background behind its state line
         "#2|\[$D\] OK REVLOOK polar-night ", "#2|\[$D\] OK REVLOOK nightmare "
         "\[$D\] OK LYNOF2 ", "\[$D\] OK LYBROWSE ", "\[$D\] OK ROWHEIGHTBROWSE ", "\[$D\] OK LYSEARCH ", "\[$D\] OK LYWPINSTALL ", "\[$D\] OK LYENTRY ", "\[$D\] OK LYINTITLE "
+        "\[$D\] OK LYINCONFBTNS ", "\[$D\] OK LYINCONFFOCUS ", "\[$D\] OK LYINCONFHINTS ", "\[$D\] OK LYUPCONFBTNS ", "\[$D\] OK LYUPCONFFOCUS ", "\[$D\] OK LYUPCONFHINTS ", "\[$D\] OK LYUPKEY ", "\[$D\] OK LYUNCONFBTNS ", "\[$D\] OK LYUNCONFFOCUS ", "\[$D\] OK LYUNCONFHINTS ", "\[$D\] OK LYUNKEY "
         "\[$D\] OK LYINDONE ", "\[$D\] OK LYUPDROWS ", "\[$D\] OK LYHCUPDATE ", "\[$D\] OK LYUPD1 ", "\[$D\] OK LYCOREFOCUS ", "\[$D\] OK LYCORETITLE "
         "\[$D\] OK LYUPD2 ", "\[$D\] OK LYQQ ", "\[$D\] OK LYRIGHT ", "\[$D\] OK LYTOGFOCUS ", "\[$D\] OK LYTOGGLE ", "\[$D\] OK LYUNFOCUS "
         "\[$D\] OK LYUNTITLE ", "\[$D\] OK LYUNDONE ", "\[$D\] OK LYWAIT ", "\[$D\] OK LYCFG ", "\[$D\] OK LYRESTART "
@@ -900,7 +907,7 @@ if ($Scenario -eq 'catalogs') {
     ) + (OkLines @('CATTAB', 'CATEMPTY', 'CATOFFICIAL', 'CATOFFICIALBADGE', 'CATHTTP', 'CATPROMPT', 'CATKEY', 'CATURL', 'CATCOUNT', 'CATWARN',
                 'CATNOTOFFICIAL', 'CATDECLINEFOCUS', 'CATDECLINED', 'CATDECLINEDLOG', 'CATLIST', 'CATLISTNOEMPTY', 'CATSTATES', 'CATLOOKALIKE',
                 'CATDETAIL', 'CATDETAILNOBADGE', 'CATDETAILURL', 'CATDETAILMODS', 'CATTWOROWS', 'CATTWOMARKS', 'CATALPHA', 'CATOFFICIALMARK',
-                'CATLOOKMARK', 'CATBANNER', 'CATFROMBUTTON', 'CATFILTER', 'CATFILTERED', 'CATSTAGED', 'CATPENDING'))) $s1 'session 1: '
+                'CATLOOKMARK', 'CATBANNER', 'CATFROMBUTTON', 'CATFILTER', 'CATFILTERED', 'CATINCONFBTNS', 'CATINCONFFOCUS', 'CATINCONFHINTS', 'CATSTAGED', 'CATPENDING'))) $s1 'session 1: '
     Test-Patterns ($each + @(
         "#1|\[$D\] CATALOGS session 2\s*$"
         "\[FixtureAlpha\] loaded"
@@ -909,7 +916,7 @@ if ($Scenario -eq 'catalogs') {
         "#1|\[$M\] UNINSTALL done outcome=ok "
         "\[$D\] END result=PASS"
     ) + (OkLines @('CATINSTALLED', 'CATREKEYFILES', 'CATREKEYED', 'CATREKEYBANNER', 'CATREFRESHOFF', 'CATBADGE', 'CATNOTOFFERED', 'CATNOTOFFERED2',
-                'CATUNREACHABLE', 'CATREMOVETEXT', 'CATKEEPFOCUS', 'CATGONE', 'CATREMOVED', 'CATUNINSTALL', 'CATUNDONE'))) $s2 'session 2: '
+                'CATUNREACHABLE', 'CATREMOVETEXT', 'CATKEEPFOCUS', 'CATGONE', 'CATREMOVED', 'CATUNINSTALL', 'CATUNCONFBTNS', 'CATUNCONFFOCUS', 'CATUNCONFHINTS', 'CATUNDONE'))) $s2 'session 2: '
     if ($Target -eq 'vm') {
         if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
         $logStart = (Get-Item -LiteralPath $Log).LastWriteTime.AddHours(-2)

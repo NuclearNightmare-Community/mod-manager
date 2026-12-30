@@ -85,7 +85,7 @@ $statusLines = @(
 $auditLines = @('AUDIT mm-main done elements=96 faults=0', 'AUDIT mm-configure/main done elements=96 faults=0', 'AUDIT mm-configure/configure done elements=40 faults=0')
 $toggleOks = @('TGROWS x', 'TXT0 x', 'TGLIVE x', 'TGSTART x', 'TGDEPOFF x', 'TGNOCONFIRM x', 'TGDEPICON x', 'PENDINGUI x', 'STATEOFF x', 'CARDFIT2 x', 'TGDEPON x',
     'TGDEPON2 x', 'PENDINGOFF x', 'STATEON x', 'CONFIRMTEXT x', 'CONFIRMWAIT x', 'CONFIRMBACK x', 'CONFIRMCLOSED x', 'CONFIRMOFF x', 'TGBASEICON x', 'DEPICON x', 'NEEDMET x', 'NEEDUNMET x',
-    'PENDINGUI2 x', 'STATEBASE x', 'PAKFIXED x', 'LOCKPANEL x')
+    'PENDINGUI2 x', 'CONFIRMFOCUS x', 'TGCONFBTNS x', 'TGCONFFOCUS x', 'TGCONFHINTS x', 'STATEBASE x', 'PAKFIXED x', 'LOCKPANEL x')
 $settingOks = @('SETKINDS x', 'SETBY x', 'SETRO x', 'SETMARK x', 'SETFILE x', 'RESTARTICON x', 'SETNOMSG x', 'CFGTITLE x', 'CFGTITLE2 x', 'CFGHINTS x', 'CFGSIZE x',
     'CFGMARK x', 'CFGRESET x')
 function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE name width=300.0 cut=true right=700.0 verLeft=712.0 verRight=760.0 rowRight=1100.0 listRight=1200.0 rowH=38.0 ver=1.0.0',
@@ -177,7 +177,7 @@ function Screen-Log([string[]] $rows = $rowLines, [string] $measure = 'MEASURE n
     $l += L $M 'TOGGLE ModManagerDep on'
     $l += L $M 'STATUS ModManagerDep none | '
     $l += L $M 'CONFIRM ModManagerBase needed by 1'
-    $l += L $M 'CONFIRM ModManagerBase cancelled (close)'
+    $l += L $M 'CONFIRM ModManagerBase cancelled'
     $l += L $M 'CONFIRM ModManagerBase needed by 1'
     $l += L $M 'TOGGLE ModManagerBase off'
     $l += L $M 'STATUS ModManagerBase restart | TURNS OFF AFTER A RESTART'
@@ -323,7 +323,7 @@ Expect ($cfgFirst[0..($iCold - 1)] + (L $M 'CONFIGURE 1 Nucleus') + $cfgFirst[$i
 $noFirst = @($good | Where-Object { $_ -notmatch 'TGFIRST|CHIP enter|CIPROBE' })
 $i1 = [array]::IndexOf($noFirst, ($noFirst | Where-Object { $_ -match '\] TOGGLE ModManagerDep off' } | Select-Object -First 1))
 Expect ($noFirst[0..($i1 - 1)] + $noFirst[($i1 + 8)..($noFirst.Count - 1)]) 'screen' 1 'screen: only one Dep off/on (no first toggle) fails' '#4'
-Expect ($good | Where-Object { $_ -notmatch 'cancelled \(close\)' }) 'screen' 1 'screen: no BACK cancel fails' 'cancelled'
+Expect ($good | Where-Object { $_ -notmatch 'cancelled\s*$' }) 'screen' 1 'screen: no CANCEL fails' 'cancelled'
 Expect ($good | Where-Object { $_ -notmatch 'SET ModManagerFixture later=true' }) 'screen' 1 'screen: no restart setting SET fails' 'later=true'
 foreach ($k in 'TGDEPOFF', 'TGDEPON ', 'CONFIRMBACK', 'CONFIRMOFF', 'DEPICON', 'STATEBASE', 'FIXEDINERT', 'SETKINDS', 'SETFILE', 'RESTARTICON', 'NOQUIT', 'QUITPOINT') {
     Expect ($good | Where-Object { $_ -notmatch "OK $k" }) 'screen' 1 "screen: no $k fails"
@@ -569,7 +569,7 @@ function InstallSession([int] $n) {
         (L $M 'CATALOG done outcome=ok source=network packages=5 index_issued=2026-11-21T00:59:08Z'))
     if ($n -eq 1) {
         $l += L $M "BROWSE pkg $HCID v=0.3.0 cat=ui,qol scope=client state=available core=ok"
-        foreach ($k in 'INROW', 'INSTATE', 'INBUTTON', 'INTITLE', 'INNOALSO', 'INSIZE', 'INOK') { $l += L $D "OK $k x" }
+        foreach ($k in 'INROW', 'INSTATE', 'INBUTTON', 'INTITLE', 'INNOALSO', 'INSIZE', 'INOK', 'INCONFBTNS', 'INCONFFOCUS', 'INCONFHINTS') { $l += L $D "OK $k x" }
         $l += L $M "INSTALL ask $HCID set=$HCID@0.3.0"
         $l += L $M 'INSTALL stage job=2'
         $l += L 'Nucleus' "native: catalog: stage job 2 started ($HCID 0.3.0)"
@@ -631,7 +631,7 @@ function UpdateSession([int] $n) {
         $l += L $M "UPDATE done outcome=ok txn=$TX owners=2 ops=65"
         $l += L $M 'APPLY start ok'
         $l += L $M 'NOTICE removed'
-        foreach ($k in 'UPNOTICE', 'UPREVIEWBTN', 'UPRVNAME', 'UPRVBUTTONS', 'UPAHEAD', 'UPEVEN', 'UPHELD', 'UPLINE', 'UPALLBTN', 'UPWMOFF', 'UPFLAGS', 'UPALLTITLE', 'UPALLALSO', 'UPOK', 'UPDONEALL', 'UPREMOVED', 'UPNONOTICE', 'UPPENDING', 'UPWAIT', 'UPRESTART', 'UNVROW', 'UNVSTATE', 'UNVBUTTON', 'UNVTITLE', 'UNVNOTE', 'UNVOK', 'UNVDONE', 'UNVNOBUTTON') { $l += L $D "OK $k x" }
+        foreach ($k in 'UPNOTICE', 'UPREVIEWBTN', 'UPRVNAME', 'UPRVBUTTONS', 'UPAHEAD', 'UPEVEN', 'UPHELD', 'UPLINE', 'UPALLBTN', 'UPWMOFF', 'UPFLAGS', 'UPALLTITLE', 'UPALLALSO', 'UPOK', 'UPALLCONFBTNS', 'UPALLCONFFOCUS', 'UPALLCONFHINTS', 'UNVCONFBTNS', 'UNVCONFFOCUS', 'UNVCONFHINTS', 'UPDONEALL', 'UPREMOVED', 'UPNONOTICE', 'UPPENDING', 'UPWAIT', 'UPRESTART', 'UNVROW', 'UNVSTATE', 'UNVBUTTON', 'UNVTITLE', 'UNVNOTE', 'UNVOK', 'UNVDONE', 'UNVNOBUTTON') { $l += L $D "OK $k x" }
         # game update V8.3.6 story 4: Unverified Allow installed from BROWSE
         $l += L $M 'INSTALL ask nuclearnightmare-community.unv-allow set=nuclearnightmare-community.unv-allow@0.1.0'
         $l += L $M "INSTALL done outcome=ok txn=$TX owners=1 ops=4"
@@ -645,7 +645,7 @@ function UpdateSession([int] $n) {
         $l += L $M 'APPLY result applied reason=- path=- attempts=0'
         $l += L $M 'APPLY ack ok'
         foreach ($k in 'UPAPPLIED', 'UPCORE', 'UPLOADED', 'UPJSON', 'UPOLDFILE', 'UPWMKEPT', 'UPWMLINE', 'UPMODSTXT', 'UPNONOTICE2', 'UPOLDBEFORE', 'UPROW2', 'UPWMROW2') { $l += L $D "OK $k x" }
-        foreach ($k in 'UPORPHROWS', 'UPHAND', 'UPORPHNOLINE', 'UPORPHTITLE', 'UPORPHDONE', 'UPORPHNOTCAT') { $l += L $D "OK $k x" }
+        foreach ($k in 'UPORPHROWS', 'UPHAND', 'UPORPHNOLINE', 'UPORPHTITLE', 'UPORPHDONE', 'UPORPHNOTCAT', 'UPORPHCONFBTNS', 'UPORPHCONFFOCUS', 'UPORPHCONFHINTS') { $l += L $D "OK $k x" }
         $l += L $M 'UNINSTALL ask nuclearnightmare-community.mod-manager-orphan'
         $l += L $M 'UNINSTALL stage job=3'
         $l += L $M "UNINSTALL done outcome=ok txn=$TX files=1 kept=0"
@@ -654,7 +654,7 @@ function UpdateSession([int] $n) {
         $l += L 'Nucleus' "native: catalog: unstage job 2 started ($HCID 0.3.1)"
         $l += L $M "UNINSTALL done outcome=ok txn=$TX files=4 kept=0"
         $l += L $M 'APPLY start ok'
-        foreach ($k in 'UPUNTITLE2', 'UPUNDONE2', 'UPWAIT2', 'UPOLD') { $l += L $D "OK $k x" }
+        foreach ($k in 'UPUNTITLE2', 'UPUNCONFBTNS', 'UPUNCONFFOCUS', 'UPUNCONFHINTS', 'UPUNDONE2', 'UPWAIT2', 'UPOLD') { $l += L $D "OK $k x" }
         $l += L $D 'END result=PASS checks=60 failures=0'
     }
     return $l
@@ -754,7 +754,7 @@ function LayoutSession([int] $n) {
             "$WMID state=on flag=none act=configure", "ModManagerFixture state=off flag=needs act=configure", "ModManagerBase state=on flag=none act=configure") { $l += L $M "MROW installed $mr" }
         $l += L $M 'FILTERS tab=installed shown=6 total=6 active=-'
         $l += L $D 'OK LYCLEAR CLEAR reset every filter'
-        foreach ($k in 'LYINSTALLED', 'LYUPDCOUNT', 'LYPANEL', 'LYPANELDOWN', 'LYPANELHOVER', 'LYPANELCLICK', 'LYNOF2', 'LYBROWSE', 'ROWHEIGHTBROWSE', 'LYSEARCH', 'LYWPINSTALL', 'LYENTRY', 'LYINTITLE',
+        foreach ($k in 'LYINSTALLED', 'LYUPDCOUNT', 'LYPANEL', 'LYPANELDOWN', 'LYPANELHOVER', 'LYPANELCLICK', 'LYNOF2', 'LYBROWSE', 'ROWHEIGHTBROWSE', 'LYSEARCH', 'LYWPINSTALL', 'LYENTRY', 'LYINTITLE', 'LYINCONFBTNS', 'LYINCONFFOCUS', 'LYINCONFHINTS', 'LYUPCONFBTNS', 'LYUPCONFFOCUS', 'LYUPCONFHINTS', 'LYUPKEY', 'LYUNCONFBTNS', 'LYUNCONFFOCUS', 'LYUNCONFHINTS', 'LYUNKEY',
             'LYINDONE', 'LYUPDROWS', 'LYHCUPDATE', 'LYUPD1', 'LYCOREFOCUS', 'LYCORETITLE', 'LYUPD2', 'LYQQ', 'LYRIGHT', 'LYTOGFOCUS', 'LYTOGGLE', 'LYUNFOCUS',
             'LYUNTITLE', 'LYUNDONE', 'LYWAIT', 'LYCFG', 'LYRESTART', 'LYTABS', 'LYSTATECOL', 'LYNODESC', 'LYALWAYS', 'LYFLAGS', 'LYREVFIRST', 'LYCOUNT', 'LYHINTS',
             'LYBACKRIGHT', 'LYNOBACK', 'LYNEEDS', 'LYVERLINE', 'LYLOCKLINE', 'LYFXON', 'LYONAFTER', 'LYUNDOFOCUS', 'LYUNDO', 'LYOFFAFTER',
@@ -975,7 +975,7 @@ function CatalogsSession([int] $n) {
         foreach ($k in 'CATTAB', 'CATEMPTY', 'CATOFFICIAL', 'CATOFFICIALBADGE', 'CATHTTP', 'CATPROMPT', 'CATKEY', 'CATURL', 'CATCOUNT', 'CATWARN',
             'CATNOTOFFICIAL', 'CATDECLINEFOCUS', 'CATDECLINED', 'CATDECLINEDLOG', 'CATLIST', 'CATLISTNOEMPTY', 'CATSTATES', 'CATLOOKALIKE',
             'CATDETAIL', 'CATDETAILNOBADGE', 'CATDETAILURL', 'CATDETAILMODS', 'CATTWOROWS', 'CATTWOMARKS', 'CATALPHA', 'CATOFFICIALMARK',
-            'CATLOOKMARK', 'CATBANNER', 'CATFROMBUTTON', 'CATFILTER', 'CATFILTERED', 'CATSTAGED', 'CATPENDING') { $l += L $D "OK $k x" }
+            'CATLOOKMARK', 'CATBANNER', 'CATFROMBUTTON', 'CATFILTER', 'CATFILTERED', 'CATINCONFBTNS', 'CATINCONFFOCUS', 'CATINCONFHINTS', 'CATSTAGED', 'CATPENDING') { $l += L $D "OK $k x" }
         $l += L $M 'CATALOG accept cancelled'
         $l += L $M 'CATALOG accept ok 1E2A2358990332CA'
         $l += L $M 'CATALOG accept ok 402C82053E784A14'
@@ -983,7 +983,7 @@ function CatalogsSession([int] $n) {
         $l += L $D 'CLICK RESTART NOW at (10,10)'
     } else {
         foreach ($k in 'CATINSTALLED', 'CATREKEYFILES', 'CATREKEYED', 'CATREKEYBANNER', 'CATREFRESHOFF', 'CATBADGE', 'CATNOTOFFERED', 'CATNOTOFFERED2',
-            'CATUNREACHABLE', 'CATREMOVETEXT', 'CATKEEPFOCUS', 'CATGONE', 'CATREMOVED', 'CATUNINSTALL', 'CATUNDONE') { $l += L $D "OK $k x" }
+            'CATUNREACHABLE', 'CATREMOVETEXT', 'CATKEEPFOCUS', 'CATGONE', 'CATREMOVED', 'CATUNINSTALL', 'CATUNCONFBTNS', 'CATUNCONFFOCUS', 'CATUNCONFHINTS', 'CATUNDONE') { $l += L $D "OK $k x" }
         $l += L 'FixtureAlpha' 'loaded'
         $l += L $M 'CATALOG added 1E2A2358990332CA outcome=re-keyed state=re-keyed packages=0 (x)'
         $l += L $M 'CATALOG remove ok 1E2A2358990332CA'

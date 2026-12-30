@@ -1,10 +1,12 @@
--- Mod Manager stories 3 and 6: the dialogs, through core.ui only: the Configure window, story 6's confirm and alert
--- windows, and v2 story 6's revoked window; plus the pure helpers the other windows share (cut, clean, the scope words,
+-- Mod Manager stories 3 and 6: the dialogs, through core.ui only: the Configure window, the confirms (core's confirm
+-- dialog, v2 story 23), story 6's alert window, and v2 story 6's revoked window; plus the pure helpers the other windows share (cut, clean, the scope words,
 -- toggleKind). v2 story 9 (layout D) moved the main window to manager.lua.
 --
 --   local view = Screen.new(ui, strings)
 --   view.data = <inventory rows>; view.size = { w, h } (the layout size; the dialogs' list sizes)
---   view:openConfirm(text)            the confirm window (TURN OFF), on top; view:closeConfirm()
+--   Screen.confirm(ui, opts)          v2 story 23: core's confirm (the title fitted, the text bounded) -> true | false, err
+--   view:openConfirm(title, text, ask, screen)  the TURN OFF confirm over screen -> true | false, err
+--   view:openForget(title, text, ask, screen)   the FORGET confirm over screen -> true | false, err
 --   view:openAsk(text, ask)           story 57: the RUN IT / KEEP IT OFF window; view:closeAsk(); callbacks onAsk(answer, ask), checkAsk(ask)
 --   view:openAlert(content)           the alert window (v2 story 29: heading, table, message, OKAY), on top; content =
 --                                     Status.alertContent's; view:fillAlert(content) new content into it (open or not),
@@ -18,7 +20,8 @@
 --                                     one that differs, back to its default through onSetting)
 --   view:openRevoked(list) / fillRevoked(list) / closeRevoked() / isRevokedOpen() / setRevokedMessage(text): the
 --                                     revoked window, id "revoked" (v2 story 6)
--- Callbacks the caller sets (main.lua wraps each in pcall): onConfirm(), onSetting(i, value), onRevokedUpdate(id),
+-- Callbacks the caller sets (main.lua wraps each in pcall): onConfirm(ask), onConfirmCancel(ask), onForget(ask),
+-- onForgetCancel(ask), onSetting(i, value), onRevokedUpdate(id),
 -- onRevokedUninstall(id), onAlertOk() (OKAY; without it the alert is closed at once).
 --
 -- Elements are created once per session and reused on every open: a window's elements stay created across closes and
@@ -122,35 +125,47 @@ function Screen:scopeLine(row)
     return self:str("scopeLabel") .. ": " .. name .. " - " .. means
 end
 
--- ---------------------------------------------------------------- the confirm and alert windows
+-- ---------------------------------------------------------------- the confirms (v2 story 23)
 
--- Story 27 (bound actions): ask (an integer, the caller's number for this ask) binds TURN OFF to it; checkConfirm(ask)
--- (the caller's: is that ask still the pending one) lets core refuse a click that belongs to a gone ask.
-function Screen:openConfirm(text, ask)
-    local ui = self.ui
-    text = cut(text, Screen.MAX_TEXT)
-    self.confirmWin = ui.screen.open{ id = "confirm", theme = "polar-night" }
-    if not self.confirmMade then
-        local function at() return { screen = self.confirmWin, corner = "top-left", gap = "normal" } end
-        self.confirmText = ui.text.create{ id = "confirm.text", text = text, place = at(), style = { font = "body" } }
-        self.confirmSpec = { id = "confirm.ok", label = self:str("turnOff"), place = at(),
-            onClick = function(_, a) if self.onConfirm then self.onConfirm(a) end end }
-        self.confirmBtn = ui.button.create(self.confirmSpec)
-        self.confirmMade = true
-    else
-        ui.text.set(self.confirmText, text)
-    end
-    local target = math.type(ask) == "integer" and ask or nil
-    if self.confirmSpec.label ~= self:str("turnOff") or self.confirmSpec.target ~= target then
-        self.confirmSpec.label = self:str("turnOff")
-        self.confirmSpec.target = target
-        self.confirmSpec.check = target and function(a) return self.checkConfirm ~= nil and self.checkConfirm(a) == true end or nil
-        ui.button.create(self.confirmSpec)
-    end
-    return self.confirmWin
+-- Every confirm is core's (ui.confirm, DESIGN C41): the title, the body, CANCEL first and the action at the right, the
+-- key hints. Core's limits, in characters; it refuses a whole confirm over them or with a byte that isn't UTF-8.
+Screen.CONFIRM_TITLE, Screen.CONFIRM_BODY = 64, 400
+
+-- s as valid UTF-8: with a bad byte anywhere, every byte above ASCII is "?".
+local function valid(s)
+    s = tostring(s)
+    if utf8.len(s) then return s end
+    return (s:gsub("[\128-\255]", "?"))
 end
-function Screen:closeConfirm()
-    if self.confirmWin and self.ui.screen.isOpen(self.confirmWin) then self.ui.screen.close(self.confirmWin) end
+Screen.validText = valid
+-- At most n characters of a valid UTF-8 string.
+local function chars(s, n)
+    if utf8.len(s) <= n then return s end
+    return s:sub(1, utf8.offset(s, n + 1) - 1)
+end
+-- A confirm's title (every one is a question) on one line, at most 64 characters; a longer one keeps its "?".
+function Screen.fitTitle(title)
+    title = valid(title):gsub("[%z\1-\31\127]", " ")
+    if utf8.len(title) <= Screen.CONFIRM_TITLE then return title end
+    return chars(title, Screen.CONFIRM_TITLE - 2) .. "…?"
+end
+-- o = { title, text, confirm = <the action's label>, screen = <the window it is opened from> | nil, onConfirm, onCancel }.
+-- onConfirm / onCancel run inside core's hook, after the dialog closed; onCancel for every close that isn't the action.
+-- -> true, or false and the error (one confirm at a time: an open while one is open fails).
+function Screen.confirm(ui, o)
+    return pcall(function()
+        local win = o.screen
+        if win and not ui.screen.isOpen(win) then win = nil end
+        ui.confirm.open{ title = Screen.fitTitle(o.title), text = chars(valid(o.text), Screen.CONFIRM_BODY), confirm = o.confirm,
+            screen = win, onConfirm = o.onConfirm, onCancel = o.onCancel }
+    end)
+end
+
+-- TURN OFF. ask (the caller's number for this ask) goes back with onConfirm / onConfirmCancel.
+function Screen:openConfirm(title, text, ask, screen)
+    return Screen.confirm(self.ui, { title = title, text = text, confirm = self:str("turnOff"), screen = screen,
+        onConfirm = function() if self.onConfirm then self.onConfirm(ask) end end,
+        onCancel = function() if self.onConfirmCancel then self.onConfirmCancel(ask) end end })
 end
 
 -- Game update V8.3.3 story 57: the ask window for a mod that doesn't use Nucleus (RUN IT / KEEP IT OFF), on top. Both
@@ -185,31 +200,11 @@ function Screen:closeAsk()
     if self.askWin and self.ui.screen.isOpen(self.askWin) then self.ui.screen.close(self.askWin) end
 end
 
--- Game update V8.3.3 story 58: the FORGET MY ANSWER confirm, on top: one FORGET button bound to ask (an integer, the
--- caller's number for this ask); checkForget(ask) says whether it is still the pending one; onForget(ask) is the click.
--- BACK closes it (the caller's watch sees the close).
-function Screen:openForget(text, ask)
-    local ui = self.ui
-    text = cut(text, Screen.MAX_TEXT)
-    self.forgetWin = ui.screen.open{ id = "forget", theme = "polar-night" }
-    local target = math.type(ask) == "integer" and ask or nil
-    local check = target and function(a) return self.checkForget ~= nil and self.checkForget(a) == true end or nil
-    if not self.forgetMade then
-        local function at() return { screen = self.forgetWin, corner = "top-left", gap = "normal" } end
-        self.forgetText = ui.text.create{ id = "forget.text", text = text, place = at(), style = { font = "body" } }
-        self.forgetSpec = { id = "forget.ok", label = self:str("forget"), place = at(), target = target, check = check,
-            onClick = function(_, a) if self.onForget then self.onForget(a) end end }
-        ui.button.create(self.forgetSpec)
-        self.forgetMade = true
-    else
-        ui.text.set(self.forgetText, text)
-        self.forgetSpec.target, self.forgetSpec.check = target, check
-        ui.button.create(self.forgetSpec)
-    end
-    return self.forgetWin
-end
-function Screen:closeForget()
-    if self.forgetWin and self.ui.screen.isOpen(self.forgetWin) then self.ui.screen.close(self.forgetWin) end
+-- Game update V8.3.3 story 58: the FORGET MY ANSWER confirm. ask goes back with onForget / onForgetCancel.
+function Screen:openForget(title, text, ask, screen)
+    return Screen.confirm(self.ui, { title = title, text = text, confirm = self:str("forget"), screen = screen,
+        onConfirm = function() if self.onForget then self.onForget(ask) end end,
+        onCancel = function() if self.onForgetCancel then self.onForgetCancel(ask) end end })
 end
 
 -- v2 story 29: the alert. A wrapped heading, the table (a row of three columns: the row labels, INSTALLED, NEEDED, so

@@ -1,7 +1,7 @@
 -- Unit tests for Scripts/browse.lua against a fake core.ui (test/unit/fakeui.lua): the install (and update) and
--- uninstall confirm windows (v2 stories 5 and 6; story 9 moved browsing into manager.lua): their texts, ALSO INSTALLS
--- with at most 8 lines and AND <n> MORE, DOWNLOAD, the button's label (INSTALL or UPDATE), the buttons disabled while a
--- job runs, the deferred clicks, elements made once.
+-- uninstall confirms (v2 stories 5 and 6, core's confirm since story 23): their texts, ALSO INSTALLS
+-- with at most 8 lines and AND <n> MORE within core's limits, the size, the button's label (INSTALL or UPDATE), a
+-- cancel, the deferred clicks.
 -- Run from the repo root:  texlua test/unit/browse_test.lua
 local ROOT = (arg and arg[0] or ""):match("^(.*)[/\\]test[/\\]unit[/\\][^/\\]+$") or "."
 package.path = ROOT .. "/Scripts/?.lua;" .. ROOT .. "/test/unit/?.lua;" .. package.path
@@ -16,107 +16,78 @@ local function ok(cond, name, detail)
 end
 local function eq(got, want, name) ok(got == want, name, "got " .. tostring(got) .. ", want " .. tostring(want)) end
 
-do -- The install confirm: title, ALSO INSTALLS (8 lines, AND n MORE), DOWNLOAD, INSTALL; made once; UPDATE's label.
-    local U = FakeUi.new()
-    local b = Browse.new(U, S)
-    local w = b:openInstall{ title = "Install X 1.0.0?", also = { "A 1.0.0 (NEW)", "B 2.0.0 (UPDATE FROM 1.0.0)" }, size = "DOWNLOAD 9 KB" }
-    eq(w.id, "install", "the window's id")
-    eq(U.byId["in.title"].text, "Install X 1.0.0?", "the title")
-    ok(U.byId["in.also"].visible and U.byId["in.also"].text == "Also installs:", "Also installs:")
-    eq(U.byId["in.l2"].text, "B 2.0.0 (UPDATE FROM 1.0.0)", "line 2")
-    ok(not U.byId["in.l3"].visible and not U.byId["in.more"].visible, "two lines, no AND MORE")
-    eq(U.byId["in.size"].text, "DOWNLOAD 9 KB", "DOWNLOAD")
-    eq(U.byId["in.ok"].label, "INSTALL", "INSTALL")
-    local creates = U.count("text.create")
-    b:openInstall{ title = "UPDATE X 1.0.0 → 1.1.0?", also = {}, more = 3, size = "DOWNLOAD 1 KB", okLabel = "UPDATE" }
-    eq(U.count("text.create"), creates, "a second open creates no text")
-    eq(U.byId["in.ok"].label, "UPDATE", "UPDATE's label")
-    ok(not U.byId["in.also"].visible and not U.byId["in.l1"].visible, "no ALSO INSTALLS")
-    ok(U.byId["in.more"].visible and U.byId["in.more"].text == "And 3 more", "And 3 more")
-    ok(not U.byId["in.note"].visible, "no note unless asked")
-    b:openInstall{ title = "Install X 1.0.0?", note = "X was made for game V8.3.5 and is not verified on this game.", size = "S" }
-    ok(U.byId["in.note"].visible and U.byId["in.note"].text == "X was made for game V8.3.5 and is not verified on this game.", "V8.3.6 story 4: the note line")
-    b:openInstall{ title = "Install X 1.0.0?", size = "S" }
-    ok(not U.byId["in.note"].visible, "the note goes away on the next open")
-    -- the click: deferred through defer, then onInstallConfirm
-    local q, n = {}, 0
+local Screen = require("screen")
+local function new()
+    local U = FakeUi.confirm(FakeUi.new())
+    return U, Browse.new(U, S)
+end
+
+do -- The install confirm (v2 story 23: core's): title, the body, the button's label, the deferred click, the cancel.
+    local U, b = new()
+    local rv = U.screen.open{ id = "revoked", theme = "polar-night" }
+    local spec = { title = "Install X 1.0.0?", also = { "A 1.0.0 (new)", "B 2.0.0 (update from 1.0.0)" }, size = "Download 9 KB", ask = 1, screen = rv }
+    ok(b:openInstall(spec), "the confirm opens")
+    local d = U.dialog()
+    eq(d.title, "Install X 1.0.0?", "the title")
+    eq(d.text, "Also installs:\nA 1.0.0 (new)\nB 2.0.0 (update from 1.0.0)\n\nDownload 9 KB", "the body: the lines, the size")
+    eq(d.confirm, "INSTALL", "INSTALL")
+    ok(d.screen == rv and d.cancel == nil, "over its window, core's CANCEL")
+    local q, got = {}, {}
     b.defer = function(_, fn) q[#q + 1] = fn end
-    b.onInstallConfirm = function() n = n + 1 end
-    U.click("in.ok")
-    eq(n, 0, "the click: nothing inside the hook")
+    b.onInstallConfirm = function(a) got[#got + 1] = "ok" .. a end
+    b.onInstallCancel = function(a) got[#got + 1] = "cancel" .. a end
+    U.accept()
+    eq(#got, 0, "the click: nothing inside the hook")
     q[1]()
-    eq(n, 1, "after the hook: onInstallConfirm")
-    -- disabled while a job runs
-    b:setInstalling(true)
-    eq(U.byId["in.ok"].enabled, false, "disabled while a job runs")
-    b:setInstalling(false)
-    eq(U.byId["in.ok"].enabled, true, "enabled after it")
-    b:closeInstall()
-    ok(not U.open.install, "closeInstall")
+    eq(table.concat(got, ","), "ok1", "after the hook: onInstallConfirm with the ask")
+    b:openInstall{ title = "Update X 1.0.0 → 1.1.0?", size = "Download 1 KB", okLabel = "UPDATE", ask = 2 }
+    eq(U.dialog().confirm, "UPDATE", "UPDATE's label")
+    eq(U.dialog().text, "Download 1 KB", "no dependencies, no note: the size alone")
+    U.back("#confirm")
+    eq(got[#got], "cancel2", "a cancel carries its ask, at once")
+    b:openInstall{ title = "Install X 1.0.0?", note = "X was made for game V8.3.5 and is not verified on this game.", size = "S", ask = 3 }
+    eq(U.dialog().text, "X was made for game V8.3.5 and is not verified on this game.\n\nS", "V8.3.6 story 4: the note line")
 end
 
-do -- The uninstall confirm: its title, its line, UNINSTALL; deferred click; disabled while a job runs.
-    local U = FakeUi.new()
-    local b = Browse.new(U, S)
-    local w = b:openUninstall{ title = "Uninstall X 1.0.0?" }
-    eq(w.id, "uninstall", "the window's id")
-    eq(U.byId["un.title"].text, "Uninstall X 1.0.0?", "the title")
-    eq(U.byId["un.line"].text, "Removes its files and its mods.txt line", "the line")
-    eq(U.byId["un.ok"].label, "UNINSTALL", "UNINSTALL")
-    local n = 0
-    b.onUninstallConfirm = function() n = n + 1 end
-    U.click("un.ok")
-    eq(n, 1, "no defer: at once")
-    b:setInstalling(true)
-    eq(U.byId["un.ok"].enabled, false, "disabled while a job runs")
-    b:openUninstall{ title = string.rep("x", 300) }
-    eq(#U.byId["un.title"].text, 256, "a long title cut at 256")
-    eq(U.byId["un.ok"].enabled, false, "still disabled on a second open while the job runs")
-    b:closeUninstall()
-    ok(not U.open.uninstall, "closeUninstall")
+do -- The body: at most 8 lines and And n more; over 400 characters fewer lines and a larger n, the note and size stay.
+    local _, b = new()
+    local also = {}
+    for i = 1, 8 do also[i] = "Dep" .. i .. " 1.0.0 (new)" end
+    local t = b:installText{ also = also, more = 2, size = "Download 1 KB" }
+    ok(t:find("\nDep8 1.0.0 (new)\nAnd 2 more\n\nDownload 1 KB", 1, true) ~= nil, "8 lines, And 2 more", t)
+    for i = 1, 8 do also[i] = i .. string.rep("é", 60) .. " 1.0.0 (new)" end
+    local note = string.rep("n", 64) .. " was made for game V8.3.5 and is not verified on this game."
+    t = b:installText{ also = also, more = 2, note = note, size = "Download 12.5 MB" }
+    local shown = 0
+    for _ in t:gmatch("%(new%)") do shown = shown + 1 end
+    ok(utf8.len(t) <= 400 and shown >= 1 and shown < 8, "long lines: fewer of them, within 400", utf8.len(t))
+    ok(t:find("\nAnd " .. (10 - shown) .. " more\n", 1, true) ~= nil, "a larger And n more", t)
+    ok(t:find(note .. "\n\nDownload 12.5 MB", 1, true) ~= nil, "the note and the size are never cut", t)
+    for i = 1, 8 do also[i] = string.rep("x", 450) end
+    t = b:installText{ also = also, size = "S" }
+    eq(t, "Also installs:\nAnd 8 more\n\nS", "not one line fits: the heading and And 8 more")
+    ok(utf8.len(b:installText{ also = { "\255" }, size = "S" }) ~= nil, "a bad byte doesn't break the body")
+    ok(b:openInstall{ title = "Install " .. string.rep("é", 100) .. "?", also = also, size = "S" }, "a long title and set still open")
 end
 
-do -- Story 27 (bound actions): each confirm's button is bound to the ask it was opened for; a replaced or cancelled ask is refused.
-    local U = FakeUi.new()
-    local b = Browse.new(U, S)
-    local pending, got = 1, {}
-    b.checkInstall = function(a) return a == pending end
-    b.checkUninstall = function(a) return a == pending end
-    b.onInstallConfirm = function(a) got[#got + 1] = "in:" .. tostring(a) end
-    b.onUninstallConfirm = function(a) got[#got + 1] = "un:" .. tostring(a) end
-    b:openInstall{ title = "Install X?", size = "S", ask = 1 }
-    eq(U.byId["in.ok"].target, 1, "story 27: INSTALL is bound to the ask")
-    ok(U.click("in.ok"), "story 27: a click on the pending ask runs")
-    eq(table.concat(got, ","), "in:1", "story 27: the handler gets the ask")
-    -- a second ask replaces the first: the button follows it, and a click that belongs to the first is refused
-    pending = 2
-    local ok1 = U.byId["in.ok"].check
-    b:openInstall{ title = "Install Y?", size = "S", ask = 2 }
-    eq(U.byId["in.ok"].target, 2, "story 27: a second ask rebinds the button")
-    ok(U.click("in.ok"), "story 27: the new ask runs")
-    eq(got[#got], "in:2", "story 27: with its own number")
-    ok(ok1(1) == false, "story 27: the first ask's check is false once replaced")
-    pending = nil
-    ok(not U.click("in.ok"), "story 27: a cancelled ask: the click is refused")
-    eq(#got, 2, "story 27: nothing ran")
-    eq(#U.refused, 1, "story 27: one refusal")
-    b:setInstalling(true)
-    b:openInstall{ title = "Install Z?", size = "S", ask = 3 }
-    eq(U.byId["in.ok"].enabled, false, "story 27: a rebind while a job runs keeps the button disabled")
-    b:setInstalling(false)
-    eq(U.byId["in.ok"].enabled, true, "story 27: and enabled after it")
-    -- the uninstall confirm
-    pending = 5
-    b:openUninstall{ title = "Uninstall X?", ask = 5 }
-    eq(U.byId["un.ok"].target, 5, "story 27: UNINSTALL is bound to the ask")
-    ok(U.click("un.ok"), "story 27: the pending uninstall runs")
-    eq(got[#got], "un:5", "story 27: with its number")
-    pending = 6
-    ok(not U.click("un.ok"), "story 27: another ask pending: refused")
-    eq(#U.refused, 2, "story 27: the second refusal")
-    -- without an ask number the button is unbound (as before)
-    b:openUninstall{ title = "Uninstall Y?" }
-    eq(U.byId["un.ok"].target, nil, "story 27: no ask, no target")
+do -- The uninstall confirm: its title, its line, UNINSTALL; deferred click; cancel.
+    local U, b = new()
+    ok(b:openUninstall{ title = "Uninstall X 1.0.0?", ask = 5 }, "the confirm opens")
+    local d = U.dialog()
+    eq(d.title, "Uninstall X 1.0.0?", "the title")
+    eq(d.text, "Removes its files and its mods.txt line.", "the line")
+    eq(d.confirm, "UNINSTALL", "UNINSTALL")
+    local got = {}
+    b.onUninstallConfirm = function(a) got[#got + 1] = "ok" .. a end
+    b.onUninstallCancel = function(a) got[#got + 1] = "cancel" .. a end
+    U.accept()
+    eq(table.concat(got, ","), "ok5", "no defer: at once")
+    b:openUninstall{ title = "Uninstall " .. string.rep("x", 300) .. "?", ask = 6 }
+    eq(utf8.len(U.dialog().title), Screen.CONFIRM_TITLE, "a long title fits core's 64")
+    local okO, errO = b:openUninstall{ title = "Uninstall Y?", ask = 7 }
+    ok(okO == false and errO ~= nil, "a second open fails")
+    U.back("#confirm")
+    eq(table.concat(got, ","), "ok5,cancel6", "the first stays the open one")
 end
 
 io.stdout:write(("browse_test: %d passed, %d failed\n"):format(passed, failed))

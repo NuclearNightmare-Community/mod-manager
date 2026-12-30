@@ -31,28 +31,47 @@ local ROWS = {
 }
 -- Story 12: each row's expected scope icon key.
 local SCOPES = { "client", "client", "host", "unknown", "unknown" }
-do -- Story 6: the confirm and alert windows.
-    local U = FakeUi.new()
+do -- Story 6 and v2 story 23: the confirm (core's) and the alert window.
+    local U = FakeUi.confirm(FakeUi.new())
     local v = Screen.new(U, S)
     v.data, v.size = ROWS, SIZE
-    local cw = v:openConfirm("Turn off X? Y need it.")
-    eq(cw.id, "confirm", "the confirm window's id")
-    ok(U.byId["confirm.text"].text == "Turn off X? Y need it." and U.byId["confirm.ok"].label == "TURN OFF", "its text and TURN OFF")
-    ok(U.byId["confirm.text"].place.screen == cw and U.byId["confirm.ok"].place.screen == cw, "both on the confirm window")
-    local n = 0
-    v.onConfirm = function() n = n + 1 end
-    U.byId["confirm.ok"].onClick()
-    eq(n, 1, "TURN OFF calls onConfirm")
-    v:closeConfirm()
-    ok(not U.open.confirm, "closeConfirm closes it")
-    local creates = U.count("text.create")
-    v:openConfirm(string.rep("x", 300))
-    eq(U.count("text.create"), creates, "a second confirm creates nothing")
-    eq(#U.byId["confirm.text"].text, 256, "a long text is cut at 256 (core never warns)")
-    local aw = v:openAlert{ outdated = false, have = { nucleus = "1.0.0", game = "V1" }, need = { state = "unknown", game = "V2" } }
+    local main = U.screen.open{ id = "main", theme = "polar-night" }
+    local got = {}
+    v.onConfirm = function(a) got[#got + 1] = "ok" .. a end
+    v.onConfirmCancel = function(a) got[#got + 1] = "cancel" .. a end
+    ok(v:openConfirm("Turn off X?", "Y needs it.", 1, main), "the confirm opens")
+    local d = U.dialog()
+    ok(d and d.title == "Turn off X?" and d.text == "Y needs it." and d.confirm == "TURN OFF" and d.cancel == nil and d.screen == main,
+        "v2 story 23: title, body, TURN OFF, core's CANCEL, over the window it was opened from")
+    eq(U.count("text.create") + U.count("button.create"), 0, "v2 story 23: no window of its own")
+    ok(U.accept() and got[1] == "ok1" and #got == 1, "TURN OFF calls onConfirm with the ask, and no cancel")
+    for n, close in ipairs({ function() U.back("#confirm") end, function() U.back("main") end }) do
+        v:openConfirm("Turn off X?", "Y needs it.", n + 1, main)
+        close()
+        eq(got[#got], "cancel" .. (n + 1), "v2 story 23: any other close is a cancel with the ask")
+    end
+    -- the window it was opened from is gone: the confirm still opens, over the title menu
+    ok(v:openConfirm("Turn off X?", "Y needs it.", 4, main) and U.dialog().screen == nil, "v2 story 23: a closed window is not passed on")
+    local okO, errO = v:openConfirm("Turn off Z?", "B.", 5)
+    ok(okO == false and tostring(errO):find("already open", 1, true), "v2 story 23: a second confirm fails, the error comes back", tostring(errO))
+    U.back("#confirm")
+    U.failConfirm = true
+    okO, errO = v:openConfirm("Turn off Z?", "B.", 6)
+    ok(okO == false and tostring(errO):find("boom", 1, true) and not U.dialog(), "v2 story 23: a raising open is caught")
+    U.failConfirm = false
+    ok(Screen.confirm(FakeUi.new(), { title = "T?", text = "b" }) == false, "v2 story 23: a core without confirm: false, no raise")
+    -- core's limits, in characters
+    eq(Screen.fitTitle("Turn off X?"), "Turn off X?", "v2 story 23: a short title as it is")
+    local long = Screen.fitTitle("Turn off " .. string.rep("é", 80) .. "?")
+    ok(utf8.len(long) == 64 and long:sub(-4) == "…?" and long:find("^Turn off é"), "v2 story 23: a long title is 64 characters, ends in ?, no split character", long)
+    eq(utf8.len(Screen.fitTitle(string.rep("x", 63) .. "?")), 64, "v2 story 23: exactly 64 stays")
+    ok(utf8.len(Screen.fitTitle("Turn off \255\nX?")) ~= nil and not Screen.fitTitle("a\nb?"):find("\n"), "v2 story 23: bad bytes and newlines cleaned")
+    ok(v:openConfirm("Turn off X?", string.rep("é", 500), 7) and utf8.len(U.dialog().text) == 400, "v2 story 23: the body is at most 400 characters")
+    U.back("#confirm")
+        local aw = v:openAlert{ outdated = false, have = { nucleus = "1.0.0", game = "V1" }, need = { state = "unknown", game = "V2" } }
     ok(aw.id == "alert" and U.byId["alert.heading"].text == "Nucleus isn't ready for this game version", "the alert window and its heading")
     -- UI design system story 4: the dialogs open in the polar-night theme and stay plain windows (no title)
-    for _, id in ipairs({ "confirm", "alert" }) do
+    for _, id in ipairs({ "alert" }) do
         ok(U.themes[id] == "polar-night" and not U.titled[id], id .. ": nucleus, a plain window")
     end
 end
@@ -347,26 +366,6 @@ do -- v2 story 6: the revoked window: rows, UPDATE TO only with a fix, the reaso
     U.back("revoked")
     eq(v:isRevokedOpen(), false, "revoked: BACK (LATER) closes it")
 end
-do -- Story 27 (bound actions): the TURN OFF confirm's button is bound to the ask it was opened for.
-    local U = FakeUi.new()
-    local v = Screen.new(U, S)
-    local pending, got = 1, {}
-    v.checkConfirm = function(a) return a == pending end
-    v.onConfirm = function(a) got[#got + 1] = a end
-    v:openConfirm("Turn off X?", 1)
-    eq(U.byId["confirm.ok"].target, 1, "story 27: TURN OFF is bound to the ask")
-    ok(U.click("confirm.ok"), "story 27: the pending ask runs")
-    eq(got[1], 1, "story 27: the handler gets the ask")
-    pending = 2
-    ok(not U.click("confirm.ok"), "story 27: an ask that is no longer pending is refused")
-    eq(#got, 1, "story 27: nothing ran")
-    v:openConfirm("Turn off Y?", 2)
-    eq(U.byId["confirm.ok"].target, 2, "story 27: the next ask rebinds the button")
-    ok(U.click("confirm.ok") and got[2] == 2, "story 27: and runs")
-    v:openConfirm("Turn off Z?")
-    eq(U.byId["confirm.ok"].target, nil, "story 27: no ask number, no target")
-end
-
 do -- Game update V8.3.3 story 57: the ask window (RUN IT / KEEP IT OFF), both buttons bound to the ask
     local U = FakeUi.new()
     local v = Screen.new(U, S)
@@ -387,24 +386,19 @@ do -- Game update V8.3.3 story 57: the ask window (RUN IT / KEEP IT OFF), both b
     ok(#U.byId["ask.text"].text <= Screen.MAX_TEXT, "ask: the text is cut to core's cap")
 end
 
-do -- Game update V8.3.3 story 58: the forget confirm (one FORGET button bound to the ask)
-    local U = FakeUi.new()
+do -- Game update V8.3.3 story 58: the forget confirm (core's, v2 story 23)
+    local U = FakeUi.confirm(FakeUi.new())
     local v = Screen.new(U, S)
-    local pending, got = 1, {}
-    v.checkForget = function(a) return a == pending end
-    v.onForget = function(a) got[#got + 1] = a end
-    v:openForget("Forget X?", 1)
-    ok(U.open.forget, "forget: the window opens")
-    eq(U.byId["forget.ok"].label, "FORGET", "forget: FORGET")
-    ok(U.click("forget.ok") and got[1] == 1, "forget: the click carries the ask number")
-    pending = 2
-    ok(not U.click("forget.ok"), "forget: a gone ask is refused"); eq(#got, 1, "forget: nothing ran")
-    v:openForget("Z", 2)
-    ok(U.click("forget.ok") and got[2] == 2 and U.byId["forget.text"].text == "Z", "forget: the next ask rebinds")
-    v:closeForget()
-    ok(not U.open.forget, "forget: closed")
-    v:openForget(string.rep("x", 400), 3)
-    ok(#U.byId["forget.text"].text <= Screen.MAX_TEXT, "forget: the text is cut to core's cap")
+    local got = {}
+    v.onForget = function(a) got[#got + 1] = "ok" .. a end
+    v.onForgetCancel = function(a) got[#got + 1] = "cancel" .. a end
+    ok(v:openForget("Forget your answer for X?", "You are asked about it again.", 1), "forget: the confirm opens")
+    local d = U.dialog()
+    ok(d.title == "Forget your answer for X?" and d.text == "You are asked about it again." and d.confirm == "FORGET", "forget: title, body, FORGET")
+    U.accept()
+    eq(table.concat(got, ","), "ok1", "forget: the action carries the ask number")
+    v:openForget("Z?", "B.", 2); U.back("#confirm")
+    eq(table.concat(got, ","), "ok1,cancel2", "forget: a cancel carries its own")
 end
 
 do -- Story 27 (bound actions): the revoked window's buttons are bound to the mod id the row was filled for.
