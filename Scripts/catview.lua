@@ -23,6 +23,11 @@ CatView.ROW_H = 38
 CatView.PANEL_W = 560
 CatView.PANEL_WRAP = 536
 CatView.VALUE_WRAP = 380
+-- Characters of a catalog's name and owner drawn on one line: the longest core allows (64, any glyph) would push the
+-- row's state word and the panel's rows out of view.
+CatView.NAME_CHARS = 24
+CatView.ROW_OWNER_CHARS = 16
+CatView.PANEL_OWNER_CHARS = 40
 CatView.CAPTION_W = 144
 CatView.OFFICIAL = "official"
 CatView.OFFICIAL_ICON = "img/tick.png" -- ours (img/draw.ps1): the game's font has no tick glyph
@@ -212,6 +217,13 @@ function CatView:find(id)
     for _, c in ipairs(self:catalogs()) do if c.id == id then return c end end
 end
 
+-- At most n characters, the last one an ellipsis when cut.
+local function fit(s, n)
+    s = s or ""
+    if Catalog.cutChars(s, n) == s then return s end
+    return Catalog.cutChars(s, n - 1) .. "\226\128\166"
+end
+
 local function setRow(self, r, on)
     if r.visible ~= on then self.ui.row.setVisible(r.row, on); r.visible = on end
 end
@@ -237,9 +249,10 @@ function CatView:fillRow(r, c, first)
     setRow(self, r, c ~= nil)
     if not c then return end
     fillIcon(self, r.tile, r.im, c, r.id)
-    local name = Screen.cut(c.name, 128)
+    local official = c.id == CatView.OFFICIAL -- ours, so never cut
+    local name = official and c.name or fit(c.name, CatView.NAME_CHARS)
     if r.nmSpec.label ~= name then r.nmSpec.label = name; ui.button.setLabel(r.nm, name) end
-    setText(self, r.owner, c.owner)
+    setText(self, r.owner, official and c.owner or fit(c.owner, CatView.ROW_OWNER_CHARS))
     local st = STATE[c.state] or STATE.unknown
     setBadge(self, r.st, self:str(st.key), st.level)
 end
@@ -300,8 +313,8 @@ function CatView:fillPanel()
     if not c then return end
     local official = c.id == CatView.OFFICIAL
     fillIcon(self, p.tile, p.im, c, "cp")
-    setText(self, p.title, Screen.cut(c.name, 128))
-    setText(self, p.owner, c.owner)
+    setText(self, p.title, official and c.name or fit(c.name, CatView.NAME_CHARS))
+    setText(self, p.owner, official and c.owner or fit(c.owner, CatView.PANEL_OWNER_CHARS))
     vis(self, p.of.kind, p.of.h, "cp.of", official)
     local banner, red = self:banner(c)
     if banner and self.bannerRed ~= red then

@@ -4703,6 +4703,17 @@ do
     ok(U.dialog().text:find(want, 1, true), "INST1: the whole cut name, nothing interpreted", U.dialog().text)
     endSession()
 
+    -- a 64-character name and owner are cut on the row and the panel
+    core, U = catSession{ added = { { id = A, name = string.rep("W", 64), icon = ICON } } }
+    openWin(core)
+    go(U, "catalogs")
+    U.setFocus("main", "cr.a1.nm") settle()
+    local cut = string.rep("W", 23) .. "\u{2026}"
+    eq(U.byId["cr.a1.nm"].label, cut, "a long name: cut on the row")
+    eq(t(U, "cp.title"), cut, "a long name: cut in the panel")
+    eq(t(U, "cr.official.ow"), "NuclearNightmare-Community", "the official owner is not cut")
+    endSession()
+
     -- INST2: an official target's body has no such line
     core, U = catSession{ added = { { id = A, name = "Tinker Labs" } } }
     openWin(core)

@@ -5634,8 +5634,14 @@ local function buildCatalogs()
     settle(3)
     selectRow("cr.a2")
     step("catalogs: the hostile row", function()
-        check(up(words(el("cr.a2.nm"))) == up(C_NAME) and up(words(el("cp.title"))) == up(C_NAME), "CATHOSTILE the row and panel read %s",
+        local cut = up(C_NAME:sub(1, 23) .. "\u{2026}")
+        check(up(words(el("cr.a2.nm"))) == cut and up(words(el("cp.title"))) == cut, "CATHOSTILE the row and panel read the name cut (%s)",
             tostring(words(el("cr.a2.nm"))))
+        -- nothing pushed out: the row's state word where the other row's is, the panel's key within the panel's buttons
+        local mine, other, key, rm = absR(el("cr.a2.st")), absR(el("cr.a1.st")), absR(el("cp.key.v")), absR(el("cp.rm"))
+        check(mine ~= nil and other ~= nil and seen("cr.a2.st") and mine.r <= other.r + 1 and key ~= nil and rm ~= nil and seen("cp.key.v")
+            and key.r <= rm.r + 1, "CATHOSTILEFITS the state word and the key stay in view (%s, %s, %s, %s)", tostring(mine and mine.r),
+            tostring(other and other.r), tostring(key and key.r), tostring(rm and rm.r))
     end)
     picture("cat-hostile-list")
     openTab("browse", "the hostile name")
