@@ -3473,7 +3473,7 @@ end
 -- LYCOUNTSHOW); SHOW ON, CATEGORY's list (LYDDCAT; shot f14-cat-open), its first category with rows (the line LYLINE; shot
 -- f14-line-installed); the pointer onto row 1, R (LYCLEAR, LYRFOCUS, LYRNOOP; shot f14-cleared); E: BROWSE (shot p13-browse); Y, "way", ENTER, ENTER (into the panel), ENTER on Waypoints' INSTALL and a click on
 -- the confirm; the search cleared (Y, BACK x3, ENTER: it stays across tabs); a click on the INSTALLED tab, a click on HUD
--- Clock's UPDATE and on its confirm; keys to the Nucleus row (its always-on line, LYLOCKLINE), ENTER (into the panel), ENTER (UPDATE), ENTER; Q twice
+-- Clock's UPDATE and on its confirm; keys to the Nucleus row (its always-on line, LYLOCKLINE), ENTER (into the panel), ENTER (UPDATE), ENTER; Q three times
 -- (BROWSE with wrap, then INSTALLED); the off fixture's TURN ON (ON AFTER RESTART, UNDO), UNDO (OFF); keys to
 -- WhistleMute's row, RIGHT into the panel (TURN OFF), ENTER (OFF AFTER RESTART, UNDO), DOWN to UNINSTALL, ENTER,
 -- ENTER; a click on HUD Clock's CONFIGURE and its BACK; RESTART NOW. The card's rectangle is the same at every FIXSIZE
@@ -3951,11 +3951,12 @@ local function buildLayout()
         step("layout: Nucleus staged", function()
             check((logCount("[" .. MOD .. "] UPDATE done outcome=ok ") or 0) == 2, "LYUPD2 the Nucleus update staged ok")
         end)
-        -- 10. Q twice (core's tab keys, with wrap): BROWSE, then INSTALLED again
+        -- 10. Q three times (core's tab keys, with wrap): CATALOGS, BROWSE, then INSTALLED again
+        key("Q")
         key("Q")
         key("Q")
         step("layout: installed again", function()
-            check(bwRowNamed(WM) ~= nil and bwRowNamed(WP) == nil, "LYQQ Q twice: INSTALLED again (%s listed, %s not)", WM, WP)
+            check(bwRowNamed(WM) ~= nil and bwRowNamed(WP) == nil, "LYQQ Q three times: INSTALLED again (%s listed, %s not)", WM, WP)
         end)
         -- 10b. the off fixture: TURN ON (ON AFTER RESTART), the toggle reads UNDO; UNDO: OFF again, nothing else pending
         toRow(FX)
