@@ -164,7 +164,7 @@ function CatDialog:openAccept(info)
         -- DECLINE first: core focuses a window's first control
         t.decline = ui.button.create{ id = "cc.decline", label = self:str("catDecline"), place = { row = t.acts },
             onClick = function() self:later("DECLINE", function() leave(self, "accept") end) end }
-        t.ok = ui.button.create{ id = "cc.accept", label = self:str("catAccept"), place = { row = t.acts }, variant = "primary",
+        t.ok = ui.button.create{ id = "cc.accept", label = self:str("catAccept"), place = { row = t.acts },
             onClick = function() self:later("ACCEPT AND ADD", function() if self.cb.onAccept then self.cb.onAccept() end end) end }
         ui.hints.create{ id = "cc.hints", place = { screen = win }, items = { { key = "a", label = self:str("catChoose") } }, back = true }
         self.accept = t

@@ -4210,6 +4210,10 @@ do
     eq(t(U, "cc.warn"), "Mods are programs. They run on your computer, and the game can't check what they do. Adding this catalog means you trust tinkerer and everything they publish here, now and later.", "accept: the warning")
     eq(t(U, "cc.mark"), "Not the official catalog", "accept: not official")
     eq(U.focused, "cc.decline", "accept: DECLINE has the focus")
+    -- ticket 11: accepting is never the bright button; adding and checking are
+    ok(U.byId["cc.accept"].variant ~= "primary" and U.byId["cc.decline"].variant ~= "primary", "accept: neither button is primary")
+    eq(U.byId["ca.check"].variant, "primary", "add: CHECK is primary")
+    eq(U.byId["cat.add"].variant, "primary", "add: ADD CATALOG is primary")
     U.click("cc.decline") settle()
     ok(not U.open.cataccept and (S.accepts or 0) == 0, "DECLINE: closed, nothing accepted")
     -- B (closing) declines too

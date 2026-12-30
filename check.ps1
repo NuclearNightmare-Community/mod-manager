@@ -903,13 +903,15 @@ if ($Scenario -eq 'catalogs') {
     Test-Patterns ($each + @(
         "#1|\[$D\] CATALOGS session 1\s*$"
         "#2|\[$M\] CATALOG accept ok "
-        "#1|\[$M\] CATALOG accept cancelled\s*$"
+        "#4|\[$M\] CATALOG accept cancelled\s*$"
         "#1|\[$M\] INSTALL done outcome=ok "
         "\[$D\] CLICK RESTART NOW at "
         "!\[FixtureAlpha\] "
         "!\[$D\] END result="
     ) + (OkLines @('CATTAB', 'CATEMPTY', 'CATOFFICIAL', 'CATOFFICIALBADGE', 'CATHTTP', 'CATPROMPT', 'CATKEY', 'CATURL', 'CATCOUNT', 'CATWARN',
-                'CATNOTOFFICIAL', 'CATDECLINEFOCUS', 'CATDECLINED', 'CATDECLINEDLOG', 'CATLIST', 'CATLISTNOEMPTY', 'CATSTATES', 'CATLOOKALIKE',
+                'CATNOTOFFICIAL', 'CATLOOK4CHECK', 'CATLOOK4ADDCATALOG', 'CATMOUSELOOK', 'CATKEYSLOOK', 'CATKEYSLOOKFACE', 'CATENTERATONCE',
+                'CATKEYSMOVED', 'CATKEYSMOVEDFACE', 'CATNIGHTMARE', 'CATNIGHTMAREFACE', 'CATNIGHTMAREMOVED', 'CATNIGHTMAREMOVEDFACE', 'CATKEYSDECLINED',
+                'CATPADLOOK', 'CATPADLOOKFACE', 'CATPADMOVED', 'CATPADMOVEDFACE', 'CATPADDECLINED', 'CATDECLINEFOCUS', 'CATDECLINED', 'CATDECLINEDLOG', 'CATLIST', 'CATLISTNOEMPTY', 'CATSTATES', 'CATLOOKALIKE',
                 'CATDETAIL', 'CATDETAILNOBADGE', 'CATDETAILURL', 'CATDETAILMODS', 'CATTWOROWS', 'CATTWOMARKS', 'CATALPHA', 'CATOFFICIALMARK',
                 'CATLOOKMARK', 'CATBANNER', 'CATFROMBUTTON', 'CATFILTER', 'CATFILTERED', 'CATINCONFBTNS', 'CATINCONFFOCUS', 'CATINCONFHINTS', 'CATSTAGED', 'CATPENDING', 'CATNOTICK', 'CATLOOKDETAIL', 'CATINFROM'))) $s1 'session 1: '
     Test-Patterns ($each + @(
@@ -925,7 +927,8 @@ if ($Scenario -eq 'catalogs') {
     if ($Target -eq 'vm') {
         if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
         $logStart = (Get-Item -LiteralPath $Log).LastWriteTime.AddHours(-2)
-        foreach ($sh in 'cat-only-official', 'cat-add', 'cat-add-error', 'cat-accept', 'cat-list', 'cat-detail', 'cat-browse', 'cat-filter', 'cat-install-confirm',
+        foreach ($sh in 'cat-only-official', 'cat-add', 'cat-add-error', 'cat-accept', 'cat-accept-keys', 'cat-accept-keys-moved', 'cat-accept-nightmare',
+            'cat-accept-pad', 'cat-accept-pad-moved', 'cat-list', 'cat-detail', 'cat-browse', 'cat-filter', 'cat-install-confirm',
             'cat-installed', 'cat-detail-bad', 'cat-installed-unreachable', 'cat-remove', 'cat-removed', 'cat-detail-lookalike', 'cat-hostile-accept',
             'cat-hostile-list', 'cat-hostile-browse', 'cat-long-refused') {
             $f = Join-Path $ShotDir "sp-$sh.png"
