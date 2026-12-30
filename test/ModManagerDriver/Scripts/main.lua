@@ -5226,7 +5226,7 @@ local function buildCatalogs()
     local B_MARK = "OFFICIAL CA\u{2026}" -- its row mark: the name cut at 12, never the official plate's "OFFICIAL"
     local A_URL, B_URL = "https://catalogs.example/fixture/", "https://other.example/catalog/"
     -- catalogs-fixture.ps1's site c (64 characters) and d (65, refused by core)
-    local C_NAME, C_URL, D_URL = "'Official' %s %d %n [b]&amp;{0} " .. string.rep("W", 33), "https://hostile.example/catalog/", "https://long.example/catalog/"
+    local C_NAME, C_URL, D_URL = "'Official' %s %d %n [b]&amp;{0} " .. string.rep("W", 32), "https://hostile.example/catalog/", "https://long.example/catalog/"
     local function fixtureKeys()
         local f = io.open(FIX .. "keys.txt", "r")
         local s = f and f:read("a") or ""

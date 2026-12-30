@@ -124,8 +124,8 @@ function New-CatalogsFixture {
             $o = & $Minisign -S -s $keys[$Role].Sec -m $File -t "serial=$Serial" 2>&1
             if ($LASTEXITCODE) { throw "minisign -S failed for $File`: $o" }
         }
-        # a minisign public key is 'Ed', the key id (8 bytes, little-endian) and the key
-        $keyId = { param([string] $Role) $raw = [Convert]::FromBase64String($keys[$Role].Pub); $id = [byte[]]$raw[2..9]; [Array]::Reverse($id); [Convert]::ToHexString($id) }
+        # a minisign public key is 'Ed', the key id (8 bytes, written by core in this order) and the key
+        $keyId = { param([string] $Role) [Convert]::ToHexString([byte[]][Convert]::FromBase64String($keys[$Role].Pub)[2..9]) }
         [IO.File]::WriteAllText((Join-Path $site 'keys.txt'), "$(& $keyId 'a') $(& $keyId 'a2')", $utf8)
         & $sign (Join-Path $Out 'index.json') 'release' 1
         & $sign (Join-Path $Out 'revoked.json') 'revoke' 1
@@ -136,7 +136,7 @@ function New-CatalogsFixture {
                 @{ Dir = 'a-rekey'; Key = 'a2'; Serial = 2; Name = 'Fixture Mods'; Owner = 'Fixture Owner'; Icon = $iconBlock; Packages = @($alpha, $gaugeA) },
                 @{ Dir = 'b'; Key = 'b'; Serial = 1; Name = 'Official catalog'; Owner = 'Somebody'; Icon = $tickBlock; Packages = @($gaugeB) },
                 # the driver (test/ModManagerDriver) has the same 64 characters
-                @{ Dir = 'c'; Key = 'c'; Serial = 1; Name = "'Official' %s %d %n [b]&amp;{0} " + ('W' * 33); Owner = 'Somebody'; Icon = $null; Packages = @($alpha) },
+                @{ Dir = 'c'; Key = 'c'; Serial = 1; Name = "'Official' %s %d %n [b]&amp;{0} " + ('W' * 32); Owner = 'Somebody'; Icon = $null; Packages = @($alpha) },
                 @{ Dir = 'd'; Key = 'd'; Serial = 1; Name = 'N' * 65; Owner = 'Somebody'; Icon = $null; Packages = @($alpha) })) {
             $block = [ordered]@{ name = $c.Name; owner = $c.Owner; key = $keys[$c.Key].Pub }
             if ($c.Icon) { $block.icon = $c.Icon }

@@ -38,20 +38,22 @@ local PNG = "\137PNG\r\n\26\n"
 local function first(v) return (tostring(v):match("^[^\n]*")) end
 local function word(v) return Catalog.clean(first(v), 96) end
 
--- Core gives a changed key only inside its re-keyed message (native/src/catalog/{added,verify}.cpp): one of four
--- reasons in the brackets that end it. The catalog's own name comes first in the message, so only the end is read.
+-- Core gives a changed key only inside its re-keyed message (native/src/catalog/{added,verify,fetch}.cpp): one of four
+-- reasons in the brackets that end it, led by "endpoint <address>: ". The catalog's own name comes first in the message,
+-- so only the end is read.
 local KEY_FORMS = {
-    "%(signed by key id (%x+), which is not a trusted release or backup key%)$",
-    "%(revoked list signed by key id (%x+), which is not a trusted revoke key%)$",
-    "%(field catalog%.key: key id (%x+) is not the key that signed the index %(%x+%)%)$",
-    "%(field catalog%.key: key id (%x+) is not the pinned key %x+%)$",
+    "()signed by key id (%x+), which is not a trusted release or backup key%)$",
+    "()revoked list signed by key id (%x+), which is not a trusted revoke key%)$",
+    "()field catalog%.key: key id (%x+) is not the key that signed the index %(%x+%)%)$",
+    "()field catalog%.key: key id (%x+) is not the pinned key %x+%)$",
 }
 -- The new key as shown (four groups of four), or nil: anything but exactly 16 hex digits that differ from the accepted.
 local function newKey(message, accepted)
     if type(message) ~= "string" or #message > Added.MAX_MESSAGE then return nil end
     for _, form in ipairs(KEY_FORMS) do
-        local id = message:match(form)
-        if id then
+        local at, id = message:match(form)
+        local head = at and message:sub(1, at - 1)
+        if head and (head:sub(-1) == "(" or head:match("%(endpoint https://%S+: $")) then
             if Cats.isId(id) and id:lower() ~= accepted:lower() then return Cats.keyText(id) end
             return nil
         end

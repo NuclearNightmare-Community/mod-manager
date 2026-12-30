@@ -4614,11 +4614,11 @@ do
     eq(#lines("img/tick%.png couldn't be read"), 1, "no reference: logged once")
     endSession()
 
-    -- KEY1-KEY3: core's re-keyed message, word for word (native/src/catalog/{added,verify}.cpp)
+    -- KEY1-KEY3: core's re-keyed message, word for word (native/src/catalog/{added,verify,fetch}.cpp)
     local B = "BBBB2222CCCC3333"
-    local function rekeyed(why, name)
+    local function rekeyed(why, name, lead)
         return "catalog " .. (name or "Tinker Labs") .. " (key " .. A .. ") is now signed by another key than the one you accepted; "
-            .. "it is refused and its earlier copy is not used (" .. why .. ")"
+            .. "it is refused and its earlier copy is not used (" .. (lead or "endpoint https://example.test/a(1)/: ") .. why .. ")"
     end
     local function keyPanel(message, name)
         core, U, S = catSession{ added = { { id = A, name = name or "Tinker Labs", outcome = "re-keyed", message = message },
@@ -4645,6 +4645,9 @@ do
     end
     local function why(id) return "signed by key id " .. id .. ", which is not a trusted release or backup key" end
     local forged = "x (" .. why(B) .. ")"
+    keyPanel(rekeyed(why(B), nil, ""))
+    ok(newKeyShown(), "KEY1 without an endpoint lead")
+    endSession()
     local none = {
         { "another message", "m" },
         { "another reason", rekeyed("something else") },
@@ -4653,6 +4656,7 @@ do
         { "17 digits", rekeyed(why("BBBB2222CCCC33334")) },
         { "the accepted key", rekeyed(why(A)) },
         { "the accepted key in lower case", rekeyed(why(A:lower())) },
+        { "another lead", rekeyed(why(B), nil, "field packages[0].id: ") },
         { "forged in the name", rekeyed("something else", forged), forged },
         { "too long", string.rep("x", 5000) .. rekeyed(why(B)) },
     }
