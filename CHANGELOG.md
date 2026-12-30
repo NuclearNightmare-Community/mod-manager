@@ -4,6 +4,57 @@ All notable changes to the Mod Manager are recorded here. The format follows [Ke
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-30
+
+### Added
+
+- A CATALOGS tab: add a mod catalog by its `https` address, see what it is (name, owner, signing key, address, mod count)
+  and accept it, refresh it, or remove it. BROWSE and INSTALLED mark each mod with its catalog and have a CATALOG filter;
+  the same mod id in two catalogs is two rows, marked DIFFERENT FILE when the files differ. Installs, updates and
+  revocations use the catalog a mod came from. Needs Nucleus 0.58.0.
+  Story: catalogs-by-url-v1 5.
+  For players: You can now add other people's mod catalogs by address and install their mods. Adding a catalog means
+  trusting its owner: mods are programs that run on your computer.
+
+### Changed
+
+- ACCEPT AND ADD on the "Trust this catalog?" prompt is a standard button, not the bright main one; DECLINE is still first and focused.
+  Story: catalogs-by-url-v1 11.
+  For players: The "Trust this catalog?" prompt no longer draws ACCEPT AND ADD as the bright main button, so the eye is not pulled to accepting.
+- Test driver: a focused row name is expected to draw no chip or frame, only the row's band and bar, with new screenshots of focused normal and revoked rows (keys and pad).
+- Mod Manager's confirms (TURN OFF, INSTALL, UPDATE, UPDATE ALL, UNINSTALL, FORGET MY ANSWER) are core's confirm
+  (`core.ui.confirm.open`): title, body, CANCEL first with the focus, the action at the right, and the key hints.
+  The TURN OFF text names one dependent as "needs it" and several as "need it".
+  Story: mod-manager-v2 23.
+
+For players: in Mod Manager, the confirm boxes now look and work like the other confirm boxes: a title and a short
+text, Cancel on the left (already selected) and the action on the right.
+- The "Nucleus was made for another game version" alert is narrower and easier to read: a heading, a small table of the
+  old and new Nucleus and game versions, a short message and an OKAY button, in place of one very long line with BACK.
+  Story: mod-manager-v2 29.
+
+For players: the alert about an outdated Nucleus now shows a heading and a small table of the installed and needed versions of Nucleus and the game each was made for.
+- The "Nucleus was made for another game version" alert's table reads `Installed` and `Needed`, with the rows `Nucleus`
+  and `Made for game`. Story: mod-manager-v2 30.
+
+### Fixed
+
+- An added catalog that declares the official catalog's tick picture as its icon is no longer drawn with it (byte comparison with `img/tick.png`; a redrawn or re-saved tick is still drawn).
+- The changed-key panel shows the new key under the accepted one (read from Nucleus's re-keyed message).
+- The single INSTALL or UPDATE confirm of a mod from an added catalog names that catalog; UPDATE ALL's confirm does not.
+- On the CATALOGS list and panel a long name of an added catalog is cut at 24 characters, and its owner at 16 (list) and 40 (panel).
+  Story: catalogs-by-url-v1 10.
+  For players: A catalog you add can no longer use the official catalog's tick picture. When a catalog's key changes you now see both keys, and installing or updating one mod from a catalog you added says which one (UPDATE ALL does not). Long names and owners of catalogs you added are shortened on the CATALOGS tab.
+- Catalogs review: an added catalog named "Official" or "No catalog" is shown in quotes; a refused catalog refresh is said in words; icons held back by checking a new catalog are fetched; unit tests for the source-catalog rules.
+- The details panel no longer draws a ticked box beside a met need: a met need is the words alone, one not met keeps its warning icon.
+  Story: mod-manager-v2 24.
+
+For players: in Mod Manager, a requirement you already have is no longer shown as a check box.
+- A revoked mod's state line in BROWSE has no red block behind it, so it can be read; the red warning icon marks the row.
+  Story: mod-manager-v2 31.
+
+For players: in BROWSE, a revoked mod's status and category are readable again.
+
 ## [0.18.1] - 2026-12-27
 
 ### Fixed
