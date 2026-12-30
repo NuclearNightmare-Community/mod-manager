@@ -5321,9 +5321,154 @@ local function buildCatalogs()
         address(url)
         clickOn("CHECK", function() return deep("catadd", "ca.check") end)
     end
+    -- ticket 11: which look is drawn. A button's face is Btn's Normal brush (core's flat states and the game's materials
+    -- are both drawn there), read only while the button shows no focus. nil when unreadable.
+    local function face(w)
+        local b = w and prop(w, "Btn")
+        local nb = b and try(function() return b.WidgetStyle.Normal end)
+        local function rgba(get)
+            local c = try(get)
+            local r, g, bl, a = try(function() return c.R end), try(function() return c.G end), try(function() return c.B end), try(function() return c.A end)
+            if type(r) ~= "number" or type(g) ~= "number" or type(bl) ~= "number" or type(a) ~= "number" then return nil end
+            return string.format("%.3f,%.3f,%.3f,%.2f", r, g, bl, a)
+        end
+        local tint = nb and rgba(function() return nb.TintColor.SpecifiedColor end)
+        local line = nb and rgba(function() return nb.OutlineSettings.Color.SpecifiedColor end)
+        if not (tint and line) then return nil end
+        local mo = try(function() return nb.ResourceObject end)
+        return string.format("draw %s resource %s tint %s outline %s width %s", tostring(try(function() return nb.DrawAs end)),
+            v(mo) and fname(mo) or "none", tint, line, tostring(try(function() return nb.OutlineSettings.Width end)))
+    end
+    local function prompt() return deep("cataccept", "cc.decline"), deep("cataccept", "cc.accept") end
+    local standard -- DECLINE's unfocused face in Polar Night, read from the mouse-opened prompt
+    -- Primary in Polar Night: a face unlike the standard button beside it.
+    local function primaryLook(what, get, other)
+        step("catalogs: primary " .. what, function()
+            local p, o = face(get()), face(other())
+            check(p ~= nil and o ~= nil and p ~= o, "CATLOOK4%s %s is drawn primary (%s; standard %s)", what, what, tostring(p), tostring(o))
+        end)
+    end
+    -- The prompt with keys or the pad: only `on` ("decline" | "accept") has the focus frame, and the other button's face is
+    -- the standard one (nil std: not compared).
+    local function focusedLook(id, on, std)
+        step("catalogs: look " .. id, function()
+            local d, a = prompt()
+            local held, free = d, a
+            if on == "accept" then held, free = a, d end
+            local heldOn, heldWhat = CHIP.of(held)
+            local freeOn, freeWhat = CHIP.of(free)
+            local f = face(free)
+            check(held ~= nil and free ~= nil and hasKeyFocus(held) and not hasKeyFocus(free) and heldOn and not freeOn,
+                "%s only %s has the focus frame (%s; other %s)", id, on:upper(), heldWhat, freeWhat)
+            if std then check(f ~= nil and f == std(), "%sFACE the other button's face is the standard one (%s; want %s)", id,
+                tostring(f), tostring(std())) end
+        end)
+    end
+    -- Keys only: presses until the button holds the keyboard focus; choose(tries) names the next key.
+    local function walk(what, win, id, choose, tries)
+        step("walk to " .. what, function()
+            local w = deep(win, id)
+            if w and hasKeyFocus(w) then return end
+            if tries >= 14 then check(false, "CATWALK %s reached by keys", what) return end
+            local k = choose(tries)
+            local done = request("key " .. k)
+            nested(function() settle(1) walk(what, win, id, choose, tries + 1) end)
+            return done, 30, "key " .. k
+        end)
+    end
+    local devSeq = 0
+    local function device(dev)
+        step("device " .. dev, function()
+            devSeq = devSeq + 1
+            local val = string.format("%d %s %s", devSeq, dev, MOD)
+            say("DEVICEREQ %s", val)
+            ModRef:SetSharedVariable(CORE:lower() .. ".ui.devicetest", val)
+            return after(1.5), 6, "device " .. dev
+        end)
+    end
+    local function theme(value)
+        step("catalogs: theme " .. value, function()
+            ModRef:SetSharedVariable(CORE:lower() .. ".ui.theme", value)
+            return after(2.5), 10, "theme " .. value
+        end)
+    end
+    -- The prompt opened with no mouse input: ADD CATALOG, the field, CHECK, all by keys (the pad's Y has no keyboard key).
+    local function openByKeys(url, label, dev)
+        away()
+        walk("ADD CATALOG " .. label, "main", "cat.add", function(tries)
+            local all = el("cat.all")
+            if all and hasKeyFocus(all) then return "LEFT" end
+            return tries < 7 and "DOWN" or "UP"
+        end, 0)
+        pressKey("ENTER")
+        waitFor("the add dialog " .. label, function() return screenOf("catadd") ~= nil end, 15)
+        settle(1.5)
+        pressKey("ENTER") -- the field: type in it
+        step("address " .. url, function()
+            local box = prop(deep("catadd", "ca.url"), "Box")
+            check(box ~= nil and pcall(function() box:SetText(FText(url)) end), "CATFIELD the address field takes %s", url)
+        end)
+        settle(1)
+        pressKey("ENTER")
+        walk("CHECK " .. label, "catadd", "ca.check", function()
+            local c = deep("catadd", "ca.cancel")
+            return (c and hasKeyFocus(c)) and "RIGHT" or "DOWN"
+        end, 0)
+        if dev then device(dev) end
+        pressKey("ENTER")
+        waitFor("the accept prompt " .. label, function() return screenOf("cataccept") ~= nil end, 90)
+        settle(2)
+    end
+    local function declinedByKeys(label, id)
+        pressKey("ENTER")
+        waitFor("the prompt closed " .. label, function() return screenOf("cataccept") == nil end, 15)
+        settle(2)
+        step("catalogs: declined " .. label, function()
+            check(seen("cr.empty") and not seen("cr.a1") and (logCount(DONE .. "CATALOG accept ok") or 0) == 0,
+                "%s ENTER declined and added nothing", id)
+        end)
+    end
+    local function promptByKeys(url)
+        local function std() return standard end
+        -- Enter at once: nothing was moved
+        openByKeys(url, "by keys")
+        focusedLook("CATKEYSLOOK", "decline", std)
+        shot("cat-accept-keys")
+        declinedByKeys("at once", "CATENTERATONCE")
+
+        openByKeys(url, "by keys again")
+        pressKey("RIGHT")
+        focusedLook("CATKEYSMOVED", "accept", std)
+        shot("cat-accept-keys-moved")
+        pressKey("LEFT")
+        theme("nightmare")
+        local nm
+        step("catalogs: the nightmare face", function() local _, a = prompt() nm = face(a) end)
+        focusedLook("CATNIGHTMARE", "decline")
+        shot("cat-accept-nightmare")
+        pressKey("RIGHT")
+        focusedLook("CATNIGHTMAREMOVED", "accept", function() return nm end)
+        pressKey("LEFT")
+        theme("auto")
+        declinedByKeys("after nightmare", "CATKEYSDECLINED")
+
+        openByKeys(url, "by pad", "gamepad")
+        focusedLook("CATPADLOOK", "decline", std)
+        shot("cat-accept-pad")
+        pressKey("RIGHT")
+        focusedLook("CATPADMOVED", "accept", std)
+        shot("cat-accept-pad-moved")
+        pressKey("LEFT")
+        declinedByKeys("by pad", "CATPADDECLINED")
+        device("none")
+    end
+
     local function addCatalog(url, label, nth, shots)
         openAdd(label)
-        if shots then picture("cat-add") end
+        if shots then
+            picture("cat-add")
+            primaryLook("CHECK", function() return deep("catadd", "ca.check") end, function() return deep("catadd", "ca.cancel") end)
+        end
         checkUrl(url)
         waitFor("the accept prompt " .. label, function() return screenOf("cataccept") ~= nil end, 90)
         settle(2)
@@ -5339,6 +5484,15 @@ local function buildCatalogs()
                 check(up(words(deep("cataccept", "cc.mark"))) == "NOT THE OFFICIAL CATALOG", "CATNOTOFFICIAL the mark reads %s", tostring(words(deep("cataccept", "cc.mark"))))
             end)
             picture("cat-accept")
+            step("catalogs: look by mouse", function()
+                local d, a = prompt()
+                local fd, fa = face(d), face(a)
+                local dOn, aOn = d and CHIP.of(d), a and CHIP.of(a)
+                standard = fd
+                check(fd ~= nil and fa == fd and not dOn and not aOn,
+                    "CATMOUSELOOK ACCEPT AND ADD is drawn like DECLINE and neither has a focus frame (accept %s; decline %s; framed %s, %s)",
+                    tostring(fa), tostring(fd), tostring(aOn), tostring(dOn))
+            end)
             -- the key press a player makes without moving first: DECLINE has the focus, so nothing is added
             -- (a window the mouse opened shows no focus until a key: UP, the first key, shows where it is)
             pressKey("UP")
@@ -5353,6 +5507,7 @@ local function buildCatalogs()
                 check(seen("cr.empty") and not seen("cr.a1"), "CATDECLINED ENTER on the prompt declined and kept nothing")
                 check((logCount(DONE .. "CATALOG accept ok") or 0) == 0, "CATDECLINEDLOG no catalog was accepted")
             end)
+            promptByKeys(url)
             openAdd(label .. " again")
             checkUrl(url)
             waitFor("the accept prompt " .. label .. " again", function() return screenOf("cataccept") ~= nil end, 90)
@@ -5402,6 +5557,7 @@ local function buildCatalogs()
             officialDetail()
         end)
         picture("cat-only-official")
+        primaryLook("ADDCATALOG", function() return el("cat.add") end, function() return el("cat.all") end)
         openAdd("http")
         checkUrl("http://catalogs.example/fixture/")
         waitFor("the refusal", function() local t = words(deep("catadd", "ca.err")) return t ~= nil and t:find("https", 1, true) ~= nil end, 20)

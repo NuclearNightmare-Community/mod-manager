@@ -974,10 +974,12 @@ function CatalogsSession([int] $n) {
         (L $M "WARN catalog 402C82053E784A14: its icon is the official catalog's picture; not drawn"))
     if ($n -eq 1) {
         foreach ($k in 'CATTAB', 'CATEMPTY', 'CATOFFICIAL', 'CATOFFICIALBADGE', 'CATHTTP', 'CATPROMPT', 'CATKEY', 'CATURL', 'CATCOUNT', 'CATWARN',
-            'CATNOTOFFICIAL', 'CATDECLINEFOCUS', 'CATDECLINED', 'CATDECLINEDLOG', 'CATLIST', 'CATLISTNOEMPTY', 'CATSTATES', 'CATLOOKALIKE',
+            'CATNOTOFFICIAL', 'CATLOOK4CHECK', 'CATLOOK4ADDCATALOG', 'CATMOUSELOOK', 'CATKEYSLOOK', 'CATKEYSLOOKFACE', 'CATENTERATONCE',
+            'CATKEYSMOVED', 'CATKEYSMOVEDFACE', 'CATNIGHTMARE', 'CATNIGHTMAREMOVED', 'CATNIGHTMAREMOVEDFACE', 'CATKEYSDECLINED',
+            'CATPADLOOK', 'CATPADLOOKFACE', 'CATPADMOVED', 'CATPADMOVEDFACE', 'CATPADDECLINED', 'CATDECLINEFOCUS', 'CATDECLINED', 'CATDECLINEDLOG', 'CATLIST', 'CATLISTNOEMPTY', 'CATSTATES', 'CATLOOKALIKE',
             'CATDETAIL', 'CATDETAILNOBADGE', 'CATDETAILURL', 'CATDETAILMODS', 'CATTWOROWS', 'CATTWOMARKS', 'CATALPHA', 'CATOFFICIALMARK',
             'CATLOOKMARK', 'CATBANNER', 'CATFROMBUTTON', 'CATFILTER', 'CATFILTERED', 'CATINCONFBTNS', 'CATINCONFFOCUS', 'CATINCONFHINTS', 'CATSTAGED', 'CATPENDING', 'CATNOTICK', 'CATLOOKDETAIL', 'CATINFROM') { $l += L $D "OK $k x" }
-        $l += L $M 'CATALOG accept cancelled'
+        foreach ($i in 1..4) { $l += L $M 'CATALOG accept cancelled' }
         $l += L $M 'CATALOG accept ok 1E2A2358990332CA'
         $l += L $M 'CATALOG accept ok 402C82053E784A14'
         $l += L $M 'INSTALL done outcome=ok txn=0123456789abcdef0123456789abcdef owners=1 ops=4'
@@ -999,7 +1001,8 @@ $ctail = @('[run.ps1] FIXTURE server pid=7 port=50000 cert=' + ('a' * 64) + ' co
 function CatalogsLog($p1 = $c1, $p2 = $c2, $tl = $ctail) { @($p1) + $iS2 + @($p2) + @($tl) }
 $catShots = Join-Path $tmp 'catalog-shots'
 $null = New-Item -ItemType Directory -Force $catShots
-foreach ($sh in 'cat-only-official', 'cat-add', 'cat-add-error', 'cat-accept', 'cat-list', 'cat-detail', 'cat-browse', 'cat-filter', 'cat-install-confirm',
+foreach ($sh in 'cat-only-official', 'cat-add', 'cat-add-error', 'cat-accept', 'cat-accept-keys', 'cat-accept-keys-moved',
+    'cat-accept-nightmare', 'cat-accept-pad', 'cat-accept-pad-moved', 'cat-list', 'cat-detail', 'cat-browse', 'cat-filter', 'cat-install-confirm',
     'cat-installed', 'cat-detail-bad', 'cat-installed-unreachable', 'cat-remove', 'cat-removed', 'cat-detail-lookalike', 'cat-hostile-accept',
     'cat-hostile-list', 'cat-hostile-browse', 'cat-long-refused') { Set-Content (Join-Path $catShots "sp-$sh.png") 'x' }
 function ExpectCatalogs([string[]] $log, [int] $code, [string] $name, [string] $mustSay) {
@@ -1011,6 +1014,7 @@ function ExpectCatalogs([string[]] $log, [int] $code, [string] $name, [string] $
 }
 ExpectCatalogs (CatalogsLog) 0 'catalogs: passes' 'All checks passed'
 ExpectCatalogs (CatalogsLog -p1 ($c1 | Where-Object { $_ -notmatch 'OK CATDECLINED ' })) 1 'catalogs: no DECLINE check fails' 'CATDECLINED '
+ExpectCatalogs (CatalogsLog -p1 ($c1 | Where-Object { $_ -notmatch 'OK CATMOUSELOOK ' })) 1 'catalogs: no drawn-look check fails' 'CATMOUSELOOK '
 ExpectCatalogs (CatalogsLog -p2 ($c2 | Where-Object { $_ -notmatch '\[FixtureAlpha\]' })) 1 'catalogs: the mod not running fails' 'session 2: '
 ExpectCatalogs (CatalogsLog -p2 ($c2 -replace 'OK CATREMOVED x', 'FAIL CATREMOVED x')) 1 'catalogs: a failed check fails' 'CATREMOVED'
 ExpectCatalogs (CatalogsLog -p2 ($c2 | Where-Object { $_ -notmatch 'official catalog''s picture' })) 1 'catalogs: no official-picture WARN fails' 'session 2: '
