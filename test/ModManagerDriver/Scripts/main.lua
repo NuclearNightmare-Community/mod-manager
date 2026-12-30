@@ -5360,8 +5360,8 @@ local function buildCatalogs()
             local f = face(free)
             check(held ~= nil and free ~= nil and hasKeyFocus(held) and not hasKeyFocus(free) and heldOn and not freeOn,
                 "%s only %s has the focus frame (%s; other %s)", id, on:upper(), heldWhat, freeWhat)
-            check(f ~= nil and (std == nil or f == std()), "%sFACE the other button's face is the standard one (%s; want %s)", id,
-                tostring(f), tostring(std and std()))
+            if std then check(f ~= nil and f == std(), "%sFACE the other button's face is the standard one (%s; want %s)", id,
+                tostring(f), tostring(std())) end
         end)
     end
     -- Keys only: presses until the button holds the keyboard focus; choose(tries) names the next key.
@@ -5369,7 +5369,7 @@ local function buildCatalogs()
         step("walk to " .. what, function()
             local w = deep(win, id)
             if w and hasKeyFocus(w) then return end
-            if not check(tries < 14, "CATWALK %s reached by keys", what) then return end
+            if tries >= 14 then check(false, "CATWALK %s reached by keys", what) return end
             local k = choose(tries)
             local done = request("key " .. k)
             nested(function() settle(1) walk(what, win, id, choose, tries + 1) end)
