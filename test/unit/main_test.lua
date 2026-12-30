@@ -2299,11 +2299,7 @@ do -- The notice reappears on the next launch (no seen-state); a revoked row in 
             U = openBrowse(core)
             local n = rowNamed(U, "HUD Clock")
             eq(stateOf(U, n), "Revoked", "browse: the state reads REVOKED")
-            local sb = U.byId["m" .. n .. ".sub"].style
-            ok(sb and sb.background and sb.background.r == 0.85 and sb.background.g == 0.1 and sb.background.b == 0.1 and sb.background.a == 1,
-                "browse: REVOKED in the badge colour (a red box behind it)")
-            local m0 = rowNamed(U, "Map Waypoints+")
-            ok(not (U.byId["m" .. m0 .. ".sub"].style or {}).background, "browse: other rows' state text without the badge colour")
+            ok(not (U.byId["m" .. n .. ".sub"].style or {}).background, "browse: the REVOKED state line has no background")
             local w = U.byId["m" .. n .. ".w"]
             ok(w.image and w.image.icon == "warning" and w.style and w.style.tint and w.style.tint.r == 0.85, "browse: core's warning icon tinted red")
             eq(w.tooltip, "Revoked: crash on map load", "browse: its tooltip")

@@ -804,6 +804,8 @@ if ($Scenario -eq 'layout') {
         # core story 53: a focused row name (keys and pad, a revoked row and a normal one, both tabs) draws no chip and no frame
         "#2|\[$D\] OK NAMEMARK installed \w+ keys ", "#2|\[$D\] OK NAMEMARK installed \w+ pad "
         "#2|\[$D\] OK NAMEMARK browse \w+ keys ", "#2|\[$D\] OK NAMEMARK browse \w+ pad "
+        # v2 story 31: the revoked BROWSE row, focused and not, in both themes, has no background behind its state line
+        "#2|\[$D\] OK REVLOOK polar-night ", "#2|\[$D\] OK REVLOOK nightmare "
         "\[$D\] OK LYNOF2 ", "\[$D\] OK LYBROWSE ", "\[$D\] OK ROWHEIGHTBROWSE ", "\[$D\] OK LYSEARCH ", "\[$D\] OK LYWPINSTALL ", "\[$D\] OK LYENTRY ", "\[$D\] OK LYINTITLE "
         "\[$D\] OK LYINDONE ", "\[$D\] OK LYUPDROWS ", "\[$D\] OK LYHCUPDATE ", "\[$D\] OK LYUPD1 ", "\[$D\] OK LYCOREFOCUS ", "\[$D\] OK LYCORETITLE "
         "\[$D\] OK LYUPD2 ", "\[$D\] OK LYQQ ", "\[$D\] OK LYRIGHT ", "\[$D\] OK LYTOGFOCUS ", "\[$D\] OK LYTOGGLE ", "\[$D\] OK LYUNFOCUS "
@@ -860,6 +862,7 @@ if ($Scenario -eq 'layout') {
     if (-not $ShotDir) { $ShotDir = Join-Path (Split-Path (Split-Path (Resolve-Path $Log))) 'vm' }
     $shots = 'p13-installed', 'p13-panel', 'p13-browse', 'p13-updates', 'p13-session2', 'f14-show-open', 'f14-cat-open', 'f14-line-installed', 'f14-cleared', 's16-browse-install', 'nomatch-installed', 'nomatch-browse'
     $shots += foreach ($t in 'installed', 'browse') { foreach ($r in 'revoked', 'normal') { foreach ($dv in 'keys', 'pad') { "c53-$t-$r-$dv" } } }
+    $shots += foreach ($th in 'polar-night', 'nightmare') { foreach ($f in 'focused', 'unfocused') { "c31-browse-revoked-$f-$th" } }
     # A screenshot from an earlier run fails like a missing one: older than two hours before the kept log was written
     # (the end of the run; a layout run takes about 15 minutes). The log's own timestamps are the VM's wall clock in
     # its time zone (VM layout run 2: Europe/Bucharest), so they can't be compared with the host's file times.
